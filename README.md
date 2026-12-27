@@ -1,0 +1,125 @@
+# 🪂 Gleitschirm-Simulation in den Alpen
+
+Fliegen über echtem Gelände, im Browser, am Handy wie am Laptop. Kein Arcade-Spiel: Der Schirm ist als Kette von
+Flügelstücken gerechnet, jedes mit eigener Anströmung. Klapper, Strömungsabriss und Kurvenlage ergeben sich daraus und sind
+nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
+
+- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, Tannheimer Tal und eine Region von der Seiser Alm bis ins Drautal
+- **Von Fluggebiet zu Fluggebiet.** Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen
+- **Luft, die zum Gelände passt.** Thermik nach Sonnenstand, Hang und Schnee, Hangaufwind, Lee, Turbulenz
+- **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
+- **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
+- **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt, kein Dienst auf dem Server
+
+**Ausprobieren:** <https://apps.gutzeit.xyz/spielerei/gleitschirm/>
+
+> Zum Fliegenlernen ist das nichts. Das Modell ist aus veröffentlichten Kennwerten nachgebildet und an einem echten Flug
+> geeicht, kein Hersteller hat es geprüft.
+
+![Über dem Wald am Walchsee, der Schirm vor dem Zahmen Kaiser](bilder/walchsee.jpg)
+
+| | |
+|---|---|
+| ![Mit eigenen Augen über dem Col Rodella, vorn die Sella](bilder/rodella-ego.jpg) | ![Col Rodella von hinten gesehen](bilder/rodella.jpg) |
+| Mit eigenen Augen am Col Rodella | Dieselbe Stelle, Sicht von hinten |
+| ![Anflug auf Kössen](bilder/koessen.jpg) | ![Emberger Alm im Drautal](bilder/emberger-alm.jpg) |
+| Kössen | Emberger Alm |
+
+---
+
+## Inhalt
+
+- [🎯 Fliegen](#-fliegen)
+- [🧱 Aufbau](#-aufbau)
+- [🚀 Selbst betreiben](#-selbst-betreiben)
+- [🧪 Prüfen](#-prüfen)
+- [📄 Lizenz und Danksagung](#-lizenz-und-danksagung)
+
+---
+
+## 🎯 Fliegen
+
+Im Menü wählt man Gebiet, Startplatz, Monat, Uhrzeit, Wind und Thermik. Der Wind kommt von selbst passend zum Startplatz, also
+von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem Startplatz.
+
+| | Maus und Tastatur | Handy (quer halten) |
+|---|---|---|
+| Bremsen | Maus nach hinten = beide, nach links oder rechts = diese Leine dazu | linker und rechter Daumen nach unten ziehen |
+| Trimmflug | Leertaste | Daumen loslassen |
+| Beschleuniger | Mausrad | Regler unten in der Mitte |
+| Gewicht verlagern | A/D oder ←/→ | Daumen seitlich |
+| Umschauen | rechte Maustaste halten | im oberen Bildstreifen wischen |
+| Sicht wechseln · nach vorn schauen | C · B | Knopf „Sicht“ |
+| Pause, Lautstärke | P oder Esc | Knopf ❚❚ |
+
+Vario und Umgebungsgeräusche haben getrennte Regler im Menü und in der Pause.
+
+## 🧱 Aufbau
+
+| Ordner | Inhalt |
+|---|---|
+| `spiel/` | die Webseite: `index.html`, `css/`, `js/`, three.js unter `vendor/` |
+| `spiel/js/kern/` | Rechenkern ohne Zeichnung: Flugmodell, Schirmdaten, Atmosphäre, Sonne, Höhen. Läuft auch in Node |
+| `spiel/js/welt/` | Zeichnung: Gelände, Wald, Häuser, Himmel, Wasser, Schirm |
+| `werkzeug/` | Datenkette von den Rohdaten bis zu den Kacheln, dazu ein kleiner Webserver |
+| `test/` | Prüfungen des Flugmodells in Node und Rundgänge im Testbrowser |
+| `dienst/` | Beispiel zum Kopieren auf einen Webserver |
+
+Wie Schirm und Luft gerechnet werden, welche Werte belegt und welche geschätzt sind, steht in [PHYSIK.md](PHYSIK.md).
+
+## 🚀 Selbst betreiben
+
+Das Spiel besteht nur aus statischen Dateien. Die **Geländekacheln liegen nicht im Repository** (zusammen rund 820 MB), man
+erzeugt sie einmal selbst aus den frei verfügbaren Quellen. Nötig sind Node ab Version 20 und Python 3 mit Pillow.
+
+Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, fertige Kacheln in `kacheln/<gebiet>/`.
+
+1. Höhendaten holen: das österreichische Geländemodell (`ogd-10m-at.zip`) und die passenden Copernicus-Kacheln. Adressen und
+   Dateinamen stehen in [QUELLEN.md](QUELLEN.md) und am Anfang von `werkzeug/hoehen.mjs`.
+2. Kacheln bauen, hier für Kössen:
+
+   ```sh
+   (cd werkzeug && npm install)
+   node --max-old-space-size=1500 werkzeug/hoehen.mjs koessen   # Höhen
+   python3 -I werkzeug/luftbild.py koessen                      # Luftbilder (rund 20 min, mit Pausen für den Dienst)
+   node werkzeug/bedeckung.mjs koessen                          # Bodenbedeckung
+   python3 -I werkzeug/farbe.py koessen                         # Farben angleichen
+   node werkzeug/wald.mjs koessen                               # Baumanteil
+   node werkzeug/haeuser.mjs koessen                            # Gebäude aus OpenStreetMap
+   python3 -I werkzeug/haeuser_bild.py koessen                  # Dachfarben, Häuser aus dem Luftbild nehmen
+   python3 -I werkzeug/wasser.py koessen                        # Seen und Flüsse
+   ```
+
+   Die Region `pustertal` braucht vor `hoehen.mjs` noch `suedtirol_dgm.mjs`, `trentino_dgm.mjs` und einmal
+   `grenze.py trentino 45756`. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`
+   (`spiel/js/haupt.js`).
+3. Starten: `node werkzeug/dienst.mjs`, dann <http://127.0.0.1:8765/>.
+
+Auf einem Webserver genügt es, `spiel/` zu kopieren und die Kacheln als `kacheln/` daneben zu legen, siehe
+`dienst/einspielen.sh.beispiel`.
+
+Bitte die Kartendienste schonen: Die Werkzeuge fragen langsam ab und heben alles in einem Zwischenspeicher auf.
+
+## 🧪 Prüfen
+
+```sh
+node test/eichen.mjs fest    # Trimm, Polare, Beschleuniger, Kurven, Abriss in ruhiger Luft
+node test/manoever.mjs       # Fullstall, Klapper mit und ohne Gegensteuern
+npm install playwright && npx playwright install chromium
+node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, wald, wasser, haeuser, orte, pilot
+```
+
+Die Browser-Prüfungen erwarten den Webserver aus `werkzeug/dienst.mjs`.
+
+## 📄 Lizenz und Danksagung
+
+Der Code steht unter der [MIT-Lizenz](LICENSE). Die Daten gehören ihren Herausgebern; alle Quellen, Lizenzen und nötigen
+Nennungen stehen in [QUELLEN.md](QUELLEN.md) und im Spiel unter „Quellen“.
+
+- Gelände: geoland.at / Land Kärnten, Provincia Autonoma di Trento (CC BY 4.0), Autonome Provinz Bozen – Südtirol (CC0), Copernicus DEM
+- Luftbilder (auch in den Bildern oben): [basemap.at](https://basemap.at), [Bayerische Vermessungsverwaltung](https://www.geodaten.bayern.de),
+  Autonome Provinz Bozen – Südtirol, Provincia Autonoma di Trento (alle CC BY 4.0, Farbe angeglichen),
+  [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)
+- Wald und Bodenbedeckung: © ESA WorldCover project 2021 (CC BY 4.0)
+- Gebäude, Gewässer, Start- und Landeplätze: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)
+- Bodentextur: [Poly Haven](https://polyhaven.com) (CC0) · Grafik: [three.js](https://threejs.org) (MIT)

@@ -1,0 +1,25 @@
+{
+  "name": "Tannheimer Tal",
+  "untertitel": "Neunerköpfle · Breitenberg · Hahnenkamm",
+  "ursprung": { "lat": 47.48214, "lon": 10.54263, "hinweis": "Gipfel Neunerkopf 1862 m (OSM); Weltursprung des Gebiets" },
+  "wolkenbasisPlus": 300,
+  "wolkenbasisHinweis": "ANNAHME: Talboden ≈ 1100 m statt ≈ 600 m in Kössen → Basis im Mittel etwa 300 m höher",
+  "stufen": [
+    { "z": 11, "lat": [46.90, 48.10], "lon": [9.50, 11.60] },
+    { "z": 12, "lat": [47.10, 47.88], "lon": [9.85, 11.30] },
+    { "z": 13, "lat": [47.30, 47.72], "lon": [10.10, 11.00] },
+    { "z": 14, "lat": [47.39, 47.64], "lon": [10.28, 10.84] },
+    { "z": 15, "lat": [47.445, 47.585], "lon": [10.40, 10.72], "hinweis": "Tannheimer Tal von Schattwald bis Nesselwängle, Vilsalpsee, Haldensee, Breitenberg (Pfronten), Hahnenkamm (Höfen)" }
+  ],
+  "startplaetze": [
+    { "name": "Neunerköpfle (Tannheim)", "lat": 47.48256, "lon": 10.54192, "quelle": "OSM, Paragliding Startpoint Tannheim/Neunerköpfle" },
+    { "name": "Krinnenspitze (zu Fuß)", "lat": 47.47418, "lon": 10.58434, "quelle": "OSM, Hike & Fly Takeoff Krinnenspitze" },
+    { "name": "Breitenberg – Engerle (Pfronten)", "lat": 47.54782, "lon": 10.55663, "quelle": "OSM" },
+    { "name": "Hahnenkamm West (Höfen)", "lat": 47.47636, "lon": 10.64069, "quelle": "OSM, Takeoff Hahnenkamm West" }
+  ],
+  "landeplaetze": [
+    { "name": "Tannheim Landeplatz", "lat": 47.50011, "lon": 10.52505, "quelle": "OSM" },
+    { "name": "Pfronten Landeplatz Breitenberg", "lat": 47.56337, "lon": 10.57051, "quelle": "OSM" },
+    { "name": "Höfen Landeplatz", "lat": 47.47519, "lon": 10.67966, "quelle": "OSM" }
+  ]
+}

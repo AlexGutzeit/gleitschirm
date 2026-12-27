@@ -1,0 +1,22 @@
+{
+  "name": "Oberes Drautal",
+  "untertitel": "Emberger Alm · Greifenburg · Rottenstein",
+  "ursprung": { "lat": 46.77715, "lon": 13.14992, "hinweis": "Oberer Startplatz Emberger Alm (OSM); Weltursprung des Gebiets" },
+  "wolkenbasisPlus": 300,
+  "wolkenbasisHinweis": "ANNAHME: Talboden ≈ 630 m wie in Kössen, aber südlich des Alpenhauptkamms trockener → Basis im Mittel etwa 300 m höher",
+  "stufen": [
+    { "z": 11, "lat": [46.10, 47.40], "lon": [12.10, 14.30], "hinweis": "Fernsicht Großglockner, Hohe Tauern, Karnische und Julische Alpen" },
+    { "z": 12, "lat": [46.35, 47.20], "lon": [12.45, 13.95] },
+    { "z": 13, "lat": [46.50, 47.00], "lon": [12.75, 13.65], "hinweis": "in der WorldCover-Kachel N45E012" },
+    { "z": 14, "lat": [46.62, 46.92], "lon": [12.90, 13.50], "hinweis": "Kreuzeckgruppe, Gailtaler Alpen, Weissensee" },
+    { "z": 15, "lat": [46.70, 46.83], "lon": [13.05, 13.35], "hinweis": "Drautal Dellach–Steinfeld: Emberger Alm, Greifenburg, Rottenstein, Weissensee-West" }
+  ],
+  "startplaetze": [
+    { "name": "Emberger Alm – oberer Start", "lat": 46.77715, "lon": 13.14992, "quelle": "OSM, Oberer Startplatz (SO)" },
+    { "name": "Emberger Alm – Drachen/GS-Start", "lat": 46.77256, "lon": 13.14946, "quelle": "OSM, HG GS Start" },
+    { "name": "Rottenstein", "lat": 46.76847, "lon": 13.2267, "quelle": "OSM, Startplatz Rottenstein (SO)" }
+  ],
+  "landeplaetze": [
+    { "name": "Greifenburg Landeplatz", "lat": 46.74648, "lon": 13.19194, "quelle": "OSM, HG-GS Landeplatz" }
+  ]
+}

@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""luftbild.py – Luftbildkacheln (512² JPEG) passend zu den Höhenkacheln eines Gebiets.
+
+Aufruf:  python3 -I werkzeug/luftbild.py koessen
+Braucht vorher werkzeug/hoehen.mjs (stufen.json, masken.json, maske/).
+
+Quellen (Lizenzen in daten/QUELLEN.md):
+  z11, z12   Sentinel-2 cloudless 2016 (EOX, CC BY 4.0): nahtlos über alle Grenzen, 10 m reichen für die Fernsicht
+  z13 … z15  basemap.at Orthofoto (CC BY 4.0) in Österreich; jenseits der Grenze die Auslandsquellen des Gebiets
+             (gebiet.json „luftbildAusland“, Vorgabe ["bayern"]): Bayern DOP40 (CC BY 4.0), Südtirol Orthofoto 2023
+             (20 cm, laut Datenkatalog CC0, laut Beschreibung CC BY 4.0 → mit Nennung), Trentino Ortofoto PAT 2015 (20 cm, CC BY 4.0;
+             außerhalb der Provinz nicht durchsichtig, sondern weißes Rauschen → Maske aus der OSM-Grenze, werkzeug/grenze.py);
+             wo keine etwas hat, Sentinel-2
+
+Farbangleich: basemap.at ist die Bezugsfarbe. Auslandsquellen und Sentinel-2 werden per Histogrammangleich je Farbkanal daran
+angepasst; gemessen dort, wo beide dieselbe Fläche zeigen (die Länder liefern meist einen Streifen über die Grenze hinaus; für
+Sentinel-2 werden einige rein österreichische z12-Kacheln zusätzlich von basemap.at geholt).
+Rohdaten bleiben im Zwischenspeicher, ein zweiter Lauf lädt nichts neu.
+Die feinen Stufen landen in bild-roh/; danach werkzeug/farbe.py laufen lassen (vereinheitlicht die Farbe, schreibt bild/).
+"""
+import io, json, math, os, sys, threading, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+GEBIET = sys.argv[1] if len(sys.argv) > 1 else "koessen"
+DATEN = os.path.expanduser("~/.local/share/gleitschirm-daten")
+KACHELN = f"{DATEN}/kacheln/{GEBIET}"
+ROH = f"{DATEN}/quellen/luftbild"
+UA = "Mozilla/5.0 (X11; Linux x86_64) gleitschirm-sim-datenkette"
+PAUSE = 0.25            # höflich: höchstens etwa 4 Anfragen je Sekunde
+R = 6378137.0
+
+# Auslandsquellen: WMS in EPSG:3857, PNG mit Durchsicht außerhalb des eigenen Landes.
+# Farbangleich je Quelle: "kanal" = Histogrammangleich je Farbkanal (Bayern, seit 26.12.2026), "hell" = nur die Helligkeit (Y)
+# per Histogramm, dazu ein fester Weißabgleich (mittlere Cb/Cr-Verschiebung), "roh" = keiner. "kanal" kippt in tiefen Schatten
+# den Farbton: Südtiroler Nordwände wurden kobaltblau, Schattenwald fast schwarzblau; "hell" dunkelt die Schatten bei gleichem
+# Farbanteil ab → violett (beides 27.12.2026 verglichen). Das Südtiroler Rohbild ist farbtreu, die großräumige Helligkeit
+# vereinheitlicht farbe.py ohnehin aus Sentinel-2 → "roh".
+ANGLEICH = {"bayern": "kanal", "suedtirol": "roh", "trentino": "roh"}
+AUSLAND = {
+    "bayern": ("by", "https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
+                     "&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=TRUE"),
+    "suedtirol": ("bz", "https://geoservices.buergernetz.bz.it/mapproxy/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
+                        "&LAYERS=p_bz-Orthoimagery:Aerial-2023-RGB&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512"
+                        "&FORMAT=image/png&TRANSPARENT=TRUE"),
+    "trentino": ("tn", "https://siat.provincia.tn.it/geoserver/stem/ecw-rgb-2015/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
+                       "&LAYERS=ecw-rgb-2015&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg"),
+}
+# Quellen ohne Durchsicht: Maske aus der Verwaltungsgrenze (quellen/grenzen/<name>.json von werkzeug/grenze.py). Kacheln, die die
+# Grenze nicht berühren, werden gar nicht erst abgefragt. Die OSM-Grenze liegt auf wenige Meter genau auf der Schnittkante des
+# Dienstes (Pordoi, Sellajoch 27.12.2026 verglichen); 1 Bildpunkt nach innen gezogen. Weiß als Erkennung taugt nicht: heller
+# Dolomitfels ist ebenso weiß wie das Rauschen.
+GRENZMASKE = {"trentino": "trentino"}
+gebiet = json.load(open(f"{KACHELN}/gebiet.json"))
+QUELLEN = gebiet.get("luftbildAusland", ["bayern"])     # Reihenfolge = Vorrang
+stufen = json.load(open(f"{KACHELN}/stufen.json"))
+masken = json.load(open(f"{KACHELN}/masken.json"))
+letzte = [0.0]
+_takt = threading.Lock()
+GLEICHZEITIG = 3        # Vorab-Abruf: so viele Anfragen gleichzeitig (der Südtiroler WMS braucht ≈ 1,3 s je Bild); Takt bleibt ≤ 4/s
+zaehler = {"geladen": 0, "zwischenspeicher": 0, "fehler": 0}
+
+
+def holen(url, pfad):
+    """Datei aus dem Zwischenspeicher oder vom Dienst; None, wenn der Dienst nichts liefert."""
+    if os.path.exists(pfad):
+        zaehler["zwischenspeicher"] += 1
+        return open(pfad, "rb").read() or None
+    for versuch in range(4):
+        with _takt:                                 # gemeinsamer Takt für alle Abruf-Fäden
+            warte = letzte[0] + PAUSE - time.time()
+            if warte > 0:
+                time.sleep(warte)
+            letzte[0] = time.time()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30) as r:
+                daten = r.read()
+            os.makedirs(os.path.dirname(pfad), exist_ok=True)
+            with open(pfad + ".teil", "wb") as f:      # erst fertig schreiben, dann umbenennen: ein Abbruch hinterlässt keine halben Bilder
+                f.write(daten)
+            os.replace(pfad + ".teil", pfad)
+            zaehler["geladen"] += 1
+            return daten
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                os.makedirs(os.path.dirname(pfad), exist_ok=True)
+                open(pfad, "wb").close()
+                return None
+            time.sleep(2 ** versuch)
+        except Exception:
+            time.sleep(2 ** versuch)
+    zaehler["fehler"] += 1
+    print("  Fehler:", url, flush=True)
+    return None
+
+
+def mosaik_ziele(dienst, z, x, y):
+    """(url, pfad, i, j) der vier WMTS-Kacheln der Stufe z+1"""
+    for j in range(2):
+        for i in range(2):
+            zz, xx, yy = z + 1, 2 * x + i, 2 * y + j
+            if dienst == "bm":
+                url = f"https://maps.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{zz}/{yy}/{xx}.jpeg"
+            else:
+                url = f"https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{zz}/{yy}/{xx}.jpg"
+            yield url, f"{ROH}/{dienst}/{zz}/{xx}/{yy}.jpg", i, j
+
+
+def mosaik(dienst, z, x, y):
+    """512²-Bild aus den vier Kacheln der Stufe z+1 (WMTS, Google-Schema)."""
+    bild = Image.new("RGB", (512, 512))
+    for url, pfad, i, j in mosaik_ziele(dienst, z, x, y):
+        daten = holen(url, pfad)
+        if daten:
+            bild.paste(Image.open(io.BytesIO(daten)).convert("RGB").resize((256, 256)), (256 * i, 256 * j))
+    return bild
+
+
+def wms_ziel(quelle, z, x, y):
+    """(url, pfad) des WMS-Bilds einer Auslandsquelle für die Kachelfläche"""
+    ordner, muster = AUSLAND[quelle]
+    w = 2 * math.pi * R / 2 ** z
+    x0, y1 = -math.pi * R + x * w, math.pi * R - y * w
+    bbox = f"{x0:.3f},{y1 - w:.3f},{x0 + w:.3f},{y1:.3f}"
+    return muster.format(bbox=bbox), f"{ROH}/{ordner}/{z}/{x}/{y}.{'jpg' if 'image/jpeg' in muster else 'png'}"
+
+
+_grenzen, _beruehrt = {}, {}
+
+
+def grenzmaske(quelle, z, x, y):
+    """512²-Maske (L) einer Quelle ohne Durchsicht: 255 innerhalb ihrer Grenze; None, wenn die Quelle keine Maske braucht."""
+    name = GRENZMASKE.get(quelle)
+    if not name:
+        return None
+    if name not in _grenzen:
+        d = json.load(open(f"{DATEN}/quellen/grenzen/{name}.json"))
+        _grenzen[name] = []
+        for r in d["ringe"]:
+            p = [(lon * math.pi / 180 * R, R * math.log(math.tan(math.pi / 4 + lat * math.pi / 360))) for lon, lat in r["punkte"]]
+            xs, ys = [q[0] for q in p], [q[1] for q in p]
+            _grenzen[name].append((r["rolle"], p, (min(xs), min(ys), max(xs), max(ys))))
+    w = 2 * math.pi * R / 2 ** z
+    x0, y1 = -math.pi * R + x * w, math.pi * R - y * w
+    m = Image.new("L", (512, 512), 0)
+    zeichnen = ImageDraw.Draw(m)
+    for rolle, p, (a, b, c, e) in _grenzen[name]:
+        if c < x0 or a > x0 + w or e < y1 - w or b > y1:
+            continue
+        zeichnen.polygon([((px - x0) / w * 512, (y1 - py) / w * 512) for px, py in p], fill=255 if rolle == "outer" else 0)
+    return m.filter(ImageFilter.MinFilter(3))
+
+
+def beruehrt(quelle, z, x, y):
+    """Kann die Quelle für diese Kachel etwas liefern? (Quellen mit Grenzmaske: nur, wenn die Kachel die Grenze berührt)"""
+    if quelle not in GRENZMASKE:
+        return True
+    k = (quelle, z, x, y)
+    if k not in _beruehrt:
+        _beruehrt[k] = grenzmaske(quelle, z, x, y).getbbox() is not None
+    return _beruehrt[k]
+
+
+def vorab(fein):
+    """Fehlende Rohdaten der feinen Stufen mit GLEICHZEITIG Fäden holen (nur Abruf, das Zusammensetzen bleibt der Reihe nach)."""
+    auftraege = []
+    for z, x, y, art in fein:
+        if art != "a":
+            auftraege += [wms_ziel(q, z, x, y) for q in QUELLEN if beruehrt(q, z, x, y)]
+        if art != "x":
+            auftraege += [(u, p) for u, p, _, _ in mosaik_ziele("bm", z, x, y)]
+    fehlend = [(u, p) for u, p in dict.fromkeys(auftraege) if not os.path.exists(p)]
+    print(f"Vorab-Abruf: {len(fehlend)} von {len(auftraege)} Rohbildern fehlen", flush=True)
+    t0 = time.time()
+    with ThreadPoolExecutor(GLEICHZEITIG) as ex:
+        for k, _ in enumerate(ex.map(lambda a: holen(*a), fehlend), 1):
+            if k % 200 == 0:
+                print(f"  {k}/{len(fehlend)} geholt, {zaehler}  ({time.time() - t0:.0f} s)", flush=True)
+
+
+def wms(quelle, z, x, y):
+    """512²-RGBA einer Auslandsquelle für die Kachelfläche (EPSG:3857); durchsichtig, wo die Quelle nichts hat."""
+    if not beruehrt(quelle, z, x, y):
+        return Image.new("RGBA", (512, 512))
+    url, pfad = wms_ziel(quelle, z, x, y)
+    daten = holen(url, pfad)
+    if not daten:
+        return Image.new("RGBA", (512, 512))
+    try:
+        bild = Image.open(io.BytesIO(daten)).convert("RGBA")
+    except Exception:                       # Fehlerseite statt Bild: nicht verwenden, beim nächsten Lauf neu holen
+        os.remove(pfad)
+        zaehler["fehler"] += 1
+        return Image.new("RGBA", (512, 512))
+    maske = grenzmaske(quelle, z, x, y)
+    if maske is not None:
+        bild.putalpha(ImageChops.multiply(bild.getchannel("A"), maske))
+    return bild
+
+
+def maske_at(z, x, y, art):
+    """Österreich-Maske 512² (L): 255 = basemap.at zuständig."""
+    if art == "a":
+        return Image.new("L", (512, 512), 255)
+    if art == "x":
+        return Image.new("L", (512, 512), 0)
+    return Image.open(f"{KACHELN}/maske/{z}/{x}/{y}.pgm").resize((512, 512), Image.BILINEAR)
+
+
+def weiss(bild):
+    """Maske der fast weißen Pixel (basemap.at füllt das Ausland weiß)."""
+    r, g, b = bild.split()
+    f = lambda k: k.point(lambda v: 255 if v > 244 else 0)
+    return ImageChops.multiply(ImageChops.multiply(f(r), f(g)), f(b))
+
+
+def lut_aus(hist_quelle, hist_ziel):
+    """Histogrammangleich je Kanal: Tabelle, die die Verteilung der Quelle auf die des Ziels abbildet."""
+    tabelle = []
+    for k in range(3):
+        hq, hz = hist_quelle[256 * k:256 * k + 256], hist_ziel[256 * k:256 * k + 256]
+        nq, nz = sum(hq) or 1, sum(hz) or 1
+        cq, cz, s = [], [], 0
+        for v in hq:
+            s += v; cq.append(s / nq)
+        s = 0
+        for v in hz:
+            s += v; cz.append(s / nz)
+        j = 0
+        for v in range(256):
+            while j < 255 and cz[j] < cq[v]:
+                j += 1
+            tabelle.append(j)
+    # glätten, damit keine Treppen entstehen
+    glatt = []
+    for k in range(3):
+        t = tabelle[256 * k:256 * k + 256]
+        for v in range(256):
+            a, b = max(0, v - 3), min(255, v + 3)
+            glatt.append(round(sum(t[a:b + 1]) / (b - a + 1)))
+    return glatt
+
+
+def angleichen(bild, lut):
+    """Farbangleich anwenden: Liste = Tabelle je Kanal, dict = Helligkeitskurve + Weißabgleich in YCbCr."""
+    if not lut:
+        return bild
+    if isinstance(lut, list):
+        return bild.point(lut)
+    y, cb, cr = bild.convert("YCbCr").split()
+    y = y.point(lut["y"])
+    cb = cb.point(lambda v: max(0, min(255, round(v + lut["cb"]))))
+    cr = cr.point(lambda v: max(0, min(255, round(v + lut["cr"]))))
+    return Image.merge("YCbCr", (y, cb, cr)).convert("RGB")
+
+
+def mittel(hist):
+    n = sum(hist) or 1
+    return sum(i * v for i, v in enumerate(hist)) / n
+
+
+def summe(a, b):
+    return [p + q for p, q in zip(a, b)] if a else list(b)
+
+
+def kachelliste(zs):
+    """Kacheln der Stufen zs; überlappende Rechtecke einer Region liefern jede Kachel nur einmal."""
+    gesehen = set()
+    for s in stufen:
+        if s["z"] in zs:
+            for y in range(s["y"][0], s["y"][1] + 1):
+                for x in range(s["x"][0], s["x"][1] + 1):
+                    if (s["z"], x, y) not in gesehen:
+                        gesehen.add((s["z"], x, y))
+                        yield s["z"], x, y, masken[f"{s['z']}/{x}/{y}"]
+
+
+def main():
+    t0 = time.time()
+    fein = list(kachelliste((13, 14, 15)))
+    grob = list(kachelliste((11, 12)))
+    vorab(fein)
+
+    # 1) Farbangleich jeder Auslandsquelle → basemap.at im Überlappstreifen der gemischten Kacheln
+    luts = {}
+    for q in QUELLEN:
+        if ANGLEICH.get(q) == "roh":
+            luts[q] = None
+            print(f"Farbangleich {q}: keiner (Rohbild)", flush=True)
+            continue
+        print(f"Farbangleich {q}: {sum(1 for k in fein if k[3] == 'm')} Grenzkacheln", flush=True)
+        hb = hz = None
+        for z, x, y, art in fein:
+            if art != "m":
+                continue
+            bm, by, at = mosaik("bm", z, x, y), wms(q, z, x, y), maske_at(z, x, y, art)
+            innen = at.point(lambda v: 255 if v > 250 else 0).filter(ImageFilter.MinFilter(9))   # sicher in Österreich
+            sel = ImageChops.multiply(ImageChops.multiply(innen, by.getchannel("A").point(lambda v: 255 if v == 255 else 0)),
+                                      ImageChops.invert(weiss(bm).filter(ImageFilter.MaxFilter(5))))
+            if sel.getbbox() is None:
+                continue
+            if ANGLEICH.get(q, "kanal") == "hell":   # Histogramme in YCbCr: Y, Cb, Cr
+                hb = summe(hb, by.convert("RGB").convert("YCbCr").histogram(mask=sel))
+                hz = summe(hz, bm.convert("YCbCr").histogram(mask=sel))
+            else:
+                hb = summe(hb, by.convert("RGB").histogram(mask=sel))
+                hz = summe(hz, bm.histogram(mask=sel))
+        if not (hb and sum(hb) > 10000) or ANGLEICH.get(q) == "roh":
+            luts[q] = None
+        elif ANGLEICH.get(q, "kanal") == "hell":
+            yq, yz = hb[:256], hz[:256]
+            luts[q] = {"y": lut_aus(yq * 3, yz * 3)[:256],
+                       "cb": max(-8, min(8, mittel(hz[256:512]) - mittel(hb[256:512]))),
+                       "cr": max(-8, min(8, mittel(hz[512:768]) - mittel(hb[512:768])))}
+            print(f"  Weißabgleich Cb {luts[q]['cb']:+.1f}, Cr {luts[q]['cr']:+.1f}", flush=True)
+        else:
+            luts[q] = lut_aus(hb, hz)
+        print(f"  Überlapp {sum(hb[:256]) if hb else 0} Pixel, Angleich {'ja' if luts[q] else 'nein'}  ({time.time() - t0:.0f} s)", flush=True)
+
+    # 2) Farbangleich Sentinel-2 → basemap.at an rein österreichischen z12-Kacheln (jede dritte)
+    hs = hz = None
+    probe = [k for k in grob if k[0] == 12 and k[3] == "a"][::3]
+    print(f"Farbangleich Sentinel-2: {len(probe)} Probekacheln", flush=True)
+    for z, x, y, art in probe:
+        s2, bm = mosaik("s2", z, x, y), mosaik("bm", z, x, y)
+        sel = ImageChops.invert(weiss(bm))
+        hs = summe(hs, s2.histogram(mask=sel))
+        hz = summe(hz, bm.histogram(mask=sel))
+    lut_s2 = lut_aus(hs, hz) if hs else None
+    print(f"  ({time.time() - t0:.0f} s)", flush=True)
+    json.dump({**luts, "sentinel2": lut_s2}, open(f"{KACHELN}/farbangleich.json", "w"))
+
+    # 3) Kacheln zusammensetzen
+    n = 0
+    for z, x, y, art in grob + fein:
+        # fein: Rohbild, die Farbe vereinheitlicht danach farbe.py (bild-roh/ → bild/)
+        ziel = f"{KACHELN}/{'bild' if z <= 12 else 'bild-roh'}/{z}/{x}/{y}.jpg"
+        if z <= 12:
+            bild = mosaik("s2", z, x, y)
+            if lut_s2:
+                bild = bild.point(lut_s2)
+        else:
+            bild = None
+            if art != "a":
+                a = None
+                for q in reversed(QUELLEN):           # niedrigster Vorrang zuerst, die nächste deckt darüber
+                    by = wms(q, z, x, y)
+                    rgb = angleichen(by.convert("RGB"), luts.get(q))
+                    aq = by.getchannel("A")
+                    bild, a = (rgb, aq) if bild is None else (Image.composite(rgb, bild, aq), ImageChops.lighter(a, aq))
+                if a.getextrema()[0] < 255:          # Lücken in den Auslandsbildern: Sentinel-2 darunter
+                    s2 = mosaik("s2", z, x, y)
+                    if lut_s2:
+                        s2 = s2.point(lut_s2)
+                    bild = Image.composite(bild, s2, a)
+            if art != "x":
+                bm = mosaik("bm", z, x, y)
+                if bild is None:
+                    bild = bm
+                else:
+                    at = maske_at(z, x, y, art)
+                    # nahe der Grenze: weiße basemap-Füllung nicht übernehmen
+                    band = ImageChops.subtract(at.filter(ImageFilter.MaxFilter(15)), at.filter(ImageFilter.MinFilter(15)))
+                    band = band.point(lambda v: 255 if v > 0 else 0)
+                    raus = ImageChops.multiply(weiss(bm).filter(ImageFilter.MaxFilter(3)), band)
+                    alpha = ImageChops.multiply(at, ImageChops.invert(raus)).filter(ImageFilter.GaussianBlur(1.5))
+                    bild = Image.composite(bm, bild, alpha)
+        os.makedirs(os.path.dirname(ziel), exist_ok=True)
+        bild.save(ziel, "JPEG", quality=84, optimize=True)
+        n += 1
+        if n % 50 == 0:
+            print(f"  {n}/{len(grob) + len(fein)} Kacheln, {zaehler}  ({time.time() - t0:.0f} s)", flush=True)
+    print(f"fertig: {n} Kacheln, {zaehler}  ({time.time() - t0:.0f} s)", flush=True)
+
+
+if __name__ == "__main__":
+    main()

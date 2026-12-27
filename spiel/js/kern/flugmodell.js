@@ -1,0 +1,337 @@
+// flugmodell.js – Flugphysik des Gleitschirms (ohne Zeichnung, läuft im Browser und in Node).
+//
+// Modell (Claude, 26.12.2026):
+// • Schirm + Pilot als ein starrer Körper mit Schwerpunkt fast beim Piloten (Pendel). Die Kappe ist ein Bogen aus
+//   N Flügelstücken; jedes Stück sieht seine EIGENE Anströmung (Fahrt + Drehung + Wind an seiner Stelle) und hat seinen
+//   eigenen Anstellwinkel, seine Bremse und seinen Füllzustand. Daraus ergeben sich Kurven, Rollen, Pendeln, Abriss,
+//   Trudeln und Klapper ohne eigene Regeln.
+// • Induzierte Strömung: diskrete Traglinie auf dem Bogen – an jeder Stücksgrenze geht ein Wirbel nach hinten ab, seine
+//   Stärke ist der Sprung der Zirkulation. Daraus folgen Abwind und induzierter Widerstand je Stück, auch bei ungleicher
+//   Last (Bremse einseitig, Klapper mit Randwirbel, Böe unter einer Seite); verzögert um den Aufbau des Nachlaufs.
+// • Mitbewegte Luft: eingeschlossene Luft (träge, ohne Gewicht) und Scheinmasse der umströmten Kappe; Bewegungsgleichung
+//   als zusätzliche Trägheit (nur gegen Beschleunigung, siehe schritt()).
+// • Bremse: wirkt auf die äußeren Stücke (Wölbung ↑, Widerstand ↑, Abriss früher). Beschleuniger: weniger Anstellung.
+//   Gewichtsverlagerung: Moment aus dem seitlich versetzten Pilotengewicht.
+// • Klapper: fällt der Anstellwinkel eines Stücks unter alphaKlapp, fällt es ein (Füllung → 0) und reißt Nachbarn mit;
+//   Wiederöffnen von selbst, schneller mit Pumpen. Eingeklappt: kein Auftrieb, Widerstand des Tuchs.
+// • Abgerissen: Platte als Normalkraft plus Nasensog (Tangentialkraft zur Vorderkante, Sheldahl & Klimas 1981).
+// Annahmen: keine Verformung der Kappe außer Bremse/Klapper, kein Verhänger, keine eigene Pilotenschwingung gegen die
+// Kappe (alles ein Körper), Scheinmasse ohne Wind-Beschleunigung, Nachlauf körperfest nach hinten.
+// Ersatzterme (als ERSATZTERM markiert): Nick-, Roll- und Gierdämpfung. Bekannte Schwäche des starren Körpers: Nach einem
+// Klapper schiebt der Schirm zu stark (bis ≈ 40°), und beim Ausleiten aus dem Fullstall taucht das ganze System ab statt
+// nur der Kappe (Überfahrt bis ≈ 75 km/h). Abhilfe später: Pilot als eigener, an den Karabinern pendelnder Körper.
+
+import { v, add, sub, mul, addS, dot, cross, len, norm, klemme, glatt, q, dreh, drehZurueck, qSchritt, qAchse, invertiere6, matVec6 } from "./mathe.js";
+
+export const G = 9.81;
+const RAD = Math.PI / 180;
+const RHO0 = 1.10;         // Dichte für Scheinmasse und eingeschlossene Luft (≈ 1000 m)
+
+export function luftdichte(h) { return 1.225 * Math.pow(Math.max(0.3, 1 - 2.25577e-5 * h), 4.2559); }
+
+// ------------------------------------------------------------------ Profil eines Stücks
+export function polare(alpha, d, P) {
+  const a0 = P.alpha0 * RAD + P.bremseAlpha0 * RAD * d;
+  const aMax = P.alphaMax * RAD + P.bremseAlphaMax * RAD * d;
+  const clLin = P.a0 * (alpha - a0);
+  const clMax = P.a0 * (aMax - a0);
+  // Übergang in die abgelöste Strömung (ebene Platte)
+  const t = glatt(aMax, aMax + P.stallBreite * RAD, alpha) * (alpha > 0 ? 1 : 0);
+  const tn = glatt(-12 * RAD, -20 * RAD, alpha);        // stark negativ: Platte von oben
+  // Abgerissen (große Anstellwinkel): Kraft steht senkrecht auf der Kappe (Normalkraft). Die tief gezogene Hinterkante
+  // kippt die wirksame Sehne nach hinten (≈ 12° bei voller Bremse) – die Kappe hängt zurück. Freigegeben kippt sie wieder
+  // vor, der Druckpunkt liegt weit hinten (Moment Nase runter) → der Schirm schießt vor und fliegt wieder an.
+  // Kommt die Luft von hinten (Rückwärtsflug), verliert die Kappe den Innendruck: kaum Kraft außer Widerstand.
+  const aP = alpha + 12 * RAD * d;
+  const rueck = glatt(100 * RAD, 125 * RAD, Math.abs(aP));
+  const cn = (0.10 + 1.45 * Math.abs(Math.sin(aP))) * (1 - 0.6 * d * 0.5) * (1 - 0.75 * rueck);
+  // Nasensog: Auch abgerissen umströmt die Luft die dicke, runde Nase und saugt sie nach vorn; an der scharfen Hinterkante
+  // nicht. Profilmessungen über 0–180° (Sheldahl & Klimas 1981) zeigen bei α 60–90° eine Tangentialkraft ≈ 0,05–0,1 zur
+  // Vorderkante. Mit tief gezogener Hinterkante (Kappe als Schale) entfällt sie.
+  const ct = P.nasensog * glatt(35 * RAD, 60 * RAD, aP) * (1 - glatt(105 * RAD, 125 * RAD, aP)) * (1 - d);
+  const platteCl = cn * Math.cos(aP) * Math.sign(Math.sin(aP) || 1) + ct * Math.sin(aP);
+  const platteCd = cn * Math.abs(Math.sin(aP)) - ct * Math.cos(aP) + 0.6 * rueck;
+  let cl = Math.min(clLin, clMax);
+  const cdB = P.cdBremse * (0.15 * d + 0.85 * d * d);  // ausgeschlagene Hinterkante: Widerstand wächst etwa quadratisch
+  let cd = P.cd0 + P.k2 * (cl - P.clMinD) ** 2 + cdB;
+  let cm = P.cm0 + P.cmBremse * d;
+  // Gleich hinter dem Abriss hält ein gewölbtes Profil noch einen großen Teil seines Auftriebs (bei tiefer Bremse weniger:
+  // die Kappe faltet sich), erst weit dahinter wird es zur Platte.
+  const nachAbriss = clMax * (0.78 - 0.30 * glatt(aMax, aMax + 30 * RAD, alpha)) * (1 - 0.55 * d);
+  const wPl = glatt(aMax + 12 * RAD, 65 * RAD, Math.abs(alpha));
+  const clAb = nachAbriss * (1 - wPl) + platteCl * wPl;
+  const cdAb = (cd + 0.30 * glatt(aMax, aMax + 15 * RAD, alpha)) * (1 - wPl) + (platteCd + cdB) * wPl;
+  cl = cl * (1 - t) + clAb * t;  cd = cd * (1 - t) + cdAb * t;
+  const tt = Math.max(t, tn);
+  if (tn > 0) { cl = cl * (1 - tn) + platteCl * tn; cd = cd * (1 - tn) + (platteCd + cdB) * tn; }
+  // Freigegeben füllt sich die Kappe von vorn, der Druckpunkt liegt weit hinten → Moment Nase runter (sie schießt vor);
+  // mit tief gezogener Bremse hängt die Kappe zurück (leicht Nase hoch).
+  cm = cm * (1 - tt) + (-(P.cmAbriss * (1 - d) - 0.05 * d) * Math.sin(aP)) * tt;
+  return { cl, cd, cm, abriss: t };
+}
+
+// ------------------------------------------------------------------ Geometrie und Massen
+export function baueSchirm(d, pilot, opt = {}) {
+  const N = opt.stuecke || 24;
+  const Sf = d.flaecheFlach, bf = Math.sqrt(d.streckungFlach * Sf), sf = bf / 2, k = d.sehnenSpitze, p = d.bogenExponent;
+  const cRoot = Sf / (2 * sf * (k + (1 - k) * Math.PI / 4));
+  const sehne = (u) => cRoot * (k + (1 - k) * Math.sqrt(Math.max(0, 1 - u * u)));
+  // Bogen: Winkel phi(u) = phiTip·|u|^p, Punkte durch Aufsummieren
+  function bogen(phiTip, M = 600) {
+    const xs = [0], ys = [0];
+    for (let i = 1; i <= M; i++) {
+      const u = (i - 0.5) / M, ph = phiTip * Math.pow(u, p);
+      xs.push(xs[i - 1] + Math.cos(ph) * sf / M); ys.push(ys[i - 1] - Math.sin(ph) * sf / M);
+    }
+    let Sp = 0; for (let i = 1; i <= M; i++) { const u = (i - 0.5) / M; Sp += 2 * sehne(u) * Math.cos(phiTip * Math.pow(u, p)) * sf / M; }
+    return { xs, ys, M, bp: 2 * xs[M], Sp };
+  }
+  let lo = 0.1, hi = 1.7;
+  for (let it = 0; it < 50; it++) { const m = (lo + hi) / 2, b = bogen(m); if (b.bp * b.bp / b.Sp > d.streckungProj) lo = m; else hi = m; }
+  const phiTip = (lo + hi) / 2, B = bogen(phiTip);
+  const anBogen = (u) => { const a = Math.abs(u) * B.M, i = Math.min(B.M - 1, Math.floor(a)), f = a - i; const x = B.xs[i] + (B.xs[i + 1] - B.xs[i]) * f, y = B.ys[i] + (B.ys[i + 1] - B.ys[i]) * f; return { x: Math.sign(u) * x, y }; };
+
+  const H = d.leinenHoehe, zq = -0.10 * cRoot;
+  const mW = d.gewichtSchirm, mP = pilot.startgewicht - mW;
+  const roh = [];
+  for (let i = 0; i < N; i++) {
+    const u0 = -1 + 2 * i / N, u1 = u0 + 2 / N, uc = (u0 + u1) / 2;
+    let S = 0; for (let j = 0; j < 20; j++) { const u = u0 + (j + 0.5) * (u1 - u0) / 20; S += sehne(u) * sf * (u1 - u0) / 20; }
+    const ph = Math.sign(uc) * phiTip * Math.pow(Math.abs(uc), p);
+    const b = anBogen(uc);
+    // Pfeilung: die Hinterkante verläuft fast gerade, die Eintrittskante läuft zu den Ohren zurück → die Viertelsehne der
+    // äußeren Stücke liegt hinter der Mitte (Richtungsstabilität wie bei einer Pfeilfeder)
+    const zPfeil = zq + d.pfeilung * 0.75 * (cRoot - sehne(uc));
+    roh.push({ u: uc, u0, u1, S, c: sehne(uc), phi: ph, r: v(b.x, H + b.y, zPfeil),
+      n0: v(Math.sin(ph), Math.cos(ph), 0), t0: v(Math.cos(ph), -Math.sin(ph), 0), seite: uc < 0 ? -1 : 1,
+      bremsGewicht: glatt(d.bremsBereich[0], d.bremsBereich[1], Math.abs(uc)) * (1 - 0.2 * glatt(0.9, 1.0, Math.abs(uc))),
+      schraenkung: d.schraenkung * (1 - Math.cos(ph)),
+      // Stabiloleine am B-Gurt: der Beschleuniger senkt die Ohren weniger ab als die Mitte
+      barAnteil: 1 - d.beschleunigerOhr * glatt(0.6, 1.0, Math.abs(uc)) });
+  }
+  // Schwerpunkt (nur echte Masse)
+  const rPilot0 = v(0, -0.30, 0.05);
+  let cg = mul(rPilot0, mP);
+  for (const s of roh) cg = addS(cg, s.r, mW * s.S / Sf);
+  cg = mul(cg, 1 / (mP + mW));
+  for (const s of roh) s.r = sub(s.r, cg);
+  const rPilot = sub(rPilot0, cg), rLeinen = sub(v(0, H * 0.45, zq * 0.5), cg);
+
+  // Massenmatrix (6×6) um den Schwerpunkt: Punktmassen + Eigenträgheit Pilot
+  const Mrb = Array.from({ length: 6 }, () => new Array(6).fill(0));
+  function punkt(M6, m, r) {
+    const rx = [[0, -r.z, r.y], [r.z, 0, -r.x], [-r.y, r.x, 0]];   // [r]×
+    for (let a = 0; a < 3; a++) {
+      M6[a][a] += m;
+      for (let b = 0; b < 3; b++) {
+        M6[a][3 + b] += -m * rx[a][b];   // P = m v − m [r]× ω  (= m (v + ω×r))
+        M6[3 + a][b] += m * rx[a][b];
+        let s = 0; for (let c = 0; c < 3; c++) s += rx[a][c] * rx[c][b];
+        M6[3 + a][3 + b] += -m * s;
+      }
+    }
+  }
+  punkt(Mrb, mP, rPilot);
+  for (const s of roh) {
+    punkt(Mrb, mW * s.S / Sf, s.r);
+    punkt(Mrb, RHO0 * 0.6 * 0.15 * s.c * s.S, s.r);    // eingeschlossene Luft (träge, gewichtslos)
+  }
+  for (let a = 0; a < 3; a++) Mrb[3 + a][3 + a] += 10;  // Pilot selbst (liegend im Gurtzeug)
+  // Scheinmasse: je Stück senkrecht zur Fläche
+  const Ma = Array.from({ length: 6 }, () => new Array(6).fill(0));
+  for (const s of roh) {
+    const ma = RHO0 * Math.PI / 4 * s.c * s.S * 0.75;
+    const J = [s.n0.x, s.n0.y, s.n0.z, ...Object.values(cross(s.r, s.n0))];
+    for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) Ma[a][b] += ma * J[a] * J[b];
+  }
+  const Mges = Mrb.map((r, i) => r.map((x, j) => x + Ma[i][j]));
+
+  // Induzierte Strömung (diskrete Traglinie auf dem Bogen): an jeder Stücksgrenze k geht ein Wirbel nach hinten ab
+  // (Körper +z), Stärke γ_k = Γ_{k−1} − Γ_k. Er induziert am Mittelpunkt jedes Stücks i (Querebene x-y, halber Wert des
+  // fernen Nachlaufs, da halbunendlich): w = γ/(4π) · (ẑ × d)/|d|², d = P_i − B_k. Damit ergeben sich Abwind,
+  // induzierter Widerstand, Munk-Verteilung des Bogens und die Randwirbel am Klapper von selbst.
+  const grenze = [];
+  for (let k = 0; k <= N; k++) { const u = -1 + 2 * k / N, b = anBogen(u); grenze.push({ x: b.x - cg.x, y: H + b.y - cg.y }); }
+  const Kx = new Float64Array(N * (N + 1)), Ky = new Float64Array(N * (N + 1));
+  for (let i = 0; i < N; i++) for (let k = 0; k <= N; k++) {
+    const dx = roh[i].r.x - grenze[k].x, dy = roh[i].r.y - grenze[k].y, d2 = dx * dx + dy * dy;
+    Kx[i * (N + 1) + k] = -dy / (4 * Math.PI * d2); Ky[i * (N + 1) + k] = dx / (4 * Math.PI * d2);
+  }
+  return {
+    Kx, Ky, grenze,
+    d, N, stuecke: roh, phiTip, spannweiteProj: B.bp, flaecheProj: B.Sp, cRoot, bf,
+    masse: mP + mW, mPilot: mP, rPilot, rLeinen, cg, H,
+    Mrb, Ma, Minv: invertiere6(Mges),
+    wsMax: pilot.gewichtVerlagerung,
+  };
+}
+
+// ------------------------------------------------------------------ Zustand
+export function startZustand(S, pos, kursGrad, fahrt = 10.8) {
+  const qq = qAchse(v(0, 1, 0), -kursGrad * RAD);   // Kurs 0 = Nord (−z), im Uhrzeigersinn
+  return {
+    p: { ...pos }, vb: v(0, -1.1, -fahrt), om: v(), qq, t: 0,
+    f: new Float64Array(S.N).fill(1), alpha: new Float64Array(S.N), abriss: new Float64Array(S.N),
+    wi: Float64Array.from({ length: 2 * S.N }, (_, j) => (j % 2 ? -0.6 : 0)), bL: 0, bR: 0, bLalt: 0, bRalt: 0, ws: 0, bar: 0,
+    beschl: v(), kraftG: 1, geklappt: 0, abrissAnteil: 0,
+  };
+}
+
+const bremsWirkung = (B, tot) => { const x = Math.max(0, (B - tot) / (1 - tot)); return Math.pow(x, 1.15); };
+
+// ------------------------------------------------------------------ Kräfte
+export function kraefte(S, z, ein, luft) {
+  const d = S.d, P = d.profil;
+  const rho = luftdichte(z.p.y);
+  const gB = drehZurueck(z.qq, v(0, -G, 0));
+  let F = mul(gB, S.masse), M = v();
+  const ws = z.ws * S.wsMax;
+  M = add(M, cross(v(ws, 0, 0), mul(gB, S.mPilot)));
+  const dTh = -d.beschleunigerWinkel * RAD * z.bar;
+  const bl = bremsWirkung(z.bL, d.bremsTotweg), br = bremsWirkung(z.bR, d.bremsTotweg);
+  // Wind am Schwerpunkt (für Scheinmasse und Bezugsfahrt)
+  const wCg = drehZurueck(z.qq, luft(z.p, z.t));
+  const vaCg = sub(z.vb, wCg);
+  for (let i = 0; i < S.N; i++) {
+    const s = S.stuecke[i];
+    const th = (d.einstellwinkel + s.schraenkung) * RAD + dTh * s.barAnteil;
+    const ct = Math.cos(th), st = Math.sin(th);
+    const c = v(s.n0.x * st, s.n0.y * st, -ct), n = v(s.n0.x * ct, s.n0.y * ct, st), sp = s.t0;
+    const pw = add(z.p, dreh(z.qq, s.r));
+    const wB = drehZurueck(z.qq, luft(pw, z.t));
+    let va = sub(add(z.vb, cross(z.om, s.r)), wB);
+    va.x -= z.wi[2 * i]; va.y -= z.wi[2 * i + 1];   // induzierte Strömung am Stück (Abwind)
+    const vs = dot(va, sp), vp = addS(va, sp, -vs);
+    const V2 = dot(vp, vp); if (V2 < 1e-4) continue;
+    const V = Math.sqrt(V2);
+    const alpha = Math.atan2(-dot(vp, n), dot(vp, c));
+    const dB = (s.seite < 0 ? bl : br) * s.bremsGewicht;
+    const pol = polare(alpha, dB, P);
+    const fill = z.f[i];
+    const qd = 0.5 * rho * V2 * s.S;
+    const dh = mul(vp, -1 / V), lh = cross(dh, sp);
+    let Fi = add(mul(lh, qd * pol.cl * fill), mul(dh, qd * pol.cd * fill));
+    Fi = addS(Fi, sp, -0.5 * rho * Math.abs(vs) * vs * s.S * 0.02);
+    F = add(F, Fi);
+    M = add(M, add(cross(s.r, Fi), mul(sp, qd * s.c * pol.cm * fill)));
+    if (fill < 0.98) {
+      // Eingefallenes Tuch: Es klappt an der Faltlinie unter die Kappe; sein Widerstand greift auf halbem Weg zur nächsten
+      // offenen Stelle an (nicht am alten Platz draußen am Ohr) – sonst wäre der Hebel für das Wegdrehen viel zu lang.
+      let jo = -1;
+      for (let dj = 1; dj < S.N && jo < 0; dj++) for (const j of [i - dj, i + dj]) if (j >= 0 && j < S.N && z.f[j] > 0.5) { jo = j; break; }
+      const rT = jo < 0 ? s.r : add(s.r, mul(sub(S.stuecke[jo].r, s.r), 0.5 * (1 - fill)));
+      const FT = mul(dh, qd * d.klapp.cdTuch * (1 - fill));
+      F = add(F, FT); M = add(M, cross(rT, FT));
+    }
+    z.alpha[i] = alpha; z.abriss[i] = pol.abriss; z._dB[i] = dB;
+    z._gam[i] = klemme(0.5 * V * s.c * pol.cl * fill, -0.5 * V * s.c, 1.2 * V * s.c);   // Zirkulation (Kutta-Joukowski)
+  }
+  // Pilot und Leinen
+  for (const [r, cda] of [[add(S.rPilot, v(ws, 0, 0)), d.pilotCdA], [S.rLeinen, d.leinenCdA]]) {
+    const wB = drehZurueck(z.qq, luft(add(z.p, dreh(z.qq, r)), z.t));
+    const va = sub(add(z.vb, cross(z.om, r)), wB);
+    const Fd = mul(va, -0.5 * rho * cda * len(va));
+    F = add(F, Fd); M = add(M, cross(r, Fd));
+  }
+  // ERSATZTERM (Annahme): Nick- und Rolldämpfung durch Pilot im Gurtzeug, Leinen und Verformung der Kappe, die das starre Modell
+  // nicht von selbst hat; wächst mit dem Staudruck. Dämpfungsgrad des Nickpendelns ≈ 0,35.
+  const qRel = Math.min(2.5, dot(vaCg, vaCg) / (10.8 * 10.8));
+  // ERSATZTERM (Annahme): Gierdämpfung. Das Stückmodell liefert von sich aus kaum welche (Cn_r ≈ −0,001); aus Flugdaten
+  // bestimmte Werte für Gleitfallschirme liegen bei −0,012 (Zhao u. a. 2023) bis −0,085 (Slegers & Costello 2005),
+  // Moment = Cn_r · ½ρV²·S·b · b·r/(2V).
+  const Vg = Math.max(4, len(vaCg));
+  const gier = d.gierDaempfung * 0.25 * rho * Vg * S.flaecheProj * S.spannweiteProj * S.spannweiteProj * z.om.y;
+  M = add(M, v(-d.nickDaempfung * Math.max(0.3, qRel) * z.om.x, gier, -d.rollDaempfung * Math.max(0.3, qRel) * z.om.z));
+  // Zirkulation → abgehende Wirbel an den Stücksgrenzen → induzierte Strömung je Stück (Sollwert, siehe schritt)
+  const N1 = S.N + 1;
+  for (let i = 0; i < S.N; i++) {
+    let wx = 0, wy = 0;
+    for (let k = 0; k <= S.N; k++) {
+      const g = (k > 0 ? z._gam[k - 1] : 0) - (k < S.N ? z._gam[k] : 0);
+      wx += S.Kx[i * N1 + k] * g; wy += S.Ky[i * N1 + k] * g;
+    }
+    z._wiSoll[2 * i] = wx; z._wiSoll[2 * i + 1] = wy;
+  }
+  return { F, M, wCg, vaCg };
+}
+
+// ------------------------------------------------------------------ ein Rechenschritt
+// ein = { bremseL, bremseR (0…1), gewicht (−1 links … 1 rechts), beschleuniger (0…1) }
+// luft(posWelt, t) → Wind in Weltachsen (inkl. Turbulenz)
+export function schritt(S, z, ein, luft, dt) {
+  if (!z._dB) { z._dB = new Float64Array(S.N); z._gam = new Float64Array(S.N); z._wiSoll = new Float64Array(2 * S.N); }
+  // Hände und Füße sind nicht beliebig schnell
+  const rate = (ist, soll, r) => ist + klemme(soll - ist, -r * dt, r * dt);
+  z.bLalt = z.bL; z.bRalt = z.bR;
+  z.bL = rate(z.bL, klemme(ein.bremseL || 0, 0, 1), 3.5);
+  z.bR = rate(z.bR, klemme(ein.bremseR || 0, 0, 1), 3.5);
+  z.ws = rate(z.ws, klemme(ein.gewicht || 0, -1, 1), 2.5);
+  z.bar = rate(z.bar, klemme(ein.beschleuniger || 0, 0, 1), 1.5);
+
+  const { F, M, wCg, vaCg } = kraefte(S, z, ein, luft);
+  // Kirchhoff: d/dt[P;H] + ω×P … ; Scheinmasse auf Fahrt durch die Luft
+  const nu = [z.vb.x, z.vb.y, z.vb.z, z.om.x, z.om.y, z.om.z];
+  // Die Scheinmasse wirkt nur als Trägheit gegen Beschleunigung. Ihre stationären Anteile (Munk-Moment u. ä.) stecken
+  // schon in den Profilbeiwerten – sie hier noch einmal zu rechnen, zählte sie doppelt (Lissaman & Brown 1993).
+  const Prb = matVec6(S.Mrb, nu);
+  const P = v(Prb[0], Prb[1], Prb[2]), Hh = v(Prb[3], Prb[4], Prb[5]);
+  const rF = sub(F, cross(z.om, P));
+  const rM = sub(sub(M, cross(z.om, Hh)), cross(z.vb, P));
+  const acc = matVec6(S.Minv, [rF.x, rF.y, rF.z, rM.x, rM.y, rM.z]);
+  z.vb = v(z.vb.x + acc[0] * dt, z.vb.y + acc[1] * dt, z.vb.z + acc[2] * dt);
+  z.om = v(z.om.x + acc[3] * dt, z.om.y + acc[4] * dt, z.om.z + acc[5] * dt);
+  // Sicherung gegen Zahlenfehler
+  if (!(len(z.om) < 20)) z.om = mul(norm(z.om), 20);
+  z.p = addS(z.p, dreh(z.qq, z.vb), dt);
+  z.qq = qSchritt(z.qq, z.om, dt);
+  // Die induzierte Strömung folgt der Zirkulation verzögert (Aufbau des Nachlaufs, ≈ einige Sehnenlängen Flugweg)
+  const kw = Math.min(1, dt / 0.15);
+  for (let j = 0; j < 2 * S.N; j++) z.wi[j] += (z._wiSoll[j] - z.wi[j]) * kw;
+  // Last (g) am Piloten: Beschleunigung ohne Schwerkraft, in Richtung Körper-oben
+  const aB = v(acc[0], acc[1], acc[2]);
+  z.beschl = aB;
+  z.kraftG = (dot(sub(add(aB, cross(z.om, z.vb)), drehZurueck(z.qq, v(0, -G, 0))), v(0, 1, 0))) / G;
+
+  // Klapper und Wiederöffnen
+  const K = S.d.klapp;
+  const pumpL = Math.abs(z.bL - z.bLalt) / dt, pumpR = Math.abs(z.bR - z.bRalt) / dt;
+  const Vluft = len(vaCg);
+  let geklappt = 0, abr = 0;
+  for (let i = 0; i < S.N; i++) {
+    const s = S.stuecke[i];
+    const aK = (K.alphaKlapp - 1.5 * z._dB[i] - (K.ohrFest || 0) * glatt(0.8, 1.0, Math.abs(s.u))) * RAD;   // Stabilo: fester
+    const a = z.alpha[i];
+    if (a < aK && Vluft > 4) z.f[i] -= dt * Math.min(8, (aK - a) / RAD * 1.4);   // je tiefer unter der Schwelle, desto schneller
+    else if (z.f[i] < 1 && a > aK + 1.5 * RAD && Vluft > 5) {
+      const pump = s.seite < 0 ? pumpL : pumpR;
+      z.f[i] += dt * K.oeffnen * (0.4 + 0.6 * z.f[i]) * (1 + K.pumpen * Math.min(1, pump));
+    }
+  }
+  // Durchreißen zu den Nachbarn
+  for (let i = 0; i < S.N; i++) {
+    if (z.f[i] > 0.5) continue;
+    for (const j of [i - 1, i + 1]) {
+      if (j < 0 || j >= S.N || z.f[j] <= z.f[i]) continue;
+      const marge = (z.alpha[j] - K.alphaKlapp * RAD) / RAD;
+      z.f[j] -= dt * K.ausbreitung * 6 * (0.5 - z.f[i]) * (1 - glatt(2, 6, marge));
+    }
+  }
+  for (let i = 0; i < S.N; i++) { z.f[i] = klemme(z.f[i], 0.03, 1); geklappt += (1 - z.f[i]) * S.stuecke[i].S; abr += z.abriss[i] * S.stuecke[i].S; }
+  z.geklappt = geklappt / S.d.flaecheFlach;
+  z.abrissAnteil = abr / S.d.flaecheFlach;
+  z.t += dt;
+}
+
+// ------------------------------------------------------------------ Anzeigewerte
+export function messwerte(S, z, luft) {
+  const vW = dreh(z.qq, z.vb);
+  const w = luft(z.p, z.t);
+  const va = sub(vW, w);
+  const vor = dreh(z.qq, v(0, 0, -1));
+  return {
+    fahrt: len(va), grund: Math.hypot(vW.x, vW.z), vario: vW.y,
+    kurs: (Math.atan2(vor.x, -vor.z) / RAD + 360) % 360,
+    bahnKurs: (Math.atan2(vW.x, -vW.z) / RAD + 360) % 360,
+    wind: w, drehrate: dot(dreh(z.qq, z.om), v(0, 1, 0)) / RAD,
+  };
+}

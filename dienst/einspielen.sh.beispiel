@@ -1,0 +1,14 @@
+#!/bin/bash
+# Beispiel: Spiel und fertige Kacheln auf einen Webserver kopieren (nur statische Dateien, kein Dienst nötig).
+# Eigene Werte eintragen, als einspielen.sh speichern (nicht ins Repo!) und zuerst mit --probe ansehen.
+set -euo pipefail
+Q=$(cd "$(dirname "$0")/.." && pwd)
+KACHELN=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}/kacheln
+GEBIETE=(koessen neunerkoepfle pustertal)
+M=benutzer@mein-server.example
+WEB=/var/www/gleitschirm
+PROBE=(); [ "${1:-}" = "--probe" ] && PROBE=(--dry-run --itemize-changes)
+# nur die fertigen Kacheln, keine Rohbilder und Masken; zuerst die Kacheln, dann die Seite
+AUSWAHL=(--include /gebiet.json --include /stufen.json --include '/h/***' --include '/bild/***' --include '/wald/***' --include '/haus/***' --include '/wasser/***' --exclude '*')
+for G in "${GEBIETE[@]}"; do rsync -a --delete "${PROBE[@]}" "${AUSWAHL[@]}" "$KACHELN/$G/" "$M:$WEB/kacheln/$G/"; done
+rsync -a --delete "${PROBE[@]}" --exclude /kacheln/ "$Q/spiel/" "$M:$WEB/"

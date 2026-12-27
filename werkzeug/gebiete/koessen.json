@@ -1,0 +1,20 @@
+{
+  "name": "Kössen",
+ "untertitel": "Unterberghorn",
+  "ursprung": { "lat": 47.62059, "lon": 12.43646, "hinweis": "Unterberghorn-Gipfel (OSM); Weltursprung des Gebiets" },
+  "stufen": [
+    { "z": 11, "lat": [47.00, 48.05], "lon": [11.75, 13.20] },
+    { "z": 12, "lat": [47.25, 47.97], "lon": [11.90, 13.05] },
+    { "z": 13, "lat": [47.45, 47.82], "lon": [12.10, 12.80] },
+    { "z": 14, "lat": [47.53, 47.72], "lon": [12.20, 12.62] },
+    { "z": 15, "lat": [47.58, 47.69], "lon": [12.27, 12.51], "hinweis": "seit 26.12.2026 nach Westen bis über den Walchsee (Alex: Häuser dort nur Flecken)" }
+  ],
+  "startplaetze": [
+    { "name": "Unterberghorn 1 und 2 (Bergstation)", "lat": 47.63189, "lon": 12.43186, "quelle": "OSM" },
+    { "name": "Unterberghorn 3 (Gipfelbereich)", "lat": 47.62374, "lon": 12.43663, "quelle": "OSM" }
+  ],
+  "landeplaetze": [
+    { "name": "Kössen Landeplatz", "lat": 47.65658, "lon": 12.41971, "quelle": "OSM" },
+    { "name": "Kössen Landeplatz 2", "lat": 47.65343, "lon": 12.42292, "quelle": "OSM" }
+  ]
+}

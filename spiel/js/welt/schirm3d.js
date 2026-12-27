@@ -1,0 +1,512 @@
+// schirm3d.js – Kappe, Leinen, Tragegurte und Pilot aus der Geometrie des Flugmodells (Körperachsen: x rechts, y oben,
+// z hinten; Ursprung = Schwerpunkt). Die Kappe folgt dem Zustand: Bremse zieht die Hinterkante herunter, eingeklappte
+// Stücke falten die Eintrittskante unter die Fläche. Kein Markendesign: eigene Farben.
+// Claude 26.12.2026: Leinen nach echten Durchmessern (deckend nur so weit, wie sie einen Bildpunkt wirklich füllen),
+// Zweileiner mit vierstufiger Kaskade, Tragegurte mit Maillons und Bremsrolle, Pilot im Liegegurtzeug mit Armen an den Bremsen.
+import * as THREE from "../../vendor/three.module.js";
+
+const P_OBEN = 11, P_UNTEN = 9;          // Profilpunkte oben (Hinterkante → Nase) und unten (Nase → Hinterkante)
+const P = P_OBEN + P_UNTEN;
+const DICKE = 0.16;
+
+function profil() {
+  // NACA-artige Dicke, leichte Wölbung; x von 0 (Nase) bis 1 (Hinterkante)
+  const yt = (x) => 5 * DICKE * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+  const yc = (x) => (x < 0.35 ? 0.03 * (0.7 * x - x * x) / 0.1225 : 0.03 * (0.3 + 0.7 * x - x * x) / 0.4225);
+  const pts = [];
+  for (let k = 0; k < P_OBEN; k++) { const x = 0.5 * (1 + Math.cos(Math.PI * k / (P_OBEN - 1))); pts.push({ x, y: yc(x) + yt(x), oben: true }); }
+  for (let k = 1; k <= P_UNTEN; k++) { const x = 0.5 * (1 - Math.cos(Math.PI * k / P_UNTEN)); pts.push({ x, y: yc(x) - yt(x) * 0.85, oben: false }); }
+  return pts;
+}
+
+// Kappe: Tuch ist durchscheinend – von der Schattenseite leuchtet es im Gegenlicht (sonst wäre die Unterseite fast schwarz)
+const KAPPE_VERT = /* glsl */`
+#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vFarbe;
+varying vec3 vN;
+void main() {
+  vFarbe = color;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  #include <logdepthbuf_vertex>
+}`;
+const KAPPE_FRAG = /* glsl */`
+#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform vec3 sonneRichtung;
+uniform vec3 sonneFarbe;
+uniform vec3 himmelFarbe;
+varying vec3 vFarbe;
+varying vec3 vN;
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+  float nl = dot(n, sonneRichtung);
+  vec3 licht = himmelFarbe * (0.55 + 0.25 * n.y) + sonneFarbe * (max(nl, 0.0) * 0.9 + max(-nl, 0.0) * 0.55);
+  gl_FragColor = vec4(vFarbe * licht, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+// Leinen: Eine Leine von 1 mm ist aus 13 m Abstand nur ein Zwanzigstel Bildpunkt breit. Gezeichnet wird sie als Linie
+// von einem Bildpunkt, deckend nur zu dem Anteil, den sie wirklich bedeckt (× VERSTAERKUNG für Glanz und Kantenkontrast,
+// den das Auge an dünnen hellen Linien wahrnimmt – Annahme). Nahe Leinen (Ego-Sicht, Stammleinen) werden voll deckend.
+const LEINE_VERT = /* glsl */`
+#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute float dicke;
+uniform float pixelWinkel;
+varying vec3 vFarbe;
+varying float vDeckung;
+void main() {
+  vFarbe = color;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vDeckung = dicke / (max(-mv.z, 0.05) * pixelWinkel);
+  gl_Position = projectionMatrix * mv;
+  #include <logdepthbuf_vertex>
+}`;
+const LEINE_FRAG = /* glsl */`
+#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform vec3 sonneFarbe;
+uniform vec3 himmelFarbe;
+uniform float verstaerkung;
+uniform float mindest;
+varying vec3 vFarbe;
+varying float vDeckung;
+void main() {
+  #include <logdepthbuf_fragment>
+  float a = clamp(vDeckung * verstaerkung, mindest, 1.0);
+  gl_FragColor = vec4(vFarbe * (himmelFarbe * 0.7 + sonneFarbe * 0.6), a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+// Körper aus Querschnitten entlang einer Mittellinie in der Ebene x = 0. Ring: {y, z, a (halbe Breite), bo, bu (halbe Dicke
+// zur einen und anderen Seite der Mittellinie), e (Superellipse, 2 = Ellipse)}. „bo“ zeigt bei einer nach vorn laufenden
+// Mittellinie nach oben, bei einer nach oben laufenden nach hinten.
+// Ringliste mit Catmull-Rom auf das n-fache verfeinern (rundet Knicke wie den Übergang Sitz → Beinsack)
+function glaette(ringe, n = 3) {
+  const aus = [], R = ringe.length, felder = ["y", "z", "a", "bo", "bu", "e"];
+  for (let i = 0; i < R - 1; i++) {
+    const p0 = ringe[Math.max(0, i - 1)], p1 = ringe[i], p2 = ringe[i + 1], p3 = ringe[Math.min(R - 1, i + 2)];
+    for (let k = 0; k < n; k++) {
+      const u = k / n, u2 = u * u, u3 = u2 * u, r = { quelle: i + u };
+      for (const f of felder) { const a = p0[f] ?? 2, b = p1[f] ?? 2, c = p2[f] ?? 2, d = p3[f] ?? 2;
+        r[f] = 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3); }
+      aus.push(r);
+    }
+  }
+  aus.push({ ...ringe[R - 1], quelle: R - 1 });
+  return aus;
+}
+
+function koerper(ringe, nU = 18, farbe = null) {
+  const R = ringe.length, pos = new Float32Array((R * nU + 2) * 3), idx = [];
+  const col = farbe ? new Float32Array((R * nU + 2) * 3) : null;
+  for (let r = 0; r < R; r++) {
+    const g = ringe[r], vor = ringe[Math.max(0, r - 1)], nach = ringe[Math.min(R - 1, r + 1)];
+    let ty = nach.y - vor.y, tz = nach.z - vor.z; const l = Math.hypot(ty, tz) || 1; ty /= l; tz /= l;
+    const ny = -tz, nz = ty, e = g.e || 2;
+    for (let k = 0; k < nU; k++) {
+      const th = 2 * Math.PI * k / nU, c = Math.cos(th), s = Math.sin(th);
+      const cx = Math.sign(c) * Math.abs(c) ** (2 / e), sy = Math.sign(s) * Math.abs(s) ** (2 / e);
+      const b = s >= 0 ? g.bo : g.bu, o = (r * nU + k) * 3;
+      pos[o] = g.a * cx; pos[o + 1] = g.y + b * sy * ny; pos[o + 2] = g.z + b * sy * nz;
+      if (col) col.set(farbe(g.quelle ?? r, s, c), o);
+    }
+  }
+  for (let r = 0; r < R - 1; r++) for (let k = 0; k < nU; k++) {
+    const a = r * nU + k, b = r * nU + (k + 1) % nU;
+    idx.push(a, a + nU, b, b, a + nU, b + nU);
+  }
+  const k0 = R * nU, k1 = k0 + 1;          // Deckel vorn und hinten
+  pos.set([0, ringe[0].y, ringe[0].z], k0 * 3); pos.set([0, ringe[R - 1].y, ringe[R - 1].z], k1 * 3);
+  for (let k = 0; k < nU; k++) { idx.push(k0, k, (k + 1) % nU); idx.push(k1, (R - 1) * nU + (k + 1) % nU, (R - 1) * nU + k); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  if (col) { col.set(farbe(ringe[0].quelle ?? 0, 1, 0), k0 * 3); col.set(farbe(ringe[R - 1].quelle ?? R - 1, 1, 0), k1 * 3); geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); }
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const Y_ACHSE = new THREE.Vector3(0, 1, 0);
+// Stab (Zylinder/Quader mit Länge 1 entlang y) von a nach b legen
+function zwischen(mesh, a, b) {
+  const d = mesh.userData.d || (mesh.userData.d = new THREE.Vector3());
+  d.subVectors(b, a); const l = d.length() || 1e-6;
+  mesh.position.addVectors(a, b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(Y_ACHSE, d.multiplyScalar(1 / l));
+  mesh.scale.set(1, l, 1);
+}
+
+// Maße des Piloten (m), Ursprung = Mitte zwischen den Karabinern; Oberkörper um 20° zurückgelehnt (Liegegurtzeug)
+const LEHNE = 20 * Math.PI / 180;
+const BECKEN = new THREE.Vector3(0, -0.30, 0.03);
+const OBEN = new THREE.Vector3(0, Math.cos(LEHNE), Math.sin(LEHNE));        // Rumpfachse
+const RUECK = new THREE.Vector3(0, -Math.sin(LEHNE), Math.cos(LEHNE));      // nach hinten senkrecht dazu
+const OA = 0.29, UA = 0.30;               // Oberarm, Unterarm bis Griffmitte
+const KARABINER_X = 0.21, MAILLON_X = 0.235, GURT_LAENGE = 0.50;
+
+export class Schirm3D {
+  constructor(szene, S, licht) {
+    this.S = S;
+    this.gruppe = new THREE.Group();
+    szene.add(this.gruppe);
+    const N = S.N, st = S.stuecke;
+    // Schnitte: an jeder Stücksgrenze und jeder Stückmitte (2N+1)
+    this.schnitte = [];
+    const tipC = st[0].c * 0.75;
+    for (let s = 0; s <= 2 * N; s++) {
+      let x, y, c, zLE, phi, bg, iL, iR;
+      if (s % 2 === 1) {
+        const i = (s - 1) / 2, t = st[i];
+        x = t.r.x; y = t.r.y; c = t.c; zLE = t.r.z - c / 4; phi = t.phi; bg = t.bremsGewicht; iL = iR = i;
+      } else {
+        const k = s / 2, g = S.grenze[k];
+        const a = st[Math.max(0, k - 1)], b = st[Math.min(N - 1, k)];
+        x = g.x; y = g.y;
+        if (k === 0 || k === N) { const t = k === 0 ? st[0] : st[N - 1]; c = tipC; zLE = t.r.z - t.c / 4 + (t.c - c) * 0.6; phi = Math.sign(t.u) * S.phiTip; bg = t.bremsGewicht; }
+        else { c = (a.c + b.c) / 2; zLE = ((a.r.z - a.c / 4) + (b.r.z - b.c / 4)) / 2; phi = (a.phi + b.phi) / 2; bg = (a.bremsGewicht + b.bremsGewicht) / 2; }
+        iL = Math.max(0, k - 1); iR = Math.min(N - 1, k);
+      }
+      this.schnitte.push({ x, y, c, zLE, phi, bg, iL, iR, seite: x < 0 ? -1 : 1 });
+    }
+    this.prof = profil();
+    const NS = this.schnitte.length;
+    // Kappe: Ringe aus Profilpunkten, Vierecke zwischen benachbarten Schnitten, Enden geschlossen
+    const pos = new Float32Array(NS * P * 3), col = new Float32Array(NS * P * 3);
+    const idx = [];
+    for (let s = 0; s < NS - 1; s++) for (let p = 0; p < P - 1; p++) {
+      const a = s * P + p, b = a + 1, c = a + P, d = c + 1;
+      idx.push(a, b, d, a, d, c);
+    }
+    for (const s of [0, NS - 1]) for (let p = 1; p < P - 2; p++) idx.push(s * P, s * P + p, s * P + p + 1);
+    // Farben: Oberseite zur Mitte hin weiß-grau, außen tiefrot, Nasenband dunkel; Unterseite heller (durchscheinend)
+    const hell = new THREE.Color(0.85, 0.86, 0.88), rot = new THREE.Color(0.62, 0.06, 0.05), blau = new THREE.Color(0.06, 0.16, 0.42);
+    for (let s = 0; s < NS; s++) {
+      const u = Math.abs(-1 + s / N);
+      for (let p = 0; p < P; p++) {
+        const q = this.prof[p];
+        let f = new THREE.Color();
+        if (q.x < 0.07) f.copy(blau);
+        else if (u > 0.62) f.copy(rot);
+        else if (u > 0.5) f.copy(blau);
+        else f.copy(hell);
+        if (!q.oben) f.lerp(new THREE.Color(1, 1, 1), 0.25);
+        col.set([f.r, f.g, f.b], (s * P + p) * 3);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    this.kappe = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+      vertexShader: KAPPE_VERT, fragmentShader: KAPPE_FRAG, side: THREE.DoubleSide, vertexColors: true,
+      uniforms: { sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe, himmelFarbe: licht.himmelFarbe },
+    }));
+    this.kappe.frustumCulled = false;
+    this.gruppe.add(this.kappe);
+
+    this.K0 = new THREE.Vector3(0, -S.cg.y, 0.02 - S.cg.z);     // Mitte zwischen den Karabinern (Körperachsen)
+    this.baueLeinen(S, licht);
+    this.bauePilot();
+    this._v = new THREE.Vector3();
+  }
+
+  // ---------------------------------------------------------------- Leinen
+  // Je Seite ein Leinenbaum pro Ebene: Anknüpfpunkte an der Kappe → Kaskadenknoten → Stammleine zum Maillon (A, B) bzw.
+  // zur Bremsrolle am B-Gurt; von der Rolle läuft die Bremsleine zum Griff in der Hand.
+  baueLeinen(S, licht) {
+    const zweileiner = (S.d.leinen || 3) === 2;
+    // Lage an der Profilsehne (Anteil von der Nase) [A]; Zweileiner: B-Ebene etwa auf halber Tiefe
+    const tragend = zweileiner ? [{ xq: 0.12, ziel: "A" }, { xq: 0.56, ziel: "B" }]
+      : [{ xq: 0.10, ziel: "A" }, { xq: 0.36, ziel: "B" }, { xq: 0.64, ziel: "B" }];
+    // Farben wie bei unummantelten Aramid-/Dyneema-Leinen üblich (eigene Wahl): A rot, B gelb, Bremse orange
+    const farbe = { A: [0.80, 0.14, 0.09], B: [0.95, 0.70, 0.18], Bremse: [1.0, 0.46, 0.08] };
+    this.baeume = [];
+    for (const seite of [-1, 1]) {
+      // Schnitte dieser Seite von der Mitte nach außen (die Mittelrippe selbst trägt keine Leine)
+      const liste = [];
+      for (let s = 0; s < this.schnitte.length; s++) if (Math.abs(this.schnitte[s].x) > 1e-6 && this.schnitte[s].seite === seite) liste.push(s);
+      liste.sort((a, b) => Math.abs(this.schnitte[a].x) - Math.abs(this.schnitte[b].x));
+      for (const t of tragend) {
+        // 24 Galerieleinen → 12 → 6 → 3 Stammleinen; Durchmesser in m [A, typisch Edelrid 8000U-050 … -280]
+        this.baeume.push({ seite, xq: t.xq, ziel: t.ziel, schnitte: liste, gruppen: [2, 2, 2], anteile: [0.13, 0.20, 0.32],
+          dicken: [0.0006, 0.0008, 0.0011, 0.0015], farbe: farbe[t.ziel] });
+      }
+      const bremse = liste.filter((_, i) => i % 2 === 1);   // 12 Anknüpfpunkte an der Hinterkante
+      this.baeume.push({ seite, xq: 0.985, ziel: "Rolle", schnitte: bremse, gruppen: [3, 2, 2], anteile: [0.15, 0.25, 0.35],
+        dicken: [0.0006, 0.0008, 0.0011, 0.0018], farbe: farbe.Bremse });
+    }
+    let nSeg = 2;                     // + Bremsleine Rolle → Griff, je Seite
+    for (const b of this.baeume) {
+      b.stufen = []; let n = b.schnitte.length;
+      b.pkt = [b.schnitte.map(() => new THREE.Vector3())];
+      nSeg += n;
+      for (const g of b.gruppen) {
+        const anz = Math.ceil(n / g), stufe = [];
+        for (let j = 0; j < anz; j++) { const kinder = []; for (let i = j * g; i < Math.min(n, (j + 1) * g); i++) kinder.push(i); stufe.push(kinder); }
+        b.stufen.push(stufe); b.pkt.push(stufe.map(() => new THREE.Vector3()));
+        n = anz; nSeg += n;
+      }
+    }
+    this.leinenPos = new Float32Array(nSeg * 6);
+    const lcol = new Float32Array(nSeg * 6), ldick = new Float32Array(nSeg * 2);
+    let o = 0;
+    const setze = (f, d) => { lcol.set(f, o * 6); lcol.set(f, o * 6 + 3); ldick[o * 2] = ldick[o * 2 + 1] = d; o++; };
+    for (const b of this.baeume) {
+      let n = b.schnitte.length;
+      for (let l = 0; l <= b.stufen.length; l++) { for (let i = 0; i < n; i++) setze(b.farbe, b.dicken[l]); n = l < b.stufen.length ? b.stufen[l].length : 0; }
+    }
+    setze(farbe.Bremse, 0.0018); setze(farbe.Bremse, 0.0018);
+    const lgeo = new THREE.BufferGeometry();
+    lgeo.setAttribute("position", new THREE.BufferAttribute(this.leinenPos, 3));
+    lgeo.setAttribute("color", new THREE.BufferAttribute(lcol, 3));
+    lgeo.setAttribute("dicke", new THREE.BufferAttribute(ldick, 1));
+    this.leinen = new THREE.LineSegments(lgeo, new THREE.ShaderMaterial({
+      vertexShader: LEINE_VERT, fragmentShader: LEINE_FRAG, vertexColors: true, transparent: true, depthWrite: false,
+      uniforms: { sonneFarbe: licht.sonneFarbe, himmelFarbe: licht.himmelFarbe, pixelWinkel: { value: 0.0017 },
+        verstaerkung: { value: 2.5 }, mindest: { value: 0.06 } },
+    }));
+    this.leinen.frustumCulled = false;
+    this.leinen.renderOrder = 2;
+    this.gruppe.add(this.leinen);
+  }
+
+  // ---------------------------------------------------------------- Pilot
+  bauePilot() {
+    const mat = (farbe, glanz) => (glanz ? new THREE.MeshPhongMaterial({ color: farbe, shininess: glanz, specular: 0x333333 })
+      : new THREE.MeshLambertMaterial({ color: farbe }));
+    const jackeMat = mat(0x2f4a6e), helmMat = mat(0xe9e6de, 40), handMat = mat(0x1d1e21);
+    const hautMat = mat(0xd9a987), metall = mat(0xa7adb3, 60);
+    // Pilot-Gruppe: Ursprung Karabinermitte; Gewichtverlagerung verschiebt und neigt sie
+    this.pilot = new THREE.Group();
+    this.gruppe.add(this.pilot);
+    // Gurtzeug mit Beinsack: Schale um Becken und unteren Rücken (oben bis zu den Schulterblättern), gerundeter Sitz mit
+    // Protektor, Beinsack bis über die Füße. Ringe am Rücken in Rumpfachsen (s entlang, r nach hinten), danach in y/z.
+    const T = (s, r) => BECKEN.clone().addScaledVector(OBEN, s).addScaledVector(RUECK, r);
+    const ringe = [];
+    for (const [s, r, a, bo, bu] of [[0.41, 0.115, 0.05, 0.02, 0.02], [0.39, 0.115, 0.14, 0.035, 0.05], [0.32, 0.105, 0.19, 0.06, 0.07],
+      [0.22, 0.085, 0.21, 0.09, 0.085], [0.12, 0.06, 0.22, 0.13, 0.095], [0.02, 0.035, 0.225, 0.16, 0.11]]) {
+      const m = T(s, r); ringe.push({ y: m.y, z: m.z, a, bo, bu, e: 2.5 });
+    }
+    for (const [y, z, a, bo, bu] of [[-0.40, 0.06, 0.225, 0.15, 0.12], [-0.45, -0.03, 0.225, 0.14, 0.13], [-0.42, -0.14, 0.225, 0.14, 0.135],
+      [-0.37, -0.30, 0.22, 0.145, 0.13], [-0.35, -0.50, 0.21, 0.14, 0.125], [-0.355, -0.70, 0.195, 0.13, 0.115],
+      [-0.37, -0.88, 0.17, 0.115, 0.10], [-0.385, -1.01, 0.13, 0.085, 0.075], [-0.395, -1.09, 0.075, 0.05, 0.045],
+      [-0.40, -1.12, 0.02, 0.012, 0.012]]) ringe.push({ y, z, a, bo, bu, e: 2.4 });
+    // Farben: dunkelgrau, Oberseite des Beinsacks heller, an Sitz und Beinsack ein schmaler orangefarbener Streifen an der Seite
+    const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+    const fGrund = lin(0x3f434a), fOben = lin(0x50545c), fStreifen = lin(0xd0661c), fUnten = lin(0x31343a);
+    const gurtFarbe = (r, s) => (r >= 5.5 && r <= 13.5 && Math.abs(s) < 0.07 ? fStreifen : r >= 7 && s > 0.35 ? fOben : s < -0.5 ? fUnten : fGrund);
+    this.gurtzeug = new THREE.Mesh(koerper(glaette(ringe, 3), 24, gurtFarbe), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    this.pilot.add(this.gurtzeug);
+    // Instrumentenbrett auf dem Beinsack, zum Piloten geneigt
+    const brett = new THREE.Group();
+    const kasten = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.035, 0.16), mat(0x22252a));
+    // Vario mit E-Ink-Anzeige (wie Skytraxx/XC Tracer: schwarz auf hellgrau, in der Sonne gut lesbar, leuchtet nicht selbst)
+    this.varioBild = document.createElement("canvas"); this.varioBild.width = 384; this.varioBild.height = 222;
+    this.varioTex = new THREE.CanvasTexture(this.varioBild);
+    this.varioTex.colorSpace = THREE.SRGBColorSpace; this.varioTex.anisotropy = 4;
+    const schirmchen = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.11).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: this.varioTex }));
+    schirmchen.position.y = 0.0185;
+    brett.add(kasten, schirmchen);
+    this.zeigeVario({ vario: 0, schnitt: 0, hoehe: 0, grund: 0 });
+    brett.position.set(0, -0.19, -0.42); brett.rotation.x = 0.35;
+    this.pilot.add(brett);
+    // Rettungsgriff seitlich am Gurtzeug
+    const retter = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.09), mat(0xc0281e));
+    retter.position.set(0.215, -0.36, -0.12);
+    this.pilot.add(retter);
+
+    // Oberkörper: dreht sich am Becken (beim Gewichtverlagern legt er sich stärker in die Kurve als das Gurtzeug)
+    this.oben = new THREE.Group();
+    this.oben.position.copy(BECKEN);
+    this.pilot.add(this.oben);
+    const rr = [];
+    for (const [s, a, bo, bu] of [[-0.10, 0.10, 0.05, 0.05], [-0.04, 0.16, 0.09, 0.09], [0.05, 0.175, 0.10, 0.11],
+      [0.20, 0.175, 0.10, 0.11], [0.33, 0.19, 0.10, 0.12], [0.43, 0.21, 0.10, 0.105], [0.49, 0.20, 0.09, 0.09],
+      [0.53, 0.16, 0.075, 0.075], [0.565, 0.10, 0.065, 0.065], [0.60, 0.075, 0.06, 0.06], [0.635, 0.06, 0.055, 0.055],
+      [0.67, 0.055, 0.05, 0.05], [0.68, 0.03, 0.03, 0.03]]) {
+      const m = OBEN.clone().multiplyScalar(s);
+      rr.push({ y: m.y, z: m.z, a, bo, bu, e: 2.3 });
+    }
+    this.rumpf = new THREE.Mesh(koerper(glaette(rr, 2), 18), jackeMat);
+    this.oben.add(this.rumpf);
+    // Kopf mit offenem Helm (Schale bis knapp unter die Mitte, vorn hochgezogen), Sonnenbrille; Blick nach vorn
+    const kopfMitte = OBEN.clone().multiplyScalar(0.66).add(new THREE.Vector3(0, 0.065, -0.045));
+    const kopf = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), hautMat);
+    kopf.scale.set(0.8, 1.0, 0.92); kopf.position.copy(kopfMitte).add(new THREE.Vector3(0, -0.02, -0.005));
+    helmMat.side = THREE.DoubleSide;
+    this.helm = new THREE.Mesh(new THREE.SphereGeometry(0.135, 26, 14, 0, 2 * Math.PI, 0, 0.58 * Math.PI), helmMat);
+    this.helm.scale.set(0.93, 0.95, 1.06); this.helm.rotation.x = 0.3;
+    this.helm.position.copy(kopfMitte).add(new THREE.Vector3(0, 0.01, 0.006));
+    const brille = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.024, 0.01), mat(0x1d2a3a, 80));
+    brille.position.copy(kopfMitte).add(new THREE.Vector3(0, -0.012, -0.103));
+    this.gesicht = new THREE.Group(); this.gesicht.add(kopf, brille);
+    this.oben.add(this.helm, this.gesicht);
+    this.augeLokal = kopfMitte.clone().add(new THREE.Vector3(0, -0.012, -0.085));
+    this.schulterLokal = [-1, 1].map((s) => OBEN.clone().multiplyScalar(0.45).add(new THREE.Vector3(0.17 * s, 0, 0)));
+    for (const sl of this.schulterLokal) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), jackeMat); k.position.copy(sl); this.oben.add(k); }
+
+    // Arme, Hände, Bremsgriffe, Tragegurte, Karabiner: jedes Bild neu in Körperachsen gelegt
+    const zyl = (r0, r1, m) => { const g = new THREE.CylinderGeometry(r1, r0, 1, 10, 1); const me = new THREE.Mesh(g, m); this.gruppe.add(me); return me; };
+    const kugel = (r, m, sx = 1, sy = 1, sz = 1) => { const me = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), m); me.scale.set(sx, sy, sz); this.gruppe.add(me); return me; };
+    this.arme = [-1, 1].map(() => ({
+      ober: zyl(0.052, 0.043, jackeMat), ellbogen: kugel(0.044, jackeMat), unter: zyl(0.041, 0.033, jackeMat),
+      hand: kugel(0.045, handMat, 0.9, 1.15, 1.25), griff: zyl(0.017, 0.017, mat(0x8c1d14)),
+    }));
+    const quader = (b, d, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(b, 1, d), m); this.gruppe.add(me); return me; };
+    const gurtA = mat(0x5c1c16), gurtB = mat(0x2b2f35);
+    this.gurte = [-1, 1].map(() => ({ A: quader(0.022, 0.004, gurtA), B: quader(0.022, 0.004, gurtB),
+      rolle: (() => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.007, 14), metall); r.rotation.z = Math.PI / 2; this.gruppe.add(r); return r; })(), karabiner: (() => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.0065, 6, 14), metall); this.gruppe.add(t); return t; })() }));
+    this.kopf = new THREE.Vector3();
+    this._m = new THREE.Matrix4(); this._a = new THREE.Vector3(); this._b = new THREE.Vector3(); this._c = new THREE.Vector3();
+    this.ziele = { A: [new THREE.Vector3(), new THREE.Vector3()], B: [new THREE.Vector3(), new THREE.Vector3()], Rolle: [new THREE.Vector3(), new THREE.Vector3()] };
+    this.griffe = [new THREE.Vector3(), new THREE.Vector3()];
+  }
+
+  // Punkt eines Schnitts (Körperachsen) für Profilpunkt q, mit Bremse b und Füllung f
+  punkt(sn, q, b, f, aus) {
+    let x = q.x, y = q.y;
+    // Bremse: Hinterkante nach unten
+    if (x > 0.55) y -= b * sn.bg * 0.22 * ((x - 0.55) / 0.45) ** 2;
+    // Klapper: vorderer Teil um ein Gelenk bei 55 % der Sehne unter die Fläche gefaltet, dazu etwas abgesackt
+    const zu = 1 - f;
+    if (zu > 0.01) {
+      const xh = 0.55, yh = 0.02;
+      if (x < xh) {
+        const th = zu * 2.7, dx = x - xh, dy = y - yh, c = Math.cos(th), s = Math.sin(th);
+        x = xh + dx * c - dy * s; y = yh + dx * s + dy * c;
+      }
+      y -= zu * 0.25;
+    }
+    // in die Schnittebene: x → nach hinten (Körper +z), y → Flächennormale (sin φ, cos φ, 0)
+    const sp = Math.sin(sn.phi), cp = Math.cos(sn.phi), c = sn.c;
+    aus.set(sn.x + y * c * sp, sn.y + y * c * cp, sn.zLE + x * c);
+    return aus;
+  }
+
+  // Anzeige des Varios neu zeichnen (aus haupt.js, 10-mal je Sekunde): Steigen/Sinken groß, Balken ±5 m/s, darunter Höhe,
+  // Fahrt über Grund und Mittel der letzten 20 s (zeigt beim Kreisen, ob der Bart insgesamt trägt)
+  zeigeVario({ vario, schnitt, hoehe, grund }) {
+    const c = this.varioBild, g = c.getContext("2d"), B = c.width, H = c.height;
+    const papier = "#c9cdc3", tinte = "#151715", zahl = (x, n) => (x >= 0.05 ? "+" : x <= -0.05 ? "−" : "") + Math.abs(x).toFixed(n).replace(".", ",");
+    g.fillStyle = papier; g.fillRect(0, 0, B, H);
+    g.fillStyle = g.strokeStyle = tinte; g.lineWidth = 3;
+    // Balken links: Mitte = 0, oben Steigen (voll), unten Sinken (schraffiert)
+    const bx = 8, bw = 30, by = 10, bh = H - 20, mitte = by + bh / 2, k = bh / 2 / 5;
+    g.strokeRect(bx, by, bw, bh);
+    const v = Math.max(-5, Math.min(5, vario));
+    if (v >= 0) g.fillRect(bx, mitte - v * k, bw, v * k);
+    else for (let y = mitte; y < mitte - v * k; y += 6) g.fillRect(bx, y, bw, 3);
+    for (let i = -5; i <= 5; i++) g.fillRect(bx + bw, mitte - i * k - 1, i === 0 ? 12 : 7, 2);
+    // große Zahl
+    g.textBaseline = "alphabetic"; g.textAlign = "right";
+    g.font = "bold 104px system-ui, sans-serif"; g.fillText(zahl(vario, 1), 312, 112);
+    g.textAlign = "left"; g.font = "bold 26px system-ui, sans-serif"; g.fillText("m/s", 318, 112);
+    g.font = "22px system-ui, sans-serif"; g.fillText("Vario", 60, 26);
+    // untere Zeile: drei Felder
+    g.fillRect(52, 128, B - 60, 3);
+    const felder = [["Höhe m", String(Math.round(hoehe))], ["km/h", String(Math.round(grund * 3.6))], ["Ø 20 s", zahl(schnitt, 1)]];
+    const fb = (B - 52) / 3;
+    felder.forEach(([was, wert], i) => {
+      const x = 52 + i * fb;
+      if (i) g.fillRect(x - 2, 136, 3, H - 144);
+      g.textAlign = "left"; g.font = "20px system-ui, sans-serif"; g.fillText(was, x + 8, 156);
+      g.textAlign = "right"; g.font = "bold 46px system-ui, sans-serif"; g.fillText(wert, x + fb - 10, H - 14);
+    });
+    this.varioTex.needsUpdate = true;
+  }
+
+  // kam/hoehePx: für die Deckung der Leinen (Winkel eines Bildpunkts)
+  aktualisiere(z, ego, kam, hoehePx) {
+    const S = this.S, pos = this.kappe.geometry.attributes.position.array, v = this._v;
+    this.gruppe.position.set(z.p.x, z.p.y, z.p.z);
+    this.gruppe.quaternion.set(z.qq.x, z.qq.y, z.qq.z, z.qq.w);
+    for (let s = 0; s < this.schnitte.length; s++) {
+      const sn = this.schnitte[s];
+      const f = Math.min(z.f[sn.iL], z.f[sn.iR]);
+      const b = sn.seite < 0 ? z.bL : z.bR;
+      for (let p = 0; p < P; p++) { this.punkt(sn, this.prof[p], b, f, v); pos.set([v.x, v.y, v.z], (s * P + p) * 3); }
+      sn._f = f; sn._b = b;
+    }
+    this.kappe.geometry.attributes.position.needsUpdate = true;
+    this.kappe.geometry.computeVertexNormals();
+    this.aktualisierePilot(z);
+    this.aktualisiereLeinen();
+    if (kam && hoehePx) this.leinen.material.uniforms.pixelWinkel.value = 2 * Math.tan(kam.fov * Math.PI / 360) / hoehePx;
+    this.helm.visible = this.gesicht.visible = !ego;
+  }
+
+  aktualisierePilot(z) {
+    const K0 = this.K0, ws = z.ws || 0, bar = z.bar || 0;
+    // Gewicht verlagern: Pilot rückt zur Seite, das Gurtzeug neigt sich zur belasteten Seite, der Oberkörper noch etwas mehr
+    this.pilot.position.set(K0.x + 0.8 * ws, K0.y, K0.z);
+    this.pilot.rotation.z = -0.9 * ws;
+    this.oben.rotation.z = -0.6 * ws;
+    this.pilot.updateMatrix(); this.oben.updateMatrix();
+    const mP = this.pilot.matrix, mO = this._m.multiplyMatrices(mP, this.oben.matrix);
+    this.kopf.copy(this.augeLokal).applyMatrix4(mO);
+    for (let i = 0; i < 2; i++) {
+      const seite = i === 0 ? -1 : 1, b = i === 0 ? z.bL : z.bR, g = this.gurte[i], arm = this.arme[i];
+      // Tragegurte: Karabiner am Gurtzeug, Maillons oben; der Beschleuniger zieht den A-Gurt herunter [A: 12 cm bei Vollgas]
+      const kar = this._a.set(KARABINER_X * seite, 0, 0).applyMatrix4(mP);
+      const mA = this.ziele.A[i].set(K0.x + MAILLON_X * seite, K0.y + GURT_LAENGE - 0.12 * bar, K0.z - 0.04);
+      const mB = this.ziele.B[i].set(K0.x + MAILLON_X * seite, K0.y + GURT_LAENGE - 0.02 * bar, K0.z + 0.04);
+      zwischen(g.A, kar, mA); zwischen(g.B, kar, mB);
+      g.karabiner.position.copy(kar); g.karabiner.rotation.set(0, Math.PI / 2, 0);
+      // Bremsrolle am B-Gurt, 13 cm unter dem Maillon
+      const rolle = this.ziele.Rolle[i].lerpVectors(kar, mB, (GURT_LAENGE - 0.13) / GURT_LAENGE);
+      rolle.x += 0.012 * seite; rolle.z += 0.01;
+      g.rolle.position.copy(rolle);
+      // Hand am Bremsgriff: Hände oben = knapp unter der Rolle; volle Bremse = neben der Hüfte
+      const bb = Math.max(0, Math.min(1, b));
+      const griff = this.griffe[i].set(
+        K0.x + seite * (0.245 + 0.05 * bb + 0.04 * Math.sin(Math.PI * bb)),
+        K0.y + 0.31 - 0.57 * bb,
+        K0.z + 0.04 + 0.16 * bb);
+      // Arm: Schulter → Ellbogen → Hand (zwei Glieder, Ellbogen nach außen und unten)
+      const sch = this._b.copy(this.schulterLokal[i]).applyMatrix4(mO);
+      const d = this._c.subVectors(griff, sch); let L = d.length();
+      L = Math.max(Math.abs(OA - UA) + 0.01, Math.min(OA + UA - 0.002, L)); d.normalize();
+      const a = (OA * OA - UA * UA + L * L) / (2 * L), h = Math.sqrt(Math.max(0, OA * OA - a * a));
+      const pol = new THREE.Vector3(0.7 * seite, -0.9, 0.45); pol.addScaledVector(d, -pol.dot(d)).normalize();
+      const ell = sch.clone().addScaledVector(d, a).addScaledVector(pol, h);
+      const hand = sch.clone().addScaledVector(d, L);
+      zwischen(arm.ober, sch, ell); arm.ellbogen.position.copy(ell); zwischen(arm.unter, ell, hand);
+      arm.hand.position.copy(hand); griff.copy(hand);   // Bremsleine endet an der wirklichen Hand
+      arm.hand.quaternion.copy(arm.unter.quaternion);
+      // Bremsgriff quer in der Faust
+      arm.griff.position.copy(hand); arm.griff.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); arm.griff.scale.set(1, 0.09, 1);
+    }
+  }
+
+  aktualisiereLeinen() {
+    const L = this.leinenPos, w = this._v;
+    let o = 0;
+    const seg = (a, b) => { L[o++] = a.x; L[o++] = a.y; L[o++] = a.z; L[o++] = b.x; L[o++] = b.y; L[o++] = b.z; };
+    const unten = (xq) => { let best = this.prof[P_OBEN]; for (const q of this.prof) if (!q.oben && Math.abs(q.x - xq) < Math.abs(best.x - xq)) best = q; return best.y; };
+    for (const b of this.baeume) {
+      const ziel = this.ziele[b.ziel][b.seite < 0 ? 0 : 1], yq = unten(b.xq);
+      const oben = b.pkt[0];
+      b.schnitte.forEach((s, i) => { const sn = this.schnitte[s]; this.punkt(sn, { x: b.xq, y: yq }, sn._b, sn._f, oben[i]); });
+      let akt = oben;
+      for (let l = 0; l < b.stufen.length; l++) {
+        const knoten = b.pkt[l + 1];
+        b.stufen[l].forEach((kinder, j) => {
+          const k = knoten[j].set(0, 0, 0);
+          for (const c of kinder) k.add(akt[c]);
+          k.multiplyScalar(1 / kinder.length).lerp(ziel, b.anteile[l]);
+          for (const c of kinder) seg(akt[c], k);
+        });
+        akt = knoten;
+      }
+      for (const k of akt) seg(k, ziel);
+    }
+    for (let i = 0; i < 2; i++) seg(this.ziele.Rolle[i], this.griffe[i]);
+    this.leinen.geometry.attributes.position.needsUpdate = true;
+  }
+}

@@ -1,0 +1,452 @@
+// gelaende.js – Geländekacheln zeichnen: Viererbaum über den Stufen (z11 … z15), je Kachel 64×64 Felder mit Luftbild.
+// Nähe → feinere Stufe (Teilen, wenn der Abstand unter faktor × Kachelgröße liegt). Ränder zwischen Stufen verdecken Schürzen.
+// Eine Kachel wird erst gezeigt, wenn Höhen UND Luftbild da sind; bis dahin bleibt die gröbere stehen.
+import * as THREE from "../../vendor/three.module.js";
+import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
+import { wolkenSchattenGLSL } from "./himmel.js";
+import { Hoehen, NK } from "../kern/gelaende-daten.js";
+
+const N = NK - 1;
+
+// Gitter je Auflösung (64 oder 32 Felder je Seite): Dreiecke mit derselben Diagonale wie Hoehen.hoehe (Nordwest → Südost),
+// dazu Schürzen (4 Ränder, unter die Randpunkte gehängt, beidseitig). Ferne Stufen nehmen das halbe Gitter.
+// Die Zahlenfelder werden geteilt, die BufferAttribute-Objekte NICHT – three.js löscht beim dispose() einer Geometrie die
+// GL-Puffer ihrer Attribute; geteilte Attribute rissen sonst Löcher in andere Kacheln.
+const RASTER = {};
+function raster(M) {
+  if (RASTER[M]) return RASTER[M];
+  const MK = M + 1, idx = [];
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+    const a = j * MK + i, b = a + 1, c = a + MK, d = c + 1;
+    idx.push(a, c, d, a, d, b);
+  }
+  const base = MK * MK;
+  const rand = (k) => { const r = Math.floor(k / MK), i = k % MK; return r === 0 ? i : r === 1 ? M * MK + i : r === 2 ? i * MK : i * MK + M; };   // N, S, W, O
+  for (let r = 0; r < 4; r++) for (let i = 0; i < M; i++) {
+    const k = r * MK + i, t0 = rand(k), t1 = rand(k + 1), s0 = base + k, s1 = base + k + 1;
+    idx.push(t0, s0, s1, t0, s1, t1, t0, s1, s0, t0, t1, s1);
+  }
+  const verts = MK * MK + 4 * MK, uv = new Float32Array(verts * 2);
+  for (let j = 0; j < MK; j++) for (let i = 0; i < MK; i++) { uv[(j * MK + i) * 2] = i / M; uv[(j * MK + i) * 2 + 1] = j / M; }
+  for (let k = 0; k < 4 * MK; k++) { const t = rand(k); uv[(base + k) * 2] = uv[t * 2]; uv[(base + k) * 2 + 1] = uv[t * 2 + 1]; }
+  const schuerze = new Float32Array(verts); schuerze.fill(1, base);    // 1 = Schürze (im Spiegelbild unsichtbar)
+  return (RASTER[M] = { M, MK, idx: new Uint16Array(idx), uv, schuerze, rand, verts, dreiecke: idx.length / 3 });
+}
+function gemeinsameAttribute() { raster(64); raster(32); }
+
+const VERT = /* glsl */`
+#include <common>
+${tiefeVertKopf}
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vSicht;
+varying float vHoehe;
+varying vec2 vWelt;
+attribute float schuerze;
+varying float vSchuerze;
+void main() {
+  vUv = uv; vSchuerze = schuerze;
+  vN = normal;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vSicht = mv.xyz;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vHoehe = w.y; vWelt = w.xz;
+  gl_Position = projectionMatrix * mv;
+${tiefeVert}
+}`;
+const FRAG = /* glsl */`
+#include <common>
+${tiefeFragKopf}
+uniform sampler2D karte;
+uniform vec3 sonneRichtung;
+uniform vec3 sonneFarbe;
+uniform vec3 himmelFarbe;
+uniform vec3 dunstFarbe;
+uniform float dunstWeite;
+uniform float dunstSkala;
+uniform float dunstBoden;
+uniform float kameraHoehe;
+uniform float hell;
+uniform vec3 zenitFarbe;
+// Wasser: Maske je Kachel (R Anteil, G Uferabstand, B fließend), Pegel der Kachel, Spiegelbild der nächsten Wasserfläche
+uniform sampler2D wasser;
+uniform float wasserAn;
+uniform sampler2D spiegelBild;
+uniform mat4 spiegelMatrix;
+uniform float spiegelAn;
+uniform float spiegelHoehe;
+uniform float zeit;
+uniform vec2 wind;
+uniform float spiegelDurchgang;
+uniform float spiegelEbene;
+uniform float schuerzeTiefe;
+uniform sampler2D boden;
+uniform vec2 schneeGrenze;
+${wolkenSchattenGLSL()}
+varying float vSchuerze;
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vSicht;
+varying float vHoehe;
+varying vec2 vWelt;
+// Wertrauschen für die Feinstruktur (Gras, Steine, Bodenwellen), die das Luftbild (≈ 1,6 m je Bildpunkt) nicht mehr zeigt
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float rausch(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+void main() {
+${tiefeFrag}
+  // Im Spiegelbild (Kamera unter der Wasserfläche) sähe man die Schürzen am Ufer von unten als Vorhänge; nur die oberen 4 m
+  // bleiben (sie schließen die Fugen zwischen den Stufen, sonst blitzt dort der Himmel durch)
+  // Spiegelbild: Schürzen und alles unter dem Wasserspiegel weglassen (die schräge Nah-Ebene wirkt bei TIEFE_ECKE nicht)
+  if (spiegelDurchgang > 0.5 && (vSchuerze * schuerzeTiefe > 4.0 || vHoehe < spiegelEbene)) discard;
+  vec3 alb = texture2D(karte, vUv).rgb;
+  // Ausgebrannte, unbunte Flächen im Luftbild (Schotterwege, Pflaster, Plätze, Kies): dort linear 0,6–0,9, in echt
+  // reflektieren Schotter und Beton nur ≈ 0,3–0,4 (Asphalt weniger). Oberhalb 0,22 sanft zusammendrücken; im Hochgebirge
+  // ausblenden (Altschnee, heller Kalk)
+  float hi0 = max(alb.r, max(alb.g, alb.b));
+  if (hi0 > 0.22) {
+    float sat0 = (hi0 - min(alb.r, min(alb.g, alb.b))) / hi0;
+    float daempf = (1.0 - smoothstep(0.08, 0.3, sat0)) * (1.0 - smoothstep(1800.0, 2200.0, vHoehe));
+    alb *= mix(1.0, (0.22 + (hi0 - 0.22) * 0.4) / hi0, daempf);
+  }
+  vec3 n = normalize(vN);
+  // Feinstruktur nur in der Nähe; jede Oktave blendet aus, bevor sie kleiner als ein Bildpunkt wird (kein Flimmern)
+  float dd = length(vSicht);
+  if (dd < 700.0) {
+    vec2 p = vWelt;   // Weltmeter (Gebiet ± 20 km: Genauigkeit reicht)
+    float r = (rausch(p * 0.23) - 0.5) * (1.0 - smoothstep(300.0, 700.0, dd))
+            + (rausch(p * 0.9 + 17.0) - 0.5) * 0.6 * (1.0 - smoothstep(120.0, 300.0, dd));
+    // steile Hänge (Fels, Schrofen) körniger als Wiesen
+    float steil = 1.0 - n.y;
+    alb *= 1.0 + r * (0.26 + 0.5 * steil);
+    // ganz nah: Körnung aus Foto-Texturen (Gras bzw. Fels, nur Helligkeit), zwei Maßstäbe gegeneinander gedreht
+    float nahF = 1.0 - smoothstep(70.0, 280.0, dd);
+    if (nahF > 0.0) {
+      float hi = max(alb.r, max(alb.g, alb.b)), sat = (hi - min(alb.r, min(alb.g, alb.b))) / max(hi, 1e-3);
+      float fels = clamp(smoothstep(0.32, 0.14, sat) * smoothstep(0.1, 0.22, hi) + smoothstep(0.3, 0.6, steil), 0.0, 1.0);
+      vec2 t1 = texture2D(boden, p / 7.0).rg, t2 = texture2D(boden, mat2(0.8, -0.6, 0.6, 0.8) * p / 23.0 + 0.37).rg;
+      float det = mix(mix(t1.r, t2.r, 0.45), mix(t1.g, t2.g, 0.45), fels) * 2.0;
+      alb *= mix(1.0, det, nahF * mix(0.7, 0.95, fels));
+    }
+  }
+  // Schnee nach Jahreszeit (Formel wie schneeAnteil in kern/jahreszeit.js): Nordhänge tiefer als Südhänge, steiler Fels hält
+  // keinen Schnee; die Grenze ist fleckig (Rauschen ±170 m über 300 m und 70 m: Mulden, Rinnen, abgewehte Rücken). Im Wald
+  // (dunkles Grün im Luftbild = Kronendach) liegt der Schnee nur zwischen den Kronen.
+  float sch = 0.0;
+  if (vHoehe > schneeGrenze.x - 450.0) {
+    float hor = length(n.xz);
+    float sued = hor > 1e-3 ? n.z / hor * smoothstep(0.02, 0.15, hor) : 0.0;
+    float hs = mix(schneeGrenze.x, schneeGrenze.y, 0.5 + 0.5 * sued)
+             + (rausch(vWelt / 300.0) - 0.5) * 240.0 + (rausch(vWelt / 70.0 + 5.0) - 0.5) * 100.0;
+    sch = smoothstep(hs - 150.0, hs + 150.0, vHoehe) * smoothstep(0.5, 0.77, n.y);
+    float hiS = max(alb.r, max(alb.g, alb.b));
+    float krone = smoothstep(0.0, 0.03, alb.g - 0.95 * max(alb.r, alb.b)) * (1.0 - smoothstep(0.07, 0.16, hiS));
+    sch *= 1.0 - 0.65 * krone;
+    // Altschnee: nicht ganz weiß (linear ≈ 0,75), leicht körnig in der Nähe
+    float koern = 1.0 + (rausch(vWelt * 0.7) - 0.5) * 0.08 * (1.0 - smoothstep(150.0, 400.0, dd));
+    alb = mix(alb, vec3(0.74, 0.76, 0.79) * koern, sch);
+  }
+  // Das Luftbild trägt schon Licht und Schatten der Aufnahme; daher nur maßvoll beleuchten (sonst doppelt schattiert)
+  float l = max(dot(n, sonneRichtung), 0.0);
+  float wolke = 1.0 - 0.88 * wolkenDeckung(vec3(vWelt.x, vHoehe, vWelt.y));
+  vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) + sonneFarbe * (0.25 + 0.75 * l) * wolke;
+  // Schnee trägt keine Schatten aus dem Luftbild → voll beleuchten: Sonnenhang hell, Schattenhang nur Himmelslicht (bläulich)
+  licht = mix(licht, himmelFarbe * (0.3 + 0.35 * n.y) + sonneFarbe * (1.1 * l) * wolke, sch);
+  vec3 c = alb * licht * hell;
+  if (wasserAn > 0.5) {
+    vec3 wm = texture2D(wasser, vUv).rgb;
+    float anteil = smoothstep(0.3, 0.7, wm.r);
+    if (anteil > 0.0) {
+      // Wellen: Neigung aus zwei wandernden Rauschlagen (mit dem Wind), Stärke nach Wind (See) bzw. fest (Fluss);
+      // fern ruhiger, sonst flimmert es. Bei Windstille fast ein Spiegel.
+      // Schürzen in den Fugen zwischen den Stufen zeigen das Wasser darüber (sonst helle Striche): Höhe = Wasserspiegel
+      float hw = vSchuerze > 0.001 && spiegelAn > 0.5 ? spiegelHoehe : vHoehe;
+      vec3 V = normalize(cameraPosition - vec3(vWelt.x, hw, vWelt.y));
+      float dw = length(vSicht), ws = length(wind);
+      vec2 zug = ws > 0.1 ? wind / ws : vec2(1.0, 0.0);
+      float stark = mix(0.015 + 0.09 * smoothstep(0.5, 7.0, ws * 0.5), 0.13, wm.b) * (1.0 - 0.75 * smoothstep(150.0, 1500.0, dw));
+      vec2 p1 = vWelt * 0.35 - zug * zeit * (0.4 + 0.08 * ws), p2 = vWelt * 0.9 + vec2(-zug.y, zug.x) * zeit * 0.3 - zug * zeit * 0.6;
+      float e = 0.35;
+      float h1 = rausch(p1), h2 = rausch(p2);
+      vec2 grad = vec2(rausch(p1 + vec2(e, 0.0)) - h1, rausch(p1 + vec2(0.0, e)) - h1) / e * 0.35
+                + vec2(rausch(p2 + vec2(e, 0.0)) - h2, rausch(p2 + vec2(0.0, e)) - h2) / e * 0.9 * 0.5;
+      vec3 nw = normalize(vec3(-grad.x * stark, 1.0, -grad.y * stark));
+      // Fresnel (Wasser, n = 1,33: senkrecht 2 %)
+      float fres = 0.02 + 0.98 * pow(1.0 - max(dot(V, nw), 0.0), 5.0);
+      vec3 R = reflect(-V, nw);
+      vec3 spieg = mix(dunstFarbe, zenitFarbe, pow(max(R.y, 0.0), 0.45));
+      if (spiegelAn > 0.5) {
+        float passt = 1.0 - smoothstep(2.5, 5.0, abs(hw - spiegelHoehe));
+        if (passt > 0.0) {
+          vec4 sk = spiegelMatrix * vec4(vWelt.x, spiegelHoehe, vWelt.y, 1.0);
+          vec2 suv = sk.xy / sk.w + nw.xz * 0.35 * min(1.0, 60.0 / max(dw, 1.0));
+          vec4 sp = texture2D(spiegelBild, clamp(suv, 0.002, 0.998));
+          spieg = mix(spieg, sp.rgb, passt * sp.a);
+        }
+      }
+      // Wasserkörper: das Luftbild zeigt den See von oben (am Ufer der Grund); offenes Wasser dunkler, grünlich-blau
+      float offen = wm.g;
+      vec3 tief = vec3(0.025, 0.06, 0.07);
+      vec3 koerper = mix(alb * 0.8, mix(alb * 0.45, tief, 0.5), offen) * (himmelFarbe * 0.6 + sonneFarbe * 0.5 * max(sonneRichtung.y, 0.0));
+      vec3 cw = mix(koerper, spieg, fres);
+      // Sonnenglanz auf den Wellen
+      vec3 hv = normalize(sonneRichtung + V);
+      float nh = max(dot(nw, hv), 0.0);
+      cw += sonneFarbe * (pow(nh, 900.0) * 6.0 + pow(nh, 120.0) * 0.25) * step(0.0, sonneRichtung.y) * wolke;
+      c = mix(c, cw * hell, anteil);
+    }
+  }
+  // Luftperspektive: Dunstdichte nimmt mit der Höhe exponentiell ab; über den Sehstrahl integriert
+  float d = length(vSicht);
+  float dh = vHoehe - kameraHoehe;
+  float a = exp(-(kameraHoehe - dunstBoden) / dunstSkala);
+  float x = dh / dunstSkala;
+  float k = abs(x) > 1e-3 ? (1.0 - exp(-x)) / x : 1.0;
+  float tau = d / dunstWeite * a * k;
+  c = mix(c, dunstFarbe, 1.0 - exp(-tau));
+  gl_FragColor = vec4(c, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+export class Gelaende {
+  // wurzelWeite: Wurzelkacheln (gröbste Stufe) nur in diesem Umkreis laden und zeichnen, ab wurzelWeite + 15 km wieder freigeben –
+  // so bleibt der Speicher auch in einer großen Region begrenzt (Fernsicht: Dunst 42 km am Boden, in der Höhe dünner)
+  constructor(szene, hoehen, renderer, licht, { basis, faktor = 1.4, gleichzeitig = 6, vorrat = 260, grobBis = 12, wurzelWeite = 100000 } = {}) {
+    gemeinsameAttribute();
+    // Wasser: welche Kacheln Seen/Flüsse haben (mit Pegel), gemeinsame Uniforms für Spiegelbild, Zeit und Wind
+    this.wasserIndex = {};
+    this.wasserBereit = fetch(`${basis}wasser/index.json`).then((r) => (r.ok ? r.json() : { k: {} })).then((j) => { this.wasserIndex = j.k || {}; }).catch(() => {});
+    this.wasserU = { spiegelBild: { value: null }, spiegelMatrix: { value: new THREE.Matrix4() }, spiegelAn: { value: 0 },
+      spiegelHoehe: { value: 0 }, spiegelDurchgang: { value: 0 }, spiegelEbene: { value: 0 }, zeit: { value: 0 }, wind: { value: new THREE.Vector2() } };
+    // Bodentextur für die Nähe (Gras/Fels, Poly Haven CC0); bis sie geladen ist, ein neutrales Grau (= keine Körnung)
+    const grau = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); grau.needsUpdate = true;
+    this.bodenU = { boden: { value: grau } };
+    new THREE.TextureLoader().load("texturen/boden.jpg", (t) => {
+      t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso;
+      t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
+      this.bodenU.boden.value = t;
+    });
+    this._sicht = new THREE.Frustum(); this._pv = new THREE.Matrix4(); this._kugel = new THREE.Sphere();
+    this.szene = szene; this.H = hoehen; this.basis = basis; this.faktor = faktor; this.grobBis = grobBis;
+    this.gleichzeitig = gleichzeitig; this.vorrat = vorrat; this.wurzelWeite = wurzelWeite;
+    this.aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    this.licht = licht;            // gemeinsame Uniform-Objekte (Sonne, Dunst)
+    this.kacheln = new Map();      // Schlüssel → Kachel
+    this.wunsch = new Map();       // Schlüssel → Vorrang (kleiner = dringender)
+    this.laufend = 0;
+    this.gruppe = new THREE.Group(); szene.add(this.gruppe);
+    this.sichtbar = new Set();
+    this.zaehler = { dreiecke: 0, kacheln: 0 };
+  }
+
+  kachel(z, x, y) {
+    const key = Hoehen.schluessel(z, x, y);
+    let k = this.kacheln.get(key);
+    if (!k) { k = { key, z, x, y, zustand: "leer", mesh: null, zuletzt: 0, hmin: 400, hmax: 3000 }; this.kacheln.set(key, k); }
+    return k;
+  }
+
+  // Wurzelstufe im Umkreis um mitte (Weltpunkt; ohne: alle) laden (für den Start): Promise, das erfüllt ist, wenn alles da ist
+  async ladeWurzeln(fortschritt, mitte) {
+    const s = this.H.stufe(this.H.zMin), liste = [];
+    for (let y = s.y[0]; y <= s.y[1]; y++) for (let x = s.x[0]; x <= s.x[1]; x++) {
+      if (!this.H.gibt(s.z, x, y)) continue;
+      const k = this.kachel(s.z, x, y);
+      if (!mitte || this.abstand(k, { x: mitte.x, y: k.hmin, z: mitte.z }) <= this.wurzelWeite) liste.push(k);
+    }
+    let fertig = 0;
+    const arbeit = async (k) => { await this.ladeKachel(k); fertig++; fortschritt?.(fertig / liste.length); };
+    // höchstens 8 gleichzeitig
+    const reihe = [...liste];
+    await Promise.all(Array.from({ length: 8 }, async () => { while (reihe.length) await arbeit(reihe.shift()); }));
+  }
+
+  async ladeKachel(k) {
+    if (k.zustand !== "leer") return k.versprechen;
+    k.zustand = "laedt";
+    k.versprechen = (async () => {
+      try {
+        await this.wasserBereit;
+        const wk = `${k.z}/${k.x}/${k.y}`, mitWasser = wk in this.wasserIndex;
+        const [h, bild, wbild] = await Promise.all([
+          this.H.laden(k.z, k.x, k.y),
+          fetch(`${this.basis}bild/${k.z}/${k.x}/${k.y}.jpg`).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+            .then((b) => createImageBitmap(b)).catch(() => null),
+          mitWasser ? fetch(`${this.basis}wasser/${wk}.png`).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+            .then((b) => createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" })).catch(() => null) : null,
+        ]);
+        k.pegel = mitWasser ? this.wasserIndex[wk]?.[0] ?? null : null;
+        k.wasserAnteil = mitWasser ? this.wasserIndex[wk]?.[3] ?? 0 : 0;
+        this.baueNetz(k, h, bild, wbild);
+        k.zustand = "bereit";
+      } catch (e) {
+        console.warn("Kachel fehlt", k.z, k.x, k.y, e);
+        k.zustand = "fehlt";
+      }
+    })();
+    return k.versprechen;
+  }
+
+  baueNetz(k, h, bild, wbild = null) {
+    const R = raster(k.z <= this.grobBis ? 32 : 64), M = R.M, MK = R.MK, schritt = N / M;
+    const groesse = this.H.kachelGroesse(k.z), ecke = this.H.kachelEcke(k.z, k.x, k.y), sp = groesse / N;
+    const pos = new Float32Array(R.verts * 3), nor = new Float32Array(R.verts * 3);
+    let hmin = 1e9, hmax = -1e9;
+    const H = (i, j) => h[Math.min(N, Math.max(0, j)) * NK + Math.min(N, Math.max(0, i))] / 10 - 500;
+    for (let jj = 0; jj < MK; jj++) for (let ii = 0; ii < MK; ii++) {
+      const i = ii * schritt, j = jj * schritt, p = jj * MK + ii, y = H(i, j);
+      pos[p * 3] = i * sp; pos[p * 3 + 1] = y; pos[p * 3 + 2] = j * sp;
+      hmin = Math.min(hmin, y); hmax = Math.max(hmax, y);
+      // Normale aus Nachbarhöhen der vollen Auflösung (am Rand einseitig)
+      const i0 = Math.max(0, i - 1), i1 = Math.min(N, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(N, j + 1);
+      const gx = (H(i1, j) - H(i0, j)) / ((i1 - i0) * sp), gz = (H(i, j1) - H(i, j0)) / ((j1 - j0) * sp);
+      const l = Math.hypot(gx, 1, gz);
+      nor[p * 3] = -gx / l; nor[p * 3 + 1] = 1 / l; nor[p * 3 + 2] = -gz / l;
+    }
+    const tiefe = Math.max(15, groesse / 25);
+    for (let q = 0; q < 4 * MK; q++) {
+      const t = R.rand(q), p = MK * MK + q;
+      pos[p * 3] = pos[t * 3]; pos[p * 3 + 1] = pos[t * 3 + 1] - tiefe; pos[p * 3 + 2] = pos[t * 3 + 2];
+      nor[p * 3] = nor[t * 3]; nor[p * 3 + 1] = nor[t * 3 + 1]; nor[p * 3 + 2] = nor[t * 3 + 2];
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setIndex(new THREE.BufferAttribute(R.idx, 1));
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(R.uv, 2));
+    geo.setAttribute("schuerze", new THREE.BufferAttribute(R.schuerze, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(groesse / 2, (hmin + hmax) / 2, groesse / 2),
+      Math.hypot(groesse / 2, groesse / 2, (hmax - hmin) / 2 + tiefe));
+    let tex = null;
+    if (bild) {
+      tex = new THREE.Texture(bild);
+      tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = this.aniso;
+      tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.needsUpdate = true;
+    }
+    let wtex = null;
+    if (wbild) {
+      wtex = new THREE.Texture(wbild);
+      wtex.flipY = false; wtex.colorSpace = THREE.NoColorSpace;
+      wtex.wrapS = wtex.wrapT = THREE.ClampToEdgeWrapping; wtex.generateMipmaps = true; wtex.minFilter = THREE.LinearMipmapLinearFilter;
+      wtex.needsUpdate = true;
+    }
+    const mach = (defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines, uniforms });
+    const uniforms = { ...this.licht, ...this.wasserU, ...this.bodenU, karte: { value: tex || Gelaende.grau() },
+        wasser: { value: wtex || Gelaende.grau() }, wasserAn: { value: wtex ? 1 : 0 }, schuerzeTiefe: { value: tiefe } };
+    k.matNah = mach({}); k.matFern = mach({ TIEFE_ECKE: 1 });   // je nach Abstand: Tiefe je Bildpunkt oder je Eckpunkt
+    const mesh = new THREE.Mesh(geo, k.matFern);
+    mesh.position.set(ecke.x, 0, ecke.z);
+    mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+    mesh.visible = false;
+    this.gruppe.add(mesh);
+    k.dreiecke = R.dreiecke;
+    k.mesh = mesh; k.tex = tex; k.wtex = wtex; k.hmin = hmin; k.hmax = hmax; k.groesse = groesse; k.ecke = ecke;
+  }
+  static grau() {
+    if (!Gelaende._grau) { const d = new Uint8Array([110, 120, 100, 255]); Gelaende._grau = new THREE.DataTexture(d, 1, 1); Gelaende._grau.needsUpdate = true; }
+    return Gelaende._grau;
+  }
+
+  entsorgen(k) {
+    if (k.mesh) { this.gruppe.remove(k.mesh); k.mesh.geometry.dispose(); k.matNah.dispose(); k.matFern.dispose(); k.tex?.dispose(); k.tex?.image?.close?.(); k.wtex?.dispose(); k.wtex?.image?.close?.(); }
+    k.mesh = null; k.tex = null; k.wtex = null; k.zustand = "leer"; k.versprechen = null;
+  }
+
+  abstand(k, kam) {
+    const g = k.groesse ?? this.H.kachelGroesse(k.z), e = k.ecke ?? this.H.kachelEcke(k.z, k.x, k.y);
+    const dx = Math.max(e.x - kam.x, 0, kam.x - (e.x + g)), dz = Math.max(e.z - kam.z, 0, kam.z - (e.z + g));
+    const dy = Math.max(k.hmin - kam.y, 0, kam.y - k.hmax);
+    return Math.hypot(dx, dy, dz);
+  }
+
+  // je Bild: Auswahl treffen, Nachladen anstoßen, Sichtbarkeit setzen
+  aktualisiere(kam, jetzt) {
+    this.sichtbar.clear();
+    this.wunsch.clear();
+    const s = this.H.stufe(this.H.zMin);
+    this.jetzt = jetzt;
+    for (let y = s.y[0]; y <= s.y[1]; y++) for (let x = s.x[0]; x <= s.x[1]; x++) {
+      if (!this.H.gibt(s.z, x, y)) continue;
+      const k = this.kachel(s.z, x, y), d = this.abstand(k, kam);
+      if (d <= this.wurzelWeite) this.waehle(k, kam);
+      else if (d > this.wurzelWeite + 15000 && k.mesh) this.entsorgen(k);
+    }
+    let dreiecke = 0;
+    for (const k of this.kacheln.values()) {
+      if (!k.mesh) continue;
+      const an = this.sichtbar.has(k);
+      k.mesh.visible = an;
+      if (an) { dreiecke += k.dreiecke; k.mesh.material = this.abstand(k, kam) < 120 ? k.matNah : k.matFern; }
+    }
+    this.zaehler.dreiecke = dreiecke; this.zaehler.kacheln = this.sichtbar.size;
+    // Nachladen: dringendste zuerst
+    if (this.laufend < this.gleichzeitig && this.wunsch.size) {
+      const liste = [...this.wunsch.entries()].sort((a, b) => a[1] - b[1]);
+      for (const [key] of liste) {
+        if (this.laufend >= this.gleichzeitig) break;
+        const k = this.kacheln.get(key);
+        if (k.zustand !== "leer") continue;
+        this.laufend++;
+        this.ladeKachel(k).finally(() => { this.laufend--; });
+      }
+    }
+    // Vorrat begrenzen: Kacheln abgeben, die die Auswahl in diesem Bild nicht berührt hat (sichtbar, Eltern davon oder
+    // wartende Kinder zählen als benutzt – sonst würden halb geladene Vierergruppen immer wieder verworfen)
+    let n = 0; for (const k of this.kacheln.values()) if (k.mesh) n++;
+    if (n > this.vorrat) {
+      const alt = [...this.kacheln.values()].filter((k) => k.mesh && k.z > this.H.zMin && k.zuletzt < jetzt).sort((a, b) => a.zuletzt - b.zuletzt);
+      for (const k of alt.slice(0, n - this.vorrat)) this.entsorgen(k);
+    }
+  }
+
+  // Wasserspiegel für das Spiegelbild: Pegel der Kachel, deren Wasser im Bild am meisten ausmacht (Fläche / Abstand²), sonst null.
+  // Der zweite Durchgang lohnt nur, wenn das Wasser im Bild etwas ausmacht: Reichweite wächst mit der Wasserfläche der Kachel
+  // (z15: Teich 0,5 % → ≈ 560 m, Fluss 5 % → ≈ 1,1 km; z14-Kachel eines Sees mit 25 % → ≈ 4 km), höchstens 5 km.
+  spiegelHoehe(kamera, kam) {
+    this._sicht.setFromProjectionMatrix(this._pv.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
+    let best = null, bw = 0;
+    for (const k of this.sichtbar) {
+      if (!k.wtex || k.pegel == null || kam.y < k.pegel + 0.5) continue;
+      const d = this.abstand(k, kam), flaeche = k.wasserAnteil * k.groesse * k.groesse;
+      if (d > Math.min(5000, 300 + 4.5 * Math.sqrt(flaeche))) continue;
+      const w = flaeche / Math.max(d, 60) ** 2;
+      if (w <= bw) continue;
+      this._kugel.copy(k.mesh.geometry.boundingSphere).applyMatrix4(k.mesh.matrixWorld);
+      if (!this._sicht.intersectsSphere(this._kugel)) continue;
+      best = k.pegel; bw = w;
+    }
+    return best;
+  }
+
+  // für den Spiegel-Durchgang: sichtbare Kacheln, die ganz unter dem Wasserspiegel liegen (dort spiegelt sich nichts von ihnen)
+  unterWasser(hoehe) {
+    const liste = [];
+    for (const k of this.sichtbar) if (k.hmax < hoehe + 1) liste.push(k.mesh);
+    return liste;
+  }
+
+  waehle(k, kam) {
+    k.zuletzt = this.jetzt;
+    const d = this.abstand(k, kam), g = k.groesse ?? this.H.kachelGroesse(k.z);
+    const z1 = k.z + 1;
+    if (k.z < this.H.zMax && d < this.faktor * g) {
+      const kinder = [];
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+        const x = 2 * k.x + i, y = 2 * k.y + j;
+        if (!this.H.gibt(z1, x, y)) { kinder.length = 0; break; }
+        const c = this.kachel(z1, x, y); c.zuletzt = this.jetzt; kinder.push(c);
+      }
+      if (kinder.length === 4) {
+        const alleDa = kinder.every((c) => c.zustand === "bereit" || c.zustand === "fehlt");
+        if (alleDa && kinder.every((c) => c.zustand === "bereit")) { for (const c of kinder) this.waehle(c, kam); return; }
+        for (const c of kinder) if (c.zustand === "leer") this.wunsch.set(c.key, d / g + (this.H.zMax - z1) * 0.01);
+      }
+    }
+    if (k.zustand === "bereit") this.sichtbar.add(k);
+    else if (k.zustand === "leer") this.wunsch.set(k.key, -1);
+  }
+}

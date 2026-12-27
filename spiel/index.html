@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#20303f">
+<title>Gleitschirm</title>
+<link rel="stylesheet" href="css/stil.css">
+</head>
+<body>
+<canvas id="flaeche"></canvas>
+
+<div id="anzeige" hidden>
+  <div id="werte">
+    <div id="varioZeile"><span id="vario">0,0</span><small>m/s</small></div>
+    <div>Höhe <b id="hoehe">–</b> m <span class="grau">· über Grund <b id="agl">–</b> m</span></div>
+    <div>Fahrt <b id="fahrt">–</b> <span class="grau">· Grund <b id="grund">–</b> km/h</span></div>
+    <div class="grau">Flugzeit <b id="zeit">0:00</b></div>
+  </div>
+  <div id="windfeld"><div id="windrose"><div id="windnord">N</div><div id="windpfeil"></div></div><div id="windtext">–</div></div>
+  <div id="kompass"><span id="kurs">–</span></div>
+  <div class="balken links"><div id="bremseL"></div></div>
+  <div class="balken rechts"><div id="bremseR"></div></div>
+  <div id="gas"><span>Gas</span><div id="gasRahmen"><div id="gasWert"></div></div></div>
+  <div id="knoepfe"><button id="kKamera" title="Sicht wechseln (C)">Sicht</button><button id="kPause" title="Pause (P)">❚❚</button></div>
+  <div id="meldung" hidden></div>
+  <div id="daumenHinweis" hidden>Daumen nach unten = bremsen · loslassen = Hände hoch · Gas: unten in der Mitte schieben (bleibt stehen) · oben wischen = umschauen</div>
+</div>
+
+<div id="menue" class="tafel">
+  <h1>Gleitschirm <span id="gebietTitel"></span></h1>
+  <div class="raster">
+    <label>Gebiet <select id="wGebiet"></select></label>
+    <label>Startplatz <select id="wStart"></select></label>
+    <label>Monat <select id="wMonat">
+      <option value="3">April</option><option value="4">Mai</option><option value="5">Juni</option><option value="6" selected>Juli</option>
+      <option value="7">August</option><option value="8">September</option><option value="9">Oktober</option></select></label>
+    <label>Uhrzeit <b id="zeitText">13:30</b><input id="wZeit" type="range" min="8" max="19.5" step="0.25" value="13.5"></label>
+    <label>Wind aus <select id="wRichtung">
+      <option value="auto" selected>passend zum Start</option>
+      <option value="0">Nord</option><option value="45">Nordost</option><option value="90">Ost</option><option value="135">Südost</option>
+      <option value="180">Süd</option><option value="225">Südwest</option><option value="270">West</option><option value="315">Nordwest</option></select></label>
+    <label>Windstärke <b id="windText">10 km/h</b><input id="wWind" type="range" min="0" max="35" step="1" value="10"></label>
+    <label>Thermik <select id="wThermik"><option value="0.6">schwach</option><option value="1" selected>mittel</option><option value="1.3">kräftig</option></select></label>
+    <label>Sicht <select id="wSicht"><option value="hinten">hinter dem Piloten</option><option value="ego">mit eigenen Augen</option></select></label>
+    <label>Schirm <select id="wSchirm"><option value="codexL">C-Schirm, Streckung 6,2 (L)</option></select></label>
+  </div>
+  <div id="tonMenue" class="tonfeld"></div>
+  <div id="briefing"></div>
+  <button id="losfliegen" disabled>Gelände lädt …</button>
+  <details>
+    <summary>Steuerung</summary>
+    <p><b>Maus:</b> ins Bild klicken (fängt die Maus ein). Maus nach hinten = beide Bremsen, nach links oder rechts = diese Leine dazu.
+      Mausrad = Beschleuniger. Rechte Taste halten = umschauen. A/D oder ←/→ = Gewicht verlagern. Leertaste = Hände hoch.
+      C = Sicht wechseln, B = Blick nach vorn, P oder Esc = Pause (dort auch die Lautstärke).</p>
+    <p><b>Handy:</b> quer halten. Linker und rechter Daumen sind die beiden Bremsen: nach unten ziehen = bremsen, loslassen = Hände hoch (Trimmflug).
+      Gas: den Regler unten in der Mitte antippen oder schieben – er bleibt stehen, ganz nach links = aus (oder beide Daumen nach oben schieben und halten).
+      Daumen seitlich = Gewicht verlagern. Im oberen Bildstreifen wischen = umschauen.</p>
+    <p><b>Ton:</b> Vario und Umgebung (Fahrtwind, Schirm, Glocken, Vögel, Wasser) haben eigene Regler: hier im Menü und in der Pause unter „Einstellungen“.
+      Der kleine Lautsprecher vor jedem Regler schaltet nur diesen Teil stumm.</p>
+  </details>
+  <details>
+    <summary>Quellen</summary>
+    <p>Gelände: Datenquelle geoland.at / Land Kärnten (CC BY 4.0); Geländemodell Südtirol: Autonome Provinz Bozen – Südtirol (CC0);
+      Geländemodell Trentino: Provincia Autonoma di Trento (CC BY 4.0);
+      sonst Copernicus DEM (verändert: umgerechnet und um 7 m abgesenkt):
+      „produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under
+      COPERNICUS by the European Union and ESA; all rights reserved“. Die mit dem Copernicus-Programm betrauten Stellen haften nicht
+      für irgendeine Nutzung des Copernicus WorldDEM-30.<br>
+      Luftbild: Datenquelle <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a> (CC BY 4.0);
+      Bayerische Vermessungsverwaltung – <a href="https://www.geodaten.bayern.de" target="_blank" rel="noopener">www.geodaten.bayern.de</a> (CC BY 4.0);
+      Orthofoto 2023: <a href="https://natur-raum.provinz.bz.it/de/orthofotos-und-historische-luftbilder" target="_blank" rel="noopener">Autonome Provinz Bozen – Südtirol</a> (CC BY 4.0);
+      Ortofoto 2015: <a href="https://siat.provincia.tn.it" target="_blank" rel="noopener">Provincia Autonoma di Trento</a> (CC BY 4.0);
+      Sentinel-2 cloudless – <a href="https://s2maps.eu" target="_blank" rel="noopener">https://s2maps.eu</a> by EOX IT Services GmbH
+      (Contains modified Copernicus Sentinel data 2016 &amp; 2017, CC BY 4.0). Luftbilder verändert: Farbe angeglichen, in der feinsten
+      Stufe Gebäude herausretuschiert (sie stehen dort als 3D-Häuser).<br>
+      Wald: © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0).<br>
+      Gebäude, Seen, Flüsse, Start- und Landeplätze: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>
+      (ODbL); Höhe, Dach und Fassade der Häuser geschätzt. Bodentextur: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).
+      Grafik: three.js (MIT). Alle Klänge werden im Spiel selbst erzeugt (keine Aufnahmen).</p>
+  </details>
+</div>
+
+<div id="pausemenue" class="tafel" hidden>
+  <h2 id="pauseTitel">Pause</h2>
+  <div id="pauseText"></div>
+  <h3>Einstellungen</h3>
+  <div id="tonPause" class="tonfeld"></div>
+  <div class="reihe"><button id="pWeiter">Weiter</button><button id="pNeu">Neu starten</button><button id="pMenue">Menü</button></div>
+</div>
+
+<div id="laden" hidden><div id="ladeText">Lade …</div></div>
+<div id="fehler" hidden></div>
+
+<script type="module" src="js/haupt.js"></script>
+</body>
+</html>

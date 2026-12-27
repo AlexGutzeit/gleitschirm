@@ -1,0 +1,27 @@
+{
+  "name": "Hochpustertal",
+  "untertitel": "Sillian · Thurntaler · Helm · Obertilliach",
+  "ursprung": { "lat": 46.77452, "lon": 12.38291, "hinweis": "Gipfel Thurntaler 2408 m (OSM); Weltursprung des Gebiets" },
+  "wolkenbasisPlus": 500,
+  "wolkenbasisHinweis": "ANNAHME: Talboden ≈ 1100 m wie im Tannheimer Tal, dazu inneralpin/südlich des Hauptkamms trockener → Basis im Mittel etwa 500 m höher als in Kössen",
+  "luftbildAusland": ["suedtirol"],
+  "hoehenAusland": ["suedtirol"],
+  "stufen": [
+    { "z": 11, "lat": [46.05, 47.35], "lon": [11.30, 13.60], "hinweis": "Fernsicht bis Dolomiten (Sella, Marmolada, Cortina), Großglockner, Zillertaler" },
+    { "z": 12, "lat": [46.30, 47.20], "lon": [11.65, 13.35] },
+    { "z": 13, "lat": [46.48, 46.98], "lon": [12.06, 13.00], "hinweis": "muss in der WorldCover-Kachel N45E012 bleiben (lon ≥ 12)" },
+    { "z": 14, "lat": [46.59, 46.86], "lon": [12.17, 12.80], "hinweis": "mit Drei Zinnen, Sextener Dolomiten, Toblach, Villgratental" },
+    { "z": 15, "lat": [46.665, 46.815], "lon": [12.29, 12.66], "hinweis": "Innichen bis Obertilliach: Helm, Sexten, Sillian, Thurntaler, Außervillgraten, Golzentipp" }
+  ],
+  "startplaetze": [
+    { "name": "Thurntaler (Sillian)", "lat": 46.77092, "lon": 12.38918, "quelle": "OSM, sport=free_flying neben der Bergstation der Sesselbahn Gadein" },
+    { "name": "Helm (Sexten, Südtirol)", "lat": 46.71545, "lon": 12.37381, "quelle": "OSM, sport=free_flying beim Hasenköpfl unter dem Helm" },
+    { "name": "Golzentipp Südwest (Obertilliach)", "lat": 46.72705, "lon": 12.61861, "quelle": "OSM, GS Startplatz S-W" },
+    { "name": "Golzentipp Südost (Obertilliach)", "lat": 46.71928, "lon": 12.62486, "quelle": "OSM, GS Startplatz S-O" }
+  ],
+  "landeplaetze": [
+    { "name": "Sillian Landeplatz", "lat": 46.74998, "lon": 12.43072, "quelle": "OSM, Landeplatz Flugschule Blue Sky" },
+    { "name": "Sexten", "lat": 46.69471, "lon": 12.35909, "quelle": "OSM, sport=free_flying ohne Namen bei der Talstation Helmjet (ANNAHME: Landeplatz)" },
+    { "name": "Obertilliach Landeplatz", "lat": 46.70606, "lon": 12.61682, "quelle": "OSM" }
+  ]
+}
