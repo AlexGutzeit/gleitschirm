@@ -1,5 +1,6 @@
 // kamera.js – Ego-Sicht (vom Kopf des Piloten, Blick frei drehbar, auch hoch zur Kappe) und Sicht von hinten (nachgeführt).
 import * as THREE from "../vendor/three.module.js";
+import { pilotLage } from "./kern/flugmodell.js";
 
 export class Kamera {
   constructor(seitenverhaeltnis) {
@@ -18,9 +19,10 @@ export class Kamera {
     if (this.modus === "ego") {
       this.kam.fov = 72;
       const kopf = schirm3d.kopf.clone().applyQuaternion(q).add(p);
+      const l = pilotLage(z); q.set(l.x, l.y, l.z, l.w);      // der Pilot pendelt gegen die Kappe: Sie steht beim Schießen wirklich vor ihm
       // Blick: im Körper nach vorn, leicht nach unten; Umschauen um Körper-Hochachse und -Querachse
       const richt = new THREE.Vector3(0, 0, -1)
-        .applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.12 + blick.nick)
+        .applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.15 + blick.nick)
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), blick.gier)
         .applyQuaternion(q);
       // Kopf hält den Horizont etwas (der Gleichgewichtssinn dämpft das Rollen)

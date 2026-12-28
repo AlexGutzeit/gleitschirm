@@ -17,7 +17,7 @@
     <div>Fahrt <b id="fahrt">–</b> <span class="grau">· Grund <b id="grund">–</b> km/h</span></div>
     <div class="grau">Flugzeit <b id="zeit">0:00</b></div>
   </div>
-  <div id="windfeld"><div id="windrose"><div id="windnord">N</div><div id="windpfeil"></div></div><div id="windtext">–</div></div>
+  <div id="windfeld"><div id="windrose"><div id="windnord">N</div><div id="windpfeil"></div></div><div id="windtext">–</div><canvas id="thermikkreis" width="220" height="220" hidden></canvas></div>
   <div id="kompass"><span id="kurs">–</span></div>
   <div class="balken links"><div id="bremseL"></div></div>
   <div class="balken rechts"><div id="bremseR"></div></div>
@@ -28,26 +28,38 @@
 </div>
 
 <div id="menue" class="tafel">
-  <h1>Gleitschirm <span id="gebietTitel"></span></h1>
-  <div class="raster">
-    <label>Gebiet <select id="wGebiet"></select></label>
-    <label>Startplatz <select id="wStart"></select></label>
-    <label>Monat <select id="wMonat">
-      <option value="3">April</option><option value="4">Mai</option><option value="5">Juni</option><option value="6" selected>Juli</option>
-      <option value="7">August</option><option value="8">September</option><option value="9">Oktober</option></select></label>
-    <label>Uhrzeit <b id="zeitText">13:30</b><input id="wZeit" type="range" min="8" max="19.5" step="0.25" value="13.5"></label>
-    <label>Wind aus <select id="wRichtung">
-      <option value="auto" selected>passend zum Start</option>
-      <option value="0">Nord</option><option value="45">Nordost</option><option value="90">Ost</option><option value="135">Südost</option>
-      <option value="180">Süd</option><option value="225">Südwest</option><option value="270">West</option><option value="315">Nordwest</option></select></label>
-    <label>Windstärke <b id="windText">10 km/h</b><input id="wWind" type="range" min="0" max="35" step="1" value="10"></label>
-    <label>Thermik <select id="wThermik"><option value="0.6">schwach</option><option value="1" selected>mittel</option><option value="1.3">kräftig</option></select></label>
-    <label>Sicht <select id="wSicht"><option value="hinten">hinter dem Piloten</option><option value="ego">mit eigenen Augen</option></select></label>
-    <label>Schirm <select id="wSchirm"><option value="codexL">C-Schirm, Streckung 6,2 (L)</option></select></label>
+  <header>
+    <h1>Gleitschirm <span id="gebietTitel"></span></h1>
+    <button id="losfliegen" disabled>Gelände lädt …</button>
+  </header>
+  <div class="spalten">
+    <div class="raster">
+      <label class="breit">Gebiet <select id="wGebiet"></select></label>
+      <label class="breit">Startplatz <select id="wStart"></select></label>
+      <label>Monat <select id="wMonat">
+        <option value="3">April</option><option value="4">Mai</option><option value="5">Juni</option><option value="6" selected>Juli</option>
+        <option value="7">August</option><option value="8">September</option><option value="9">Oktober</option></select></label>
+      <label><span>Uhrzeit <b id="zeitText">13:30</b></span><input id="wZeit" type="range" min="8" max="19.5" step="0.25" value="13.5"></label>
+      <label>Höhenwind aus <select id="wRichtung">
+        <option value="auto" selected>passend zum Start</option>
+        <option value="0">Nord</option><option value="45">Nordost</option><option value="90">Ost</option><option value="135">Südost</option>
+        <option value="180">Süd</option><option value="225">Südwest</option><option value="270">West</option><option value="315">Nordwest</option></select></label>
+      <label><span>Windstärke <b id="windText">10 km/h</b></span><input id="wWind" type="range" min="0" max="35" step="1" value="10"></label>
+      <label>Thermik <select id="wThermik"><option value="0.6">schwach</option><option value="1" selected>mittel</option><option value="1.3">kräftig</option></select></label>
+      <label>Sicht <select id="wSicht"><option value="hinten">hinter dem Piloten</option><option value="ego">mit eigenen Augen</option></select></label>
+      <label class="breit">Schirm <select id="wSchirm"></select></label>
+      <label class="breit"><span>Startgewicht <b id="gewichtText"></b></span><input id="wGewicht" type="range" min="80" max="130" step="1" value="110"></label>
+      <div id="schirmInfo" class="breit"></div>
+    </div>
+    <div class="wetterspalte">
+      <canvas id="tagbild" hidden></canvas>
+      <div id="briefing"></div>
+    </div>
   </div>
-  <div id="tonMenue" class="tonfeld"></div>
-  <div id="briefing"></div>
-  <button id="losfliegen" disabled>Gelände lädt …</button>
+  <details>
+    <summary>Lautstärke</summary>
+    <div id="tonMenue" class="tonfeld"></div>
+  </details>
   <details>
     <summary>Steuerung</summary>
     <p><b>Maus:</b> ins Bild klicken (fängt die Maus ein). Maus nach hinten = beide Bremsen, nach links oder rechts = diese Leine dazu.

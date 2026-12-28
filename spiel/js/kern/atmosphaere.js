@@ -1,198 +1,252 @@
-// atmosphaere.js – Luftbewegung über echtem Gelände: Grundwind mit Bodenreibung, Hangaufwind und Lee, Thermik nach Sonnenstand,
-// Turbulenz. Ohne three.js (läuft auch in Node). Erste Fassung: alles, was nicht belegt ist, steht als ANNAHME im Text.
+// atmosphaere.js – die Luft um den Piloten: setzt Strömungsfeld, Hangwindschicht, Thermikschläuche, Bodenreibung und Turbulenz zusammen.
+// Ohne three.js (läuft auch in Node).
 //
-// luft(p, t) liefert den Wind in Weltachsen (x = Ost, y = oben, z = Süd) am Punkt p. Das Flugmodell ruft sie je Rechenschritt
-// für jedes Flügelstück auf (≈ 7500-mal je Sekunde) → alles, was sich über Meter nicht ändert (Boden, Hang), wird je Zeitpunkt
-// nur einmal gerechnet; Thermik und Turbulenz gelten je Punkt, damit sie über die Spannweite verschieden wirken (Klapper).
+// luft(p, t) liefert den Wind in Weltachsen (x = Ost, y = oben, z = Süd). Das Flugmodell ruft sie je Rechenschritt für jedes Flügelstück
+// auf (≈ 7500-mal je Sekunde): Was sich über wenige Meter nicht ändert (Feld, Boden, Hang), wird je Zeitpunkt nur einmal gerechnet;
+// Schläuche und Turbulenz gelten je Punkt, damit sie über die Spannweite verschieden wirken (Klapper, Zug am Innenflügel).
 //
-// Physik in Kürze
-// - Grundwind: logarithmisches Profil über Grund (Rauigkeit z0 = 0,3 m, Wald/Wiese gemischt), ab ~100 m über Grund frei.
-// - Hangaufwind: Potentialströmung folgt dem Gelände, am Boden w = U·∇h; nimmt mit der Höhe über Grund ab (Maßstab ≈ Breite
-//   der Geländeform, hier 250 m, ANNAHME). Gefälle über ±120 m geglättet, damit einzelne Rinnen nicht zählen.
-// - Lee: dieselbe Formel ergibt Abwind; die Strömung reißt aber ab → Abwind gedämpft (×0,6), dafür Turbulenz (Rotor).
-// - Thermik: Auslöser auf sonnigen, konvexen Geländeformen (Grate, Kuppen, Sporne). Stärke aus dem fühlbaren Wärmestrom
-//   (≈ ⅓ der Einstrahlung auf den Hang) über die Konvektionsgeschwindigkeit w* = (g/T·H·zi/(ρ·cp))^⅓ (Deardorff).
-//   Querschnitt: Gaußkern mit Radius nach Allen (2006) r = 0,102·(z/zi)^⅓·(1 − 0,25·z/zi)·zi, darum ein Abwindring.
-//   Senkrecht: kräftig ab 10 % der Schichthöhe, oben (ab 75 %) abklingend (ANNAHME; Allens Mittelprofil gilt fürs Flachland
-//   und unterschätzt den Kern). Der Schlauch neigt sich mit dem Wind; zwischen den Schläuchen sinkt die Luft (Massenerhalt).
-//   Über Schnee (Frühjahr, kern/jahreszeit.js) heizt die Sonne kaum: dort lösen fast keine Schläuche aus.
-// - Turbulenz: Wertrauschen in zwei Größen (40 m und 14 m), mit dem Wind verfrachtet. Stärke aus Grundwert, Bodenreibung,
-//   Lee und Schlauchrand.
+// Aufbau (Einzelheiten in kern/luft/)
+//  schichtung.js  Tagesgang: Temperatur, Mischungsschicht, Kondensationsniveau, Höhenwind, Antrieb des Talwinds
+//  umgebung.js    Gelände, Bodenart und Talachsen rund um den Piloten (12 × 12 km)
+//  feld.js        massetreues 3D-Windfeld mit Hangwind, Talwind, Lee und den Fußpunkten der Thermik; alle zwei Minuten neu
+//  bart.js        jeder Schlauch als Auftriebsfahne: Stärke, Durchmesser, Obergrenze
+//  turbulenz.js   Wirbel aller Größen nach Kolmogorow
+//
+// Der Schlauch ist eine Stromfunktion ψ(r, z, t) = V·e/(2π)·F(r/R). Daraus folgen Aufwind w = ∂ψ/∂r / r und Zustrom u_r = −∂ψ/∂z / r
+// aus derselben Größe: Was oben aufsteigt, wird unten und seitlich angesaugt, ringsum sinkt es. (Für den senkrechten Schlauch stimmt die Bilanz
+// genau; die Neigung mit dem Wind verschiebt nur die Schnitte gegeneinander, das kostet an der Flanke wenige Prozent je Sekunde.)
+// e(z, t) ist der Puls: Die warme Luft löst sich in Schüben, deren Kopf mit rund der halben Kerngeschwindigkeit steigt. Unter dem Ende
+// eines Schubs „ist der Bart aus“, während er weiter oben noch zieht; am Kopf quillt die Luft auseinander.
+import { zufall, klemme, glatt, mix } from "./mathe.js";
+import { eingabe } from "./luft/umgebung.js";
+import { rechneFeld } from "./luft/feld.js";
+import { DZB } from "./luft/bart.js";
+import { G, CP, RHO } from "./luft/schichtung.js";
+import { turbulenzWuerfel, lesTurbulenz, WUERFEL } from "./luft/turbulenz.js";
+import { schneeGrenze } from "./jahreszeit.js";
 
-import { einstrahlung } from "./sonne.js";
-import { schneeAnteil, KEIN_SCHNEE } from "./jahreszeit.js";
-import { zufall } from "./mathe.js";
+const ZELLE_FEIN = 3.5, ZELLE_GROB = 18.5;      // Meter je Würfelzelle: Wirbel von 7 bis 220 m und von 40 bis 1200 m
+const BLENDE = 25, ALTER = 120, WEG = 1700;     // s Überblendung, s bis zur Neuberechnung, m vom Feldmittelpunkt
+const LEBEN_FEIN = 18, LEBEN_GROB = 110;        // s, nach denen ein Wirbelmuster durch ein neues abgelöst ist (10–40-m-Wirbel leben Sekunden bis Zehntelminuten)
+const RAND = 1.65;                              // Radius des Abwindrings (in Kernradien)
+let WUERFEL_DATEN = null;
+// Lage der Würfel: krumm gedreht, damit kein Kurs nach einer Kantenlänge (224 m) wieder dieselben Böen trifft
+const drehung = (gier, kipp) => { const c = Math.cos(gier), s = Math.sin(gier), k = Math.cos(kipp), l = Math.sin(kipp); return [c, 0, s, l * s, k, -l * c, -k * s, l, k * c]; };
+const D_FEIN = drehung(31.7 / 57.2958, 17 / 57.2958), D_GROB = drehung(-36.9 / 57.2958, 0);
 
-const G = 9.81;
+const streu = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 
-function glatt(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
-
-// Gitterzufall −1…1 und weiches Wertrauschen
-function hash3(ix, iy, iz, s) {
-  let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(iz, 1440662683) ^ Math.imul(s, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1103515245); h ^= h >>> 16;
-  return (h & 0xffff) / 32767.5 - 1;
+/** Hintergrund-Arbeiter (Browser) oder Direktaufruf (Node, oder wenn der Arbeiter nicht startet) */
+function rechenwerk() {
+  let w = null, nr = 0; const offen = new Map();
+  const direkt = (E) => new Promise((ok) => setTimeout(() => ok(rechneFeld(E)), 0));
+  if (typeof Worker !== "undefined" && typeof window !== "undefined") {
+    try {
+      w = new Worker(new URL("./luft/arbeiter.js", import.meta.url), { type: "module" });
+      w.onmessage = ({ data }) => { const a = offen.get(data.nr); offen.delete(data.nr); if (data.f) a?.ok(data.f); else { console.warn("Strömungsfeld:", data.fehler); a?.nein(new Error(data.fehler)); } };
+      w.onerror = (e) => { console.warn("Luft-Arbeiter startet nicht, rechne im Vordergrund:", e.message); w = null; for (const a of offen.values()) direkt(a.E).then(a.ok, a.nein); offen.clear(); };
+    } catch { w = null; }
+  }
+  return { rechne: (E) => (w ? new Promise((ok, nein) => { offen.set(++nr, { ok, nein, E }); w.postMessage({ nr, E }); }) : direkt(E)), ende() { w?.terminate(); w = null; offen.clear(); } };
 }
-function rauschen(x, y, z, s) {
-  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
-  let fx = x - ix, fy = y - iy, fz = z - iz;
-  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
-  const l = (a, b, t) => a + (b - a) * t;
-  return l(
-    l(l(hash3(ix, iy, iz, s), hash3(ix + 1, iy, iz, s), fx), l(hash3(ix, iy + 1, iz, s), hash3(ix + 1, iy + 1, iz, s), fx), fy),
-    l(l(hash3(ix, iy, iz + 1, s), hash3(ix + 1, iy, iz + 1, s), fx), l(hash3(ix, iy + 1, iz + 1, s), hash3(ix + 1, iy + 1, iz + 1, s), fx), fy),
-    fz);
-}
-const RAUSCH_NORM = 2.7;   // Wertrauschen hat eine Streuung von ≈ 0,37 → auf 1 bringen (in Node nachgemessen)
 
-export function baueAtmosphaere({ hoehen, wetter, sonne, seed = 7 }) {
-  const W = { windRichtung: 315, wind: 3, basis: 2600, thermik: 1, turbulenz: 1, schnee: KEIN_SCHNEE, ...wetter };
-  const zz = zufall(seed);
-  const rw = W.windRichtung * Math.PI / 180;
-  const windDir = { x: -Math.sin(rw), z: Math.cos(rw) };     // wohin der Wind weht (woher = windRichtung)
-  const z0 = 0.3, logNorm = Math.log((100 + z0) / z0);
-  const sRichtung = sonne.richtung;
-  const flachI = einstrahlung({ x: 0, y: 1, z: 0 }, sRichtung, 1000);
+/**
+ * hoehen, daten: Gelände (Hoehen) und Luftkarten (Luftdaten); uhr: Ortszeit beim Start (h)
+ * wahl: { jahr, monat, tag, thermik (Luftmasse 0,6…1,3), wind (m/s am Startplatz), windRichtung (°), bezugHoehe (m), schneePlus, turbulenz }
+ */
+export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {} }) {
+  const W = { thermik: 1, wind: 3, windRichtung: 315, bezugHoehe: 1500, turbulenz: 1, schneePlus: 0, monat: 6, ...wahl };
+  const zz = zufall(seed), werk = rechenwerk(); WUERFEL_DATEN ??= turbulenzWuerfel(5);
+  const T = WUERFEL_DATEN;
+  let jetzt = null, alt = null, wechselAb = 0, laeuft = null, tag = null, naechsteId = 1, zeit = 0;
+  const uhrBei = (t) => uhr + t / 3600;
 
-  // Konvektionsgeschwindigkeit aus der Einstrahlung (W/m²) und der Schichthöhe über Grund (m)
-  function wStern(I, zi) {
-    const H = 0.33 * I;
-    return Math.cbrt(Math.max(0, G / 290 * H * zi / (1.0 * 1005)));
+  // ------------------------------------------------------------------ Feld holen und einwechseln
+  async function neuesFeld(x, z, t) {
+    const E = await eingabe({ H: hoehen, daten, x, z, uhr: uhrBei(t), wahl: W, vorher: jetzt && jetzt.baerte.map((b) => ({ x: b.x, z: b.z, h: b.h, id: b.id, umkehr: b.umkehr })), wolken: wolken(t), ...gitter }), ecken = E.ecken, stand = { ...E.stand };
+    delete stand.thetaTab;
+    const f = await werk.rechne(E);
+    f.ecken = ecken; f.stand = stand; f.mx = f.x0 + f.n * f.dx / 2; f.mz = f.z0 + f.n * f.dx / 2; f.t = t; f.y1 = f.y0 + f.ny * f.dy;
+    f.wStern = Math.cbrt(Math.max(0, G / 288 * f.mittelH * Math.max(200, stand.zi - stand.zb) / (RHO * CP)));
+    f.tag = E.tag; f.sprung = sprung(E.tag, stand.zi);
+    for (const b of f.baerte) schlauchFertig(b, f);
+    return f;
   }
-  const wSternFlach = wStern(flachI, Math.max(200, W.basis - 900));
-
-  // ------------------------------------------------------------------ Thermikschläuche
-  const thermiken = [];
-  let letzteVerwaltung = -1, naechsteId = 1;
-  function heizung(x, z) {
-    const h = hoehen.hoehe(x, z);
-    if (!(h > -100) || h > W.basis - 250) return null;
-    const g = hoehen.gefaelle(x, z, 100);
-    const nl = Math.hypot(g.x, 1, g.z), n = { x: -g.x / nl, y: 1 / nl, z: -g.z / nl };
-    // über Schnee: der größte Teil wird zurückgestrahlt, der Rest schmilzt Schnee statt die Luft zu heizen (ANNAHME: 85 % weniger)
-    const I = einstrahlung(n, sRichtung, h) * (1 - 0.85 * schneeAnteil(h, n, W.schnee));
-    // Krümmung über ±300 m: negativ = konvex (Grat, Kuppe)
-    const r = 300, lap = (hoehen.hoehe(x + r, z) + hoehen.hoehe(x - r, z) + hoehen.hoehe(x, z + r) + hoehen.hoehe(x, z - r) - 4 * h) / (r * r);
-    const konvex = 1 + 2.5 * glatt(0, 0.004, -lap) - 0.6 * glatt(0, 0.004, lap);
-    return { h, I, konvex };
+  // Windunterschied (m/s) über die Obergrenze der Mischungsschicht hinweg: dort schert und ruckelt es
+  const sprung = (tg, zi) => { const o = tg.hoehenwind(zi + 75, zi), u = tg.hoehenwind(zi - 75, zi); return Math.hypot(o.x - u.x, o.z - u.z); };
+  function schlauchFertig(b, f) {
+    // bekannter Schlauch (feld.js reicht seine Kennung durch) oder der nächste in 150 m: gleicher Takt, gleiche Eigenheiten
+    let best = null, d0 = 150; if (jetzt) for (const a of jetzt.baerte) { if (a.id === b.id) { best = a; break; } if (b.id !== undefined || a.umkehr !== b.umkehr || f.baerte.some((c) => c.id === a.id)) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < d0) { d0 = d; best = a; } }
+    if (best) { b.id = best.id; b.takt = best.takt; b.phase = best.phase; }
+    else { b.id = naechsteId++ + seed * 1000; b.takt = b.umkehr ? 40000 : mix(420, 1100, zz()) * (0.8 + 0.4 * b.anteil) * (0.5 + 0.5 * f.ruhig); b.phase = zz() * (b.umkehr ? 0.4 : 1) * b.takt; }
+    // Laufzeit des Kopfs bis in jede Höhe
+    b.lauf = new Float32Array(b.n); for (let k = 1; k < b.n; k++) b.lauf[k] = b.lauf[k - 1] + DZB / Math.max(0.7, 0.55 * 0.5 * (b.wk[k - 1] + b.wk[k]));
+    b.wMax = 0; b.rMax = 0; for (let k = 0; k < b.n; k++) { if (b.wk[k] > b.wMax) b.wMax = b.wk[k]; if (b.R[k] > b.rMax) b.rMax = b.R[k]; }
   }
-  function neueThermik(x, z, t, mitten) {
-    const q = heizung(x, z);
-    if (!q || q.I < 150) return false;
-    // Annahmewahrscheinlichkeit: viel Sonne auf dem Hang und konvexe Form bevorzugt
-    const p = Math.pow(q.I / Math.max(300, flachI), 2) * q.konvex * 0.5;
-    if (zz() > p) return false;
-    const zi = W.basis - q.h;
-    const dauer = 360 + zz() * 600;
-    const t0 = mitten ? t - zz() * dauer * 0.8 : t;
-    thermiken.push({ id: naechsteId++, x, z, h: q.h, zi, wPeak: 1.8 * wStern(q.I, zi) * W.thermik * (0.7 + 0.6 * zz()), t0, t1: t0 + dauer });
-    return true;
-  }
-  // je Bild einmal: Schläuche im Umkreis halten (Dichte ≈ 0,3 je km² auf gut geheiztem Gelände, ANNAHME)
+  /** vor dem Flug: erstes Feld um den Startplatz */
+  async function bereite(p) { jetzt = await neuesFeld(p.x, p.z, 0); tag = jetzt.tag; wechselAb = -BLENDE; ctxT = NaN; return api; }
   function verwalten(p, t) {
-    if (t - letzteVerwaltung < 0.5) return;
-    const erst = letzteVerwaltung < 0;
-    letzteVerwaltung = t;
-    const R = 6000;
-    for (let i = thermiken.length - 1; i >= 0; i--) {
-      const th = thermiken[i];
-      if (t > th.t1 || Math.hypot(th.x - p.x, th.z - p.z) > R * 1.2) thermiken.splice(i, 1);
-    }
-    const ziel = Math.round(0.3 * Math.PI * (R / 1000) ** 2 * Math.min(1.2, flachI / 800) * Math.min(1.5, W.thermik));
-    let versuche = erst ? 4000 : 40;
-    while (thermiken.length < ziel && versuche-- > 0) {
-      const a = zz() * 2 * Math.PI, r = R * Math.sqrt(erst ? zz() : 0.5 + 0.5 * zz());
-      const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
-      // Mindestabstand zwischen Schläuchen ≈ 600 m
-      if (thermiken.some((th) => Math.hypot(th.x - x, th.z - z) < 600)) continue;
-      neueThermik(x, z, t, erst);
-    }
+    zeit = t;
+    if (alt && t - wechselAb > BLENDE) alt = null;
+    if (laeuft || !jetzt || alt) return;
+    if (t - jetzt.t < ALTER && Math.hypot(p.x - jetzt.mx, p.z - jetzt.mz) < WEG) return;
+    laeuft = neuesFeld(p.x, p.z, t).then((f) => { alt = jetzt; jetzt = f; tag = f.tag; wechselAb = zeit; ctxT = NaN; }, (e) => { console.warn("Strömungsfeld:", e.message); jetzt.t = zeit; }).finally(() => { laeuft = null; });
+    return laeuft;
   }
 
-  // Schläuche in der Nähe eines Punkts (je Zeitpunkt einmal): Kernlage in dieser Höhe, Radius, Stärke
-  function nahe(p, t, U, liste) {
-    liste.length = 0;
-    for (const th of thermiken) {
-      const dz = p.y - th.h;
-      if (dz < 0 || p.y > W.basis + 30) continue;
-      const huelle = glatt(th.t0, th.t0 + 120, t) * (1 - glatt(th.t1 - 180, th.t1, t));
-      if (huelle <= 0) continue;
-      const zr = dz / th.zi;
-      // Schlauchneigung: der Kern wird mit dem Wind versetzt, Steiggeschwindigkeit ≈ 0,6·wPeak
-      const versatz = dz / Math.max(1, 0.6 * th.wPeak);
-      const cx = th.x + U.x * versatz, cz = th.z + U.z * versatz;
-      const rc = Math.max(30, 0.102 * Math.cbrt(Math.max(0.01, zr)) * (1 - 0.25 * zr) * th.zi);
-      if (Math.hypot(p.x - cx, p.z - cz) > 3 * rc + 40) continue;
-      const staerke = th.wPeak * glatt(0, 0.1, zr) * (1 - glatt(0.75, 1.02, zr)) * huelle;
-      liste.push({ cx, cz, rc, staerke });
+  // ------------------------------------------------------------------ Ablesen
+  // Puls eines Schlauchs: Stärke e (≈ 1 im Schub, 0,1 in der Pause) und Ableitung nach der Zeit
+  const P = { e: 0, de: 0, nr: 0, neu: 0 };        // neu: 0 im Schub, läuft in der Pause danach auf 1 (Umzug zur nächsten Ablösestelle)
+  function puls(b, tau) {
+    const u = (tau + b.phase) / b.takt, nr = Math.floor(u), s = (u - nr) * b.takt, an = b.anteil * b.takt, ramp = Math.min(75, 0.3 * an, 0.45 * (b.takt - an) + 12);
+    const st = 0.75 + 0.5 * streu(b.id, nr, 3), ruhe = 0.10; let g, dg;
+    if (s < ramp) { const x = s / ramp; g = x * x * (3 - 2 * x); dg = 6 * x * (1 - x) / ramp; } else if (s < an) { g = 1; dg = 0; } else if (s < an + ramp) { const x = (s - an) / ramp; g = 1 - x * x * (3 - 2 * x); dg = -6 * x * (1 - x) / ramp; } else { g = 0; dg = 0; }
+    P.e = ruhe + (st - ruhe) * g; P.de = (st - ruhe) * dg; P.nr = nr; P.neu = glatt(an + ramp, b.takt, s);
+  }
+  // Schlauch in der Höhe y: alles, was über die Spannweite gleich bleibt
+  function schnitt(b, y, t, ring, gew, hag) {
+    const zr = y - b.h; if (zr < 0) return null; const x = zr / DZB, i = Math.floor(x); if (i >= b.n - 1) return null; const u = x - i, l = (a) => a[i] + (a[i + 1] - a[i]) * u;
+    puls(b, uhr * 3600 + t - l(b.lauf));
+    const R = Math.max(18, l(b.R)), V0 = l(b.V), am = Math.exp(-((zr / 60) ** 2)), s = 1 - am;       // am Fuß beginnt der Zustrom ohne Stufe
+    // jeder Schub löst sich an einer etwas anderen Stelle
+    const vx = (mix(streu(b.id, P.nr, 1), streu(b.id, P.nr + 1, 1), P.neu) - 0.5) * 0.9 * R, vz = (mix(streu(b.id, P.nr, 2), streu(b.id, P.nr + 1, 2), P.neu) - 0.5) * 0.9 * R;
+    const steig = (k) => (k < 1 ? b.V[1] - b.V[0] : b.V[Math.min(b.n - 1, k)] - b.V[Math.min(b.n - 1, k) - 1]) / DZB, m = u - 0.5, dV = m < 0 ? mix(steig(i + 1), steig(i), -m) : mix(steig(i + 1), steig(i + 2), m);      // Zuwachs von Stufenmitte zu Stufenmitte
+    const V = V0 * s, Vz = dV * s + V0 * am * 2 * zr / 3600, dLauf = (b.lauf[i + 1] - b.lauf[i]) / DZB;
+    return { cx: l(b.cx) + vx, cz: l(b.cz) + vz, R, V: V * P.e * gew, Vz: (Vz * P.e - V * P.de * dLauf) * gew, Vm: Vz * b.anteil * gew, dR: (b.R[i + 1] - b.R[i]) / DZB / R, ring, b, w: l(b.wk) * P.e * gew, boden: 1 - Math.exp(-hag / 20) };
+  }
+  const S = { x: 0, y: 0, z: 0, rand: 0, kern: 0 };
+  function schlaeuche(liste, p, aus) {
+    aus.x = aus.y = aus.z = aus.rand = aus.kern = 0;
+    for (const c of liste) {
+      const dx = p.x - c.cx, dz = p.z - c.cz, r2 = dx * dx + dz * dz, q2 = r2 / (c.R * c.R); if (q2 > 36) continue;
+      const g = Math.exp(-q2), h4 = q2 * q2 / (RAND ** 4), eR = Math.exp(-h4), F = 1 - g - c.ring * (1 - eR), Fq = 2 * g - c.ring * 4 * q2 / (RAND ** 4) * eR;      // F′/q
+      const w = c.V / (2 * Math.PI * c.R * c.R) * Fq, aussen = 1 - glatt(16, 36, q2);
+      // Zustrom: ganze Stromfunktion minus der Teil, den das Gitterfeld schon enthält (dessen Senke ist über ≈ 150 m verschmiert)
+      const ur = -(c.Vz * F - c.V * c.dR * q2 * Fq - c.Vm * (1 - c.ring) * (1 - Math.exp(-r2 / 22500))) / (2 * Math.PI * Math.max(r2, 1)) * aussen;
+      aus.y += w * c.boden; aus.x += ur * dx; aus.z += ur * dz;
+      const q = Math.sqrt(q2); aus.rand += c.w * Math.exp(-(((q - 1.05) / 0.45) ** 2)); aus.kern += c.w * g;
+    }
+    return aus;
+  }
+
+  const kontextNeu = () => ({ hg: 0, hag: 0, u: { x: 0, y: 0, z: 0 }, hang: { x: 0, y: 0, z: 0 }, lee: 0, sf: 0, sg: 0, nah: [], frei: { x: 0, z: 0 } });
+  function gitterLesen(f, x, y, z, gew, c) {
+    const { n, dx, dy, ny } = f, e = n + 1, fx = klemme((x - f.x0) / dx, 0, n - 0.001), fz = klemme((z - f.z0) / dx, 0, n - 0.001);
+    // Gelände des Gitters an dieser Stelle; das echte Gelände ist feiner → Höhe über Grund übertragen, weiter oben gilt die wahre Höhe
+    const ci = fx | 0, cj = fz | 0, a = fx - ci, b = fz - cj, o = cj * e + ci, hg = (f.ecken[o] * (1 - a) + f.ecken[o + 1] * a) * (1 - b) + (f.ecken[o + e] * (1 - a) + f.ecken[o + e + 1] * a) * b;
+    const yg = y + (hg - c.hg) * Math.exp(-c.hag / 150), fy = klemme((yg - f.y0) / dy, 0, ny - 0.001);
+    const drei = (A, nx, nz, nk, px, py, pz) => { px = klemme(px, 0, nx - 1.001); py = klemme(py, 0, nk - 1.001); pz = klemme(pz, 0, nz - 1.001); const i = px | 0, k = py | 0, j = pz | 0, u = px - i, v = py - k, w = pz - j, q = (k * nz + j) * nx + i, L = nx * nz;
+      return ((A[q] * (1 - u) + A[q + 1] * u) * (1 - w) + (A[q + nx] * (1 - u) + A[q + nx + 1] * u) * w) * (1 - v) + ((A[q + L] * (1 - u) + A[q + L + 1] * u) * (1 - w) + (A[q + L + nx] * (1 - u) + A[q + L + nx + 1] * u) * w) * v; };
+    c.u.x += gew * drei(f.U, e, n, ny, fx, fy - 0.5, fz - 0.5); c.u.y += gew * drei(f.V, n, n, ny + 1, fx - 0.5, fy, fz - 0.5); c.u.z += gew * drei(f.W, n, e, ny, fx - 0.5, fy - 0.5, fz);
+    c.lee += gew * drei(f.lee, n, n, ny, fx - 0.5, fy - 0.5, fz - 0.5) / 255;
+    const gx = klemme(fx - 0.5, 0, n - 1.001), gz = klemme(fz - 0.5, 0, n - 1.001), i = gx | 0, j = gz | 0, u = gx - i, v = gz - j, q = j * n + i, zwei = (A) => (A[q] * (1 - u) + A[q + 1] * u) * (1 - v) + (A[q + n] * (1 - u) + A[q + n + 1] * u) * v;
+    c.hx += gew * zwei(f.HX); c.hz += gew * zwei(f.HZ); c.hd += gew * zwei(f.HD);
+    if (y > f.y1) { const o2 = f.tag.hoehenwind(y, f.stand.zi), m = f.tag.hoehenwind(f.y1, f.stand.zi); c.u.x += gew * (o2.x - m.x); c.u.z += gew * (o2.z - m.z); }
+  }
+  // Schläuche, die um den Piloten infrage kommen: zweimal je Sekunde aus den ≈ 300 des Felds vorgewählt
+  function vorwahl(f, p, t, merken) {
+    if (merken && f._nah && t - f._t < 0.5 && t >= f._t && Math.abs(p.x - f._x) + Math.abs(p.z - f._z) + Math.abs(p.y - f._y) < 40) return f._nah;
+    const L = f.baerte.filter((b) => { if (p.y < b.h - 60) return false; const i = klemme(((p.y - b.h) / DZB) | 0, 0, b.n - 1); return Math.hypot(p.x - b.cx[i], p.z - b.cz[i]) < 6.5 * b.rMax + 220; });
+    if (merken) { f._nah = L; f._t = t; f._x = p.x; f._y = p.y; f._z = p.z; }
+    return L;
+  }
+  function kontext(c, p, t, merken = false) {
+    const hg = hoehen.hoehe(p.x, p.z); c.hg = hg > -400 ? hg : p.y - 500; c.hag = Math.max(0.5, p.y - c.hg);
+    c.u.x = c.u.y = c.u.z = c.lee = c.hx = c.hz = c.hd = 0; c.nah.length = 0;
+    if (!jetzt) { const o = { x: 0, z: 0 }; c.sf = c.sg = c.schief = 0; c.amBoden = c.randF = 1; c.frei = o; return c; }
+    const m = alt ? glatt(0, 1, (t - wechselAb) / BLENDE) : 1, hag = c.hag;
+    for (const [f, g] of alt ? [[jetzt, m], [alt, 1 - m]] : [[jetzt, 1]]) {
+      if (g <= 0) continue; gitterLesen(f, p.x, p.y, p.z, g, c);
+      for (const b of vorwahl(f, p, t, merken)) { if (p.y < b.h) continue; const i = Math.min(b.n - 1, ((p.y - b.h) / DZB) | 0); if (Math.hypot(p.x - b.cx[i], p.z - b.cz[i]) > 6.5 * b.R[i] + 60) continue; const s = schnitt(b, p.y, t, 0.65, g, hag); if (s) c.nah.push(s); }
+    }
+    // Boden: durch den Hang weht nichts → Anteil senkrecht zum Gelände verschwindet nahe am Boden; Reibung nach dem logarithmischen Profil
+    const g = hoehen.gefaelle(p.x, p.z, 45, 14), nl = Math.hypot(g.x, 1, g.z), un = (-g.x * c.u.x + c.u.y - g.z * c.u.z) / nl, k = Math.exp(-hag / 70);
+    c.u.x += g.x / nl * un * k; c.u.y -= un / nl * k; c.u.z += g.z / nl * un * k;
+    c.frei.x = c.u.x; c.frei.z = c.u.z;
+    const wald = (daten ? daten.bodenBei(p.x, p.z) & 15 : 4) / 15, z0 = mix(0.06, 0.8, wald), prof = Math.min(1, Math.log((hag + z0) / z0) / Math.log((90 + z0) / z0));
+    c.u.x *= prof; c.u.z *= prof; c.u.y *= mix(prof, 1, glatt(5, 60, hag));
+    // Hangwindschicht: Profil mit Spitze bei 0,3 der Dicke, hangparallel
+    const Sg = Math.hypot(c.hx, c.hz); c.hang.x = c.hang.y = c.hang.z = 0;
+    if (Sg > 0.02) { const ge = klemme((g.x * c.hx + g.z * c.hz) / Sg, -1.8, 1.8), nn = Math.hypot(1, ge), zeta = hag / nn / (0.3 * Math.max(20, c.hd)), pr = zeta * Math.exp(1 - zeta) / nn; c.hang.x = c.hx * pr; c.hang.z = c.hz * pr; c.hang.y = Sg * ge * pr; }
+    // Turbulenz: Bodenreibung (u* aus dem Wind), Konvektion (w*), Lee. fein ≤ 200 m, grob bis 1 km
+    const U = Math.hypot(c.frei.x, c.frei.z), ust = 0.4 * U / Math.log((90 + z0) / z0), inKonv = 1 - glatt(jetzt.stand.zi - 200, jetzt.stand.zi + 250, p.y), ws = jetzt.wStern * inKonv;
+    // Lee: am schlimmsten ist die Scherschicht zwischen abgelöster Zone und Wind (lee ≈ 0,5), der Kern dahinter ist ruhiger; je Komponente bis ≈ 0,26·U [A]
+    const zi = jetzt.stand.zi, Uo = Math.max(U, 0.85 * tag.hoehenwind(p.y, zi).U), l = c.lee, leeS = Uo * (0.10 * l + 0.16 * Math.sqrt(4 * l * (1 - l))) * 0.95;
+    // Windsprung an der Obergrenze der Mischungsschicht: Scherung macht es dort ruppig
+    const sprungS = 0.25 * jetzt.sprung * Math.exp(-(((p.y - zi) / 90) ** 2));
+    const reib = 1.25 * ust * Math.exp(-hag / 260);
+    c.sf = W.turbulenz * Math.sqrt(0.05 ** 2 + reib ** 2 + (0.11 * ws) ** 2 + leeS ** 2 + sprungS ** 2 + (0.25 * Sg * Math.exp(-hag / Math.max(20, c.hd))) ** 2);
+    c.sg = W.turbulenz * Math.sqrt(0.04 ** 2 + (0.35 * reib) ** 2 + (0.25 * ws) ** 2 + (0.7 * leeS) ** 2 + (0.7 * sprungS) ** 2); c.randF = 1 + 0.6 * (1 - jetzt.ruhig); c.schief = 0.25 * inKonv; c.paket = 0.5 + 0.3 * Math.sqrt(4 * l * (1 - l));
+    c.amBoden = Math.min(1, hag / 14);
+    return c;
+  }
+
+  const ctx = kontextNeu(), ctxB = kontextNeu(), W1 = { x: 0, y: 0, z: 0 }, W2 = { x: 0, y: 0, z: 0 }; let ctxT = NaN;
+  // Turbulenz: Zwei Würfel (fein, grob) voller Wirbel, die mit der Luft ziehen – auch hinauf im Bart und am Hang; die feinen Wirbel tragen dabei
+  // die großen mit („random sweeping“, Tennekes 1975). Und sie altern: Das Muster geht nach LEBEN_… Sekunden stufenlos in ein anderes über
+  // (cos/sin-Gewichte halten die Stärke gleich). So trifft man beim nächsten Kreis nicht wieder dieselben Böen.
+  const trage = { x: 0, y: 0, z: 0 }, trageF = { x: 0, y: 0, z: 0 };     // Weg, um den die Luft die Würfel schon getragen hat
+  const wandel = (T0) => ({ T0, a: 1, b: 0, o: [0, 0, 0, 0, 0, 0] }), wF = wandel(LEBEN_FEIN), wG = wandel(LEBEN_GROB);
+  function altern(w, t) { const u = t / w.T0, n = Math.floor(u), s = (u - n) * Math.PI / 2; w.a = Math.cos(s); w.b = Math.sin(s); for (let k = 0; k < 6; k++) w.o[k] = WUERFEL * streu(n + (k > 2 ? 1 : 0), k % 3, w.T0); }
+  const X1 = { x: 0, y: 0, z: 0 };
+  function wirbel(w, M, zelle, x, y, z, aus) {                   // Windkomponenten mit Streuung 1
+    const u = (M[0] * x + M[1] * y + M[2] * z) / zelle, v = (M[3] * x + M[4] * y + M[5] * z) / zelle, q = (M[6] * x + M[7] * y + M[8] * z) / zelle, o = w.o;
+    X1.x = X1.y = X1.z = 0; lesTurbulenz(T, u + o[0], v + o[1], q + o[2], w.a, X1); lesTurbulenz(T, u + o[3], v + o[4], q + o[5], w.b, X1);
+    aus.x = M[0] * X1.x + M[3] * X1.y + M[6] * X1.z; aus.y = M[1] * X1.x + M[4] * X1.y + M[7] * X1.z; aus.z = M[2] * X1.x + M[5] * X1.y + M[8] * X1.z;
+  }
+  function luft(p, t) {
+    const dt = t - ctxT, neu = t !== ctxT; if (neu) { kontext(ctx, p, t, true); ctxT = t; altern(wF, t); altern(wG, t); }
+    schlaeuche(ctx.nah, p, S);
+    // große Wirbel: in der Konvektionsschicht schief verteilt – schmale Heber, dazwischen breites, schwächeres Sinken (Mittel bleibt null)
+    wirbel(wG, D_GROB, ZELLE_GROB, p.x - trage.x, p.y - trage.y, p.z - trage.z, W2);
+    const auf = klemme(W2.y, -3, 3), sg = Math.sqrt(ctx.sg ** 2 + (W.turbulenz * ctx.randF * (0.09 * S.rand + 0.05 * S.kern)) ** 2), gx = sg * W2.x, gz = sg * W2.z, gy = sg * (auf + ctx.schief * (auf * auf - 1));
+    if (neu && dt > 0 && dt < 1) {
+      const ux = (ctx.u.x + ctx.hang.x + S.x) * dt, uy = (ctx.u.y + ctx.hang.y + S.y) * dt, uz = (ctx.u.z + ctx.hang.z + S.z) * dt;
+      trage.x += ux; trage.y += uy; trage.z += uz; trageF.x += ux + gx * dt; trageF.y += uy + gy * dt; trageF.z += uz + gz * dt;
+    }
+    // kleine Wirbel kommen in Paketen (Turbulenz ist unstet): Stärke logarithmisch-normal um den Mittelwert, gesteuert vom großen Feld;
+    // in der Scherschicht des Lees schärfer (bis ≈ 0,8 [A]): fast ruhig, dann ein Schlag. Die mittlere Energie bleibt gleich
+    const sf = Math.sqrt(ctx.sf ** 2 + (W.turbulenz * ctx.randF * (0.13 * S.rand + 0.05 * S.kern)) ** 2) * Math.exp(ctx.paket * klemme(W2.x, -2.5, 2.5) - ctx.paket * ctx.paket);
+    wirbel(wF, D_FEIN, ZELLE_FEIN, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W1);
+    return { x: ctx.u.x + ctx.hang.x + S.x + sf * W1.x + gx, y: ctx.u.y + ctx.hang.y + S.y + (sf * W1.y + gy) * ctx.amBoden, z: ctx.u.z + ctx.hang.z + S.z + sf * W1.z + gz };
+  }
+
+  // ------------------------------------------------------------------ zur Anzeige und Prüfung (stört luft() nicht)
+  const SB = { x: 0, y: 0, z: 0, rand: 0, kern: 0 };
+  function teile(p, t) {
+    const c = kontext(ctxB, p, t); schlaeuche(c.nah, p, SB);
+    return { boden: c.hg, wind: { x: c.u.x + c.hang.x + SB.x, z: c.u.z + c.hang.z + SB.z }, hang: c.hang.y, umgebung: c.u.y, thermik: SB.y, rand: SB.rand, kern: SB.kern, sigma: Math.hypot(c.sf, c.sg) + W.turbulenz * 0.13 * SB.rand, lee: c.lee, w: c.u.y + c.hang.y + SB.y };
+  }
+
+  // ------------------------------------------------------------------ Quellwolken: je Schub eine, solange er über das Kondensationsniveau reicht
+  const breite = (dick) => 110 + 1.2 * dick;          // flache Anfangswolken sind klein: nur der Kern des Schubs kommt über die Basis
+  function wolken(t) {
+    const liste = []; if (!jetzt) return liste; const tt = uhr * 3600 + t;
+    for (const b of jetzt.baerte) {
+      if (!b.wolke) continue;
+      const k = klemme(Math.round((b.wolke.basis - b.h) / DZB), 1, b.n - 1), an = b.anteil * b.takt, nr0 = Math.floor((tt - b.lauf[k] + b.phase) / b.takt), wo = tag.hoehenwind(b.wolke.basis + 150, jetzt.stand.zi);
+      for (let nr = nr0; nr >= nr0 - 3; nr--) {
+        const alter = tt - b.lauf[k] + b.phase - nr * b.takt, rest = 150 + 220 * streu(b.id, nr, 5) + 0.15 * (b.wolke.top - b.wolke.basis);      // zerfällt in 3–8 Minuten
+        if (alter < 0 || alter > an + rest) continue;
+        const st = 0.75 + 0.5 * streu(b.id, nr, 3), voll = glatt(0, Math.min(420, 0.8 * an + 60), alter) * (1 - glatt(an, an + rest, alter)), weg = Math.max(0, alter - an);
+        const i = Math.min(b.n - 1, k), dick = Math.min(b.wolke.top - b.wolke.basis, 40 + 0.45 * b.wolke.w * Math.min(alter, an)) * (0.8 + 0.4 * streu(b.id, nr, 6));
+        liste.push({ id: b.id * 16 + (nr & 15), x: b.cx[i] + (streu(b.id, nr, 1) - 0.5) * 0.9 * b.R[i] + wo.x * weg, z: b.cz[i] + (streu(b.id, nr, 2) - 0.5) * 0.9 * b.R[i] + wo.z * weg, basis: b.wolke.basis, dick, R: Math.max(Math.min(b.wolke.R * 1.5 * Math.sqrt(st), breite(dick)), 0.55 * dick) * (0.6 + 0.4 * voll), voll, zieht: alter < an });
+      }
     }
     return liste;
   }
-  // Beitrag der nahen Schläuche am Punkt: Aufwind und Randturbulenz
-  const thermErg = { w: 0, rand: 0 };
-  function thermik(p, liste) {
-    let w = 0, rand = 0;
-    for (const n of liste) {
-      const q = Math.hypot(p.x - n.cx, p.z - n.cz) / n.rc;
-      if (q > 3) continue;
-      w += n.staerke * (Math.exp(-q * q) - 0.25 * Math.exp(-(((q - 1.8) / 0.6) ** 2)));
-      rand += n.staerke * Math.exp(-(((q - 1) / 0.5) ** 2));
-    }
-    thermErg.w = w; thermErg.rand = rand;
-    return thermErg;
+
+  /** Quellwolken in der weiteren Umgebung (nur fürs Bild): Basis, Anteil bedeckter Felder, Dicke und Radius der hiesigen Wolken */
+  function wolkenlage() {
+    if (!jetzt) return null; const st = jetzt.stand, mit = jetzt.baerte.filter((b) => b.wolke); if (!mit.length) return { basis: st.lcl, anteil: 0, dick: 0, R: 0 };
+    const d = mit.map((b) => b.wolke.top - b.wolke.basis).sort((a, b) => a - b), r = mit.map((b) => b.wolke.R).sort((a, b) => a - b);
+    return { basis: st.lcl, anteil: Math.min(1, mit.length / 60) * glatt(-150, 350, st.zi - st.lcl), dick: d[d.length >> 1], R: Math.max(Math.min(r[r.length >> 1] * 1.5, breite(d[d.length >> 1])), 0.5 * d[d.length >> 1]) };
   }
 
-  // ------------------------------------------------------------------ je Zeitpunkt: Boden, Wind, Hang
-  let ctxT = NaN;
-  const ctx = { hg: 0, U: { x: 0, z: 0 }, wHang: 0, lee: 0, sigma: 0, wUmgebung: 0, nah: [] };
-  function kontext(p, t) {
-    ctxT = t;
-    const hg = hoehen.hoehe(p.x, p.z);
-    const hag = Math.max(1, p.y - (hg > -100 ? hg : 0));
-    const prof = Math.min(1, Math.log((hag + z0) / z0) / logNorm);
-    const Ub = W.wind * prof;
-    ctx.hg = hg; ctx.U.x = windDir.x * Ub; ctx.U.z = windDir.z * Ub;
-    // Hang: Gefälle grob (±120 m) aus Stufe 14, damit Rinnen und Einzelbäume nicht zählen
-    const g = hoehen.gefaelle(p.x, p.z, 120, 14);
-    const gl = Math.hypot(g.x, g.z), gk = gl > 1.2 ? 1.2 / gl : 1;
-    const anstroemung = (windDir.x * g.x + windDir.z * g.z) * gk * W.wind;    // > 0: Luv
-    const abkling = Math.exp(-hag / 250);
-    ctx.wHang = (anstroemung > 0 ? Math.min(anstroemung, 0.8 * W.wind) : 0.6 * Math.max(anstroemung, -0.8 * W.wind)) * abkling;
-    ctx.lee = Math.max(0, -anstroemung) * Math.exp(-hag / 300);
-    // Sinken der Umgebungsluft in der Konvektionsschicht (Ausgleich der Schläuche)
-    ctx.wUmgebung = p.y < W.basis ? -0.12 * wSternFlach * W.thermik * glatt(0, 150, hag) : 0;
-    ctx.sigma = W.turbulenz * (0.12 + 0.08 * W.wind * Math.exp(-hag / 150) + 0.35 * ctx.lee);
-    nahe(p, t, ctx.U, ctx.nah);
-  }
-
-  const aus = { x: 0, y: 0, z: 0 };
-  function luft(p, t) {
-    if (t !== ctxT) kontext(p, t);
-    const th = thermik(p, ctx.nah);
-    const s = ctx.sigma + W.turbulenz * 0.12 * th.rand;
-    // Turbulenz: mit dem Wind verfrachtet, ändert sich zusätzlich langsam mit der Zeit
-    const ax = p.x - ctx.U.x * t, az = p.z - ctx.U.z * t, ay = p.y;
-    let tx = 0, ty = 0, tz = 0;
-    if (s > 0.01) {
-      const k1 = 1 / 40, k2 = 1 / 14, tt = t * 0.15;
-      tx = rauschen(ax * k1, ay * k1 + tt, az * k1, 1) + 0.5 * rauschen(ax * k2, ay * k2 + tt, az * k2, 4);
-      ty = rauschen(ax * k1, ay * k1 + tt, az * k1, 2) + 0.5 * rauschen(ax * k2, ay * k2 + tt, az * k2, 5);
-      tz = rauschen(ax * k1, ay * k1 + tt, az * k1, 3) + 0.5 * rauschen(ax * k2, ay * k2 + tt, az * k2, 6);
-      const f = s * RAUSCH_NORM / 1.118;   // zwei Lagen: Streuung √(1 + 0,25)
-      tx *= f; ty *= f * 0.7; tz *= f;      // senkrecht etwas schwächer (Bodennähe, ANNAHME)
-    }
-    aus.x = ctx.U.x + tx; aus.z = ctx.U.z + tz;
-    aus.y = ctx.wHang + ctx.wUmgebung + th.w + ty;
-    return { x: aus.x, y: aus.y, z: aus.z };
-  }
-
-  // zur Anzeige und Prüfung
-  function teile(p, t) {
-    kontext(p, t);
-    const th = thermik(p, ctx.nah);
-    ctxT = NaN;   // der Zwischenstand gehört zu diesem Punkt, nicht zum Schirm: beim nächsten luft() neu rechnen
-    return { boden: ctx.hg, wind: { ...ctx.U }, hang: ctx.wHang, umgebung: ctx.wUmgebung, thermik: th.w, rand: th.rand, sigma: ctx.sigma, lee: ctx.lee };
-  }
-
-  return { luft, verwalten, thermiken, teile, wetter: W, windDir, wSternFlach, flachI };
+  const api = {
+    luft, verwalten, teile, wolken, wolkenlage, bereite, wetter: W, uhrBei, schnee: schneeGrenze(W.monat, W.schneePlus),
+    get feld() { return jetzt; }, get stand() { return jetzt?.stand; }, get tag() { return tag; }, get baerte() { return jetzt ? jetzt.baerte : []; }, get arbeitet() { return laeuft; },
+    puls: (b, t, k = 0) => { puls(b, uhr * 3600 + t - b.lauf[k]); return P.e; }, ende: () => werk.ende(),
+  };
+  return api;
 }

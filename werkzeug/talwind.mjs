@@ -1,0 +1,165 @@
+// talwind.mjs – Talachsen und Talwind für den ganzen Alpenraum aus dem Höhenmodell, danach Ausschnitt je Gebiet.
+// Aufruf: node --max-old-space-size=1200 werkzeug/talwind.mjs relief          einmal: grobes Relief aus Copernicus GLO-30 (≈ 500 m)
+//         node werkzeug/talwind.mjs <gebiet> [--orte]                         Ausschnitt fürs Spiel: kacheln/<gebiet>/luft/talwind.bin
+//
+// Physik (Vergeiner & Dreiseitl 1987, Steinacker 1984, Zardi & Whiteman 2013): Tagsüber steigt die erwärmte Luft an den Hängen aus
+// dem Tal. Was oben hinausgeht, muss unten durch den Talquerschnitt nachströmen. Je größer das Einzugsgebiet oberhalb und je enger der
+// Querschnitt, desto kräftiger der Talwind:   U = w_aus · A_oberhalb / A_quer.
+//   w_aus = Volumen, das je Quadratmeter Einzugsgebiet und Sekunde über das Tal hinausgeht: H/(ρ·cp) / (γ·D) mit fühlbarer Wärme
+//   H ≈ 200 W/m², Schichtung γ ≈ 3,5 K/km und Taltiefe D ≈ 1500 m ≈ 0,03 m/s. Reibung begrenzt: U → U_max·(1 − exp(−U/U_max)),
+//   U_max = 8 m/s (Messungen: Spitzen 3–10 m/s über der Talmitte). Beides ANNAHMEN in der Größenordnung der Literatur.
+// Talauf heißt gegen das fließende Wasser. Damit stimmen Wasserscheiden (Toblach: Rienz nach Westen, Drau nach Osten → dort treffen
+// sich zwei Talwinde) und Täler, die nach Norden entwässern (Kössen: „Bayrischer Wind“ aus Norden), von selbst.
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { kachelZuLat, kachelZuLon, latZuKachel, lonZuKachel, stufenHuelle } from "./geo.mjs";
+
+const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`;
+const RELIEF = `${DATEN}/quellen/talwind`;
+// grobes Gitter: Zeilen von Nord nach Süd, 15″ Breite (463 m) × 24″ Länge (≈ 505 m)
+const N = 49, S = 45, W = 9, O = 15, PY = 15, PX = 24, NX = (O - W) * 3600 / PX, NY = (N - S) * 3600 / PY;
+const DY = 111320 * PY / 3600, dxBei = (lat) => 111320 * Math.cos(lat * Math.PI / 180) * PX / 3600;
+const latVon = (j) => N - (j + 0.5) * PY / 3600, lonVon = (i) => W + (i + 0.5) * PX / 3600;
+
+async function relief() {
+  const { fromFile } = await import("geotiff");
+  // je Feld: Talboden (10-%-Wert), Mittel, Kamm (größter Wert)
+  const tief = new Float32Array(NX * NY).fill(NaN), mittel = new Float32Array(NX * NY).fill(NaN), hoch = new Float32Array(NX * NY).fill(NaN);
+  for (let lat = S; lat < N; lat++) for (let lon = W; lon < O; lon++) {
+    const p = `${DATEN}/quellen/copernicus/N${lat}_E${String(lon).padStart(3, "0")}.tif`;
+    if (!existsSync(p)) { console.log("fehlt:", p.split("/").pop()); continue; }
+    const im = await (await fromFile(p)).getImage(), w = im.getWidth(), h = im.getHeight(), d = (await im.readRasters())[0];
+    const probe = new Float32Array(PX * PY);
+    for (let j = 0; j < 3600 / PY; j++) for (let i = 0; i < 3600 / PX; i++) {
+      let n = 0, s = 0, m = -1e9;
+      for (let b = 0; b < PY; b++) for (let a = 0; a < PX; a++) { const v = d[Math.min(h - 1, j * PY + b) * w + Math.min(w - 1, i * PX + a)]; probe[n++] = v; s += v; if (v > m) m = v; }
+      probe.sort();
+      const k = ((N - 1 - lat) * 3600 / PY + j) * NX + (lon - W) * 3600 / PX + i;
+      tief[k] = probe[Math.floor(n * 0.1)]; mittel[k] = s / n; hoch[k] = m;
+    }
+    console.log(`N${lat} E${lon} fertig`);
+  }
+  mkdirSync(RELIEF, { recursive: true });
+  writeFileSync(`${RELIEF}/alpen.bin`, Buffer.concat([tief, mittel, hoch].map((a) => Buffer.from(a.buffer))));
+  writeFileSync(`${RELIEF}/alpen.json`, JSON.stringify({ N, S, W, O, NX, NY, PX, PY, felder: ["tief", "mittel", "hoch"] }));
+}
+
+// ------------------------------------------------------------------ Gewässernetz: Senken füllen (Priority Flood), Abfluss, Einzugsgebiet
+const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function netz() {
+  const roh = readFileSync(`${RELIEF}/alpen.bin`), f = new Float32Array(roh.buffer, roh.byteOffset, roh.byteLength / 4), n = NX * NY;
+  const tief = f.subarray(0, n), mittel = f.subarray(n, 2 * n), hoch = f.subarray(2 * n, 3 * n);
+  const ab = new Int32Array(n).fill(-1), fertig = new Uint8Array(n), reihe = new Int32Array(n);
+  // Halde (kleinste Höhe zuerst)
+  const hk = new Float64Array(n + 1), hi = new Int32Array(n + 1); let hn = 0;
+  const rein = (key, i) => { let k = ++hn; while (k > 1 && hk[k >> 1] > key) { hk[k] = hk[k >> 1]; hi[k] = hi[k >> 1]; k >>= 1; } hk[k] = key; hi[k] = i; };
+  const raus = () => { const i = hi[1], key = hk[hn], x = hi[hn--]; let k = 1; for (;;) { let c = 2 * k; if (c > hn) break; if (c < hn && hk[c + 1] < hk[c]) c++; if (hk[c] >= key) break; hk[k] = hk[c]; hi[k] = hi[c]; k = c; } hk[k] = key; hi[k] = x; return i; };
+  const hoeheF = new Float64Array(n);
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const k = j * NX + i; if (!(tief[k] === tief[k])) { fertig[k] = 1; continue; }
+    let rand = i === 0 || j === 0 || i === NX - 1 || j === NY - 1;
+    if (!rand) for (const d of [-1, 1, -NX, NX]) if (!(tief[k + d] === tief[k + d])) rand = true;
+    if (rand) { fertig[k] = 1; hoeheF[k] = tief[k]; rein(tief[k], k); }
+  }
+  let m = 0;
+  while (hn) {
+    const k = raus(); reihe[m++] = k; const i = k % NX, j = (k - i) / NX;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      if (!a && !b) continue; const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= NX || y >= NY) continue;
+      const q = y * NX + x; if (fertig[q]) continue;
+      fertig[q] = 1; ab[q] = k; hoeheF[q] = Math.max(tief[q], hoeheF[k] + 0.01); rein(hoeheF[q], q);
+    }
+  }
+  // Relief in der Umgebung (≈ 2,5 km): Hügelland und Ebene liefern kaum Hangwind
+  const einzug = new Float64Array(n);
+  for (let j = 0; j < NY; j++) { const fl = DY * dxBei(latVon(j)); for (let i = 0; i < NX; i++) {
+    const k = j * NX + i; let lo = 1e9, hi2 = -1e9;
+    for (let b = -5; b <= 5; b += 1) for (let a = -5; a <= 5; a += 1) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= NX || y >= NY) continue; const q = y * NX + x; if (tief[q] < lo) lo = tief[q]; if (hoch[q] > hi2) hi2 = hoch[q]; }
+    einzug[k] = fl * glatt(250, 900, hi2 - lo);
+  } }
+  const oben = Int32Array.from({ length: n }, () => -1);   // Hauptast talauf (größtes Einzugsgebiet)
+  for (let q = m - 1; q >= 0; q--) { const k = reihe[q], z = ab[k]; if (z >= 0) { einzug[z] += einzug[k]; if (oben[z] < 0 || einzug[k] > einzug[oben[z]]) oben[z] = k; } }
+  return { tief, mittel, hoch, ab, oben, einzug };
+}
+
+// ------------------------------------------------------------------ Tallinien: Richtung, Querschnitt, Wind bei vollem Tagesgang
+const W_AUS = 0.03, U_MAX = 8;
+function taeler(R, minKm2 = 8) {
+  const liste = [];
+  for (let j = 8; j < NY - 8; j++) for (let i = 8; i < NX - 8; i++) {
+    const k = j * NX + i; if (!(R.einzug[k] > minKm2 * 1e6)) continue;
+    // Richtung talauf: von 4 Feldern talab bis 4 Felder talauf
+    let a = k, b = k; for (let s = 0; s < 4; s++) { if (R.ab[a] >= 0) a = R.ab[a]; if (R.oben[b] >= 0) b = R.oben[b]; }
+    const dx = dxBei(latVon(j)), ex = ((b % NX) - (a % NX)) * dx, ey = -(Math.floor(b / NX) - Math.floor(a / NX)) * DY, l = Math.hypot(ex, ey);   // Ost, Nord
+    if (l < 700) continue;
+    const ux = ex / l, uy = ey / l, zf = R.tief[k];
+    // Kammhöhe: beiderseits quer zum Tal bis 7 km der höchste Punkt je Seite, davon der niedrigere (dort läuft die Luft über)
+    const seite = (s) => { let hm = 0; for (let d = 1; d <= 14; d++) { const x = Math.round(i + s * -uy * d * 500 / dx), y = Math.round(j - s * ux * d * 500 / DY); if (x < 0 || y < 0 || x >= NX || y >= NY) break; hm = Math.max(hm, R.hoch[y * NX + x]); if (hm > zf + 700 && R.mittel[y * NX + x] < hm - 700) break; } return hm; };
+    const tiefe = Math.max(0, Math.min(seite(1), seite(-1)) - zf);
+    if (tiefe < 150) continue;
+    // Querschnitt bis zum 0,7-fachen der Taltiefe
+    let quer = 0, breite = 0; const nS = 7;
+    for (let s = 0; s < nS; s++) {
+      const h = zf + (s + 0.5) / nS * 0.7 * tiefe; let b2 = 500;
+      for (const v of [1, -1]) for (let d = 1; d <= 16; d++) { const x = Math.round(i + v * -uy * d * 500 / dx), y = Math.round(j - v * ux * d * 500 / DY); if (x < 0 || y < 0 || x >= NX || y >= NY) break; const m = R.mittel[y * NX + x]; if (m > h) { break; } b2 += 500; }
+      quer += b2 * 0.7 * tiefe / nS; breite += b2 / nS;
+    }
+    const roh = W_AUS * R.einzug[k] / quer, U = U_MAX * (1 - Math.exp(-roh / U_MAX)) * glatt(150, 450, tiefe);
+    liste.push({ lat: latVon(j), lon: lonVon(i), ux, uy, zf, tiefe, quer, breite, U, km2: R.einzug[k] / 1e6 });
+  }
+  return liste;
+}
+
+// ------------------------------------------------------------------ Ausschnitt je Gebiet: Raster auf dem Kachelnetz (32 Felder je z11-Kachel ≈ 420 m)
+function gebiet(name) {
+  const AUS = `${DATEN}/kacheln/${name}`, st = stufenHuelle(JSON.parse(readFileSync(`${AUS}/stufen.json`, "utf8")), 11);
+  const K = 32, nx = (st.x[1] - st.x[0] + 1) * K, ny = (st.y[1] - st.y[0] + 1) * K;
+  const linien = taeler(netz());
+  const lat1 = kachelZuLat(st.y[0], 11) + 0.08, lat0 = kachelZuLat(st.y[1] + 1, 11) - 0.08, lon0 = kachelZuLon(st.x[0], 11) - 0.1, lon1 = kachelZuLon(st.x[1] + 1, 11) + 0.1;
+  const nah = linien.filter((t) => t.lat > lat0 && t.lat < lat1 && t.lon > lon0 && t.lon < lon1);
+  const fx = (lon) => (lonZuKachel(lon, 11) - st.x[0]) * K, fy = (lat) => (latZuKachel(lat, 11) - st.y[0]) * K;
+  const latM = (lat0 + lat1) / 2, zelle = 40075016.686 * Math.cos(latM * Math.PI / 180) / 2048 / K;
+  const roh = readFileSync(`${RELIEF}/alpen.bin`), f = new Float32Array(roh.buffer, roh.byteOffset, roh.byteLength / 4), mittel = f.subarray(NX * NY, 2 * NX * NY);
+  const g = Array.from({ length: 6 }, () => new Float64Array(nx * ny));   // Σw, Σw·Ux, Σw·Uy, Σw·zf, Σw·tiefe, max w
+  const R = Math.ceil(5000 / zelle);
+  for (const t of nah) {
+    const cx = fx(t.lon), cy = fy(t.lat), s = 0.5 * t.breite + 450, stark = Math.sqrt(t.quer) * (0.3 + t.U) ** 1.5;   // der Hauptstrom setzt sich gegen schwache Seitentäler durch
+    for (let y = Math.max(0, Math.floor(cy) - R); y <= Math.min(ny - 1, Math.floor(cy) + R); y++) for (let x = Math.max(0, Math.floor(cx) - R); x <= Math.min(nx - 1, Math.floor(cx) + R); x++) {
+      const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) * zelle, nahW = Math.exp(-((d / s) ** 2)); if (nahW < 0.004) continue;
+      const lat = kachelZuLat(st.y[0] + (y + 0.5) / K, 11), lon = kachelZuLon(st.x[0] + (x + 0.5) / K, 11);
+      const j = Math.floor((N - lat) * 3600 / PY), i = Math.floor((lon - W) * 3600 / PX), h = i >= 0 && j >= 0 && i < NX && j < NY ? mittel[j * NX + i] : NaN;
+      const tor = 1 - glatt(0.6, 1.1, (h - t.zf) / t.tiefe);   // über dem Kamm gehört die Stelle nicht mehr zu diesem Tal
+      const w = stark * nahW * tor; if (!(w > 0)) continue;
+      const k = y * nx + x; g[0][k] += w; g[1][k] += w * t.U * t.ux; g[2][k] += w * t.U * t.uy; g[3][k] += w * t.zf; g[4][k] += w * t.tiefe; g[5][k] = Math.max(g[5][k], nahW * tor);
+    }
+  }
+  // Ausgabe: je Feld vier Bytes: Wind nach Osten und nach Süden (Schritt 1/14 m/s, 128 = still; talauf bei vollem Tagesgang),
+  // Talboden (16 m), Taltiefe bis zum niedrigeren Kamm (10 m; 0 = kein Tal)
+  const aus = new Uint8Array(nx * ny * 4), byte = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  for (let k = 0; k < nx * ny; k++) {
+    aus[k * 4] = aus[k * 4 + 1] = 128;
+    if (!(g[0][k] > 0)) continue;
+    const s = glatt(0, 0.35, g[5][k]);
+    aus[k * 4] = byte(128 + 14 * g[1][k] / g[0][k] * s); aus[k * 4 + 1] = byte(128 - 14 * g[2][k] / g[0][k] * s);
+    aus[k * 4 + 2] = byte(g[3][k] / g[0][k] / 16); aus[k * 4 + 3] = byte(g[4][k] / g[0][k] / 10);
+  }
+  mkdirSync(`${AUS}/luft`, { recursive: true });
+  writeFileSync(`${AUS}/luft/talwind.bin`, Buffer.from(aus.buffer));
+  writeFileSync(`${AUS}/luft/talwind.json`, JSON.stringify({ z: 11, x: st.x[0], y: st.y[0], felder: K, nx, ny }));
+  console.log(`${name}: ${nah.length} Tallinien-Punkte, Raster ${nx}×${ny} (${(aus.byteLength / 1024).toFixed(0)} KB), Zelle ${zelle.toFixed(0)} m`);
+  return nah;
+}
+
+if (process.argv[2] === "relief") await relief();
+else if (process.argv[2]) {
+  const nah = gebiet(process.argv[2]);
+  if (process.argv.includes("--orte")) {
+    const orte = { "Kössen": [47.655, 12.40], "St. Johann": [47.52, 12.42], "Walchsee": [47.65, 12.31], "Tannheim": [47.50, 10.52], "Reutte": [47.49, 10.72], "Pfronten": [47.58, 10.56],
+      "Greifenburg": [46.747, 13.18], "Oberdrauburg": [46.745, 12.97], "Lienz": [46.83, 12.77], "Sillian": [46.75, 12.42], "Innichen": [46.735, 12.28], "Toblach": [46.73, 12.22], "Welsberg": [46.755, 12.105], "Bruneck": [46.795, 11.94],
+      "St. Lorenzen": [46.785, 11.90], "Campitello": [46.476, 11.742], "Predazzo": [46.31, 11.60], "St. Ulrich": [46.574, 11.672], "Obertilliach": [46.706, 12.617], "Bozen Süd": [46.45, 11.31] };
+    for (const [n, [la, lo]] of Object.entries(orte)) {
+      const t = nah.filter((q) => Math.hypot((q.lat - la) * 111320, (q.lon - lo) * 76000) < 1600).sort((a, b) => b.km2 - a.km2)[0]; if (!t) continue;
+      const aus = (Math.atan2(-t.ux, -t.uy) * 180 / Math.PI + 360) % 360;
+      console.log(`${n.padEnd(14)} Einzugsgebiet ${t.km2.toFixed(0).padStart(5)} km² · Taltiefe ${t.tiefe.toFixed(0)} m · mittlere Breite ${(t.breite / 1000).toFixed(1)} km · Talwind ${(t.U * 3.6).toFixed(0).padStart(3)} km/h aus ${aus.toFixed(0).padStart(3)}°`);
+    }
+  }
+}

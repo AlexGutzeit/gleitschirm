@@ -3,7 +3,8 @@
 //   Waldkarte wald/15/x/y.u8 (128², Waldanteil · 250), Wassermaske wasser/15/x/y.png (R = Wasseranteil, B = fließend),
 //   Luftbild (grünlich und nicht dunkel = Wiese), Hausumrisse haus/15/x/y.json (Kirchen, Häuserdichte gegen „Dorf“).
 // Was noch nicht geladen ist, zählt nicht (art() liefert dann null und stößt das Laden an).
-import { luftbildPixel, PW } from "./luftbild-pixel.js";
+import { luftbildPixel, bildpunkte, PW } from "./luftbild-pixel.js";
+import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
 
 const Z = 15, MW = 128, TEIL = 8192, R = 64;   // R: Raster für Wiese und Wasser je Kachel (≈ 13 m)
 
@@ -16,7 +17,7 @@ export class Klangorte {
     this.haus = new Map();      // auch fern: Kirchen, Häuserdichte (klein, bleibt)
     this.laedt = 0; this.laedtHaus = 0;
     this.wasserIndex = null;
-    fetch(`${basis}wasser/index.json`).then((r) => (r.ok ? r.json() : { k: {} })).then((j) => { this.wasserIndex = j.k || {}; })
+    abruf(`${basis}wasser/index.json`, "json").then((j) => { this.wasserIndex = j?.k || {}; })
       .catch(() => { this.wasserIndex = {}; });
   }
 
@@ -32,7 +33,7 @@ export class Klangorte {
     this.laedt++;
     const wk = `${Z}/${x}/${y}`;
     Promise.all([
-      fetch(`${this.basis}wald/${wk}.u8`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => (b ? new Uint8Array(b) : null)).catch(() => null),
+      abruf(`${this.basis}wald/${wk}.u8`).then((b) => (b ? new Uint8Array(b) : null)),
       wk in this.wasserIndex ? bildpunkte(`${this.basis}wasser/${wk}.png`) : null,
       luftbildPixel(this.basis, Z, x, y),
     ]).then(([wald, wasser, pix]) => {
@@ -59,7 +60,7 @@ export class Klangorte {
         }
       }
       k.fertig = true;
-    }).finally(() => { this.laedt--; });
+    }).catch(() => { setTimeout(() => { if (this.kacheln.get(key) === k) this.kacheln.delete(key); }, PAUSE_NACH_FEHLER); }).finally(() => { this.laedt--; });
     return null;
   }
 
@@ -72,8 +73,8 @@ export class Klangorte {
     this.haus.set(key, k);
     this.laedtHaus++;
     const g = this.H.kachelGroesse(Z), ecke = this.H.kachelEcke(Z, x, y), f = g / TEIL;
-    fetch(`${this.basis}haus/${Z}/${x}/${y}.json`).then((r) => (r.ok ? r.json() : { g: [] })).catch(() => ({ g: [] })).then((j) => {
-      for (const [typ, , , , , fl] of j.g || []) {
+    abruf(`${this.basis}haus/${Z}/${x}/${y}.json`, "json").then((j) => {
+      for (const [typ, , , , , fl] of j?.g || []) {
         if (!fl || fl.length < 6) continue;
         let cx = 0, cz = 0;
         for (let i = 0; i < fl.length; i += 2) { cx += fl[i]; cz += fl[i + 1]; }
@@ -89,7 +90,7 @@ export class Klangorte {
         }
       }
       k.fertig = true;
-    }).finally(() => { this.laedtHaus--; });
+    }).catch(() => { setTimeout(() => this.haus.delete(key), PAUSE_NACH_FEHLER); }).finally(() => { this.laedtHaus--; });
     return null;
   }
 
@@ -108,13 +109,15 @@ export class Klangorte {
     };
   }
 
-  // Kirchen und Kapellen im Umkreis (lädt fehlende Kacheln nach und nach)
+  // Kirchen und Kapellen im Umkreis (lädt fehlende Kacheln nach und nach, die nächsten zuerst); this.kirchenFehlen: noch nicht alles da
   kirchen(X, Zw, r, aus = []) {
-    aus.length = 0;
+    aus.length = 0; this.kirchenFehlen = false;
     const g = this.H.kachelGroesse(Z), { fx, fy } = this.H.weltZuKachel(X, Zw, Z), n = Math.ceil(r / g);
-    for (let y = Math.floor(fy) - n; y <= Math.floor(fy) + n; y++) for (let x = Math.floor(fx) - n; x <= Math.floor(fx) + n; x++) {
+    const reihe = [];
+    for (let y = Math.floor(fy) - n; y <= Math.floor(fy) + n; y++) for (let x = Math.floor(fx) - n; x <= Math.floor(fx) + n; x++) if (this.H.gibt(Z, x, y)) reihe.push([x, y, Math.hypot(x + 0.5 - fx, y + 0.5 - fy)]);
+    for (const [x, y] of reihe.sort((a, b) => a[2] - b[2])) {
       const k = this.hausKachel(x, y);
-      if (!k) continue;
+      if (!k) { this.kirchenFehlen = true; continue; }
       for (const c of k.kirchen) {
         if (Math.hypot(c.x - X, c.z - Zw) > r) continue;
         if (!c.y) { const hb = this.H.hoehe(c.x, c.z); if (Number.isFinite(hb) && hb > -100) c.y = hb + (c.art === "kirche" ? 28 : 8); else continue; }
@@ -123,13 +126,4 @@ export class Klangorte {
     }
     return aus;
   }
-}
-
-function bildpunkte(url) {
-  return fetch(url).then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? createImageBitmap(b) : null)).then((bmp) => {
-    if (!bmp) return null;
-    const c = new OffscreenCanvas(PW, PW), g = c.getContext("2d", { willReadFrequently: true });
-    g.drawImage(bmp, 0, 0, PW, PW); bmp.close?.();
-    return g.getImageData(0, 0, PW, PW).data;
-  }).catch(() => null);
 }

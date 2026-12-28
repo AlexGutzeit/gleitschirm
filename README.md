@@ -6,7 +6,9 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
 - **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, Tannheimer Tal und eine Region von der Seiser Alm bis ins Drautal
 - **Von Fluggebiet zu Fluggebiet.** Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen
-- **Luft, die zum Gelände passt.** Thermik nach Sonnenstand, Hang und Schnee, Hangaufwind, Lee, Turbulenz
+- **21 Schirme von EN A bis CCC.** Je heißer, desto schneller, und desto mehr passiert, wenn es klappt
+- **Luft, die sich selbst erklärt.** Sonne und Boden heizen, Hangwind und Bärte saugen Luft an, der Talwind strömt nach. Dazu Lee,
+  Turbulenz und Wolken mit der passenden Basis
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
 - **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt, kein Dienst auf dem Server
@@ -39,7 +41,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
 ## 🎯 Fliegen
 
-Im Menü wählt man Gebiet, Startplatz, Monat, Uhrzeit, Wind und Thermik. Der Wind kommt von selbst passend zum Startplatz, also
+Im Menü wählt man Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind und Thermik; ein Wetterbericht zeigt, was daraus
+wird. Der Wind kommt von selbst passend zum Startplatz, also
 von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem Startplatz.
 
 | | Maus und Tastatur | Handy (quer halten) |
@@ -60,6 +63,7 @@ Vario und Umgebungsgeräusche haben getrennte Regler im Menü und in der Pause.
 |---|---|
 | `spiel/` | die Webseite: `index.html`, `css/`, `js/`, three.js unter `vendor/` |
 | `spiel/js/kern/` | Rechenkern ohne Zeichnung: Flugmodell, Schirmdaten, Atmosphäre, Sonne, Höhen. Läuft auch in Node |
+| `spiel/js/kern/luft/` | Schichtung über den Tag, Windfeld, Thermik, Turbulenz |
 | `spiel/js/welt/` | Zeichnung: Gelände, Wald, Häuser, Himmel, Wasser, Schirm |
 | `werkzeug/` | Datenkette von den Rohdaten bis zu den Kacheln, dazu ein kleiner Webserver |
 | `test/` | Prüfungen des Flugmodells in Node und Rundgänge im Testbrowser |
@@ -88,6 +92,9 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/haeuser.mjs koessen                            # Gebäude aus OpenStreetMap
    python3 -I werkzeug/haeuser_bild.py koessen                  # Dachfarben, Häuser aus dem Luftbild nehmen
    python3 -I werkzeug/wasser.py koessen                        # Seen und Flüsse
+   node werkzeug/waerme.mjs koessen                             # Bodenart für die Thermik
+   node --max-old-space-size=1200 werkzeug/talwind.mjs relief   # einmal: grobes Relief des Alpenraums
+   node werkzeug/talwind.mjs koessen                            # Talachsen und Talwind
    ```
 
    Die Region `pustertal` braucht vor `hoehen.mjs` noch `suedtirol_dgm.mjs`, `trentino_dgm.mjs` und einmal
@@ -105,6 +112,8 @@ Bitte die Kartendienste schonen: Die Werkzeuge fragen langsam ab und heben alles
 ```sh
 node test/eichen.mjs fest    # Trimm, Polare, Beschleuniger, Kurven, Abriss in ruhiger Luft
 node test/manoever.mjs       # Fullstall, Klapper mit und ohne Gegensteuern
+node test/klassen.mjs        # alle Schirme: Leistung, Klapper, Spirale, Trudeln (mit --schreiben neu eichen)
+node test/luft.mjs           # Massenerhalt des Windfelds und Testflüge mit einem Regel-Piloten
 npm install playwright && npx playwright install chromium
 node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, wald, wasser, haeuser, orte, pilot
 ```

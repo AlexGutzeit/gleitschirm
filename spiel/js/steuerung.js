@@ -14,11 +14,11 @@ export class Steuerung {
     this.tasten = new Set();
     this.daumen = new Map();           // Touch-ID → {seite, x0, y0, x, y, blick}
     this.umschauen = false;
-    this.aktiv = true;
+    this.rad = 0;                      // Mausrad/Touchpad: aufgelaufener Weg bis zur nächsten Stufe
     this.beiTaste = null;
     this.istTouch = matchMedia("(pointer: coarse)").matches;
 
-    flaeche.addEventListener("click", () => { if (!this.istTouch && this.aktiv && document.pointerLockElement !== flaeche) flaeche.requestPointerLock?.(); });
+    flaeche.addEventListener("click", () => { if (!this.istTouch && document.pointerLockElement !== flaeche) flaeche.requestPointerLock?.()?.catch?.(() => {}); });   // kurz nach Esc lehnt der Browser ab
     document.addEventListener("mousemove", (e) => {
       if (document.pointerLockElement !== flaeche) return;
       if (this.umschauen) {
@@ -35,7 +35,11 @@ export class Steuerung {
     flaeche.addEventListener("contextmenu", (e) => e.preventDefault());
     flaeche.addEventListener("wheel", (e) => {
       e.preventDefault();
-      this.barStufe = Math.max(0, Math.min(1, this.barStufe + (e.deltaY < 0 ? 0.125 : -0.125)));
+      // ein Rasten des Mausrads = eine Stufe; Touchpads schicken viele kleine Schritte, die erst zusammen eine ergeben
+      const weg = e.deltaY * (e.deltaMode ? 40 : 1);
+      this.rad = this.rad * weg < 0 ? weg : this.rad + weg;
+      if (Math.abs(this.rad) < 50) return;
+      this.barStufe = Math.max(0, Math.min(1, this.barStufe - Math.sign(this.rad) * 0.125)); this.rad = 0;
     }, { passive: false });
     addEventListener("keydown", (e) => {
       if (e.repeat) return;
@@ -47,12 +51,15 @@ export class Steuerung {
       this.beiTaste?.(e.code);
     });
     addEventListener("keyup", (e) => this.tasten.delete(e.code));
-    addEventListener("blur", () => { this.tasten.clear(); this.umschauen = false; });
+    const weg = () => { this.tasten.clear(); this.umschauen = false; this.daumen.clear(); };
+    addEventListener("blur", weg); document.addEventListener("visibilitychange", () => { if (document.hidden) weg(); });
 
     // Touch
     const opt = { passive: false };
     flaeche.addEventListener("touchstart", (e) => {
       e.preventDefault();
+      const da = new Set([...e.touches].map((t) => t.identifier));
+      for (const id of this.daumen.keys()) if (!da.has(id)) this.daumen.delete(id);   // verpasstes touchend: sonst bliebe die Bremse gezogen
       for (const t of e.changedTouches) {
         // Gasregler (unten Mitte, großzügige Trefferfläche)
         const r = document.getElementById("gasRahmen")?.getBoundingClientRect();
@@ -82,7 +89,7 @@ export class Steuerung {
     this.barStufe = v < 0.06 ? 0 : v;
   }
 
-  loslassen() { this.stick.x = 0; this.stick.y = 0; this.barStufe = 0; this.daumen.clear(); }
+  loslassen() { this.stick.x = 0; this.stick.y = 0; this.barStufe = 0; this.rad = 0; this.daumen.clear(); this.blick.gier = this.blick.nick = 0; }
 
   // je Bild: Eingaben zu Steuerwerten
   lies(dt) {

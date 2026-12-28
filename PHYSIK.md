@@ -1,32 +1,59 @@
 # Physik
 
-Was gerechnet wird, woran es geeicht ist und wo geschätzt wurde.
+Was gerechnet wird, woran es geeicht ist und wo geschätzt wurde. Im Code ist jede Annahme mit `[A]` oder `ANNAHME` markiert,
+Hilfsterme ohne eigene Herleitung mit `ERSATZTERM`.
 
 ## Schirm
 
-Dateien: `spiel/js/kern/flugmodell.js`, `schirm-daten.js`, `mathe.js`.
+Dateien: `spiel/js/kern/flugmodell.js`, `schirm-daten.js`, `schirm-eichung.js`, `mathe.js`. 150 Rechenschritte je Sekunde.
 
-Starrer Körper aus Schirm und Pilot. Die Kappe ist ein Bogen aus 24 Stücken mit eigener Anströmung, Polare, Bremse und Füllung;
-die induzierte Strömung kommt aus einer diskreten Traglinie (Wirbel an den Stücksgrenzen). Eingeschlossene Luft und Scheinmasse
-stecken in der Massenmatrix.
+### Modell
 
-Eichstand der Nachbildung „C-Schirm, Streckung 6,1“ mit 110 kg Startgewicht:
+- **Kappe:** ein Bogen aus 24 Stücken. Jedes sieht seine eigene Luft (Fahrt, Drehung, Wind an seiner Stelle) und hat eigenen
+  Anstellwinkel, eigene Bremse und eigene Füllung. Kurven, Pendeln, Trudeln, Strömungsabriss und Klapper folgen daraus; es gibt keine
+  Regel „wenn Bremse über x, dann Stall“.
+- **Induzierte Strömung:** Traglinie auf dem Bogen. An jeder Stücksgrenze geht ein Wirbel ab, dessen Stärke der Sprung der
+  Zirkulation ist, verzögert um den Aufbau des Nachlaufs.
+- **Mitbewegte Luft:** die eingeschlossene Luft (träge, aber ohne Gewicht) und die Scheinmasse stecken in der Massenmatrix.
+- **Strömungsabriss mit Verzug:** Die Strömung löst sich nicht im selben Augenblick ab, in dem der Anstellwinkel zu groß wird, und
+  legt sich verzögert wieder an.
+- **Klapper:** Fällt der Anstellwinkel eines Stücks zu tief, klappt es ein und reißt Nachbarn mit. Geöffnet wird von innen nach außen
+  wie ein Reißverschluss: Ein Stück füllt sich, wenn das nächste schon steht.
+- **Pilot:** hängt beweglich an den Karabinern. Er pendelt nach und kann sich gegen die Kappe verdrehen. Dreht sie nach einem Klapper
+  schnell weg, bleibt er zurück und twistet ein; dann klemmen die Bremsleinen.
 
-| | Modell | Vergleich |
+### Schirmklassen
+
+Zur Wahl stehen 21 Schirme von EN A bis CCC. Fläche, Streckung, Zellen, Gewicht und Gewichtsbereich stammen von den Herstellern
+(Quellen in [QUELLEN.md](QUELLEN.md)). Trimm, Vollgas, Gleitzahl und Sinken sind Zielwerte, teils aus Angaben, teils nach Klasse
+geschätzt. `test/klassen.mjs` stellt für jeden Schirm Einstellwinkel, Leinenwiderstand und Beschleunigerweg so ein, dass das Modell
+diese Werte fliegt, und misst danach das Verhalten. Es sind Nachbildungen; kein Hersteller hat sie geprüft.
+
+Was dabei herauskommt (110 kg Startgewicht, Pilot greift nicht ein; Drehung bis zum Abfangen, Vorschießen der Kappe):
+
+| Klasse | Klapper 50 % | Klapper 75 % |
 |---|---|---|
-| Trimm | 39,0 km/h, 1,04 m/s, Gleitzahl 10,4 | 39 km/h (Hersteller), Gleitzahl ≈ 10,3 |
-| geringstes Sinken | 1,03 m/s bei 20 % Bremse | ≈ 1,05 m/s (Annahme) |
-| Vollgas | 55,2 km/h, 1,90 m/s | 55 km/h (Hersteller) |
-| Kurven | 50 % innen: 25 s je Kreis | echter Flug: 24–28 s |
-| Ohren (27 % Fläche) | ≈ 2,2 m/s Sinken, mit Vollgas 2,8 | Erfahrung 2,5–3,5 m/s |
-| flach fallend, Bremse los | fliegt nach 2–3 s wieder an | EN 926-2: Sackflug endet von selbst |
+| A | 39–40° | 62–70° weg, 27° vor |
+| B niedrig | 42–47° | 77–83° weg, 26–34° vor |
+| B hoch | 46–61° | 96–106° weg, 33–43° vor |
+| C | 64–86° | 71–114° weg, 43–53° vor |
+| D | 109–122° | 176–189° weg, 47–52° vor |
+| CCC | 106–132° | 189–200° weg, 40–46° vor, öffnet nicht von allein |
 
-Bekannte Schwächen des starren Körpers: Nach einem Klapper schiebt der Schirm, statt mit Schräglage um die Kurve zu fliegen; beim
-Ausleiten aus dem Fullstall taucht das ganze System ab statt nur der Kappe; Gewichtsverlagerung allein dreht zu schwach.
+Zum Vergleich die veröffentlichten Prüfberichte beim 75-%-Klapper: A dreht weniger als 90° weg und nickt 15–45° vor, B und C liegen meist
+bei 90–180° und 15–45°, einzelne C-Zweileiner bei 45–60°.
+
+### Bekannte Schwächen
+
+- Beim Ausleiten aus dem Fullstall schießen alle Klassen ähnlich weit vor (42–53°). In den Prüfberichten bleibt A unter 30°,
+  D erreicht 60–90°.
+- Leinen sind immer gespannt; Verhänger und Kappenverformung außer Bremse und Klapper gibt es nicht.
+- Nick-, Roll- und Gierdämpfung und die Wirkung der Gewichtsverlagerung enthalten Ersatzterme.
 
 ### Quellen
 
 - Sheldahl & Klimas 1981, Sandia SAND80-2114: Profilbeiwerte über 0–180° (Tangentialkraft im Abriss → Nasensog)
+- Leishman & Beddoes 1989: dynamischer Strömungsabriss
 - Slegers & Costello 2005, J. Guidance 28(4), Tab. 2: Cn_r = −0,085, Cl_p = −0,052 (Gleitfallschirm, Flugdaten)
 - Zhao, Tao, Sun, Sun 2023, Automatika 64(2), 291–303, Tab. 1: Cn_r = −0,012, Cl_p = −0,08
 - Belloc 2015, J. Aircraft 52(2), Windkanal eines steifen Gleitschirm-Referenzflügels; ausgewertet in Heatwole, „glidersim“, Kap. 9
@@ -34,8 +61,66 @@ Ausleiten aus dem Fullstall taucht das ganze System ab statt nur der Kappe; Gewi
 
 ## Luft
 
-Datei: `spiel/js/kern/atmosphaere.js`. Die Annahmen stehen dort im Kopf.
+Dateien: `spiel/js/kern/atmosphaere.js` und `spiel/js/kern/luft/`. Die Luft wird nicht aus fertigen „Bärten“ zusammengesetzt, sondern
+aus Sonne, Boden, Gelände und Schichtung gerechnet. Alle zwei Minuten entsteht im Hintergrund ein neues Windfeld von 12 × 12 km um den
+Piloten; dazwischen wird übergeblendet.
 
-- Grundwind mit logarithmischem Bodenprofil, Hangaufwind aus der Umströmung des Geländes, im Lee gedämpfter Abwind mit Turbulenz
-- Thermik: Auslöser auf sonnigen, gewölbten Geländeformen, Stärke aus dem fühlbaren Wärmestrom über die
-  Konvektionsgeschwindigkeit nach Deardorff, Querschnitt nach Allen 2006 (NASA), über Schnee fast keine
+### Tagesgang (`schichtung.js`)
+
+- Morgens liegt ein Kaltluftsee im Tal. Die Sonne füllt die Luft von unten mit Wärme, die durchmischte Schicht wächst, bis die Energie
+  aufgebraucht ist. Weil im engen Tal weniger Luft zu heizen ist als über der Ebene, geht es dort schneller.
+- Aus Temperatur und Feuchte am Boden folgt die Basis der Quellwolken.
+- Der Höhenwind ist in der durchmischten Schicht fast gleich stark und springt an ihrer Obergrenze. Dort ist es ruppig.
+
+### Boden und Hang (`feld.js`)
+
+- Einstrahlung je Hang mit Bergschatten, Wärme je nach Bodenart (Fels, Wiese, Wald, Wasser) und Schnee. Wald und Fels geben Wärme
+  verzögert ab, darum trägt es über ihnen abends länger.
+- Hangwind: Die warme Luft gleitet hinauf und sammelt unterwegs Wärme. Im Schatten kehrt er um.
+- Thermik entsteht, wo diese Luft den Hang verlässt: an Kanten, Graten, Gipfeln und vor kalten Flächen. Benachbarte Ablösungen laufen
+  zu einem Schlauch zusammen.
+
+### Talwind (`werkzeug/talwind.mjs`)
+
+Aus einem Höhenmodell des Alpenraums werden Talachsen und Einzugsgebiete bestimmt: Was über den Hängen aufsteigt, muss durch den
+Talquerschnitt nachströmen. Je größer das Einzugsgebiet und je enger das Tal, desto kräftiger weht es, höchstens 8 m/s. Der Talwind
+folgt der Sonne mit rund drei Stunden Verzug und kehrt nachts schwächer um.
+
+### Massenerhalt
+
+Höhenwind, Talwind, Lee und Hangwind ergeben zusammen noch kein mögliches Windfeld. Eine Potentialgleichung ändert sie so wenig wie nötig,
+bis überall gleich viel Luft hinein- wie herausströmt. **Hangwind und Bärte saugen darin Luft an**: Was aufsteigt, fehlt anderswo. So
+entstehen Hangaufwind, Düsen, Zustrom zum Bart und das Absinken über der Talmitte. Stabile Luft weicht eher seitlich aus, als über den
+Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,003 % je Sekunde.
+
+### Thermikschlauch (`bart.js`, `atmosphaere.js`)
+
+- Jeder Schlauch ist eine Auftriebsfahne: Er saugt auf ganzer Höhe Luft an, wird breiter und verliert Auftrieb, sobald die Luft um ihn
+  stabil wird. Daraus folgen Steigen, Durchmesser und Obergrenze.
+- Die warme Luft löst sich in Schüben. Unter dem Ende eines Schubs ist der Bart aus, weiter oben zieht er noch.
+- Er neigt sich mit dem Wind. Starker Wind reißt am Rand Luft ab; der Bart wird schwächer, nicht breiter.
+- Aufwind, Zustrom und Abwindring stammen aus einer Stromfunktion und passen deshalb zusammen.
+- Unter mächtigen Wolken zieht es auf den letzten 400 m kräftiger. Wolken werfen Schatten auf ihren eigenen Auslöser.
+- Abends fließt Kaltluft von den Hängen und hebt die warme Talluft: großflächige, ruhige Umkehrthermik.
+
+### Lee und Turbulenz (`turbulenz.js`)
+
+- Hinter steilen Graten löst sich die Strömung ab. In der Ablösezone weht es schwach zurück, am schlimmsten ist die Scherschicht am Rand.
+- Turbulenz kommt aus vorgerechneten Wirbeln aller Größen (Energie nach Kolmogorow, ohne Quellen und Senken). Die Stärke folgt
+  Bodenreibung, Thermik, Lee und Windsprung. Die Wirbel ziehen mit der Luft und altern, beim nächsten Kreis trifft man also nicht wieder
+  dieselben.
+
+### Annahmen und Grenzen
+
+- Monatswerte für Temperatur und Feuchte gelten für fliegbare Schönwettertage der Ostalpen. Fronten, Gewitter und Föhn gibt es nicht.
+- Das Gitter hat 125 m Maschenweite. Kleinere Kanten kennt die Thermik nicht; eine ortsfeste Streuung steht dafür.
+- Wie viel Wärme im geordneten Kern eines Barts aufsteigt, ist geschätzt und an üblichen Steigwerten der Ostalpen geeicht.
+- Rotoren sind Turbulenz und Gegenströmung, keine einzelne stehende Walze. Wolkenstraßen fehlen.
+
+### Quellen
+
+- Mahrt 1982; Zardi & Whiteman 2013: Hangwinde und Talwinde, Messwerte
+- Vergeiner & Dreiseitl 1987; Steinacker 1984: Volumeneffekt und Talwind
+- Morton, Taylor & Turner 1956; Siebesma u. a. 2007: Auftriebsfahnen und Einmischung
+- Sasaki-Verfahren wie in WindNinja, Hangwindansatz wie in CALMET, Nachlaufzonen nach Röckle
+- Deardorff: Konvektionsgeschwindigkeit · Stull 1988: Grenzschicht · Kolmogorow: Energieverteilung · Tennekes 1975: große Wirbel tragen kleine

@@ -194,10 +194,10 @@ export class Ton {
     if (this.ctx && !this.still) { clearTimeout(this.pauseUhr); this.ctx.resume().catch(() => {}); this.haupt.gain.cancelScheduledValues(this.ctx.currentTime); this.haupt.gain.setTargetAtTime(0.9, this.ctx.currentTime, 0.15); }
   }
   pause(an, langsam = false) {
+    this.laeuft = !an;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     clearTimeout(this.pauseUhr);
-    this.laeuft = !an;
     this.haupt.gain.cancelScheduledValues(t);
     if (an) {
       this.haupt.gain.setTargetAtTime(0, t, langsam ? 0.5 : 0.04);
@@ -384,8 +384,9 @@ export class Ton {
           const key = `${i},${j}`;
           let h = this.herden.get(key);
           if (h === undefined) { h = this.herde(i, j, G, w.monat); if (h === undefined) continue; this.herden.set(key, h); }
-          if (h) for (const k of h) if (this.ort(k).d < R) this.kuehe.push(k);
+          if (h) for (const k of h) if ((k.d = this.ort(k).d) < R) this.kuehe.push(k);
         }
+        if (this.kuehe.length > 14) { this.kuehe.sort((a, b) => a.d - b.d); this.kuehe.length = 14; }   // mehr hört man nicht heraus, kostet aber
       }
     }
     const ruhe = w.uhr > 11.5 && w.uhr < 15 ? 0.7 : 1;   // [A] über Mittag liegen viele und käuen wieder
@@ -465,7 +466,7 @@ export class Ton {
       this.fluss = best;
     }
     // Blätter: Wind in den Kronen, Stärke ~ Wind² [A], nur knapp über dem Wald zu hören
-    const U = w.bodenwind * 0.7, dB = Math.max(15, w.agl + 8);
+    const U = w.bodenwind, dB = Math.max(15, w.agl + 8);
     const blatt = Math.min(0.06, 0.05 * this.waldUnten * Math.min(1.5, (U / 5) ** 2) * 20 / dB) / effBand(3000, 0.5, this.sr);
     this.setze(this.blattG.gain, blatt * 0.7, 0.4); this.setze(this.blattTiefe.gain, blatt * 0.3, 0.4);
     if (this.fluss) {
@@ -479,7 +480,7 @@ export class Ton {
     const jetzt = this.ctx.currentTime, gp = this.glockenPuffer;
     if (!gp) return;
     this.kirchZeit -= dt;
-    if (this.kirchZeit < 0) { this.kirchZeit = 4; this.orte.kirchen(w.p.x, w.p.z, 3500, this.kirchenListe); }
+    if (this.kirchZeit < 0) { this.orte.kirchen(w.p.x, w.p.z, 3500, this.kirchenListe); this.kirchZeit = this.orte.kirchenFehlen ? 0.4 : 4; }
     // Uhrschlag [A]: zur Viertelstunde 1–3 Schläge der kleinen Glocke, zur vollen Stunde 4 und danach die Stunde mit der großen
     const q = Math.floor(w.uhr * 4 + 1e-6);
     if (this.viertel === null) this.viertel = q;

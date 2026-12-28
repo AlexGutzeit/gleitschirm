@@ -8,6 +8,7 @@
 // nur in der Nähe. Am Rand des Sichtkreises wachsen die Häuser aus dem Boden (kein Aufploppen).
 import * as THREE from "../../vendor/three.module.js";
 import { wolkenSchattenGLSL } from "./himmel.js";
+import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
 
 const Z = 15, TEIL = 8192;
 
@@ -168,9 +169,11 @@ const randAbstand = (P, x, z) => {
   return best;
 };
 // Belegung einer Kachel durch Häuser (für den Wald): Zellen von `zelle` m, belegt innen und bis `rand` m um jeden Umriss
-export function hausMaske(liste, g, zelle = 2, rand = 3) {
+export async function hausMaske(liste, g, zelle = 2, rand = 3) {
   const n = Math.ceil(g / zelle), m = new Uint8Array(n * n);
+  let t0 = performance.now();
   for (const { P } of liste) {
+    if (performance.now() - t0 > 4) { await pause(); t0 = performance.now(); }   // in Häppchen: ein Ort hat ≈ 600 Häuser
     if (P.length < 3) continue;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -395,12 +398,13 @@ export class Haeuser {
     const key = x * 100000 + y;
     if (this.roh.has(key)) return this.roh.get(key);
     const g = this.H.kachelGroesse(Z), f = g / TEIL;
-    const p = fetch(`${this.basis}haus/${Z}/${x}/${y}.json`).then((r) => (r.ok ? r.json() : { g: [] })).catch(() => ({ g: [] }))
-      .then((j) => (j.g || []).map(([typ, stock, hoehe, dach, , fl, farbe]) => {
+    const p = abruf(`${this.basis}haus/${Z}/${x}/${y}.json`, "json")
+      .then((j) => (j?.g || []).map(([typ, stock, hoehe, dach, , fl, farbe]) => {
         const P = [];
         for (let i = 0; i < fl.length; i += 2) P.push([fl[i] * f, fl[i + 1] * f]);
         return { typ, stock, hoehe, dach, P, farbe: farbe ? [0, 2, 4].map((k) => parseInt(farbe.slice(k, k + 2), 16)) : null };
       }));
+    p.catch(() => { if (this.roh.get(key) === p) this.roh.delete(key); });   // Netzfehler nicht als „keine Häuser“ merken
     this.roh.set(key, p);
     if (this.roh.size > 80) this.roh.delete(this.roh.keys().next().value);
     return p;
@@ -481,8 +485,9 @@ export class Haeuser {
     if (!pf.p.length) return null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pf.p, 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(pf.n, 3));
-    geo.setAttribute("farbe", new THREE.Float32BufferAttribute(pf.f, 3));
+    // Normalen und Farben als Bytes: ein Ort hat Hunderttausende Eckpunkte
+    geo.setAttribute("normal", new THREE.BufferAttribute(Int8Array.from(pf.n, (x) => Math.round(Math.max(-1, Math.min(1, x)) * 127)), 3, true));
+    geo.setAttribute("farbe", new THREE.BufferAttribute(Uint8Array.from(pf.f, (x) => Math.round(Math.max(0, Math.min(1, x)) * 255)), 3, true));
     geo.setAttribute("aWand", new THREE.Float32BufferAttribute(pf.w, 4));
     geo.setAttribute("aStil", new THREE.Float32BufferAttribute(pf.s, 3));
     geo.setAttribute("aBoden", new THREE.Float32BufferAttribute(pf.b, 1));
@@ -539,8 +544,9 @@ export class Haeuser {
           this.gruppe.add(mesh);
           k.mesh = mesh; k.anzahl = e.anzahl; k.dreiecke = e.dreiecke;
         }
-      }).catch((e) => console.warn("Häuser", k.x, k.y, e))
-        .finally(() => { k.fertig = true; this.baut--; });
+        k.fertig = true;
+      }).catch((e) => { console.warn("Häuser", k.x, k.y, e); setTimeout(() => { if (this.kacheln.get(k.key) === k) this.kacheln.delete(k.key); }, PAUSE_NACH_FEHLER); })
+        .finally(() => { this.baut--; });
     }
   }
 }

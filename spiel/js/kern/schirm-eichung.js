@@ -1,0 +1,25 @@
+// schirm-eichung.js – vom Prüfprogramm geschrieben (node test/klassen.mjs --eichen --schreiben), nicht von Hand ändern.
+// Je Schirm: Einstellwinkel (Grad) für die Trimmfahrt, Leinenwiderstand (m²) für die Gleitzahl, Beschleunigerwinkel (Grad) für die Höchstfahrt.
+export const EICHUNG = {
+  moxie: { einstellwinkel: 1.58, leinenCdA: 0.279, beschleunigerWinkel: 3.53 },
+  magic2: { einstellwinkel: 1.515, leinenCdA: 0.245, beschleunigerWinkel: 3.79 },
+  koyot6: { einstellwinkel: 1.43, leinenCdA: 0.343, beschleunigerWinkel: 3.51 },
+  epsilon: { einstellwinkel: 1.832, leinenCdA: 0.192, beschleunigerWinkel: 4.32 },
+  buzz7: { einstellwinkel: 1.436, leinenCdA: 0.207, beschleunigerWinkel: 3.94 },
+  evora: { einstellwinkel: 1.068, leinenCdA: 0.258, beschleunigerWinkel: 3.88 },
+  rush6: { einstellwinkel: 1.694, leinenCdA: 0.191, beschleunigerWinkel: 4.28 },
+  iota: { einstellwinkel: 1.481, leinenCdA: 0.195, beschleunigerWinkel: 4.24 },
+  ikuma3: { einstellwinkel: 1.192, leinenCdA: 0.224, beschleunigerWinkel: 4.3 },
+  base2: { einstellwinkel: 1.043, leinenCdA: 0.252, beschleunigerWinkel: 4.06 },
+  sigma: { einstellwinkel: 1.93, leinenCdA: 0.179, beschleunigerWinkel: 4.13 },
+  artik7: { einstellwinkel: 1.605, leinenCdA: 0.21, beschleunigerWinkel: 4.62 },
+  lynx2: { einstellwinkel: 1.604, leinenCdA: 0.212, beschleunigerWinkel: 4.78 },
+  codexL: { einstellwinkel: 1.506, leinenCdA: 0.216, beschleunigerWinkel: 5.04 },
+  photon: { einstellwinkel: 2.114, leinenCdA: 0.13, beschleunigerWinkel: 5.46 },
+  artikR2: { einstellwinkel: 1.897, leinenCdA: 0.172, beschleunigerWinkel: 5.33 },
+  bonanza3: { einstellwinkel: 1.636, leinenCdA: 0.209, beschleunigerWinkel: 5.21 },
+  zeno2: { einstellwinkel: 2.486, leinenCdA: 0.129, beschleunigerWinkel: 6.11 },
+  leopard: { einstellwinkel: 2.204, leinenCdA: 0.178, beschleunigerWinkel: 5.94 },
+  enzo3: { einstellwinkel: 2.634, leinenCdA: 0.105, beschleunigerWinkel: 5.99 },
+  boomerang12: { einstellwinkel: 2.293, leinenCdA: 0.125, beschleunigerWinkel: 5.92 },
+};

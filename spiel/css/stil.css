@@ -23,6 +23,7 @@ b { font-weight: 650; }
   color: #fff; font-size: 10px; font-weight: 750; line-height: 15px; text-align: center; box-shadow: 0 0 2px rgba(0,0,0,.5); }
 #windpfeil { position: absolute; left: 50%; top: 50%; width: 4px; height: 40px; margin: -20px 0 0 -2px; background: #fff; border-radius: 2px; }
 #windpfeil::after { content: ""; position: absolute; left: -6px; bottom: -4px; border: 8px solid transparent; border-top: 11px solid #fff; border-bottom: 0; }
+#thermikkreis { display: block; width: 110px; height: 110px; margin: 6px 0 0 auto; }
 .balken { position: absolute; bottom: 14px; width: 12px; height: 34vh; border: 1px solid rgba(255,255,255,.6); border-radius: 6px; overflow: hidden;
   background: rgba(0,0,0,.25); }
 .balken.links { left: calc(14px + env(safe-area-inset-left)); } .balken.rechts { right: calc(14px + env(safe-area-inset-right)); }
@@ -57,12 +58,28 @@ body.touch #gasRahmen { width: 34vw; max-width: 260px; height: 22px; border-radi
   -webkit-user-select: text; user-select: text; touch-action: auto; }
 .tafel h1 { margin: 0 0 10px; font-size: 22px; } .tafel h1 span { font-size: 15px; font-weight: 450; opacity: .7; margin-left: 6px; }
 .tafel h2 { margin: 0 0 8px; } .tafel h3 { margin: 12px 0 2px; font-size: 15px; }
-.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 14px; }
-.raster label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; opacity: .95; }
-.raster select, .raster input { font: inherit; font-size: 15px; }
+/* Startmenü: Kopf mit „Losfliegen“ bleibt immer sichtbar; quer zwei Spalten (Einstellungen | Wetter), hochkant eine */
+#menue { width: min(97vw, 980px); padding-top: 0; }
+#menue header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -18px 8px; padding: 10px 18px;
+  background: rgba(22, 32, 44, .97); border-bottom: 1px solid rgba(255,255,255,.12); }
+#menue header h1 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menue header button { flex: none; }
+.spalten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 6px 18px; align-items: start; }
+.raster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px 14px; }
+.raster .breit { grid-column: 1 / -1; }
+.raster label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; opacity: .95; min-width: 0; }
+.raster label span b { margin-left: 4px; }
+.raster select, .raster input { font: inherit; font-size: 15px; width: 100%; min-width: 0; }
+.raster input[type=range] { height: 28px; margin: 0; }
+#schirmInfo { font-size: 13px; background: rgba(255,255,255,.06); border-radius: 10px; padding: 7px 10px; }
+#schirmInfo .grau { display: block; }
+@media (max-width: 700px) { .spalten { grid-template-columns: minmax(0, 1fr); } }
+@media (max-height: 480px) { .tafel { max-height: 98vh; padding-bottom: 10px; } #menue header { padding-top: 7px; padding-bottom: 7px; } button#losfliegen { padding: 7px 18px; } #tagbild { height: 140px !important; } }
 select { background: #2a3a4b; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 5px 6px; }
 input[type=range] { width: 100%; }
-#briefing { margin: 12px 0; font-size: 13.5px; background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px 10px; min-height: 3em; }
+#tagbild { display: block; width: 100%; height: 170px; margin-top: 2px; background: rgba(255,255,255,.05); border-radius: 10px; }
+#tagbild[hidden] { display: none; }
+#briefing { margin: 8px 0; font-size: 13.5px; background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px 10px; min-height: 3em; }
 button#losfliegen, .reihe button { font: inherit; font-size: 17px; font-weight: 650; padding: 10px 18px; border-radius: 12px; border: 0;
   background: #e8a33a; color: #1d1d1d; cursor: pointer; }
 button:disabled { opacity: .55; cursor: wait; }

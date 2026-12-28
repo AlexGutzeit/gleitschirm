@@ -19,15 +19,21 @@ function profil() {
   return pts;
 }
 
-// Kappe: Tuch ist durchscheinend – von der Schattenseite leuchtet es im Gegenlicht (sonst wäre die Unterseite fast schwarz)
+// Kappe: Tuch ist durchscheinend – von der Schattenseite leuchtet es im Gegenlicht (sonst wäre die Unterseite fast schwarz).
+// Zellen (Anzahl wie beim echten Schirm): Das Tuch wölbt sich zwischen den Rippen, an den Rippen eine Naht, vorn unten die
+// Eintrittsöffnungen. Farbflächen je Bildpunkt aus Spannweite und Tiefe, senkrechte Grenzen liegen auf Rippen.
 const KAPPE_VERT = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_vertex>
-varying vec3 vFarbe;
+attribute vec2 ort;          // x: Zelle (0 … Anzahl), y: Profiltiefe (oben 0 … 1, unten 0 … −1)
+attribute vec3 quer;         // Richtung der Spannweite (Körperachsen)
+varying vec2 vOrt;
 varying vec3 vN;
+varying vec3 vQuer;
 void main() {
-  vFarbe = color;
+  vOrt = ort;
   vN = normalize(mat3(modelMatrix) * normal);
+  vQuer = normalize(mat3(modelMatrix) * quer);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   #include <logdepthbuf_vertex>
 }`;
@@ -37,14 +43,40 @@ const KAPPE_FRAG = /* glsl */`
 uniform vec3 sonneRichtung;
 uniform vec3 sonneFarbe;
 uniform vec3 himmelFarbe;
-varying vec3 vFarbe;
+uniform vec3 farbeA;
+uniform vec3 farbeB;
+uniform vec3 farbeC;
+uniform float muster;
+uniform float zellen;
+varying vec2 vOrt;
 varying vec3 vN;
+varying vec3 vQuer;
 void main() {
   #include <logdepthbuf_fragment>
+  float zelle = clamp(vOrt.x, 0.0, zellen - 0.001), ph = fract(zelle), x = abs(vOrt.y);
+  float unten = step(vOrt.y, 0.0), u = abs((floor(zelle) + 0.5) / zellen * 2.0 - 1.0), us = abs(vOrt.x / zellen * 2.0 - 1.0);
+  // Farbflächen
+  vec3 f;
+  if (muster < 0.5) f = u > 0.62 ? farbeC : u > 0.5 ? farbeB : farbeA;                                   // Blöcke
+  else if (muster < 1.5) { float g = us - 0.30 * x; f = g > 0.42 ? farbeC : g > 0.34 ? farbeB : farbeA; }   // schräge Flächen
+  else if (muster < 2.5) f = x > 0.62 ? farbeC : x > 0.52 ? farbeB : (u > 0.8 ? farbeC : farbeA);          // hintere Hälfte farbig
+  else { float g = us + 0.55 * x; f = g > 1.12 ? farbeC : g > 0.98 ? farbeB : farbeA; }                    // Pfeil
+  if (x < 0.06) f = farbeB;
+  f = mix(f, vec3(1.0), 0.25 * unten);                              // Untersegel heller
+  // Wölbung zwischen den Rippen; verschwindet, wenn eine Zelle nur noch wenige Bildpunkte breit ist
+  float fein = fwidth(vOrt.x), nah = 1.0 - smoothstep(0.12, 0.5, fein);
   vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+  float bauch = (ph - 0.5) * 2.0;
+  n = normalize(n + vQuer * bauch * abs(bauch) * 0.42 * nah * smoothstep(1.0, 0.8, x));
   float nl = dot(n, sonneRichtung);
   vec3 licht = himmelFarbe * (0.55 + 0.25 * n.y) + sonneFarbe * (max(nl, 0.0) * 0.9 + max(-nl, 0.0) * 0.55);
-  gl_FragColor = vec4(vFarbe * licht, 1.0);
+  // Naht und Rippe: dunkler Strich, bei Durchlicht als Schatten der Rippe zu sehen
+  float rand = min(ph, 1.0 - ph), naht = 1.0 - smoothstep(0.012, 0.03 + fein, rand);
+  licht *= 1.0 - (0.18 + 0.20 * unten) * naht * nah;
+  // Eintrittsöffnungen vorn unten
+  float oeff = unten * smoothstep(0.012, 0.022, x) * (1.0 - smoothstep(0.050, 0.062, x)) * smoothstep(0.10, 0.18, rand);
+  vec3 c = mix(f * licht, vec3(0.012, 0.013, 0.016) + f * 0.05, oeff * mix(0.55, 1.0, nah));
+  gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -132,6 +164,18 @@ function koerper(ringe, nU = 18, farbe = null) {
   return geo;
 }
 
+// Gurtband: feines Fischgrat mit Kantennaht (wiederholt sich je 6 cm)
+let gewebeTex = null;
+function gewebe() {
+  if (gewebeTex) return gewebeTex;
+  const c = document.createElement("canvas"); c.width = 32; c.height = 128; const g = c.getContext("2d");
+  g.fillStyle = "#d8d8d8"; g.fillRect(0, 0, 32, 128);
+  for (let y = -32; y < 128; y += 4) { g.strokeStyle = (y / 4) % 2 ? "#f4f4f4" : "#a9a9a9"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, y); g.lineTo(16, y + 10); g.lineTo(32, y); g.stroke(); }
+  g.fillStyle = "#ffffff"; for (let y = 0; y < 128; y += 8) { g.fillRect(4, y, 1.5, 5); g.fillRect(26.5, y, 1.5, 5); }
+  gewebeTex = new THREE.CanvasTexture(c); gewebeTex.wrapT = THREE.RepeatWrapping; gewebeTex.repeat.set(1, 9); gewebeTex.colorSpace = THREE.SRGBColorSpace; gewebeTex.anisotropy = 8;
+  return gewebeTex;
+}
+
 const Y_ACHSE = new THREE.Vector3(0, 1, 0);
 // Stab (Zylinder/Quader mit Länge 1 entlang y) von a nach b legen
 function zwischen(mesh, a, b) {
@@ -142,13 +186,13 @@ function zwischen(mesh, a, b) {
   mesh.scale.set(1, l, 1);
 }
 
-// Maße des Piloten (m), Ursprung = Mitte zwischen den Karabinern; Oberkörper um 20° zurückgelehnt (Liegegurtzeug)
-const LEHNE = 20 * Math.PI / 180;
+// Maße des Piloten (m), Ursprung = Mitte zwischen den Karabinern; Oberkörper um 32° zurückgelehnt (Liegegurtzeug)
+const LEHNE = 32 * Math.PI / 180;
 const BECKEN = new THREE.Vector3(0, -0.30, 0.03);
 const OBEN = new THREE.Vector3(0, Math.cos(LEHNE), Math.sin(LEHNE));        // Rumpfachse
 const RUECK = new THREE.Vector3(0, -Math.sin(LEHNE), Math.cos(LEHNE));      // nach hinten senkrecht dazu
 const OA = 0.29, UA = 0.30;               // Oberarm, Unterarm bis Griffmitte
-const KARABINER_X = 0.21, MAILLON_X = 0.235, GURT_LAENGE = 0.50;
+const KARABINER_X = 0.21, MAILLON_X = 0.24, GURT_LAENGE = 0.53;
 
 export class Schirm3D {
   constructor(szene, S, licht) {
@@ -177,35 +221,28 @@ export class Schirm3D {
     this.prof = profil();
     const NS = this.schnitte.length;
     // Kappe: Ringe aus Profilpunkten, Vierecke zwischen benachbarten Schnitten, Enden geschlossen
-    const pos = new Float32Array(NS * P * 3), col = new Float32Array(NS * P * 3);
+    const pos = new Float32Array(NS * P * 3);
     const idx = [];
     for (let s = 0; s < NS - 1; s++) for (let p = 0; p < P - 1; p++) {
       const a = s * P + p, b = a + 1, c = a + P, d = c + 1;
       idx.push(a, b, d, a, d, c);
     }
     for (const s of [0, NS - 1]) for (let p = 1; p < P - 2; p++) idx.push(s * P, s * P + p, s * P + p + 1);
-    // Farben: Oberseite zur Mitte hin weiß-grau, außen tiefrot, Nasenband dunkel; Unterseite heller (durchscheinend)
-    const hell = new THREE.Color(0.85, 0.86, 0.88), rot = new THREE.Color(0.62, 0.06, 0.05), blau = new THREE.Color(0.06, 0.16, 0.42);
-    for (let s = 0; s < NS; s++) {
-      const u = Math.abs(-1 + s / N);
-      for (let p = 0; p < P; p++) {
-        const q = this.prof[p];
-        let f = new THREE.Color();
-        if (q.x < 0.07) f.copy(blau);
-        else if (u > 0.62) f.copy(rot);
-        else if (u > 0.5) f.copy(blau);
-        else f.copy(hell);
-        if (!q.oben) f.lerp(new THREE.Color(1, 1, 1), 0.25);
-        col.set([f.r, f.g, f.b], (s * P + p) * 3);
-      }
+    const ort = new Float32Array(NS * P * 2), quer = new Float32Array(NS * P * 3), Z = S.d.zellen || 50;
+    for (let s = 0; s < NS; s++) for (let p = 0; p < P; p++) {
+      const i = s * P + p, q = this.prof[p]; ort[i * 2] = s / (NS - 1) * Z; ort[i * 2 + 1] = q.oben ? q.x : -q.x;
+      quer[i * 3] = Math.cos(this.schnitte[s].phi); quer[i * 3 + 1] = -Math.sin(this.schnitte[s].phi);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setAttribute("ort", new THREE.BufferAttribute(ort, 2));
+    geo.setAttribute("quer", new THREE.BufferAttribute(quer, 3));
     geo.setIndex(idx);
+    const F = S.d.farben || { a: 0xeeeff0, b: 0x47719e, c: 0xcc453f, muster: 0 }, fb = (h) => ({ value: new THREE.Color(h) });
     this.kappe = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-      vertexShader: KAPPE_VERT, fragmentShader: KAPPE_FRAG, side: THREE.DoubleSide, vertexColors: true,
-      uniforms: { sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe, himmelFarbe: licht.himmelFarbe },
+      vertexShader: KAPPE_VERT, fragmentShader: KAPPE_FRAG, side: THREE.DoubleSide,
+      uniforms: { sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe, himmelFarbe: licht.himmelFarbe,
+        farbeA: fb(F.a), farbeB: fb(F.b), farbeC: fb(F.c), muster: { value: F.muster || 0 }, zellen: { value: Z } },
     }));
     this.kappe.frustumCulled = false;
     this.gruppe.add(this.kappe);
@@ -280,7 +317,7 @@ export class Schirm3D {
   bauePilot() {
     const mat = (farbe, glanz) => (glanz ? new THREE.MeshPhongMaterial({ color: farbe, shininess: glanz, specular: 0x333333 })
       : new THREE.MeshLambertMaterial({ color: farbe }));
-    const jackeMat = mat(0x2f4a6e), helmMat = mat(0xe9e6de, 40), handMat = mat(0x1d1e21);
+    const jackeMat = mat(0x2f4a6e), helmMat = mat(0xe9e6de, 40), handMat = mat(0x4a4e55);
     const hautMat = mat(0xd9a987), metall = mat(0xa7adb3, 60);
     // Pilot-Gruppe: Ursprung Karabinermitte; Gewichtverlagerung verschiebt und neigt sie
     this.pilot = new THREE.Group();
@@ -299,23 +336,28 @@ export class Schirm3D {
       [-0.40, -1.12, 0.02, 0.012, 0.012]]) ringe.push({ y, z, a, bo, bu, e: 2.4 });
     // Farben: dunkelgrau, Oberseite des Beinsacks heller, an Sitz und Beinsack ein schmaler orangefarbener Streifen an der Seite
     const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-    const fGrund = lin(0x3f434a), fOben = lin(0x50545c), fStreifen = lin(0xd0661c), fUnten = lin(0x31343a);
-    const gurtFarbe = (r, s) => (r >= 5.5 && r <= 13.5 && Math.abs(s) < 0.07 ? fStreifen : r >= 7 && s > 0.35 ? fOben : s < -0.5 ? fUnten : fGrund);
+    const fGrund = lin(0x3f434a), fOben = lin(0x50545c), fStreifen = lin(0xd0661c), fUnten = lin(0x31343a), fNaht = lin(0x5b6068);
+    const gurtFarbe = (r, s, c) => (r >= 5.5 && r <= 13.5 && Math.abs(s) < 0.07 ? fStreifen : r > 12.1 && r < 12.8 ? fStreifen : r >= 7 && s > 0.35 ? (Math.abs(c) < 0.42 ? fNaht : fOben) : s < -0.5 ? fUnten : fGrund);
     this.gurtzeug = new THREE.Mesh(koerper(glaette(ringe, 3), 24, gurtFarbe), new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.pilot.add(this.gurtzeug);
-    // Instrumentenbrett auf dem Beinsack, zum Piloten geneigt
+    // Cockpit: gepolsterter Behälter auf dem Beinsack, darauf der Bordcomputer (heller Bildschirm, in der Sonne lesbar, leuchtet
+    // nicht selbst), daneben ein kleines Solarvario. Zum Piloten geneigt. Gezeichnet wird die Anzeige in instrument.js.
     const brett = new THREE.Group();
-    const kasten = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.035, 0.16), mat(0x22252a));
-    // Vario mit E-Ink-Anzeige (wie Skytraxx/XC Tracer: schwarz auf hellgrau, in der Sonne gut lesbar, leuchtet nicht selbst)
-    this.varioBild = document.createElement("canvas"); this.varioBild.width = 384; this.varioBild.height = 222;
+    const stoff = mat(0x2c3036), rahmenMat = mat(0x17191c, 30);
+    const kasten = new THREE.Mesh(koerper([[0.092, 0.08, 0.02], [0.082, 0.12, 0.045], [0.06, 0.13, 0.05], [-0.07, 0.125, 0.045], [-0.09, 0.10, 0.03], [-0.095, 0.03, 0.012]]
+      .map(([z, a, b]) => ({ y: -0.055, z, a, bo: b, bu: b, e: 4 })), 20), stoff);
+    const saum = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.004, 0.006), mat(0xd0661c)); saum.position.set(0, -0.004, 0.071);
+    this.varioBild = document.createElement("canvas"); this.varioBild.width = 768; this.varioBild.height = 448;
     this.varioTex = new THREE.CanvasTexture(this.varioBild);
-    this.varioTex.colorSpace = THREE.SRGBColorSpace; this.varioTex.anisotropy = 4;
-    const schirmchen = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.11).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: this.varioTex }));
-    schirmchen.position.y = 0.0185;
-    brett.add(kasten, schirmchen);
-    this.zeigeVario({ vario: 0, schnitt: 0, hoehe: 0, grund: 0 });
-    brett.position.set(0, -0.19, -0.42); brett.rotation.x = 0.35;
+    this.varioTex.colorSpace = THREE.SRGBColorSpace; this.varioTex.anisotropy = 8;
+    const rahmen = new THREE.Mesh(new THREE.BoxGeometry(0.206, 0.013, 0.126), rahmenMat); rahmen.position.set(0, 0, -0.005);
+    const schirmchen = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.1108).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: this.varioTex, emissive: 0x20221f }));
+    schirmchen.position.set(0, 0.0072, -0.005);
+    brett.add(kasten, saum, rahmen, schirmchen);
+    brett.position.set(0, -0.135, -0.44); brett.rotation.x = 0.72;
     this.pilot.add(brett);
+    // Brustgurt zwischen den Karabinern
+    const brust = new THREE.Mesh(new THREE.BoxGeometry(2 * KARABINER_X, 0.025, 0.003), mat(0x24272c)); brust.position.set(0, -0.015, 0.005); this.pilot.add(brust);
     // Rettungsgriff seitlich am Gurtzeug
     const retter = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.09), mat(0xc0281e));
     retter.position.set(0.215, -0.36, -0.12);
@@ -354,18 +396,37 @@ export class Schirm3D {
     // Arme, Hände, Bremsgriffe, Tragegurte, Karabiner: jedes Bild neu in Körperachsen gelegt
     const zyl = (r0, r1, m) => { const g = new THREE.CylinderGeometry(r1, r0, 1, 10, 1); const me = new THREE.Mesh(g, m); this.gruppe.add(me); return me; };
     const kugel = (r, m, sx = 1, sy = 1, sz = 1) => { const me = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), m); me.scale.set(sx, sy, sz); this.gruppe.add(me); return me; };
+    // Faust im Handschuh um den Bremsgriff (y = Unterarmrichtung, x = quer, Griff entlang x)
+    const knoechel = mat(0x5d626a), stulpe = mat(0x3a3e45);
+    const faust = () => {
+      const g = new THREE.Group(), teil = (geo, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.x = rx; g.add(me); };
+      const ballen = new THREE.SphereGeometry(0.037, 18, 12), finger = new THREE.CapsuleGeometry(0.0095, 0.022, 4, 10), daumen = new THREE.CapsuleGeometry(0.0105, 0.026, 4, 10);
+      const b = new THREE.Mesh(ballen, handMat); b.scale.set(1, 0.95, 0.62); b.position.set(0, -0.012, 0.012); g.add(b);
+      for (let i = 0; i < 4; i++) { const x = -0.027 + i * 0.018; teil(finger, handMat, x, 0.012, -0.018, 0.35); teil(finger, knoechel, x, 0.028, 0.004, 1.35); }
+      teil(daumen, handMat, 0.026, -0.018, -0.02, 0.9);
+      teil(new THREE.CylinderGeometry(0.031, 0.036, 0.05, 18), stulpe, 0, -0.052, 0.006);
+      this.gruppe.add(g); return g;
+    };
     this.arme = [-1, 1].map(() => ({
       ober: zyl(0.052, 0.043, jackeMat), ellbogen: kugel(0.044, jackeMat), unter: zyl(0.041, 0.033, jackeMat),
-      hand: kugel(0.045, handMat, 0.9, 1.15, 1.25), griff: zyl(0.017, 0.017, mat(0x8c1d14)),
+      hand: faust(), griff: zyl(0.011, 0.011, mat(0x8c1d14)), schlaufe: [zyl(0.0045, 0.0045, mat(0xb8442a)), zyl(0.0045, 0.0045, mat(0xb8442a))],
     }));
     const quader = (b, d, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(b, 1, d), m); this.gruppe.add(me); return me; };
-    const gurtA = mat(0x5c1c16), gurtB = mat(0x2b2f35);
-    this.gurte = [-1, 1].map(() => ({ A: quader(0.022, 0.004, gurtA), B: quader(0.022, 0.004, gurtB),
-      rolle: (() => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.007, 14), metall); r.rotation.z = Math.PI / 2; this.gruppe.add(r); return r; })(), karabiner: (() => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.0065, 6, 14), metall); this.gruppe.add(t); return t; })() }));
+    const gurtA = mat(0xb03224), gurtB = mat(0x434951); gurtA.map = gurtB.map = gewebe();      // schmale Gurte, wie bei leichten Zweileinern üblich (12–13 mm)
+    this.gurte = [-1, 1].map(() => ({ A: quader(0.013, 0.003, gurtA), B: quader(0.013, 0.003, gurtB),
+      rolle: (() => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.007, 14), metall); r.rotation.z = Math.PI / 2; this.gruppe.add(r); return r; })(), karabiner: (() => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 8, 22), mat(0x5a6470, 60)); t.scale.set(0.8, 1.45, 1); this.gruppe.add(t); return t; })() }));
     this.kopf = new THREE.Vector3();
+    this._hx = new THREE.Vector3(); this._hy = new THREE.Vector3(); this._hz = new THREE.Vector3(); this._hm = new THREE.Matrix4(); this._g0 = new THREE.Vector3(); this._g1 = new THREE.Vector3();
+    this._dm = new THREE.Matrix4(); this._dh = new THREE.Matrix4(); this._eu = new THREE.Euler();
     this._m = new THREE.Matrix4(); this._a = new THREE.Vector3(); this._b = new THREE.Vector3(); this._c = new THREE.Vector3();
     this.ziele = { A: [new THREE.Vector3(), new THREE.Vector3()], B: [new THREE.Vector3(), new THREE.Vector3()], Rolle: [new THREE.Vector3(), new THREE.Vector3()] };
     this.griffe = [new THREE.Vector3(), new THREE.Vector3()];
+  }
+
+  // aus der Szene nehmen und Grafikspeicher freigeben (Schirmwechsel)
+  entferne() {
+    this.gruppe.removeFromParent();
+    this.gruppe.traverse((o) => { o.geometry?.dispose(); if (o.material) { if (o.material.map !== gewebeTex) o.material.map?.dispose(); o.material.dispose(); } });
   }
 
   // Punkt eines Schnitts (Körperachsen) für Profilpunkt q, mit Bremse b und Füllung f
@@ -387,38 +448,6 @@ export class Schirm3D {
     const sp = Math.sin(sn.phi), cp = Math.cos(sn.phi), c = sn.c;
     aus.set(sn.x + y * c * sp, sn.y + y * c * cp, sn.zLE + x * c);
     return aus;
-  }
-
-  // Anzeige des Varios neu zeichnen (aus haupt.js, 10-mal je Sekunde): Steigen/Sinken groß, Balken ±5 m/s, darunter Höhe,
-  // Fahrt über Grund und Mittel der letzten 20 s (zeigt beim Kreisen, ob der Bart insgesamt trägt)
-  zeigeVario({ vario, schnitt, hoehe, grund }) {
-    const c = this.varioBild, g = c.getContext("2d"), B = c.width, H = c.height;
-    const papier = "#c9cdc3", tinte = "#151715", zahl = (x, n) => (x >= 0.05 ? "+" : x <= -0.05 ? "−" : "") + Math.abs(x).toFixed(n).replace(".", ",");
-    g.fillStyle = papier; g.fillRect(0, 0, B, H);
-    g.fillStyle = g.strokeStyle = tinte; g.lineWidth = 3;
-    // Balken links: Mitte = 0, oben Steigen (voll), unten Sinken (schraffiert)
-    const bx = 8, bw = 30, by = 10, bh = H - 20, mitte = by + bh / 2, k = bh / 2 / 5;
-    g.strokeRect(bx, by, bw, bh);
-    const v = Math.max(-5, Math.min(5, vario));
-    if (v >= 0) g.fillRect(bx, mitte - v * k, bw, v * k);
-    else for (let y = mitte; y < mitte - v * k; y += 6) g.fillRect(bx, y, bw, 3);
-    for (let i = -5; i <= 5; i++) g.fillRect(bx + bw, mitte - i * k - 1, i === 0 ? 12 : 7, 2);
-    // große Zahl
-    g.textBaseline = "alphabetic"; g.textAlign = "right";
-    g.font = "bold 104px system-ui, sans-serif"; g.fillText(zahl(vario, 1), 312, 112);
-    g.textAlign = "left"; g.font = "bold 26px system-ui, sans-serif"; g.fillText("m/s", 318, 112);
-    g.font = "22px system-ui, sans-serif"; g.fillText("Vario", 60, 26);
-    // untere Zeile: drei Felder
-    g.fillRect(52, 128, B - 60, 3);
-    const felder = [["Höhe m", String(Math.round(hoehe))], ["km/h", String(Math.round(grund * 3.6))], ["Ø 20 s", zahl(schnitt, 1)]];
-    const fb = (B - 52) / 3;
-    felder.forEach(([was, wert], i) => {
-      const x = 52 + i * fb;
-      if (i) g.fillRect(x - 2, 136, 3, H - 144);
-      g.textAlign = "left"; g.font = "20px system-ui, sans-serif"; g.fillText(was, x + 8, 156);
-      g.textAlign = "right"; g.font = "bold 46px system-ui, sans-serif"; g.fillText(wert, x + fb - 10, H - 14);
-    });
-    this.varioTex.needsUpdate = true;
   }
 
   // kam/hoehePx: für die Deckung der Leinen (Winkel eines Bildpunkts)
@@ -444,30 +473,37 @@ export class Schirm3D {
   aktualisierePilot(z) {
     const K0 = this.K0, ws = z.ws || 0, bar = z.bar || 0;
     // Gewicht verlagern: Pilot rückt zur Seite, das Gurtzeug neigt sich zur belasteten Seite, der Oberkörper noch etwas mehr
-    this.pilot.position.set(K0.x + 0.8 * ws, K0.y, K0.z);
-    this.pilot.rotation.z = -0.9 * ws;
+    // Eigenes Pendeln und Verdrehen gegenüber der Kappe um die Karabinermitte
+    const pn = z.pilot?.nick || 0, pg = z.pilot?.gier || 0;
+    this.pilot.position.set(K0.x + 0.8 * ws * Math.cos(pg), K0.y, K0.z - 0.8 * ws * Math.sin(pg));
+    this.pilot.rotation.set(pn, pg, -0.9 * ws, "YXZ");
     this.oben.rotation.z = -0.6 * ws;
     this.pilot.updateMatrix(); this.oben.updateMatrix();
     const mP = this.pilot.matrix, mO = this._m.multiplyMatrices(mP, this.oben.matrix);
     this.kopf.copy(this.augeLokal).applyMatrix4(mO);
+    // Oben drehen die Maillons zum größten Teil mit (das Leinenbündel ist dort noch schmal); Hände in Pilotenachsen
+    const dm = this._dm.makeRotationY(0.8 * pg), dh = this._dh.makeRotationFromEuler(this._eu.set(0.6 * pn, pg, 0, "YXZ"));
+    const um = (p, m) => p.sub(K0).applyMatrix4(m).add(K0);
     for (let i = 0; i < 2; i++) {
       const seite = i === 0 ? -1 : 1, b = i === 0 ? z.bL : z.bR, g = this.gurte[i], arm = this.arme[i];
       // Tragegurte: Karabiner am Gurtzeug, Maillons oben; der Beschleuniger zieht den A-Gurt herunter [A: 12 cm bei Vollgas]
       const kar = this._a.set(KARABINER_X * seite, 0, 0).applyMatrix4(mP);
       const mA = this.ziele.A[i].set(K0.x + MAILLON_X * seite, K0.y + GURT_LAENGE - 0.12 * bar, K0.z - 0.04);
       const mB = this.ziele.B[i].set(K0.x + MAILLON_X * seite, K0.y + GURT_LAENGE - 0.02 * bar, K0.z + 0.04);
+      um(mA, dm); um(mB, dm);
       zwischen(g.A, kar, mA); zwischen(g.B, kar, mB);
       g.karabiner.position.copy(kar); g.karabiner.rotation.set(0, Math.PI / 2, 0);
-      // Bremsrolle am B-Gurt, 13 cm unter dem Maillon
-      const rolle = this.ziele.Rolle[i].lerpVectors(kar, mB, (GURT_LAENGE - 0.13) / GURT_LAENGE);
+      // Bremsrolle am B-Gurt, 9 cm unter dem Maillon
+      const rolle = this.ziele.Rolle[i].lerpVectors(kar, mB, (GURT_LAENGE - 0.09) / GURT_LAENGE);
       rolle.x += 0.012 * seite; rolle.z += 0.01;
       g.rolle.position.copy(rolle);
       // Hand am Bremsgriff: Hände oben = knapp unter der Rolle; volle Bremse = neben der Hüfte
       const bb = Math.max(0, Math.min(1, b));
       const griff = this.griffe[i].set(
-        K0.x + seite * (0.245 + 0.05 * bb + 0.04 * Math.sin(Math.PI * bb)),
-        K0.y + 0.31 - 0.57 * bb,
-        K0.z + 0.04 + 0.16 * bb);
+        K0.x + seite * (0.292 + 0.02 * bb + 0.03 * Math.sin(Math.PI * bb)),
+        K0.y + 0.385 - 0.64 * bb,
+        K0.z + 0.02 - 0.33 * bb + 0.41 * bb * bb);          // Hände vor der Brust nach unten, erst bei tiefer Bremse neben die Hüfte
+      um(griff, dh);
       // Arm: Schulter → Ellbogen → Hand (zwei Glieder, Ellbogen nach außen und unten)
       const sch = this._b.copy(this.schulterLokal[i]).applyMatrix4(mO);
       const d = this._c.subVectors(griff, sch); let L = d.length();
@@ -477,10 +513,14 @@ export class Schirm3D {
       const ell = sch.clone().addScaledVector(d, a).addScaledVector(pol, h);
       const hand = sch.clone().addScaledVector(d, L);
       zwischen(arm.ober, sch, ell); arm.ellbogen.position.copy(ell); zwischen(arm.unter, ell, hand);
-      arm.hand.position.copy(hand); griff.copy(hand);   // Bremsleine endet an der wirklichen Hand
-      arm.hand.quaternion.copy(arm.unter.quaternion);
-      // Bremsgriff quer in der Faust
-      arm.griff.position.copy(hand); arm.griff.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); arm.griff.scale.set(1, 0.09, 1);
+      arm.hand.position.copy(hand);
+      // Faust: y = Unterarm, x = quer; der Griff liegt quer in der Hand, zwei Bänder führen zum Knoten der Bremsleine darüber
+      const hy = this._hy.subVectors(hand, ell).normalize(), hx = this._hx.set(1, 0, 0).applyMatrix4(dh); hx.addScaledVector(hy, -hx.dot(hy)).normalize();
+      const hz = this._hz.crossVectors(hx, hy); this._hm.makeBasis(hx, hy, hz); arm.hand.quaternion.setFromRotationMatrix(this._hm);
+      const g0 = this._g0.copy(hand).addScaledVector(hx, -0.05), g1 = this._g1.copy(hand).addScaledVector(hx, 0.05);
+      zwischen(arm.griff, g0, g1);
+      const knoten = griff.copy(this._c.subVectors(rolle, hand).setLength(Math.min(0.075, Math.max(0.01, rolle.distanceTo(hand) - 0.02)))).add(hand);
+      zwischen(arm.schlaufe[0], g0, knoten); zwischen(arm.schlaufe[1], g1, knoten);
     }
   }
 

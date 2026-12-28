@@ -49,12 +49,13 @@ float wsRausch(vec2 p) {
   return mix(mix(wsHash(i), wsHash(i + vec2(1.0, 0.0)), u.x), mix(wsHash(i + vec2(0.0, 1.0)), wsHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 float wolkenDeckung(vec3 p) {
-  if (sonneRichtung.y < 0.03) return 0.0;
+  if (sonneRichtung.y < 0.03 || p.y > wolkenSchattenHoehe || wolkenSchatten[0].w <= 0.0) return 0.0;   // über den Wolken oder keine da (Liste ist von vorn gefüllt)
   vec2 q = p.xz + sonneRichtung.xz / sonneRichtung.y * (wolkenSchattenHoehe - p.y);
   float zit = (wsRausch(q * 0.005) - 0.5) * 0.45 + (wsRausch(q * 0.017 + 7.0) - 0.5) * 0.15;
   float s = 0.0;
   for (int i = 0; i < 16; i++) {
     vec4 w = wolkenSchatten[i];
+    if (w.w <= 0.0) break;
     float d = length(q - w.xy) / max(w.z, 1.0) + zit;
     s = max(s, w.w * (1.0 - smoothstep(0.82, 1.0, d)));   // Halbschatten schmal (Sonnenscheibe 0,5°), Rand der Wolke etwas dünner
   }

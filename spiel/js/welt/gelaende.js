@@ -5,6 +5,7 @@ import * as THREE from "../../vendor/three.module.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
 import { wolkenSchattenGLSL } from "./himmel.js";
 import { Hoehen, NK } from "../kern/gelaende-daten.js";
+import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
 
 const N = NK - 1;
 
@@ -75,7 +76,7 @@ uniform sampler2D spiegelBild;
 uniform mat4 spiegelMatrix;
 uniform float spiegelAn;
 uniform float spiegelHoehe;
-uniform float zeit;
+uniform vec2 wellen1, wellen2;   // aufsummierter Weg der beiden Wellenlagen
 uniform vec2 wind;
 uniform float spiegelDurchgang;
 uniform float spiegelEbene;
@@ -103,13 +104,14 @@ ${tiefeFrag}
   if (spiegelDurchgang > 0.5 && (vSchuerze * schuerzeTiefe > 4.0 || vHoehe < spiegelEbene)) discard;
   vec3 alb = texture2D(karte, vUv).rgb;
   // Ausgebrannte, unbunte Flächen im Luftbild (Schotterwege, Pflaster, Plätze, Kies): dort linear 0,6–0,9, in echt
-  // reflektieren Schotter und Beton nur ≈ 0,3–0,4 (Asphalt weniger). Oberhalb 0,22 sanft zusammendrücken; im Hochgebirge
-  // ausblenden (Altschnee, heller Kalk)
+  // reflektieren Schotter und Beton nur ≈ 0,3–0,4 (Asphalt weniger). Oberhalb 0,22 sanft zusammendrücken. Im Hochgebirge ist
+  // Helles meist Kalkfels und Schutt (≈ 0,4–0,5) oder Altschnee: dort erst ab 0,36 und schwächer
   float hi0 = max(alb.r, max(alb.g, alb.b));
   if (hi0 > 0.22) {
     float sat0 = (hi0 - min(alb.r, min(alb.g, alb.b))) / hi0;
-    float daempf = (1.0 - smoothstep(0.08, 0.3, sat0)) * (1.0 - smoothstep(1800.0, 2200.0, vHoehe));
-    alb *= mix(1.0, (0.22 + (hi0 - 0.22) * 0.4) / hi0, daempf);
+    float hochF = smoothstep(1700.0, 2100.0, vHoehe), knie = mix(0.22, 0.36, hochF);
+    float daempf = (1.0 - smoothstep(0.08, mix(0.3, 0.45, hochF), sat0)) * step(knie, hi0);
+    alb *= mix(1.0, (knie + (hi0 - knie) * 0.4) / hi0, daempf);
   }
   vec3 n = normalize(vN);
   // Feinstruktur nur in der Nähe; jede Oktave blendet aus, bevor sie kleiner als ein Bildpunkt wird (kein Flimmern)
@@ -165,9 +167,8 @@ ${tiefeFrag}
       float hw = vSchuerze > 0.001 && spiegelAn > 0.5 ? spiegelHoehe : vHoehe;
       vec3 V = normalize(cameraPosition - vec3(vWelt.x, hw, vWelt.y));
       float dw = length(vSicht), ws = length(wind);
-      vec2 zug = ws > 0.1 ? wind / ws : vec2(1.0, 0.0);
       float stark = mix(0.015 + 0.09 * smoothstep(0.5, 7.0, ws * 0.5), 0.13, wm.b) * (1.0 - 0.75 * smoothstep(150.0, 1500.0, dw));
-      vec2 p1 = vWelt * 0.35 - zug * zeit * (0.4 + 0.08 * ws), p2 = vWelt * 0.9 + vec2(-zug.y, zug.x) * zeit * 0.3 - zug * zeit * 0.6;
+      vec2 p1 = vWelt * 0.35 - wellen1, p2 = vWelt * 0.9 - wellen2;
       float e = 0.35;
       float h1 = rausch(p1), h2 = rausch(p2);
       vec2 grad = vec2(rausch(p1 + vec2(e, 0.0)) - h1, rausch(p1 + vec2(0.0, e)) - h1) / e * 0.35
@@ -218,9 +219,9 @@ export class Gelaende {
     gemeinsameAttribute();
     // Wasser: welche Kacheln Seen/Flüsse haben (mit Pegel), gemeinsame Uniforms für Spiegelbild, Zeit und Wind
     this.wasserIndex = {};
-    this.wasserBereit = fetch(`${basis}wasser/index.json`).then((r) => (r.ok ? r.json() : { k: {} })).then((j) => { this.wasserIndex = j.k || {}; }).catch(() => {});
+    this.wasserBereit = abruf(`${basis}wasser/index.json`, "json").then((j) => { this.wasserIndex = j?.k || {}; }).catch((e) => console.warn("Wasser", e));
     this.wasserU = { spiegelBild: { value: null }, spiegelMatrix: { value: new THREE.Matrix4() }, spiegelAn: { value: 0 },
-      spiegelHoehe: { value: 0 }, spiegelDurchgang: { value: 0 }, spiegelEbene: { value: 0 }, zeit: { value: 0 }, wind: { value: new THREE.Vector2() } };
+      spiegelHoehe: { value: 0 }, spiegelDurchgang: { value: 0 }, spiegelEbene: { value: 0 }, wellen1: { value: new THREE.Vector2() }, wellen2: { value: new THREE.Vector2() }, wind: { value: new THREE.Vector2() } };
     // Bodentextur für die Nähe (Gras/Fels, Poly Haven CC0); bis sie geladen ist, ein neutrales Grau (= keine Körnung)
     const grau = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); grau.needsUpdate = true;
     this.bodenU = { boden: { value: grau } };
@@ -236,7 +237,7 @@ export class Gelaende {
     this.licht = licht;            // gemeinsame Uniform-Objekte (Sonne, Dunst)
     this.kacheln = new Map();      // Schlüssel → Kachel
     this.wunsch = new Map();       // Schlüssel → Vorrang (kleiner = dringender)
-    this.laufend = 0;
+    this.laufend = 0; this.naechstesAufraeumen = 0;
     this.gruppe = new THREE.Group(); szene.add(this.gruppe);
     this.sichtbar = new Set();
     this.zaehler = { dreiecke: 0, kacheln: 0 };
@@ -264,6 +265,16 @@ export class Gelaende {
     await Promise.all(Array.from({ length: 8 }, async () => { while (reihe.length) await arbeit(reihe.shift()); }));
   }
 
+  // Wellen laufen mit dem Wind. Der Weg wird je Bild aufsummiert: Wind × Zeit seit dem Start ließe das Muster bei jeder kleinen
+  // Winddrehung springen, je länger die Seite offen ist, desto weiter.
+  welle(dt, wind) {
+    const U = this.wasserU;
+    if (wind) U.wind.value.set(wind.x, wind.z);
+    const w = U.wind.value, ws = w.length(), zx = ws > 0.1 ? w.x / ws : 1, zy = ws > 0.1 ? w.y / ws : 0, a = (0.4 + 0.08 * ws) * dt;
+    U.wellen1.value.x += zx * a; U.wellen1.value.y += zy * a;
+    U.wellen2.value.x += (zx * 0.6 + zy * 0.3) * dt; U.wellen2.value.y += (zy * 0.6 - zx * 0.3) * dt;
+  }
+
   async ladeKachel(k) {
     if (k.zustand !== "leer") return k.versprechen;
     k.zustand = "laedt";
@@ -271,26 +282,27 @@ export class Gelaende {
       try {
         await this.wasserBereit;
         const wk = `${k.z}/${k.x}/${k.y}`, mitWasser = wk in this.wasserIndex;
-        const [h, bild, wbild] = await Promise.all([
+        const nah = k.z >= 14 ? [[-1, 0], [1, 0], [0, -1], [0, 1]] : [];   // Nachbarhöhen für Normalen ohne Lichtkante am Rand
+        const [h, bild, wbild, ...nachbarn] = await Promise.all([
           this.H.laden(k.z, k.x, k.y),
-          fetch(`${this.basis}bild/${k.z}/${k.x}/${k.y}.jpg`).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-            .then((b) => createImageBitmap(b)).catch(() => null),
-          mitWasser ? fetch(`${this.basis}wasser/${wk}.png`).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-            .then((b) => createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" })).catch(() => null) : null,
+          abruf(`${this.basis}bild/${k.z}/${k.x}/${k.y}.jpg`, "blob").then((b) => (b ? createImageBitmap(b) : null)),
+          mitWasser ? abruf(`${this.basis}wasser/${wk}.png`, "blob").then((b) => (b ? createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" }) : null)) : null,
+          ...nah.map(([i, j]) => (this.H.gibt(k.z, k.x + i, k.y + j) ? this.H.laden(k.z, k.x + i, k.y + j).catch(() => null) : null)),
         ]);
         k.pegel = mitWasser ? this.wasserIndex[wk]?.[0] ?? null : null;
         k.wasserAnteil = mitWasser ? this.wasserIndex[wk]?.[3] ?? 0 : 0;
-        this.baueNetz(k, h, bild, wbild);
+        this.baueNetz(k, h, bild, wbild, nachbarn);
         k.zustand = "bereit";
       } catch (e) {
-        console.warn("Kachel fehlt", k.z, k.x, k.y, e);
-        k.zustand = "fehlt";
+        // gibt es nicht → endgültig; Netz weg → bald noch einmal
+        if (e?.gibtEsNicht) { k.zustand = "fehlt"; console.warn("Kachel fehlt", k.z, k.x, k.y); }
+        else { k.zustand = "leer"; k.versprechen = null; k.sperre = performance.now() + PAUSE_NACH_FEHLER; }
       }
     })();
     return k.versprechen;
   }
 
-  baueNetz(k, h, bild, wbild = null) {
+  baueNetz(k, h, bild, wbild = null, [w, o, n, s] = []) {
     const R = raster(k.z <= this.grobBis ? 32 : 64), M = R.M, MK = R.MK, schritt = N / M;
     const groesse = this.H.kachelGroesse(k.z), ecke = this.H.kachelEcke(k.z, k.x, k.y), sp = groesse / N;
     const pos = new Float32Array(R.verts * 3), nor = new Float32Array(R.verts * 3);
@@ -300,9 +312,11 @@ export class Gelaende {
       const i = ii * schritt, j = jj * schritt, p = jj * MK + ii, y = H(i, j);
       pos[p * 3] = i * sp; pos[p * 3 + 1] = y; pos[p * 3 + 2] = j * sp;
       hmin = Math.min(hmin, y); hmax = Math.max(hmax, y);
-      // Normale aus Nachbarhöhen der vollen Auflösung (am Rand einseitig)
-      const i0 = Math.max(0, i - 1), i1 = Math.min(N, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(N, j + 1);
-      const gx = (H(i1, j) - H(i0, j)) / ((i1 - i0) * sp), gz = (H(i, j1) - H(i, j0)) / ((j1 - j0) * sp);
+      // Normale aus Nachbarhöhen der vollen Auflösung; am Rand aus der Nachbarkachel (fehlt sie: einseitig)
+      const i0 = i > 0 || w ? i - 1 : i, i1 = i < N || o ? i + 1 : i, j0 = j > 0 || n ? j - 1 : j, j1 = j < N || s ? j + 1 : j;
+      const hw = i0 < 0 ? w[j * NK + N - 1] / 10 - 500 : H(i0, j), ho = i1 > N ? o[j * NK + 1] / 10 - 500 : H(i1, j);
+      const hn = j0 < 0 ? n[(N - 1) * NK + i] / 10 - 500 : H(i, j0), hs = j1 > N ? s[NK + i] / 10 - 500 : H(i, j1);
+      const gx = (ho - hw) / ((i1 - i0) * sp), gz = (hs - hn) / ((j1 - j0) * sp);
       const l = Math.hypot(gx, 1, gz);
       nor[p * 3] = -gx / l; nor[p * 3 + 1] = 1 / l; nor[p * 3 + 2] = -gz / l;
     }
@@ -325,6 +339,7 @@ export class Gelaende {
       tex = new THREE.Texture(bild);
       tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = this.aniso;
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.onUpdate = () => bild.close();   // liegt jetzt auf der Grafikkarte; sonst stünde jedes Luftbild doppelt im Speicher
       tex.needsUpdate = true;
     }
     let wtex = null;
@@ -332,6 +347,7 @@ export class Gelaende {
       wtex = new THREE.Texture(wbild);
       wtex.flipY = false; wtex.colorSpace = THREE.NoColorSpace;
       wtex.wrapS = wtex.wrapT = THREE.ClampToEdgeWrapping; wtex.generateMipmaps = true; wtex.minFilter = THREE.LinearMipmapLinearFilter;
+      wtex.onUpdate = () => wbild.close();
       wtex.needsUpdate = true;
     }
     const mach = (defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines, uniforms });
@@ -355,6 +371,9 @@ export class Gelaende {
     if (k.mesh) { this.gruppe.remove(k.mesh); k.mesh.geometry.dispose(); k.matNah.dispose(); k.matFern.dispose(); k.tex?.dispose(); k.tex?.image?.close?.(); k.wtex?.dispose(); k.wtex?.image?.close?.(); }
     k.mesh = null; k.tex = null; k.wtex = null; k.zustand = "leer"; k.versprechen = null;
   }
+
+  // Grafikspeicher verloren (Handy im Hintergrund): Die Bilder gibt es nur dort, also alles neu holen
+  neuLaden() { for (const k of this.kacheln.values()) if (k.mesh) this.entsorgen(k); }
 
   abstand(k, kam) {
     const g = k.groesse ?? this.H.kachelGroesse(k.z), e = k.ecke ?? this.H.kachelEcke(k.z, k.x, k.y);
@@ -389,17 +408,21 @@ export class Gelaende {
       for (const [key] of liste) {
         if (this.laufend >= this.gleichzeitig) break;
         const k = this.kacheln.get(key);
-        if (k.zustand !== "leer") continue;
+        if (k.zustand !== "leer" || k.sperre > jetzt) continue;
         this.laufend++;
         this.ladeKachel(k).finally(() => { this.laufend--; });
       }
     }
     // Vorrat begrenzen: Kacheln abgeben, die die Auswahl in diesem Bild nicht berührt hat (sichtbar, Eltern davon oder
     // wartende Kinder zählen als benutzt – sonst würden halb geladene Vierergruppen immer wieder verworfen)
-    let n = 0; for (const k of this.kacheln.values()) if (k.mesh) n++;
-    if (n > this.vorrat) {
-      const alt = [...this.kacheln.values()].filter((k) => k.mesh && k.z > this.H.zMin && k.zuletzt < jetzt).sort((a, b) => a.zuletzt - b.zuletzt);
-      for (const k of alt.slice(0, n - this.vorrat)) this.entsorgen(k);
+    // Die gröbste Stufe zählt nicht mit (sie hängt an wurzelWeite), und wer eben noch gebraucht wurde, bleibt 15 s: beim Kreisen
+    // wechselt die Auswahl ständig hin und her.
+    if (jetzt < this.naechstesAufraeumen) return;
+    this.naechstesAufraeumen = jetzt + 1000;
+    const fein = []; for (const k of this.kacheln.values()) if (k.mesh && k.z > this.H.zMin) fein.push(k);
+    if (fein.length > this.vorrat) {
+      const alt = fein.filter((k) => k.zuletzt < jetzt - 15000).sort((a, b) => a.zuletzt - b.zuletzt);
+      for (const k of alt.slice(0, fein.length - this.vorrat)) this.entsorgen(k);
     }
   }
 
@@ -441,12 +464,11 @@ export class Gelaende {
         const c = this.kachel(z1, x, y); c.zuletzt = this.jetzt; kinder.push(c);
       }
       if (kinder.length === 4) {
-        const alleDa = kinder.every((c) => c.zustand === "bereit" || c.zustand === "fehlt");
-        if (alleDa && kinder.every((c) => c.zustand === "bereit")) { for (const c of kinder) this.waehle(c, kam); return; }
-        for (const c of kinder) if (c.zustand === "leer") this.wunsch.set(c.key, d / g + (this.H.zMax - z1) * 0.01);
+        if (kinder.every((c) => c.zustand === "bereit")) { for (const c of kinder) this.waehle(c, kam); return; }
+        for (const c of kinder) if (c.zustand === "leer" && !(c.sperre > this.jetzt)) this.wunsch.set(c.key, d / g + (this.H.zMax - z1) * 0.01);
       }
     }
     if (k.zustand === "bereit") this.sichtbar.add(k);
-    else if (k.zustand === "leer") this.wunsch.set(k.key, -1);
+    else if (k.zustand === "leer" && !(k.sperre > this.jetzt)) this.wunsch.set(k.key, -1);
   }
 }

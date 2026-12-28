@@ -1,6 +1,6 @@
 // wald.js – Bäume als Instanzen auf den Waldflächen um die Kamera (je z15-Kachel ein Satz).
 // Wo Wald steht, sagt die Waldkarte (ESA WorldCover, wald/15/x/y.u8, 128² Werte). Innerhalb davon setzt ein Zufallsgitter
-// (≈ 6,5 m) Bäume bevorzugt auf dunkle Stellen des Luftbilds (Kronen sind dunkler als Lücken, Fels und Wege hell).
+// (8 m) Bäume bevorzugt auf dunkle Stellen des Luftbilds (Kronen sind dunkler als Lücken, Fels und Wege hell).
 // Farbe jedes Baums = Luftbild an seinem Ort: dunkel-blaugrün → Nadelbaum (Fichte/Tanne), heller und gelbgrüner → Laubbaum
 // (Buche/Ahorn). So passen Bäume und Bild zusammen und verschwinden in der Ferne unauffällig im Bild.
 // Höhe nach Meereshöhe [A]: bis 1200 m 20–32 m, darüber abnehmend bis ≈ 8–12 m an der Waldgrenze.
@@ -21,6 +21,8 @@ import { wolkenSchattenGLSL } from "./himmel.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
 import { luftbildPixel, PW } from "./luftbild-pixel.js";
 import { hausMaske } from "./haeuser.js";
+import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
+import { glatt } from "../kern/mathe.js";
 
 const Z = 15, MW = 128;      // Stufe und Auflösung der Waldkarte
 const RASTER = 8;            // m Abstand der Kandidaten (≈ 150 Bäume je ha bei geschlossenem Wald)
@@ -402,7 +404,6 @@ function zufall(seed) {
   let a = seed >>> 0;
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const glatt = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const GROSS = { nah: "Nah", mittel: "Mittel", weit: "Weit" };
 function grundform(F) {
@@ -473,14 +474,14 @@ export class Wald {
   async baue(k) {
     const H = this.H, { x, y } = k;
     const [karte, pix, , haus] = await Promise.all([
-      fetch(`${this.basis}wald/${Z}/${x}/${y}.u8`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => (b ? new Uint8Array(b) : null)).catch(() => null),
+      abruf(`${this.basis}wald/${Z}/${x}/${y}.u8`).then((b) => (b ? new Uint8Array(b) : null)),
       luftbildPixel(this.basis, Z, x, y),
       H.laden(Z, x, y).catch(() => null),
-      this.haeuser ? this.haeuser.daten(x, y).catch(() => []) : [],
+      this.haeuser ? this.haeuser.daten(x, y) : [],
     ]);
     if (!karte || !pix) return { nadel: [], laub: [], latsche: [] };
     const g = H.kachelGroesse(Z), ecke = H.kachelEcke(Z, x, y), n = Math.floor(g / RASTER), W = PW;
-    const maske = haus && haus.length ? hausMaske(haus, g) : null;
+    const maske = haus && haus.length ? await hausMaske(haus, g) : null;
     const rnd = zufall(x * 73856093 ^ y * 19349663);
     const nadel = [], laub = [], latsche = [];
     const wert = (u, v) => {   // Waldanteil 0…1, bilinear
@@ -564,10 +565,11 @@ export class Wald {
   }
 
   // gebaute Liste je Block (2×2 je Kachel) und Art in Instanz-Geometrien (Weitform) umsetzen; Reihenfolge gemischt = Rang
-  setze(k, daten) {
-    k.bloecke = [];
+  async setze(k, daten) {
+    const bloecke = [];
     const g = daten.g, gb = g / 2, jetzt = (performance.now() - this.t0) / 1000;
     for (let b = 0; b < 4; b++) {
+      if (b) await new Promise((r) => setTimeout(r));   // in Häppchen: kein Ruckeln
       const bx = b & 1, bz = b >> 1, block = { meshes: [], ecke: { x: daten.ecke.x + bx * gb, z: daten.ecke.z + bz * gb }, g: gb, hmin: 1e9, hmax: -1e9 };
       for (const art of ARTEN) {
         const d = daten[art], idx = [];
@@ -593,14 +595,15 @@ export class Wald {
         mesh.matrixAutoUpdate = false; mesh.updateMatrix();
         mesh.userData = { anz, art, aPos, aForm, aFarbe };
         mesh.visible = false;
-        this.fern.add(mesh);
         block.meshes.push(mesh);
       }
       if (!block.meshes.length) continue;
       for (const m of block.meshes)
         m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(gb / 2, (block.hmin + block.hmax) / 2, gb / 2), Math.hypot(gb / 2, gb / 2, (block.hmax - block.hmin) / 2 + 5));
-      k.bloecke.push(block);
+      bloecke.push(block);
     }
+    for (const bl of bloecke) for (const m of bl.meshes) this.fern.add(m);
+    k.bloecke = bloecke;
     this.allesAlt();
   }
 
@@ -646,6 +649,8 @@ export class Wald {
       N.geo.instanceCount = c; N.mesh.visible = c > 0;
       for (const [a, w] of [[N.aPos, 4], [N.aForm, 4], [N.aFarbe, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, c) * w); a.needsUpdate = true; }
     }
+    // Für die Zeichenreihenfolge „von vorn nach hinten“ liegt die Gruppe bei der Kamera, nicht am Weltursprung
+    for (const art of ARTEN) (S.arten[art].geo.boundingSphere ||= new THREE.Sphere()).center.copy(kam);
     S.pos = kam.clone(); S.alt = false; S.vor = eng ? eng.vor.clone() : null; S.hoch = eng ? eng.hoch.clone() : null; S.tx = eng?.tx;
   }
 
@@ -740,8 +745,8 @@ export class Wald {
       const w = wunsch[0], k = { key: w.key, x: w.x, y: w.y, bloecke: null };
       this.kacheln.set(w.key, k);
       this.baut++;
-      this.baue(k).then((daten) => { if (this.kacheln.get(k.key) !== k) return; if (daten.ecke) this.setze(k, daten); else k.bloecke = []; })
-        .catch((e) => { console.warn("Wald", k.x, k.y, e); k.bloecke = []; })
+      this.baue(k).then((daten) => { if (this.kacheln.get(k.key) !== k) return; if (daten.ecke) return this.setze(k, daten); k.bloecke = []; })
+        .catch((e) => { console.warn("Wald", k.x, k.y, e); setTimeout(() => { if (this.kacheln.get(k.key) === k) this.kacheln.delete(k.key); }, PAUSE_NACH_FEHLER); })
         .finally(() => { this.baut--; });
     }
   }

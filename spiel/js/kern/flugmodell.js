@@ -15,13 +15,16 @@
 // • Klapper: fällt der Anstellwinkel eines Stücks unter alphaKlapp, fällt es ein (Füllung → 0) und reißt Nachbarn mit;
 //   Wiederöffnen von selbst, schneller mit Pumpen. Eingeklappt: kein Auftrieb, Widerstand des Tuchs.
 // • Abgerissen: Platte als Normalkraft plus Nasensog (Tangentialkraft zur Vorderkante, Sheldahl & Klimas 1981).
-// Annahmen: keine Verformung der Kappe außer Bremse/Klapper, kein Verhänger, keine eigene Pilotenschwingung gegen die
-// Kappe (alles ein Körper), Scheinmasse ohne Wind-Beschleunigung, Nachlauf körperfest nach hinten.
-// Ersatzterme (als ERSATZTERM markiert): Nick-, Roll- und Gierdämpfung. Bekannte Schwäche des starren Körpers: Nach einem
-// Klapper schiebt der Schirm zu stark (bis ≈ 40°), und beim Ausleiten aus dem Fullstall taucht das ganze System ab statt
-// nur der Kappe (Überfahrt bis ≈ 75 km/h). Abhilfe später: Pilot als eigener, an den Karabinern pendelnder Körper.
+// • Pilot an den Karabinern: Kappe und gespannte Leinen sind auch in Wirklichkeit EIN starrer Körper (A- und B-Gurt laufen am
+//   selben Karabiner zusammen) und drehen sich um den Piloten. Der Pilot selbst hängt dort beweglich: Er pendelt um die
+//   Karabinerachse nach (≈ 1,6 s) und kann sich gegen die Kappe verdrehen – die Tragegurte halten ihn nur wie eine
+//   Zweifadenaufhängung. Dreht die Kappe nach einem Klapper schnell weg, bleibt er zurück und twistet ein; dann klemmen die
+//   Bremsleinen. Das Drehmoment wirkt auf die Kappe zurück, das Nachpendeln (Hebel 0,3 m) nicht (vernachlässigt).
+// Annahmen: keine Verformung der Kappe außer Bremse/Klapper, kein Verhänger, Leinen immer gespannt, Scheinmasse ohne
+// Wind-Beschleunigung, Nachlauf körperfest nach hinten.
+// Ersatzterme (als ERSATZTERM markiert): Nick-, Roll- und Gierdämpfung, Verformung der Kappe beim Gewichtverlagern.
 
-import { v, add, sub, mul, addS, dot, cross, len, norm, klemme, glatt, q, dreh, drehZurueck, qSchritt, qAchse, invertiere6, matVec6 } from "./mathe.js";
+import { v, add, sub, mul, addS, dot, cross, len, norm, klemme, glatt, q, dreh, drehZurueck, qSchritt, qAchse, qMul, invertiere6, matVec6 } from "./mathe.js";
 
 export const G = 9.81;
 const RAD = Math.PI / 180;
@@ -30,13 +33,17 @@ const RHO0 = 1.10;         // Dichte für Scheinmasse und eingeschlossene Luft (
 export function luftdichte(h) { return 1.225 * Math.pow(Math.max(0.3, 1 - 2.25577e-5 * h), 4.2559); }
 
 // ------------------------------------------------------------------ Profil eines Stücks
-export function polare(alpha, d, P) {
+// ablIst: Ablösezustand der Strömung (0 anliegend … 1 abgelöst), der dem Anstellwinkel nachhinkt (siehe schritt); ohne Angabe
+// gilt der eingeschwungene Wert. Solange die Strömung nach einem schnellen Anstieg noch anliegt, trägt das Profil über seinen
+// ruhenden Höchstauftrieb hinaus (dynamischer Strömungsabriss, Leishman & Beddoes 1989; +25 % [A]).
+export function polare(alpha, d, P, ablIst) {
   const a0 = P.alpha0 * RAD + P.bremseAlpha0 * RAD * d;
   const aMax = P.alphaMax * RAD + P.bremseAlphaMax * RAD * d;
   const clLin = P.a0 * (alpha - a0);
   const clMax = P.a0 * (aMax - a0);
   // Übergang in die abgelöste Strömung (ebene Platte)
-  const t = glatt(aMax, aMax + P.stallBreite * RAD, alpha) * (alpha > 0 ? 1 : 0);
+  const tRuhe = glatt(aMax, aMax + P.stallBreite * RAD, alpha) * (alpha > 0 ? 1 : 0);
+  const t = ablIst ?? tRuhe;
   const tn = glatt(-12 * RAD, -20 * RAD, alpha);        // stark negativ: Platte von oben
   // Abgerissen (große Anstellwinkel): Kraft steht senkrecht auf der Kappe (Normalkraft). Die tief gezogene Hinterkante
   // kippt die wirksame Sehne nach hinten (≈ 12° bei voller Bremse) – die Kappe hängt zurück. Freigegeben kippt sie wieder
@@ -51,7 +58,7 @@ export function polare(alpha, d, P) {
   const ct = P.nasensog * glatt(35 * RAD, 60 * RAD, aP) * (1 - glatt(105 * RAD, 125 * RAD, aP)) * (1 - d);
   const platteCl = cn * Math.cos(aP) * Math.sign(Math.sin(aP) || 1) + ct * Math.sin(aP);
   const platteCd = cn * Math.abs(Math.sin(aP)) - ct * Math.cos(aP) + 0.6 * rueck;
-  let cl = Math.min(clLin, clMax);
+  let cl = Math.min(clLin, clMax * (1 + 0.25 * Math.max(0, tRuhe - t)));
   const cdB = P.cdBremse * (0.15 * d + 0.85 * d * d);  // ausgeschlagene Hinterkante: Widerstand wächst etwa quadratisch
   let cd = P.cd0 + P.k2 * (cl - P.clMinD) ** 2 + cdB;
   let cm = P.cm0 + P.cmBremse * d;
@@ -67,7 +74,7 @@ export function polare(alpha, d, P) {
   // Freigegeben füllt sich die Kappe von vorn, der Druckpunkt liegt weit hinten → Moment Nase runter (sie schießt vor);
   // mit tief gezogener Bremse hängt die Kappe zurück (leicht Nase hoch).
   cm = cm * (1 - tt) + (-(P.cmAbriss * (1 - d) - 0.05 * d) * Math.sin(aP)) * tt;
-  return { cl, cd, cm, abriss: t };
+  return { cl, cd, cm, abriss: t, ruhe: tRuhe };
 }
 
 // ------------------------------------------------------------------ Geometrie und Massen
@@ -136,7 +143,7 @@ export function baueSchirm(d, pilot, opt = {}) {
     punkt(Mrb, mW * s.S / Sf, s.r);
     punkt(Mrb, RHO0 * 0.6 * 0.15 * s.c * s.S, s.r);    // eingeschlossene Luft (träge, gewichtslos)
   }
-  for (let a = 0; a < 3; a++) Mrb[3 + a][3 + a] += 10;  // Pilot selbst (liegend im Gurtzeug)
+  Mrb[3][3] += 10; Mrb[5][5] += 10;    // Pilot selbst (liegend im Gurtzeug); um die Hochachse dreht er sich eigenständig
   // Scheinmasse: je Stück senkrecht zur Fläche
   const Ma = Array.from({ length: 6 }, () => new Array(6).fill(0));
   for (const s of roh) {
@@ -163,6 +170,9 @@ export function baueSchirm(d, pilot, opt = {}) {
     masse: mP + mW, mPilot: mP, rPilot, rLeinen, cg, H,
     Mrb, Ma, Minv: invertiere6(Mges),
     wsMax: pilot.gewichtVerlagerung,
+    // Aufhängung an den Tragegurten: Rückstellmoment je N Last [m]. Nicken: Schwerpunkt 0,30 m unter den Karabinern.
+    // Gieren: Zweifadenaufhängung unten 0,47 m, oben im Mittel ≈ 0,55 der projizierten Spannweite, Länge H − 0,5 m
+    haengung: { nick: 0.30, gier: 0.47 * 0.55 * B.bp / (4 * (H - 0.5)), Ix: 13 + mP * 0.09, Iy: 13 },
   };
 }
 
@@ -174,7 +184,26 @@ export function startZustand(S, pos, kursGrad, fahrt = 10.8) {
     f: new Float64Array(S.N).fill(1), alpha: new Float64Array(S.N), abriss: new Float64Array(S.N),
     wi: Float64Array.from({ length: 2 * S.N }, (_, j) => (j % 2 ? -0.6 : 0)), bL: 0, bR: 0, bLalt: 0, bRalt: 0, ws: 0, bar: 0,
     beschl: v(), kraftG: 1, geklappt: 0, abrissAnteil: 0,
+    // Pilot gegenüber der Kappe: Winkel (rad) und eigene Drehraten um Quer- und Hochachse
+    pilot: { nick: 0, gier: 0, wx: 0, wy: 0, moment: 0 },
   };
+}
+
+// Lage des Piloten in der Welt (Kappe + eigene Verdrehung + eigenes Pendeln)
+export function pilotLage(z) { return qMul(qMul(z.qq, qAchse(v(0, 1, 0), z.pilot.gier)), qAchse(v(1, 0, 0), z.pilot.nick)); }
+
+// Rückstellung beim Eindrehen: erst wie eine Zweifadenaufhängung (sin), nach einer halben Umdrehung liegen die Leinenbündel
+// umeinander – sie drehen nur noch schwach, aber stetig zurück
+function twistMoment(psi) { const a = Math.abs(psi), s = Math.sign(psi); return s * (a < Math.PI / 2 ? Math.sin(a) : 1 - 0.65 * glatt(Math.PI / 2, 3.5, a)); }
+
+function pendelPilot(S, z, dt) {
+  const h = S.haengung, R = z.pilot, last = S.mPilot * G * klemme(z.kraftG, 0.05, 6);
+  const kx = last * h.nick, ky = last * h.gier;
+  const mx = -kx * Math.sin(R.nick) - 2 * 0.35 * Math.sqrt(kx * h.Ix) * (R.wx - z.om.x);      // Dämpfung ≈ 0,35: Körperspannung [A]
+  const my = -ky * twistMoment(R.gier) - 2 * 0.22 * Math.sqrt(ky * h.Iy) * (R.wy - z.om.y);   // ≈ 0,22: Leinenreibung [A]
+  R.wx += mx / h.Ix * dt; R.wy += my / h.Iy * dt;
+  R.nick = klemme(R.nick + (R.wx - z.om.x) * dt, -1.4, 1.4); R.gier += (R.wy - z.om.y) * dt;
+  R.moment = -my;
 }
 
 const bremsWirkung = (B, tot) => { const x = Math.max(0, (B - tot) / (1 - tot)); return Math.pow(x, 1.15); };
@@ -186,8 +215,13 @@ export function kraefte(S, z, ein, luft) {
   const gB = drehZurueck(z.qq, v(0, -G, 0));
   let F = mul(gB, S.masse), M = v();
   const ws = z.ws * S.wsMax;
-  M = add(M, cross(v(ws, 0, 0), mul(gB, S.mPilot)));
+  // ERSATZTERM: gewichtWirkung > 1 = die belastete Seite verformt sich (Profil steiler, Kappe schert), der Schirm lenkt stärker
+  // ein, als es der starre Hebel allein täte
+  M = add(M, cross(v(ws * (d.gewichtWirkung || 1), 0, 0), mul(gB, S.mPilot)));
+  M.y += z.pilot.moment;                              // der Pilot zieht über die Tragegurte an der Kappe
   const dTh = -d.beschleunigerWinkel * RAD * z.bar;
+  // Kleine Klapper hängen dicht an der Faltlinie, große schleppen ihr Tuch weiter außen nach (mehr Hebel, dreht stärker weg)
+  const tuchInnen = Math.min(1, d.klapp.tuchInnen + d.klapp.tuchKlein * (1 - glatt(0.42, 0.68, z.geklappt)));
   const bl = bremsWirkung(z.bL, d.bremsTotweg), br = bremsWirkung(z.bR, d.bremsTotweg);
   // Wind am Schwerpunkt (für Scheinmasse und Bezugsfahrt)
   const wCg = drehZurueck(z.qq, luft(z.p, z.t));
@@ -206,7 +240,7 @@ export function kraefte(S, z, ein, luft) {
     const V = Math.sqrt(V2);
     const alpha = Math.atan2(-dot(vp, n), dot(vp, c));
     const dB = (s.seite < 0 ? bl : br) * s.bremsGewicht;
-    const pol = polare(alpha, dB, P);
+    const pol = polare(alpha, dB, P, z.abriss[i]);
     const fill = z.f[i];
     const qd = 0.5 * rho * V2 * s.S;
     const dh = mul(vp, -1 / V), lh = cross(dh, sp);
@@ -215,15 +249,17 @@ export function kraefte(S, z, ein, luft) {
     F = add(F, Fi);
     M = add(M, add(cross(s.r, Fi), mul(sp, qd * s.c * pol.cm * fill)));
     if (fill < 0.98) {
-      // Eingefallenes Tuch: Es klappt an der Faltlinie unter die Kappe; sein Widerstand greift auf halbem Weg zur nächsten
-      // offenen Stelle an (nicht am alten Platz draußen am Ohr) – sonst wäre der Hebel für das Wegdrehen viel zu lang.
+      // Eingefallenes Tuch: Vorn klappt es an der Faltlinie unter die Kappe, hinten hängt es noch an seinen Leinen. Sein
+      // Widerstand greift deshalb zwischen dem alten Platz und der nächsten offenen Stelle an (tuchInnen: 0 = am alten Platz,
+      // 1 = an der Faltlinie). Gestreckte Flügel mit wenig Leinen halten es weiter außen → sie drehen stärker weg.
       let jo = -1;
       for (let dj = 1; dj < S.N && jo < 0; dj++) for (const j of [i - dj, i + dj]) if (j >= 0 && j < S.N && z.f[j] > 0.5) { jo = j; break; }
-      const rT = jo < 0 ? s.r : add(s.r, mul(sub(S.stuecke[jo].r, s.r), 0.5 * (1 - fill)));
+      const rT = jo < 0 ? s.r : add(s.r, mul(sub(S.stuecke[jo].r, s.r), tuchInnen * (1 - fill)));
       const FT = mul(dh, qd * d.klapp.cdTuch * (1 - fill));
       F = add(F, FT); M = add(M, cross(rT, FT));
     }
-    z.alpha[i] = alpha; z.abriss[i] = pol.abriss; z._dB[i] = dB;
+    z.alpha[i] = alpha; z._dB[i] = dB;
+    z._ablSoll[i] = pol.ruhe; z._ablTau[i] = klemme((pol.ruhe > z.abriss[i] ? 1.6 : 2.4) * s.c / V, 0.05, 0.8);   // Ablösen schneller als Anlegen [A]
     z._gam[i] = klemme(0.5 * V * s.c * pol.cl * fill, -0.5 * V * s.c, 1.2 * V * s.c);   // Zirkulation (Kutta-Joukowski)
   }
   // Pilot und Leinen
@@ -238,9 +274,9 @@ export function kraefte(S, z, ein, luft) {
   const qRel = Math.min(2.5, dot(vaCg, vaCg) / (10.8 * 10.8));
   // ERSATZTERM (Annahme): Gierdämpfung. Das Stückmodell liefert von sich aus kaum welche (Cn_r ≈ −0,001); aus Flugdaten
   // bestimmte Werte für Gleitfallschirme liegen bei −0,012 (Zhao u. a. 2023) bis −0,085 (Slegers & Costello 2005),
-  // Moment = Cn_r · ½ρV²·S·b · b·r/(2V).
+  // Moment = Cn_r · ½ρV²·S·b · b·r/(2V). Abgelöste Teile dämpfen kaum noch (Trudeln).
   const Vg = Math.max(4, len(vaCg));
-  const gier = d.gierDaempfung * 0.25 * rho * Vg * S.flaecheProj * S.spannweiteProj * S.spannweiteProj * z.om.y;
+  const gier = d.gierDaempfung * (1 - 0.7 * z.abrissAnteil) * 0.25 * rho * Vg * S.flaecheProj * S.spannweiteProj * S.spannweiteProj * z.om.y;
   M = add(M, v(-d.nickDaempfung * Math.max(0.3, qRel) * z.om.x, gier, -d.rollDaempfung * Math.max(0.3, qRel) * z.om.z));
   // Zirkulation → abgehende Wirbel an den Stücksgrenzen → induzierte Strömung je Stück (Sollwert, siehe schritt)
   const N1 = S.N + 1;
@@ -259,12 +295,13 @@ export function kraefte(S, z, ein, luft) {
 // ein = { bremseL, bremseR (0…1), gewicht (−1 links … 1 rechts), beschleuniger (0…1) }
 // luft(posWelt, t) → Wind in Weltachsen (inkl. Turbulenz)
 export function schritt(S, z, ein, luft, dt) {
-  if (!z._dB) { z._dB = new Float64Array(S.N); z._gam = new Float64Array(S.N); z._wiSoll = new Float64Array(2 * S.N); }
+  if (!z._dB) { z._dB = new Float64Array(S.N); z._gam = new Float64Array(S.N); z._wiSoll = new Float64Array(2 * S.N); z._ablSoll = new Float64Array(S.N); z._ablTau = new Float64Array(S.N).fill(0.3); }
   // Hände und Füße sind nicht beliebig schnell
   const rate = (ist, soll, r) => ist + klemme(soll - ist, -r * dt, r * dt);
   z.bLalt = z.bL; z.bRalt = z.bR;
-  z.bL = rate(z.bL, klemme(ein.bremseL || 0, 0, 1), 3.5);
-  z.bR = rate(z.bR, klemme(ein.bremseR || 0, 0, 1), 3.5);
+  const frei = 1 - glatt(1.9, 2.8, Math.abs(z.pilot.gier));       // eingetwistet: Die Bremsleinen klemmen zwischen den Gurten
+  z.bL = rate(z.bL, klemme(ein.bremseL || 0, 0, 1), 3.5 * frei);
+  z.bR = rate(z.bR, klemme(ein.bremseR || 0, 0, 1), 3.5 * frei);
   z.ws = rate(z.ws, klemme(ein.gewicht || 0, -1, 1), 2.5);
   z.bar = rate(z.bar, klemme(ein.beschleuniger || 0, 0, 1), 1.5);
 
@@ -287,10 +324,14 @@ export function schritt(S, z, ein, luft, dt) {
   // Die induzierte Strömung folgt der Zirkulation verzögert (Aufbau des Nachlaufs, ≈ einige Sehnenlängen Flugweg)
   const kw = Math.min(1, dt / 0.15);
   for (let j = 0; j < 2 * S.N; j++) z.wi[j] += (z._wiSoll[j] - z.wi[j]) * kw;
+  // Ablösen und Anlegen der Strömung brauchen einige Sehnenlängen Flugweg
+  for (let i = 0; i < S.N; i++) z.abriss[i] += (z._ablSoll[i] - z.abriss[i]) * Math.min(1, dt / z._ablTau[i]);
   // Last (g) am Piloten: Beschleunigung ohne Schwerkraft, in Richtung Körper-oben
   const aB = v(acc[0], acc[1], acc[2]);
   z.beschl = aB;
   z.kraftG = (dot(sub(add(aB, cross(z.om, z.vb)), drehZurueck(z.qq, v(0, -G, 0))), v(0, 1, 0))) / G;
+
+  pendelPilot(S, z, dt);
 
   // Klapper und Wiederöffnen
   const K = S.d.klapp;
@@ -304,7 +345,20 @@ export function schritt(S, z, ein, luft, dt) {
     if (a < aK && Vluft > 4) z.f[i] -= dt * Math.min(8, (aK - a) / RAD * 1.4);   // je tiefer unter der Schwelle, desto schneller
     else if (z.f[i] < 1 && a > aK + 1.5 * RAD && Vluft > 5) {
       const pump = s.seite < 0 ? pumpL : pumpR;
-      z.f[i] += dt * K.oeffnen * (0.4 + 0.6 * z.f[i]) * (1 + K.pumpen * Math.min(1, pump));
+      // Reißverschluss: Füllung und Zug kommen aus der stehenden Kappe nebenan (Querbelüftung), der Klapper geht von dort her auf
+      const nebenan = Math.max(i ? z.f[i - 1] : 0, i < S.N - 1 ? z.f[i + 1] : 0), zug = K.grund + K.zug * Math.max(0, nebenan - z.f[i]);
+      z.f[i] += dt * K.oeffnen * zug * (0.4 + 0.6 * z.f[i]) * (1 + K.pumpen * Math.min(1, pump));
+    }
+  }
+  // Außen ohne Halt: Bleibt außerhalb eines Klappers nur ein kleiner Rest offen (Ohr), fehlt ihm der Zug in der Spannweite – er
+  // fällt mit ein und öffnet erst, wenn die Kappe von innen her wieder steht. Ein großer Rest trägt sich an seinen Leinen selbst.
+  for (const richtung of [-1, 1]) {
+    let halt = 1;
+    for (let k = 0; k < S.N / 2; k++) {
+      const i = richtung < 0 ? S.N / 2 - 1 - k : S.N / 2 + k;
+      if (halt < 0.5 && z.f[i] > halt) z.f[i] -= dt * 7 * (0.5 - halt) * 2;
+      const klein = glatt(0.55, 0.35, 1 - Math.abs(S.stuecke[i].u));
+      halt = Math.min(halt, 1 - klein * (1 - Math.min(1, z.f[i] + 0.12)));   // 0,12: Das nächste Stück darf dem inneren etwas voraus sein
     }
   }
   // Durchreißen zu den Nachbarn

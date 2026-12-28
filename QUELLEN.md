@@ -42,3 +42,22 @@ Gebäude anhand der OSM-Umrisse herausretuschiert und ein leichter Bodenschatten
 | Provinzgrenze Trentino (OpenStreetMap-Relation 45756 „Provincia di Trento“, Overpass 27.12.2026, `quellen/grenzen/trentino.json`, `werkzeug/grenze.py`): nur als Maske für das Trentiner Luftbild, wird nicht ausgeliefert | OpenStreetMap-Mitwirkende | ODbL 1.0 | „© OpenStreetMap-Mitwirkende“ (im Spiel unter „Quellen“) |
 | Bodentextur `spiel/texturen/boden.jpg` (nur Helligkeit, großräumig ausgeglichen; `werkzeug/bodentextur.py`) aus Poly Haven „Leafy Grass“ und „Rock Face 03“ (Kopie aus der Drachenwacht, dort seit 19.12.2026 im Einsatz) | Poly Haven | CC0 | keine Pflicht; im Spiel trotzdem genannt |
 
+## Schirmdaten (technische Kennwerte)
+
+Fläche, Streckung, Zellenzahl, Gewicht und Gewichtsbereich der nachgebildeten Schirme stehen auf den Seiten der Hersteller, Angaben zum
+Verhalten in den veröffentlichten Prüfberichten nach EN 926-2 (abgerufen 27./28.12.2026). Übernommen sind nur einzelne Zahlen, keine Texte, Bilder,
+Logos oder Muster; Farben und Formen im Spiel sind eigene. Alle Namen gehören ihren Herstellern, keiner hat mitgewirkt oder geprüft.
+
+| Hersteller | Schirme | Seite |
+|---|---|---|
+| Ozone | Moxie, Buzz Z7, Rush 6, Photon, Zeno 2, Enzo 3 | https://flyozone.com/paragliders/products/gliders/ |
+| Niviuk | Koyot 6, Ikuma 3, Artik 7 P, Artik R 2 | https://niviuk.com/en/ |
+| BGD | Magic 2, Base 2, Lynx 2 | https://www.flybgd.com/en/paragliders/ |
+| Advance | Epsilon DLS, Iota DLS, Sigma DLS | https://www.advance.swiss/en/products/paragliders/ |
+| Gin | Evora, Bonanza 3, Leopard, Boomerang 12 | https://www.gingliders.com/en/paragliders/ |
+| Nova | Codex (Handbuch und DHV-Prüfbericht) | https://www.nova.eu/de/gleitschirme/codex |
+
+Prüfberichte: https://para-test.com (Moxie L, Buzz Z7 L, Rush 6 L, Iota 3 DLS 27, Sigma 12 DLS 26, Artik 7 P 26, Artik R 2 25, Zeno 2 ML). Tests mit
+gemessenen Geschwindigkeiten: https://xcmag.com/gear-guide/paraglider-reviews/ und https://ziadbassil.blogspot.com. Fehlende Werte sind nach Klasse
+geschätzt.
+
