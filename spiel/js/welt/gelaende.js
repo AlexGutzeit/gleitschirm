@@ -303,6 +303,13 @@ ${tiefeFrag}
   #include <colorspace_fragment>
 }`;
 
+// Viertel (i, j) eines Höhengitters auf die volle Größe gedehnt (zwischen den Werten gemittelt)
+function viertelHoehen(h, i, j) {
+  const a = new Uint16Array(NK * NK), i0 = i * N / 2, j0 = j * N / 2;
+  for (let q = 0; q < NK; q++) for (let p = 0; p < NK; p++) { const x = i0 + (p >> 1), y = j0 + (q >> 1), x1 = x + (p & 1), y1 = y + (q & 1); a[q * NK + p] = (h[y * NK + x] + h[y * NK + x1] + h[y1 * NK + x] + h[y1 * NK + x1]) / 4 + 0.5; }
+  return a;
+}
+
 export class Gelaende {
   static set fehlerWinkel(w) { FEHLER_WINKEL = w; }       // zum Messen
   // wurzelWeite: Wurzelkacheln (gröbste Stufe) nur in diesem Umkreis laden und zeichnen, ab wurzelWeite + 15 km wieder freigeben –
@@ -373,12 +380,15 @@ export class Gelaende {
     k.versprechen = (async () => {
       try {
         await this.wasserBereit;
-        const wk = `${k.z}/${k.x}/${k.y}`, mitWasser = wk in this.wasserIndex;
+        // Ersatzkachel (Rand der feinen Fläche): Ausschnitt der gröberen Kachel darüber
+        const v = k.ersatz ? [k.z - 1, k.x >> 1, k.y >> 1] : [k.z, k.x, k.y], viertel = (b) => (k.ersatz ? [b, (k.x & 1) * b.width / 2, (k.y & 1) * b.height / 2, b.width / 2, b.height / 2] : [b]);
+        const zuschnitt = async (b, art) => { if (!b) return null; const ganz = await createImageBitmap(b, art); if (!k.ersatz) return ganz; const teil = await createImageBitmap(...viertel(ganz), art); ganz.close(); return teil; };
+        const wk = v.join("/"), mitWasser = wk in this.wasserIndex;
         const nah = k.z >= 14 ? [[-1, 0], [1, 0], [0, -1], [0, 1]] : [];   // Nachbarhöhen für Normalen ohne Lichtkante am Rand
         const [h, bild, wbild, ...nachbarn] = await Promise.all([
-          this.H.laden(k.z, k.x, k.y),
-          abruf(`${this.basis}bild/${k.z}/${k.x}/${k.y}.jpg`, "blob").then((b) => (b ? createImageBitmap(b) : null)),
-          mitWasser ? abruf(`${this.basis}wasser/${wk}.png`, "blob").then((b) => (b ? createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" }) : null)) : null,
+          this.H.laden(...v).then((a) => (k.ersatz ? viertelHoehen(a, k.x & 1, k.y & 1) : a)),
+          abruf(`${this.basis}bild/${wk}.jpg`, "blob").then((b) => zuschnitt(b, {})),
+          mitWasser ? abruf(`${this.basis}wasser/${wk}.png`, "blob").then((b) => zuschnitt(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" })) : null,
           ...nah.map(([i, j]) => (this.H.gibt(k.z, k.x + i, k.y + j) ? this.H.laden(k.z, k.x + i, k.y + j).catch(() => null) : null)),
         ]);
         k.pegel = mitWasser ? this.wasserIndex[wk]?.[0] ?? null : null;
@@ -568,11 +578,11 @@ export class Gelaende {
     const d = this.abstand(k, kam), g = k.groesse ?? this.H.kachelGroesse(k.z);
     const z1 = k.z + 1;
     if (k.z < this.H.zMax && d < this.faktor * g) {
-      const kinder = [];
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
-        const x = 2 * k.x + i, y = 2 * k.y + j;
-        if (!this.H.gibt(z1, x, y)) { kinder.length = 0; break; }
-        const c = this.kachel(z1, x, y); c.zuletzt = this.jetzt; kinder.push(c);
+      // Am Rand der feinen Fläche fehlen manchmal ein bis drei Kinder: Für sie springt ein Ausschnitt dieser Kachel ein, sonst bliebe das ganze Viereck grob
+      const kinder = []; let echte = 0;
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) if (this.H.gibt(z1, 2 * k.x + i, 2 * k.y + j)) echte++;
+      if (echte) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+        const x = 2 * k.x + i, y = 2 * k.y + j, c = this.kachel(z1, x, y); c.ersatz = !this.H.gibt(z1, x, y); c.zuletzt = this.jetzt; kinder.push(c);
       }
       if (kinder.length === 4) {
         if (kinder.every((c) => c.zustand === "bereit")) { for (const c of kinder) this.waehle(c, kam); return; }

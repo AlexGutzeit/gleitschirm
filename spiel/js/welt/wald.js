@@ -531,6 +531,14 @@ export class Wald {
       const w = karte[j * MW + i] * (1 - a) * (1 - b) + karte[j * MW + i + 1] * a * (1 - b) + karte[(j + 1) * MW + i] * (1 - a) * b + karte[(j + 1) * MW + i + 1] * a * b;
       return w / 250;
     };
+    // Wie geschlossen ist der Wald ringsum (± 38 m)? Summentafel der Waldkarte. In Gärten, Hecken und am Ufer der Täler stehen vor allem Laubbäume
+    // (Obst, Esche, Ahorn, Erle, Weide), dort auch niedriger als im Bestand; Fichten bilden den geschlossenen Wald [A]
+    const summe = new Float32Array((MW + 1) * (MW + 1));
+    for (let j = 0; j < MW; j++) for (let i = 0, z = 0; i < MW; i++) { z += karte[j * MW + i]; summe[(j + 1) * (MW + 1) + i + 1] = summe[j * (MW + 1) + i + 1] + z; }
+    const dichteUm = (u, v) => {
+      const i = Math.floor(u * MW), j = Math.floor(v * MW), a = Math.max(0, i - 6), b = Math.min(MW, i + 7), c = Math.max(0, j - 6), d = Math.min(MW, j + 7), Q = MW + 1;
+      return (summe[d * Q + b] - summe[c * Q + b] - summe[d * Q + a] + summe[c * Q + a]) / ((b - a) * (d - c) * 250);
+    };
     // Fels/Schotter/Weg/Dach: hell und grau (wenig gesättigt) – je Bildpunkt einmal bestimmen
     const fels = new Uint8Array(W * W);
     for (let q = 0; q < W * W; q++) {
@@ -594,9 +602,10 @@ export class Wald {
       }
       const basis = hb < 1200 ? 26 : hb < 1750 ? 26 - 15 * (hb - 1200) / 550 : 10;
       const gelb = (R - B) / (R + G + B + 1);
-      const laubAnteil = glatt(0.15, 0.26, L) * glatt(-0.02, 0.08, gelb) * (1 - glatt(1250, 1550, hb)) * 0.9 + 0.08 * (1 - glatt(1100, 1400, hb));
+      const einzeln = (1 - glatt(0.3, 0.75, dichteUm(u, v))) * (1 - glatt(950, 1350, hb));
+      const laubAnteil = Math.max(0.88 * einzeln, glatt(0.15, 0.26, L) * glatt(-0.02, 0.08, gelb) * (1 - glatt(1250, 1550, hb)) * 0.9 + 0.08 * (1 - glatt(1100, 1400, hb)));
       const istLaub = r2 < laubAnteil;
-      const h = basis * (0.78 + 0.42 * r3) * (istLaub ? 0.9 : 1);
+      const h = basis * (0.78 + 0.42 * r3) * (istLaub ? 0.9 : 1) * (1 - 0.38 * einzeln);
       const kr = h * (istLaub ? 0.27 + 0.08 * r4 : 0.15 + 0.045 * r4);
       if (LT && LT.schneise(ecke.x + X, ecke.z + Zl, hb + h, kr) || this.frei?.(ecke.x + X, ecke.z + Zl, hb, hb + h)) continue;
       // Farbe: Luftbild; Fichten mit einem Drittel Fichtengrün (Einzelbäume nehmen sonst Wiese oder Straße mit) [A]
