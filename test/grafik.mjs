@@ -1,8 +1,8 @@
 // grafik.mjs – Automatik der Grafikstufen (spiel/js/grafik.js) ohne Browser: Ein gespieltes Gerät liefert je Stufe eine Bildrate, die Automatik
 // muss die richtige Stufe finden und dort bleiben. Aufruf: node test/grafik.mjs
-globalThis.devicePixelRatio = 1; console.info = () => {};
+globalThis.devicePixelRatio = 1; globalThis.Image = class {}; console.info = () => {};
 const { Grafik, grafikstand, STUFEN } = await import("../spiel/js/grafik.js");
-const nichts = () => {}, teile = () => ({ renderer: { setPixelRatio: nichts }, gelaende: { setzeAniso: nichts, setzeSchlag: nichts }, wald: { setzeWeiten: nichts, setzeSchlag: nichts }, haeuser: { setzeSchlag: nichts },
+const nichts = () => {}, teile = () => ({ renderer: { setPixelRatio: nichts }, gelaende: { setzeAniso: nichts, setzeSchlag: nichts }, wald: { setzeWeiten: nichts, setzeSchlag: nichts }, haeuser: { setzeSchlag: nichts }, bauwerke: { setzeSchlag: nichts },
   wolken: {}, spiegel: {}, schlag: { setze: nichts }, nachbild: { setze: nichts }, groesse: nichts });
 let fehler = 0; const pruefe = (n, ok, text = "") => { console.log(ok ? "OK  " : "FEHL", n, text); if (!ok) fehler++; };
 // raten: Bilder/s je Stufe; Rückgabe: Stufe am Ende, Zahl der Wechsel, letzter Wechsel (s)

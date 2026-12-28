@@ -14,6 +14,12 @@
  "hoehenAusland": [
   "bayern"
  ],
+ "schnee": [
+  { "name": "Allgäuer Alpen um Nebelhorn, Daumen und Hochvogel", "box": [47.27, 10.15, 47.46, 10.50], "quelle": "bayern", "ab": 1400, "hell": [160, 182],
+    "hinweis": "bayerisches Orthofoto aus dem Frühsommer; Schutt endet bei 160, Schnee beginnt bei 180 (gemessen am Nebelhorn)" },
+  { "name": "Zugspitzplatt und Höllental", "box": [47.39, 10.96, 47.44, 11.09], "quelle": "bayern", "ab": 1700, "hell": [206, 222],
+    "hinweis": "dort ist das Bild heller belichtet: sonniger Kalk bis 205, Schnee ab 220" }
+ ],
  "stufen": [
   {
    "z": 11,

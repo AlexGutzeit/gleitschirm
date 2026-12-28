@@ -5,6 +5,7 @@ import * as THREE from "../../vendor/three.module.js";
 import { bergLichtUniforms } from "./bergschatten.js";
 import { schlagUniforms } from "./schlagschatten.js";
 import { schirmSchattenUniforms } from "./schirmschatten.js";
+import { rauschTextur } from "./rauschen.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
 
 const VERT = /* glsl */`
@@ -39,30 +40,17 @@ ${tiefeFrag}
   #include <colorspace_fragment>
 }`;
 
-// GLSL-Baustein: Anteil (0…1), zu dem ein Weltpunkt im Schatten einer Quellwolke liegt. Strahl zur Sonne bis auf die Wolkenhöhe,
-// dort Abstand zu den Wolkenmitten; Rand mit Rauschen ausgefranst (Wolken sind nicht rund). mitSonne: sonneRichtung selbst deklarieren
-// (für Vertex-Shader). Unter der Wolke fehlt das direkte Sonnenlicht fast ganz, das Himmelslicht bleibt.
+// GLSL-Baustein: Anteil (0…1), zu dem ein Weltpunkt im Schatten einer Quellwolke liegt. Strahl zur Sonne bis auf die Wolkenhöhe, dort die
+// fertige Karte der Deckung (wolken.js zeichnet sie alle 0,3 s neu). Vorher ging jeder Bildpunkt alle 16 Wolken selbst durch: 8–14 ms je Bild am
+// Laptop, fast ein Fünftel der Bildzeit. mitSonne: sonneRichtung selbst deklarieren (für Vertex-Shader). Unter der Wolke fehlt das direkte
+// Sonnenlicht fast ganz, das Himmelslicht bleibt.
 export const wolkenSchattenGLSL = (mitSonne = false) => /* glsl */`
 ${mitSonne ? "uniform vec3 sonneRichtung;" : ""}
-uniform vec4 wolkenSchatten[16];
-uniform float wolkenSchattenHoehe;
-float wsHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float wsRausch(vec2 p) {
-  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wsHash(i), wsHash(i + vec2(1.0, 0.0)), u.x), mix(wsHash(i + vec2(0.0, 1.0)), wsHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
+uniform sampler2D wolkenKarte;
+uniform vec4 wolkenLage;      // Mitte x, z, 1 / Kantenlänge (0 = keine Wolken), Höhe, aus der sie werfen
 float wolkenDeckung(vec3 p) {
-  if (sonneRichtung.y < 0.03 || p.y > wolkenSchattenHoehe || wolkenSchatten[0].w <= 0.0) return 0.0;   // über den Wolken oder keine da (Liste ist von vorn gefüllt)
-  vec2 q = p.xz + sonneRichtung.xz / sonneRichtung.y * (wolkenSchattenHoehe - p.y);
-  float zit = (wsRausch(q * 0.005) - 0.5) * 0.45 + (wsRausch(q * 0.017 + 7.0) - 0.5) * 0.15;
-  float s = 0.0;
-  for (int i = 0; i < 16; i++) {
-    vec4 w = wolkenSchatten[i];
-    if (w.w <= 0.0) break;
-    float d = length(q - w.xy) / max(w.z, 1.0) + zit;
-    s = max(s, w.w * (1.0 - smoothstep(0.82, 1.0, d)));   // Halbschatten schmal (Sonnenscheibe 0,5°), Rand der Wolke etwas dünner
-  }
-  return s;
+  if (sonneRichtung.y < 0.03 || p.y > wolkenLage.w || wolkenLage.z <= 0.0) return 0.0;
+  return textureLod(wolkenKarte, (p.xz + sonneRichtung.xz / sonneRichtung.y * (wolkenLage.w - p.y) - wolkenLage.xy) * wolkenLage.z + 0.5, 0.0).r;      // Kartenrand ist leer
 }`;
 
 // Dunst in Blickrichtung r (Einheitsvektor, von der Kamera weg): derselbe helle Hof um die Sonne wie am Himmel (Vorwärtsstreuung), sonst
@@ -90,9 +78,8 @@ export class Himmel {
       ...bergLichtUniforms(),                    // Bergschatten und Himmelsanteil (bergschatten.js füllt)
       ...schlagUniforms(), ...schirmSchattenUniforms(),
       sonneFrei: { value: 1 },                   // Sonne an der Kamera (Bergschatten)
-      // Schatten der Quellwolken (wolken.js füllt: x, z, Radius, Dichte; Höhe, aus der sie werfen)
-      wolkenSchatten: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
-      wolkenSchattenHoehe: { value: 2500 },
+      // Schatten der Quellwolken (wolken.js zeichnet die Karte), Zufallsfelder für alle Schattierer
+      wolkenKarte: { value: null }, wolkenLage: { value: new THREE.Vector4(0, 0, 0, 2500) }, rauschTex: { value: rauschTextur() },
       // Schneegrenze (kern/jahreszeit.js): x Nordhang, y Südhang in m; 9000 = kein Schnee
       schneeGrenze: { value: new THREE.Vector2(9000, 9000) },
       // Grün der Vegetation (kern/jahreszeit.js, welt/jahresfarbe.js): Grenze Wiese, Grenze Laub, Herbst; 9000 = Sommer

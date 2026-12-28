@@ -121,6 +121,7 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    python3 -I werkzeug/luftbild.py koessen                      # Luftbilder (rund 20 min, mit Pausen für den Dienst)
    node werkzeug/bedeckung.mjs koessen                          # Bodenbedeckung
    python3 -I werkzeug/wasser.py koessen                        # Seen und Flüsse (vor farbe.py)
+   python3 -I werkzeug/schnee.py allgaeu                        # Altschnee aus Sommerluftbildern nehmen (nur Gebiete mit "schnee", vor farbe.py)
    python3 -I werkzeug/farbe.py koessen                         # Farben angleichen
    node werkzeug/wald.mjs koessen                               # Baumanteil
    node werkzeug/bauwerke.mjs allgaeu                           # nur wo die Gebietsdatei Schlösser oder Brücken nennt (vor haeuser.mjs)

@@ -13,19 +13,20 @@ const INFO = {
   auto: "passt sich der Bildrate an", niedrig: "für schwache Geräte, spart Akku", mittel: "ausgewogen", hoch: "volle Schärfe, Schatten von Bäumen und Häusern",
   ultra: "weiter Wald, feines Gelände, Überstrahlung", extrem: "für starke Grafikkarten: alles, dazu Sonnenstrahlen",
 };
+// kanten: Proben je Bildpunkt; „Hoch“ nimmt 2 und glättet nach (nachbild.js), im Bild von 4 kaum zu unterscheiden, am Laptop 4–7 ms weniger
 // dpr: Bildpunkte je CSS-Punkt, höchstens so viel wie der Bildschirm hat (extrem: mindestens 1,5, also überabgetastet)
 const WERTE = {
   rechner: {
     niedrig: { dpr: 0.75, faktor: 1.0, vorrat: 220, aniso: 2, haeuser: 1700, wald: { radius: 1100, voll: 480, nah: 100, mittel: 240 }, wolken: [20000, 2600], spiegel: 0, schatten: 0 },
     mittel: { dpr: 1.0, faktor: 1.25, vorrat: 260, aniso: 4, haeuser: 2300, wald: { radius: 1500, voll: 850, nah: 130, mittel: 360 }, wolken: [28000, 4500], spiegel: 0.4, schatten: 0 },
-    hoch: { dpr: 1.25, faktor: 1.45, vorrat: 280, aniso: 4, haeuser: 2700, wald: { radius: 1800, voll: 1050, nah: 140, mittel: 420 }, wolken: [32000, 6000], spiegel: 0.5, schatten: 1536, bild: "voll", kontakt: 10 },
+    hoch: { dpr: 1.25, faktor: 1.45, vorrat: 280, aniso: 4, haeuser: 2700, wald: { radius: 1800, voll: 1050, nah: 140, mittel: 420 }, wolken: [32000, 6000], spiegel: 0.5, schatten: 1536, bild: "voll", kontakt: 10, kanten: 2 },
     ultra: { dpr: 1.75, faktor: 2.0, vorrat: 480, aniso: 8, haeuser: 3600, wald: { radius: 2700, voll: 1500, nah: 190, mittel: 600 }, wolken: [42000, 9000], spiegel: 0.75, jedes: true, schatten: 2048, bild: "weit", kontakt: 12 },
     extrem: { dpr: 2, mindest: 1.5, faktor: 2.7, vorrat: 800, aniso: 16, haeuser: 4600, wald: { radius: 3800, voll: 2300, nah: 260, mittel: 850 }, wolken: [55000, 14000], spiegel: 1, jedes: true, schatten: 4096, bild: "weit", kontakt: 18, teiler: 1, strahlen: 0.35 },
   },
   handy: {
     niedrig: { dpr: 1.0, faktor: 0.95, vorrat: 200, aniso: 2, haeuser: 1500, wald: { radius: 1000, voll: 420, nah: 100, mittel: 220 }, wolken: [18000, 2200], spiegel: 0, schatten: 0 },
     mittel: { dpr: 1.5, faktor: 1.2, vorrat: 260, aniso: 4, haeuser: 2100, wald: { radius: 1400, voll: 750, nah: 140, mittel: 300 }, wolken: [24000, 3600], spiegel: 0.35, schatten: 0 },
-    hoch: { dpr: 2.0, faktor: 1.35, vorrat: 280, aniso: 4, haeuser: 2500, wald: { radius: 1700, voll: 950, nah: 140, mittel: 380 }, wolken: [30000, 5000], spiegel: 0.45, schatten: 1024, bild: "voll", kontakt: 8 },
+    hoch: { dpr: 2.0, faktor: 1.35, vorrat: 280, aniso: 4, haeuser: 2500, wald: { radius: 1700, voll: 950, nah: 140, mittel: 380 }, wolken: [30000, 5000], spiegel: 0.45, schatten: 1024, bild: "voll", kontakt: 8, kanten: 2 },
     ultra: { dpr: 2.4, faktor: 1.7, vorrat: 380, aniso: 8, haeuser: 3000, wald: { radius: 2200, voll: 1250, nah: 170, mittel: 500 }, wolken: [38000, 7500], spiegel: 0.6, jedes: true, schatten: 2048, bild: "weit", kontakt: 12 },
     extrem: { dpr: 3, faktor: 2.2, vorrat: 560, aniso: 16, haeuser: 3800, wald: { radius: 3000, voll: 1800, nah: 220, mittel: 700 }, wolken: [48000, 11000], spiegel: 0.8, jedes: true, schatten: 2048, bild: "weit", kontakt: 14, strahlen: 0.35 },
   },
@@ -53,7 +54,7 @@ export class Grafik {
     t.spiegel.anteil = t.ohneSpiegel ? 0 : w.spiegel; t.spiegel.jedesZweite = !w.jedes;
     stelleBilder(w.dpr > 1.2 && w.schatten ? 2048 : 1024);
     const an = w.schatten > 0; t.schlag.setze(w.schatten, Math.min(2600, w.wald.radius * 1.1)); t.gelaende.setzeSchlag(an); t.wald.setzeSchlag(an); t.haeuser.setzeSchlag(an); t.bauwerke.setzeSchlag(an);
-    t.nachbild.setze(w.bild || "leicht", { strahlen: w.strahlen || 0, kontakt: w.kontakt || 0, teiler: w.teiler || 2 });
+    t.nachbild.setze(w.bild || "leicht", { strahlen: w.strahlen || 0, kontakt: w.kontakt || 0, teiler: w.teiler || 2, kanten: w.kanten ?? 4 });
     t.groesse();
   }
   waehle(wahl) {

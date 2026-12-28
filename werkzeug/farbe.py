@@ -4,6 +4,7 @@
 Aufruf:  python3 -I werkzeug/farbe.py koessen      (nach luftbild.py; liest bild-roh/, schreibt bild/)
          python3 -I werkzeug/farbe.py grappa --nur-wasser     (nur Kacheln mit Wasser)
          python3 -I werkzeug/farbe.py grappa --nur-grob       (nur Fernsicht z11/z12)
+         python3 -I werkzeug/farbe.py allgaeu --nur-schnee    (nur Kacheln um die Schneefelder, nach schnee.py)
          python3 -I werkzeug/farbe.py pustertal --nur-dunst   (schreibt nur dunst.json, Bezug für Nachbarregionen)
 
 Problem: Orthofotos stammen aus verschiedenen Flugjahren und Jahreszeiten (Bayern fleckig, Tirol heller als Salzburg,
@@ -190,6 +191,12 @@ def vegetation_retten(aus, veg, baum, hang):
     return neu
 
 
+def rohbild(z, x, y):
+    """Orthofoto der Kachel; wo schnee.py Altschnee entfernt hat, dessen Fassung"""
+    p = f"{K}/bild-schneefrei/{z}/{x}/{y}.jpg"
+    return Image.open(p if os.path.exists(p) else f"{K}/bild-roh/{z}/{x}/{y}.jpg").convert("RGB")
+
+
 def kacheln(z):
     """alle Kacheln der Stufe z ohne Doppelte (mehrere Rechtecke einer Region)"""
     return sorted({(x, y) for s in lb.stufen if s["z"] == z for x in range(s["x"][0], s["x"][1] + 1) for y in range(s["y"][0], s["y"][1] + 1)},
@@ -290,7 +297,7 @@ def main():
     ortho = Image.new("RGB", (W, H)); s2 = Image.new("RGB", (W, H))
     ho = hs = None
     for x, y in k13:
-        o = Image.open(f"{K}/bild-roh/13/{x}/{y}.jpg").convert("RGB")
+        o = rohbild(13, x, y)
         s = lb.mosaik("s2", 13, x, y)
         if lut:
             s = s.point(lut)
@@ -330,14 +337,19 @@ def main():
     bed_blatt = bed.point([round(255 * BLATT.get(v, 0.0)) for v in range(256)])
     bed_gruen = bed.point([round(255 * GRUENBAR.get(v, 0.0)) for v in range(256)])
     nur_wasser = "--nur-wasser" in sys.argv           # nur feine Kacheln mit Wasserflächen neu (nach Änderungen an Flussbetten)
-    n = 0 if nur_wasser else grobe_stufen(dunst_s, lut, t0)
+    nur_schnee = "--nur-schnee" in sys.argv           # nur, wo schnee.py etwas geändert hat, samt einer z13-Kachel ringsum (so weit reicht das Farbfeld)
+    if nur_schnee:
+        d = f"{K}/bild-schneefrei/13"; um = {(int(a) + i, int(b[:-4]) + j) for a in os.listdir(d) for b in os.listdir(f"{d}/{a}") for i in (-1, 0, 1) for j in (-1, 0, 1)}
+    n = 0 if nur_wasser or nur_schnee else grobe_stufen(dunst_s, lut, t0)
     for z in (13, 14, 15):
         teil = 2 ** (z - 13)
         for x, y in kacheln(z):
+            if nur_schnee and (x // teil, y // teil) not in um:
+                continue
             if nur_wasser and bed_wasser.crop((int((x / teil - x0) * 256), int((y / teil - y0) * 256), int((x / teil - x0) * 256) + 256 // teil, int((y / teil - y0) * 256) + 256 // teil)).getbbox() is None:
                 continue
             fx, fy, w = (x / teil - x0) * G, (y / teil - y0) * G, G / teil
-            kan = Image.open(f"{K}/bild-roh/{z}/{x}/{y}.jpg").convert("RGB").point(dunst_o).split()
+            kan = rohbild(z, x, y).point(dunst_o).split()
             aus = []
             for k in range(3):
                 r = feld[k].transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR)

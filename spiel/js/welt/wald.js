@@ -5,7 +5,7 @@
 // (Buche/Ahorn). So passen Bäume und Bild zusammen und verschwinden in der Ferne unauffällig im Bild.
 // Höhe nach Meereshöhe [A]: bis 1200 m 20–32 m, darüber abnehmend bis ≈ 8–12 m an der Waldgrenze.
 // Fels und Latschen: WorldCover führt im Gebiet weder Gebüsch noch nennenswert Fels – beides steckt in der Waldklasse. Daher:
-// kein Baum, wo im Umkreis von ≈ 5 m ein heller, grauer Bildpunkt liegt (Kalkfels, Schotter, Weg, Dach); ab 40° Hangneigung
+// kein Baum, wo im Umkreis von ≈ 5 m ein heller, grauer Bildpunkt liegt (Kalkfels, Schotter, Weg, Dach); ab 40° (im Tal 48°) Hangneigung
 // dünner, ab 52° nichts. Ab ≈ 1420 m und neben Fels werden aus Bäumen Latschen (Bergkiefer, 1,2–2,8 m, breit) [A].
 // In und bis 3 m um Gebäude (OSM-Umrisse) keine Bäume.
 // Drei Formen je Baum, damit nichts erst kurz vor dem Piloten „fertig“ wird (Alex, 27.12.2026):
@@ -18,6 +18,7 @@
 // Ein Baum wächst über die letzten 30 % seiner Reichweite heraus – bei 1000 m sind das 300 m Flugweg, also kein Aufploppen.
 import * as THREE from "../../vendor/three.module.js";
 import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
+import { rauschGLSL } from "./rauschen.js";
 import { bergLichtGLSL } from "./bergschatten.js";
 import { schlagGLSL, schalteSchlag } from "./schlagschatten.js";
 import { jahresfarbeGLSL } from "./jahresfarbe.js";
@@ -136,26 +137,27 @@ uniform float spiegelDurchgang;
 uniform float spiegelEbene;
 uniform sampler2D blatt;
 varying float vKahl;
-float hash13(vec3 p3) { p3 = fract(p3 * 0.1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
-float rausch3(vec3 p) {
-  vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), u.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), u.x), u.y),
-             mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), u.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), u.x), u.y), u.z);
-}
+${rauschGLSL}
 void main() {
+#ifndef OHNE_LOCH
   // Formwechsel: Punktraster, beide Formen ergänzen sich
   float korn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (korn >= vMisch.y || korn < 1.0 - vMisch.x || (spiegelDurchgang > 0.5 && vHoehe < spiegelEbene)) discard;
+#endif
 ${tiefeFrag}
   float d = length(vSicht);
   vec2 tx = dFdx(vUv * vec2(512.0, 256.0)), ty = dFdy(vUv * vec2(512.0, 256.0));   // außerhalb der Verzweigung (Ableitungen)
   float stufe = max(0.0, 0.5 * log2(max(dot(tx, tx), dot(ty, ty))));   // Mipmap-Stufe: gemittelte Ränder sonst zu durchsichtig
   bool karte = vStamm > 1.5 && vStamm < 2.5, holz = vStamm > 0.5 && vStamm < 1.5, kern = vStamm > 2.5;
+#ifndef OHNE_LOCH
   if (vKahl > 0.0 && !holz && fract(52.9829189 * fract(dot(gl_FragCoord.yx + 19.0, vec2(0.06711056, 0.00583715)))) < vKahl * 0.62) discard;     // kahle Krone: durchsichtiges Astwerk
+#endif
   vec3 tex = vec3(0.5);
   if (karte) {
     vec4 t = texture2D(blatt, vUv);
+#ifndef OHNE_LOCH
     if (t.a * (1.0 + 0.25 * stufe) < 0.5) discard;
+#endif
     tex = t.rgb;
   }
   vec3 n = normalize(vN);
@@ -468,6 +470,9 @@ export class Wald {
         uniforms: { ...this.gemeinsam, laub: { value: art === "laub" ? 1 : 0 }, voll: { value: 1 }, ende: { value: 1 }, von: { value: 0 }, bis: { value: 1e9 } } });
       m.userData.schatten = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_SCHATTEN, side: THREE.DoubleSide, defines: { SCHATTEN: 1 }, uniforms: m.uniforms });
       this.mats.push({ m, stufe, f: faktor(art) });
+      // Weitform jenseits der Überblendung: ohne jedes discard, dann verwirft die Grafikkarte verdeckte Bäume, bevor sie rechnet
+      // (Laub behält es: Seine Blattbüschel haben Löcher)
+      if (stufe === "weit" && art !== "laub") { const d = m.userData.dicht = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { TIEFE_ECKE: 1, OHNE_LOCH: 1 }, uniforms: m.uniforms }); d.userData.schatten = m.userData.schatten; }
       (this.mat[stufe] ||= {})[art] = m;
     }
     // Sammelgruppen nah und mittel: je Art eine Instanz-Geometrie in Welt-Koordinaten
@@ -503,7 +508,7 @@ export class Wald {
   setzeWeiten({ radius, voll, nah, mittel }, sofort = false) {
     Object.assign(this, { radius, voll, nah, mittel }); if (sofort) this.ist = { radius, voll, nah, mittel };
   }
-  setzeSchlag(an) { if (!!this.schlag !== an) { this.schlag = an; for (const { m } of this.mats) schalteSchlag(m, an); } }
+  setzeSchlag(an) { if (!!this.schlag !== an) { this.schlag = an; for (const { m } of this.mats) for (const x of [m, m.userData.dicht]) if (x) schalteSchlag(x, an); } }
 
   // Bäume einer Kachel erzeugen (Waldkarte + Luftbild + Höhen + Hausumrisse, Trassen unter Leitungen und Bahnen bleiben frei)
   async baue(k) {
@@ -569,7 +574,7 @@ export class Wald {
       const istLatsche = r5 < latsch;
       let p = f * Math.max(istLatsche ? 0.35 : 0.1, Math.min(1, (0.5 - L) / 0.22));
       if (G < R * 0.92) p *= 0.3;                                   // braun/grau: Fels, Boden, Gebäude
-      p *= 1 - glatt(40, 52, steil);
+      const tief = 1 - glatt(1150, 1450, hb); p *= 1 - glatt(40 + 8 * tief, 52 + 14 * tief, steil);      // Schrofenwald in den Tälern steht steiler (Pöllatschlucht); oben ist so Steiles Fels [A]
       if (r1 > p) continue;
       const hell = 0.92 + 0.16 * rnd();
       const blk = (u >= 0.5 ? 1 : 0) + (v >= 0.5 ? 2 : 0);
@@ -766,6 +771,7 @@ export class Wald {
           const f = faktor(m.userData.art), geo = m.geometry;
           geo.instanceCount = db >= R * f.rand ? 0 : Math.ceil(m.userData.anz * Math.min(1, (I.voll * f.voll / Math.max(db, 1)) ** 2));
           m.visible = geo.instanceCount > 0;
+          const s = m.userData.art !== "laub" && this.mat.weit[m.userData.art === "nadel" ? "baum" : m.userData.art]; if (s) m.material = db > s.uniforms.von.value * 1.15 ? s.userData.dicht : s;
           if (m.visible) { baeume += geo.instanceCount; dreiecke += geo.instanceCount * geo.dreiecke; }
         }
       }

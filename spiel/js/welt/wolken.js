@@ -10,12 +10,13 @@
 // Tiefer in der Wolke wird es dunkler (mehr Wolke zur Sonne hin), die flache Basis liegt im Eigenschatten und ist grau.
 // Gegen die Sonne leuchten die dünnen Ränder (Vorwärtsstreuung der Tröpfchen, „Silberrand“). Kuppel aus vielen kleineren Quellen
 // mit recht scharfem Rand (Blumenkohl), innen wenige große. Flocken je Aufbau von hinten nach vorn sortiert.
-// Dazu die Schattenliste für den Boden (wolkenSchatten: x, z, Radius, Dichte), die das Gelände nutzt.
+// Dazu die Flecken für die Schattenkarte am Boden (wolkenschatten.js).
 import * as THREE from "../../vendor/three.module.js";
 import { dunstTonGLSL } from "./himmel.js";
+import { WolkenSchatten } from "./wolkenschatten.js";
 import { zufall } from "../kern/mathe.js";
 
-const MAX_FLOCKEN = 6000, SCHATTEN = 16, FERNZELLE = 1700;
+const MAX_FLOCKEN = 6000, FERNZELLE = 1700;
 
 const VERT = /* glsl */`
 #include <common>
@@ -137,7 +138,7 @@ function flockenTextur() {
 }
 
 export class Wolken {
-  constructor(szene, licht, { hoehen = null, fern = 30000, max = MAX_FLOCKEN } = {}) {
+  constructor(szene, renderer, licht, { hoehen = null, fern = 30000, max = MAX_FLOCKEN } = {}) {
     const MAX = this.max = max;
     this.H = hoehen; this.fern = fern; this.stand = new Map(); this.basis = NaN; this.atmo = null;
     const geo = new THREE.InstancedBufferGeometry();
@@ -154,26 +155,13 @@ export class Wolken {
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
     szene.add(this.mesh);
     this.geo = geo; this.naechste = 0; this.licht = licht;
-    // Schatten am Boden: die nächsten Wolken (x, z, Radius, Dichte) und die Höhe, aus der sie werfen; gemeinsame Uniforms fürs Gelände
-    this.schattenU = { wolkenSchatten: licht.wolkenSchatten, wolkenSchattenHoehe: licht.wolkenSchattenHoehe };
+    this.schatten = new WolkenSchatten(renderer, licht);
     this._fl = []; this._ord = []; this._dist = new Float32Array(MAX);
   }
 
-  // Deckung an einem Weltpunkt (wie wolkenDeckung im Shader, ohne ausgefransten Rand): für Licht auf Schirm und Pilot
-  deckungBei(p) {
-    const sr = this.licht.sonneRichtung.value;
-    if (sr.y < 0.03 || p.y > this.schattenU.wolkenSchattenHoehe.value) return 0;
-    const k = (this.schattenU.wolkenSchattenHoehe.value - p.y) / sr.y, qx = p.x + sr.x * k, qz = p.z + sr.z * k;
-    let s = 0;
-    for (const w of this.schattenU.wolkenSchatten.value) {
-      if (w.w <= 0) continue;
-      const d = Math.hypot(qx - w.x, qz - w.y) / Math.max(1, w.z), t = Math.min(1, Math.max(0, (d - 0.82) / 0.18));
-      s = Math.max(s, w.w * (1 - t * t * (3 - 2 * t)));
-    }
-    return s;
-  }
+  deckungBei(p) { return this.schatten.deckungBei(p); }        // für Licht auf Schirm und Pilot
 
-  leeren() { this.stand.clear(); this.atmo = null; this.geo.instanceCount = 0; for (const s of this.schattenU.wolkenSchatten.value) s.set(0, 0, 0, 0); }
+  leeren() { this.stand.clear(); this.atmo = null; this.geo.instanceCount = 0; this.schatten.leeren(); }
 
   // Fernwolken je Zelle des Weltrasters: Lage, Takt und Größe aus einem festen Würfel
   fernliste(atmo, t, kamPos, lage, liste) {
@@ -205,16 +193,10 @@ export class Wolken {
     const liste = []; for (const s of S.values()) if (s.v > 0.02 && s.dick > 12) { s.d = Math.hypot(s.x - kamPos.x, s.z - kamPos.z); liste.push(s); }
     const nah = liste.length; this.fernliste(atmo, t, kamPos, lage, liste);
     liste.sort((a, b) => a.d - b.d); this.zaehler = { nah, fern: liste.length - nah };
-    // Bodenschatten der nächsten Wolken
-    const schatten = this.schattenU.wolkenSchatten.value;
-    let hc = 0, nh = 0;
-    for (let s = 0; s < SCHATTEN; s++) {
-      const w = liste[s];
-      if (!w) { schatten[s].set(0, 0, 0, 0); continue; }
-      schatten[s].set(w.x, w.z, w.R * 0.85, Math.min(1, w.v * (0.35 + w.dick / 260)));       // dünne Fetzen dämpfen nur
-      hc += w.dick; nh++;
-    }
-    this.schattenU.wolkenSchattenHoehe.value = basis + 0.3 * (nh ? hc / nh : 0);
+    // Bodenschatten: Höhe, aus der sie werfen, aus der mittleren Dicke der 16 nächsten; dünne Fetzen dämpfen nur
+    const n16 = Math.min(16, liste.length); let hc = 0; for (let i = 0; i < n16; i++) hc += liste[i].dick;
+    const boden = this.H?.hoehe(kamPos.x, kamPos.z, 11);
+    this.schatten.zeichne(liste.map((w) => ({ x: w.x, z: w.z, r: w.R * 0.85, dicht: Math.min(1, w.v * (0.35 + w.dick / 260)) })), basis + 0.3 * (n16 ? hc / n16 : 0), kamPos, boden > -400 ? boden : 800);
     // Flocken: x, y, z, Größe, Hc, Deckkraft, Saum, Wolke (x, y, z, R)
     const fl = this._fl; fl.length = 0;
     for (const w of liste) {

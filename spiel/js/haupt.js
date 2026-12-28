@@ -126,12 +126,12 @@ function nimmSchirm(id, gewicht) {
   schirm3d?.entferne();
   schirmWahl = key; S = baueSchirm(d, pilot); S.mass = schirmMass(S); S.punkte = schirmPunkte(S); schirm3d = new Schirm3D(szene, S, himmel.licht); schirm3d.gruppe.visible = false;
 }
-const wolken = new Wolken(szene, himmel.licht, { hoehen: H, max: 14000 });
+const wolken = new Wolken(szene, renderer, himmel.licht, { hoehen: H, max: 14000 });
 const windsaecke = new Windsaecke(szene, H, verbund.landeplaetze);
 const mitflieger3d = new Mitflieger3D(szene, himmel.licht);
 // Spiegelbild für Seen und Flüsse (zweiter Durchgang; Größe je nach Grafikstufe)
 const spiegel = new Spiegel(renderer, gelaende.wasserU);
-spiegel.vorher = (h) => gelaende.unterWasser(h);
+spiegel.vorher = (h) => gelaende.unterWasser(h); spiegel.tausche = (an) => gelaende.spiegelFassung(an);
 spiegel.ausblenden = [wald.fern, mitflieger3d.gruppe];   // Bäume in der Fernform fehlen im Spiegelbild (das Luftbild zeigt den Wald dort ohnehin dunkel)
 
 // Licht: Bergschatten und Himmelsanteil aus den Höhendaten, Schlagschatten von Bäumen und Häusern, Nachbearbeitung

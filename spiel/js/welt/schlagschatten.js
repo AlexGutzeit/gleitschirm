@@ -3,10 +3,12 @@
 // Eine Kamera in Richtung der Sonne zeichnet nur die Tiefe von Wald und Häusern; Gelände, Bäume und Häuser fragen dort nach, ob etwas
 // zwischen ihnen und der Sonne steht. Die Karten decken den Teil des Blickfelds ab, in dem Boden zu sehen ist: Wer 600 m über Grund
 // fliegt, braucht keine Karte für die ersten 500 m. Die Mitten rasten auf ganze Bildpunkte ein, sonst flimmern die Ränder beim Fliegen.
-// Nah jedes Bild neu, mittel jedes zweite, weit jedes vierte. Bergschatten kommen aus bergschatten.js, der Schatten des eigenen Schirms
+// Bäume und Häuser stehen still: Jede Karte reicht 15 % weiter als nötig und gilt, bis der Blick aus ihr herausläuft (oder 0,5–1,5 s, damit
+// Neugebautes seinen Schatten bekommt). Je Bild höchstens eine Karte, das spart gegenüber „jedes Bild“ rund 5 ms am Laptop. Bergschatten kommen aus bergschatten.js, der Schatten des eigenen Schirms
 // wird im Gelände-Shader gerechnet (schirmschatten.js).
 import * as THREE from "../../vendor/three.module.js";
 
+const ALTER = [20, 40, 60];           // so viele Bilder gilt eine Karte höchstens
 const TIEFE = 2500;                  // m vor und hinter der Mitte entlang der Sonnenrichtung
 
 export const schlagUniforms = () => ({
@@ -92,11 +94,17 @@ export class Schlagschatten {
     const vor = this._v.set(0, 0, -1).transformDirection(kamera.matrixWorld), diag = Math.tan(kamera.fov * Math.PI / 360) * Math.hypot(1, kamera.aspect);
     const start = Math.max(0, Math.min(1500, ueberGrund * 0.85 - 15)), g = 1 + start / 500, grenzen = [[0, start + 130 * g], [start, start + 560 * g], [start, start + this.weite]];
     if (start === 0) grenzen[1][0] = 90;
+    let gezeichnet = false;
     this.karten.forEach((k, n) => {
-      if (k.frisch && (n === 1 ? this.bilder % 2 : n === 2 ? this.bilder % 4 !== 1 : 0)) return;
-      const [a, b] = grenzen[n], m = (a + b) / 2, R = Math.ceil(Math.hypot((b - a) / 2, b * diag) * 0.92 / 16) * 16;      // Kugel um den Abschnitt des Blickfelds
-      const mitte = this._m.copy(C).addScaledVector(vor, m), q = mitte.sub(U.schlagMitte.value), zelle = 2 * R / this.groesse;
-      const x = Math.round(q.dot(U.schlagRechts.value) / zelle) * zelle, y = Math.round(q.dot(U.schlagHoch.value) / zelle) * zelle;
+      const [a, b] = grenzen[n], m = (a + b) / 2, bedarf = Math.hypot((b - a) / 2, b * diag) * 0.92;                        // Kugel um den Abschnitt des Blickfelds
+      const q = this._m.copy(C).addScaledVector(vor, m).sub(U.schlagMitte.value), qx = q.dot(U.schlagRechts.value), qy = q.dot(U.schlagHoch.value);
+      if (k.frisch) {
+        const reicht = Math.max(Math.abs(qx - k.x), Math.abs(qy - k.y)) + bedarf <= k.R && k.R < bedarf * 1.5;
+        if ((reicht && this.bilder - k.bild < ALTER[n]) || gezeichnet) return;
+      }
+      gezeichnet = true;
+      const R = Math.ceil(bedarf * 1.15 / 16) * 16, zelle = 2 * R / this.groesse, x = Math.round(qx / zelle) * zelle, y = Math.round(qy / zelle) * zelle;
+      k.x = x; k.y = y; k.R = R; k.bild = this.bilder;
       const kam = this.kam; kam.left = -R; kam.right = R; kam.top = R; kam.bottom = -R; kam.updateProjectionMatrix();
       kam.matrixAutoUpdate = false;
       kam.matrix.makeBasis(U.schlagRechts.value, U.schlagHoch.value, U.schlagRichtung.value);

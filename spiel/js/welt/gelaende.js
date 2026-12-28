@@ -4,6 +4,7 @@
 import * as THREE from "../../vendor/three.module.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
 import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
+import { rauschGLSL } from "./rauschen.js";
 import { bergLichtGLSL } from "./bergschatten.js";
 import { schlagGLSL, schalteSchlag } from "./schlagschatten.js";
 import { schirmSchattenGLSL } from "./schirmschatten.js";
@@ -101,9 +102,9 @@ uniform float spiegelAn;
 uniform float spiegelHoehe;
 uniform vec2 wellen1, wellen2;   // aufsummierter Weg der beiden Wellenlagen
 uniform vec2 wind;
-uniform float spiegelDurchgang;
 uniform float spiegelEbene;
 uniform float schuerzeTiefe;
+uniform float feldGroesse;
 uniform sampler2D boden;
 uniform vec2 schneeGrenze;
 ${wolkenSchattenGLSL()}
@@ -118,19 +119,27 @@ varying vec3 vN;
 varying vec3 vSicht;
 varying float vHoehe;
 varying vec2 vWelt;
-// Wertrauschen für die Feinstruktur (Gras, Steine, Bodenwellen), die das Luftbild (≈ 1,6 m je Bildpunkt) nicht mehr zeigt
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float rausch(vec2 p) {
-  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
-}
+${rauschGLSL}
 void main() {
 ${tiefeFrag}
+#ifdef SPIEGELBILD
   // Im Spiegelbild (Kamera unter der Wasserfläche) sähe man die Schürzen am Ufer von unten als Vorhänge; nur die oberen 4 m
-  // bleiben (sie schließen die Fugen zwischen den Stufen, sonst blitzt dort der Himmel durch)
-  // Spiegelbild: Schürzen und alles unter dem Wasserspiegel weglassen (die schräge Nah-Ebene wirkt bei TIEFE_ECKE nicht)
-  if (spiegelDurchgang > 0.5 && (vSchuerze * schuerzeTiefe > 4.0 || vHoehe < spiegelEbene)) discard;
-  vec3 alb = texture2D(karte, vUv).rgb;
+  // bleiben (sie schließen die Fugen zwischen den Stufen, sonst blitzt dort der Himmel durch). Alles unter dem Wasserspiegel
+  // fällt weg (die schräge Nah-Ebene wirkt bei TIEFE_ECKE nicht). Eigene Fassung, weil schon ein mögliches discard die Grafikkarte
+  // zwingt, erst zu rechnen und dann die Tiefe zu prüfen: Im Hauptbild kostete das am Laptop 6–9 ms.
+  if (vSchuerze * schuerzeTiefe > 4.0 || vHoehe < spiegelEbene) discard;
+#endif
+  // Steile Wände: Das Luftbild fällt senkrecht von oben darauf, ein Bildpunkt wird zu einem meterlangen senkrechten Strich. Dort wird die
+  // Stelle im Bild quer zur Wand verschoben, je nach Höhe anders weit: Die Farben bleiben, aus Strichen werden Flecken. Struktur (Bankung,
+  // Risse, Körnung) kommt weiter unten von der Seite dazu
+  vec3 n = normalize(vN), P = vec3(vWelt.x, vHoehe, vWelt.y);
+  float dd = length(vSicht), wand = smoothstep(0.27, 0.5, 1.0 - n.y) * (1.0 - smoothstep(2600.0, 4500.0, dd)), w1 = 0.0;
+  vec2 bildUv = vUv;
+  if (wand > 0.0) {
+    w1 = rausch3(P * vec3(0.03, 0.042, 0.03)) - 0.5;
+    bildUv = clamp(vUv + vec2(-n.z, n.x) * (34.0 * w1 + 13.0 * (rausch3(P * 0.12 + 7.0) - 0.5)) * sqrt(wand) / feldGroesse, 0.002, 0.998);
+  }
+  vec3 alb = texture2D(karte, bildUv, 1.2 * wand).rgb;
   // Ausgebrannte, unbunte Flächen im Luftbild (Schotterwege, Pflaster, Plätze, Kies): dort linear 0,6–0,9, in echt
   // reflektieren Schotter und Beton nur ≈ 0,3–0,4 (Asphalt weniger). Oberhalb 0,22 sanft zusammendrücken. Im Hochgebirge ist
   // Helles meist Kalkfels und Schutt (≈ 0,4–0,5) oder Altschnee: dort erst ab 0,36 und schwächer
@@ -139,22 +148,45 @@ ${tiefeFrag}
     float sat0 = (hi0 - min(alb.r, min(alb.g, alb.b))) / hi0;
     float hochF = smoothstep(1700.0, 2100.0, vHoehe), knie = mix(0.22, 0.36, hochF);
     float daempf = (1.0 - smoothstep(0.08, mix(0.3, 0.45, hochF), sat0)) * step(knie, hi0);
+    // Kies und Schotter sind im bayerischen Bild rosa (Rot/Grün bis 1,35); Kalkkies liegt bei 1,05–1,1
+    alb.r = mix(alb.r, min(alb.r, alb.g * 1.1), 0.85 * smoothstep(0.22, 0.34, hi0) * (1.0 - smoothstep(0.4, 0.55, sat0)));
     alb *= mix(1.0, (knie + (hi0 - knie) * 0.4) / hi0, daempf);
   }
   alb = max(mix(vec3(dot(alb, vec3(0.2126, 0.7152, 0.0722))), alb, 1.14), 0.0);           // Luftbilder sind blasser als die Landschaft (Dunst unter dem Flugzeug) [A]
+  vec3 roh = alb;                                                       // vor der Jahreszeit: sagt, wo Kronendach ist
   if (jahr.x < 8000.0) alb = jahresFarbe(alb, vHoehe, 0.6 * rausch(vWelt / 260.0) + 0.4 * rausch(vWelt / 34.0 + 9.0));
-  vec3 n = normalize(vN);
+  // Fels von der Seite: waagrechte Bankung, senkrechte Risse und Kamine, Körnung aus der Felstextur in zwei Maßstäben (längs x und z gemischt)
+  float relief = 0.0;
+  if (wand > 0.0) {
+    vec2 an = n.xz * n.xz; an /= an.x + an.y;
+    float nahW = 1.0 - smoothstep(250.0, 900.0, dd), warm = 1.0 - smoothstep(900.0, 2200.0, dd);
+    vec2 qx = vec2(vWelt.x, vHoehe), qz = vec2(vWelt.y + 37.0, vHoehe);
+    float weit = mix(texture2D(boden, qx / vec2(210.0, 150.0)).g, texture2D(boden, qz / vec2(210.0, 150.0)).g, an.x) * 2.0;
+    float grob = mix(texture2D(boden, qx.yx / 47.0).g, texture2D(boden, qz.yx / 47.0).g, an.x) * 2.0;
+    float fein = nahW > 0.0 ? mix(1.0, mix(texture2D(boden, qx / 9.0).g, texture2D(boden, qz / 9.0).g, an.x) * 2.0, nahW) : 1.0;
+    // Bankung: flach liegende, verschieden dicke Lagen, die seitlich auslaufen; nah kommt eine feinere dazu. Kein regelmäßiges Muster, das sieht
+    // nach Tortenschichten aus
+    float bank = rausch3(P * vec3(0.011, 0.1, 0.011) + 0.8 * w1); if (warm > 0.0) bank = mix(bank, 0.6 * bank + 0.4 * rausch3(P * vec3(0.055, 0.29, 0.055) + 9.0), warm);
+    bank = smoothstep(0.3, 0.68, bank);
+    float saeule = 0.65 * rausch3(P * vec3(0.028, 0.005, 0.028) + 1.2 * w1) + 0.35 * rausch3(P * vec3(0.085, 0.014, 0.085) + 4.0);      // Pfeiler und Rinnen
+    float L = dot(alb, vec3(0.2126, 0.7152, 0.0722)), dunkel = 1.0 - smoothstep(0.02, 0.11, L),
+      gruenW = max(smoothstep(0.05, 0.2, (alb.g - max(alb.r, alb.b)) / max(alb.g, 0.004)), 0.85 * dunkel * (1.0 - smoothstep(1200.0, 1500.0, vHoehe)) * smoothstep(0.5, 0.62, n.y)), felsW = wand * (1.0 - 0.6 * gruenW);
+    // Schatten der Luftaufnahme: Nordwände sind im Bild fast schwarz, und das Spiel schattiert noch einmal. Dunkles hier auf Fels- bzw. (grün oder unter ≈ 1300 m und flacher als ≈ 55°) Waldhelligkeit heben [A]
+    alb = mix(alb, mix(vec3(0.150, 0.147, 0.138), vec3(0.030, 0.046, 0.020), gruenW) * (0.4 + 8.0 * L), 0.75 * wand * dunkel);
+    alb *= mix(vec3(1.0), (0.88 + 0.22 * bank) * (0.3 + 1.4 * saeule) * vec3(1.03, 1.0, 0.95 + 0.1 * bank) * mix(1.0, weit, 0.9) * grob * fein, felsW);
+    relief = felsW * (1.0 * bank + 11.0 * saeule + 2.0 * weit + 1.1 * grob + 0.35 * fein);
+  }
   // Feinstruktur nur in der Nähe; jede Oktave blendet aus, bevor sie kleiner als ein Bildpunkt wird (kein Flimmern)
-  float dd = length(vSicht);
-  if (dd < 700.0) {
+  if (dd < 700.0 && wand < 1.0) {
     vec2 p = vWelt;   // Weltmeter (Gebiet ± 20 km: Genauigkeit reicht)
     float r = (rausch(p * 0.23) - 0.5) * (1.0 - smoothstep(300.0, 700.0, dd))
             + (rausch(p * 0.9 + 17.0) - 0.5) * 0.6 * (1.0 - smoothstep(120.0, 300.0, dd));
+    r *= 1.0 - wand;
     // steile Hänge (Fels, Schrofen) körniger als Wiesen
     float steil = 1.0 - n.y;
     alb *= 1.0 + r * (0.26 + 0.5 * steil);
     // ganz nah: Körnung aus Foto-Texturen (Gras bzw. Fels, nur Helligkeit), zwei Maßstäbe gegeneinander gedreht
-    float nahF = 1.0 - smoothstep(70.0, 280.0, dd);
+    float nahF = (1.0 - smoothstep(70.0, 280.0, dd)) * (1.0 - wand);
     if (nahF > 0.0) {
       float hi = max(alb.r, max(alb.g, alb.b)), sat = (hi - min(alb.r, min(alb.g, alb.b))) / max(hi, 1e-3);
       float fels = clamp(smoothstep(0.32, 0.14, sat) * smoothstep(0.1, 0.22, hi) + smoothstep(0.3, 0.6, steil), 0.0, 1.0);
@@ -163,32 +195,53 @@ ${tiefeFrag}
       alb *= mix(1.0, det, nahF * mix(0.7, 0.95, fels));
     }
   }
-  // Schnee nach Jahreszeit (Formel wie schneeAnteil in kern/jahreszeit.js): Nordhänge tiefer als Südhänge, steiler Fels hält
-  // keinen Schnee; die Grenze ist fleckig (Rauschen ±170 m über 300 m und 70 m: Mulden, Rinnen, abgewehte Rücken). Im Wald
-  // (dunkles Grün im Luftbild = Kronendach) liegt der Schnee nur zwischen den Kronen.
-  float sch = 0.0;
+  // Schnee nach Jahreszeit (mittlere Bedeckung wie schneeAnteil in kern/jahreszeit.js): Nordhänge tiefer als Südhänge, steiler Fels hält
+  // keinen Schnee. Aus der Bedeckung werden Flecken: Am Rand der Schneedecke apert es in Mulden und Rücken aus, im Fels liegt Schnee auf
+  // Bändern und in Rinnen – ein halb durchsichtiger Schleier kommt in der Natur nicht vor. Fern bleibt der weiche Mittelwert (sonst Flimmern).
+  // Im Wald (dunkles Grün im Luftbild = Kronendach) liegt der Schnee nur zwischen den Kronen.
+  float sch = 0.0, reliefS = 0.0;
   if (vHoehe > schneeGrenze.x - 450.0) {
     float hor = length(n.xz);
     float sued = hor > 1e-3 ? n.z / hor * smoothstep(0.02, 0.15, hor) : 0.0;
     float hs = mix(schneeGrenze.x, schneeGrenze.y, 0.5 + 0.5 * sued)
              + (rausch(vWelt / 300.0) - 0.5) * 240.0 + (rausch(vWelt / 70.0 + 5.0) - 0.5) * 100.0;
-    sch = smoothstep(hs - 150.0, hs + 150.0, vHoehe) * smoothstep(0.5, 0.77, n.y);
-    float hiS = max(alb.r, max(alb.g, alb.b));
-    float krone = smoothstep(0.0, 0.03, alb.g - 0.95 * max(alb.r, alb.b)) * (1.0 - smoothstep(0.07, 0.16, hiS));
-    sch *= 1.0 - 0.65 * krone;
-    // Altschnee: nicht ganz weiß (linear ≈ 0,75), leicht körnig in der Nähe
-    float koern = 1.0 + (rausch(vWelt * 0.7) - 0.5) * 0.08 * (1.0 - smoothstep(150.0, 400.0, dd));
-    alb = mix(alb, vec3(0.74, 0.76, 0.79) * koern, sch);
+    float decke = smoothstep(hs - 150.0, hs + 150.0, vHoehe) * smoothstep(0.5, 0.77, n.y);
+    float nahS = 1.0 - smoothstep(900.0, 5000.0, dd);
+    if (decke > 0.0 && decke < 1.0 && nahS > 0.0) {
+      float fl = 0.5 * rausch3(P * vec3(0.045, 0.11, 0.045)) + 0.3 * rausch3(P * vec3(0.13, 0.3, 0.13) + 3.0);
+      fl += 0.2 * mix(0.5, rausch3(P * vec3(0.5, 1.1, 0.5) + 8.0), 1.0 - smoothstep(250.0, 900.0, dd));
+      float weich = 0.05 + 0.25 * smoothstep(200.0, 4000.0, dd);
+      decke = mix(decke, smoothstep(0.5 - weich, 0.5 + weich, decke + (fl - 0.5) * 1.5 * (1.0 - abs(2.0 * decke - 1.0) * 0.4)), nahS);
+    }
+    float hiS = max(roh.r, max(roh.g, roh.b));
+    float krone = smoothstep(0.0, 0.03, roh.g - 0.95 * max(roh.r, roh.b)) * (1.0 - smoothstep(0.07, 0.16, hiS)) * (1.0 - smoothstep(1850.0, 2100.0, vHoehe));      // darüber sind es Almwiesen
+    sch = decke * (1.0 - 0.65 * krone);
+    if (sch > 0.0) {
+      // Windgangeln und Verwehungen: flache Wellen quer zum Westwind, 30 m, 9 m und 2,5 m lang. Im Streiflicht geben sie dem Hang Zeichnung;
+      // ohne sie ist eine besonnte Schneefläche einheitlich weiß und der Abstand nicht zu schätzen (Alex, 28.12.2026)
+      vec2 q = mat2(0.88, -0.47, 0.47, 0.88) * vWelt; q += 5.0 * (rausch(vWelt / 41.0) - 0.5);
+      float g1 = rausch(q / vec2(30.0, 85.0) + 2.0), g2 = rausch(q / vec2(9.0, 24.0) + 6.0), g3 = rausch(q / vec2(2.5, 7.0) + 11.0),
+            f1 = 1.0 - smoothstep(1200.0, 3500.0, dd), f2 = 1.0 - smoothstep(350.0, 1100.0, dd), f3 = 1.0 - smoothstep(80.0, 300.0, dd);
+      reliefS = 4.2 * g1 * f1 + 1.7 * g2 * f2 + 0.42 * g3 * f3;
+      // Altschnee: nicht ganz weiß (linear ≈ 0,72); verblasene Rücken matter, Triebschnee heller, nah körnig
+      float koern = 1.0 + (g1 - 0.5) * 0.2 * f1 + (g2 - 0.5) * 0.18 * f2 + (g3 - 0.5) * 0.14 * f3 + (rausch(vWelt * 0.7) - 0.5) * 0.08 * (1.0 - smoothstep(150.0, 400.0, dd));
+      alb = mix(alb, vec3(0.70, 0.72, 0.75) * koern, sch);
+    }
   }
   // Das Luftbild trägt schon Licht und Schatten der Aufnahme; daher nur maßvoll beleuchten (sonst doppelt schattiert)
-  float l = max(dot(n, sonneRichtung), 0.0);
-  vec3 ort = vec3(vWelt.x, vHoehe, vWelt.y);
+  // Relief der Felswand als Neigung der Normalen (aus den Ableitungen im Bild), damit Vorsprünge und Fugen im Streiflicht stehen
+  vec3 nl = n;
+  { vec3 px = dFdx(P), py = dFdy(P), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1), hx = mix(dFdx(relief), dFdx(reliefS), sch), hy = mix(dFdy(relief), dFdy(reliefS), sch);
+    if (wand > 0.0 || sch > 0.0) { vec3 g = sign(det) * (hx * r1 + hy * r2); float s = length(g) / max(abs(det), 1e-6); nl = normalize(abs(det) * n - g * min(1.0, 1.1 / max(s, 1e-3))); } }
+  float l = max(dot(nl, sonneRichtung), 0.0);
+  vec3 ort = P;
   vec2 berg = bergLicht(ort);                                        // Bergschatten, Himmelsanteil
   float wolke = (1.0 - 0.88 * wolkenDeckung(ort)) * (0.05 + 0.95 * berg.x), hi = mix(0.5, 1.06, berg.y);
   if (berg.x > 0.0) wolke *= schirmSonne(ort) * (0.1 + 0.9 * schlagSonne(ort + n * 0.15, 0.25));
-  vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) * hi + sonneFarbe * (0.25 + 0.75 * l) * wolke;
-  // Schnee trägt keine Schatten aus dem Luftbild → voll beleuchten: Sonnenhang hell, Schattenhang nur Himmelslicht (bläulich)
-  licht = mix(licht, himmelFarbe * (0.3 + 0.35 * n.y) * hi + sonneFarbe * (1.1 * l) * wolke, sch);
+  vec3 licht = himmelFarbe * (0.45 + 0.25 * nl.y) * hi + sonneFarbe * (0.25 + 0.75 * l) * wolke;
+  // Schnee trägt keine Schatten aus dem Luftbild → voll beleuchten: Sonnenhang hell, Schattenhang nur Himmelslicht (bläulich). Das Auge regelt bei
+  // Schnee herunter: Sonnenanteil 0,74 statt 1,1, sonst läuft alles in reines Weiß und die Verwehungen verschwinden
+  licht = mix(licht, himmelFarbe * (0.3 + 0.35 * nl.y) * hi + sonneFarbe * (0.74 * l) * wolke, sch);
   vec3 c = alb * licht * hell;
   if (wasserAn > 0.5) {
     vec3 wm = texture2D(wasser, vUv).rgb;
@@ -391,8 +444,8 @@ export class Gelaende {
     }
     const mach = (defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: this.schlag ? { ...defines, SCHLAG: 1 } : defines, uniforms });
     const uniforms = { ...this.licht, ...this.wasserU, ...this.bodenU, karte: { value: tex || Gelaende.grau() },
-        wasser: { value: wtex || Gelaende.grau() }, wasserAn: { value: wtex ? 1 : 0 }, schuerzeTiefe: { value: tiefe } };
-    k.matNah = mach({}); k.matFern = mach({ TIEFE_ECKE: 1 });   // je nach Abstand: Tiefe je Bildpunkt oder je Eckpunkt
+        wasser: { value: wtex || Gelaende.grau() }, wasserAn: { value: wtex ? 1 : 0 }, schuerzeTiefe: { value: tiefe }, feldGroesse: { value: groesse } };
+    k.mach = mach; k.matNah = mach({}); k.matFern = mach({ TIEFE_ECKE: 1 });   // je nach Abstand: Tiefe je Bildpunkt oder je Eckpunkt
     const mesh = new THREE.Mesh(geo, k.matFern);
     mesh.position.set(ecke.x, 0, ecke.z);
     mesh.matrixAutoUpdate = false; mesh.updateMatrix();
@@ -408,7 +461,12 @@ export class Gelaende {
   // Schlagschatten an oder aus: alle Kachelmaterialien bekommen die andere Fassung des Shaders
   setzeSchlag(an) {
     if (!!this.schlag === an) return; this.schlag = an;
-    for (const k of this.kacheln.values()) if (k.mesh) for (const m of [k.matNah, k.matFern]) schalteSchlag(m, an);
+    for (const k of this.kacheln.values()) if (k.mesh) for (const m of Gelaende.stoffe(k)) schalteSchlag(m, an);
+  }
+  static stoffe(k) { return [k.matNah, k.matFern, k.spiegelNah, k.spiegelFern].filter(Boolean); }
+  // Fassung der sichtbaren Kacheln fürs Spiegelbild (an) und zurück; entsteht erst, wenn sich in der Nähe etwas spiegelt
+  spiegelFassung(an) {
+    for (const k of this.sichtbar) if (k.mesh) k.mesh.material = !an ? (k.nah ? k.matNah : k.matFern) : k.nah ? (k.spiegelNah ??= k.mach({ SPIEGELBILD: 1 })) : (k.spiegelFern ??= k.mach({ TIEFE_ECKE: 1, SPIEGELBILD: 1 }));
   }
   static grau() {
     if (!Gelaende._grau) { const d = new Uint8Array([110, 120, 100, 255]); Gelaende._grau = new THREE.DataTexture(d, 1, 1); Gelaende._grau.needsUpdate = true; }
@@ -416,8 +474,8 @@ export class Gelaende {
   }
 
   entsorgen(k) {
-    if (k.mesh) { this.gruppe.remove(k.mesh); k.mesh.geometry.dispose(); k.matNah.dispose(); k.matFern.dispose(); k.tex?.dispose(); k.tex?.image?.close?.(); k.wtex?.dispose(); k.wtex?.image?.close?.(); }
-    k.mesh = null; k.tex = null; k.wtex = null; k.zustand = "leer"; k.versprechen = null;
+    if (k.mesh) { this.gruppe.remove(k.mesh); k.mesh.geometry.dispose(); for (const m of Gelaende.stoffe(k)) m.dispose(); k.tex?.dispose(); k.tex?.image?.close?.(); k.wtex?.dispose(); k.wtex?.image?.close?.(); }
+    k.mesh = null; k.mach = k.matNah = k.matFern = k.spiegelNah = k.spiegelFern = null; k.tex = null; k.wtex = null; k.zustand = "leer"; k.versprechen = null;
   }
 
   // Grafikspeicher verloren (Handy im Hintergrund): Die Bilder gibt es nur dort, also alles neu holen
@@ -448,7 +506,7 @@ export class Gelaende {
       const an = this.sichtbar.has(k);
       k.mesh.visible = an;
       if (!an) continue;
-      const d = this.abstand(k, kam); k.mesh.material = d < 120 ? k.matNah : k.matFern;
+      const d = this.abstand(k, kam); k.nah = d < 120; k.mesh.material = k.nah ? k.matNah : k.matFern;
       // gröber zeichnen, wo man es nicht sieht; zurück erst bei 20 % Überschreitung, damit nichts hin und her springt
       const w = d * FEHLER_WINKEL, taugt = (q) => k.fehler[q] < w * (k.dichte >= q ? 1.2 : 1), q = taugt(2) ? 2 : taugt(1) ? 1 : 0;
       if (q !== k.dichte) { k.dichte = q; k.mesh.geometry.setDrawRange(k.dichten[q].start, k.dichten[q].anzahl); }

@@ -16,23 +16,26 @@ float tiefeM(vec2 u) { return exp2(texture2D(tiefe, u).r * weitLog) - 1.0; }`;  
 const FARBE = `vec3 abstimmen(vec3 c) { c = clamp(c, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.16);
   float y = dot(c, vec3(0.299, 0.587, 0.114)); return c + mix(vec3(-0.005, 0.0, 0.009), vec3(0.009, 0.004, -0.008), smoothstep(0.15, 0.75, y)); }`;
 
-const LEICHT = `
-uniform sampler2D bild; uniform vec2 punkt; varying vec2 vUv; ${KORN} ${FARBE}
+// Kanten nachträglich glätten (FXAA): quer zum stärksten Helligkeitssprung mitteln
+const GLAETTEN = `
 float hell(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-void main() {
-  vec3 m = texture2D(bild, vUv).rgb;
-  float lm = hell(m), a = hell(texture2D(bild, vUv + punkt * vec2(-0.5, -0.5)).rgb), b = hell(texture2D(bild, vUv + punkt * vec2(0.5, -0.5)).rgb),
-        c = hell(texture2D(bild, vUv + punkt * vec2(-0.5, 0.5)).rgb), d = hell(texture2D(bild, vUv + punkt * vec2(0.5, 0.5)).rgb);
+vec3 glaetten(sampler2D bild, vec2 u, vec2 punkt) {
+  vec3 m = texture2D(bild, u).rgb;
+  float lm = hell(m), a = hell(texture2D(bild, u + punkt * vec2(-0.5, -0.5)).rgb), b = hell(texture2D(bild, u + punkt * vec2(0.5, -0.5)).rgb),
+        c = hell(texture2D(bild, u + punkt * vec2(-0.5, 0.5)).rgb), d = hell(texture2D(bild, u + punkt * vec2(0.5, 0.5)).rgb);
   float lo = min(lm, min(min(a, b), min(c, d))), hi = max(lm, max(max(a, b), max(c, d)));
   if (hi - lo > max(0.03, hi * 0.09)) {
     vec2 r = vec2(-((a + b) - (c + d)), (a + c) - (b + d));                                    // quer zum Helligkeitsgefälle = entlang der Kante
     r = clamp(r / (min(abs(r.x), abs(r.y)) + max((a + b + c + d) * 0.03125, 0.0078)), -6.0, 6.0) * punkt;
-    vec3 n = 0.5 * (texture2D(bild, vUv + r * (1.0 / 3.0 - 0.5)).rgb + texture2D(bild, vUv + r * (2.0 / 3.0 - 0.5)).rgb),
-         w = n * 0.5 + 0.25 * (texture2D(bild, vUv - r * 0.5).rgb + texture2D(bild, vUv + r * 0.5).rgb);
+    vec3 n = 0.5 * (texture2D(bild, u + r * (1.0 / 3.0 - 0.5)).rgb + texture2D(bild, u + r * (2.0 / 3.0 - 0.5)).rgb),
+         w = n * 0.5 + 0.25 * (texture2D(bild, u - r * 0.5).rgb + texture2D(bild, u + r * 0.5).rgb);
     float lw = hell(w); m = lw < lo || lw > hi ? n : w;
   }
-  gl_FragColor = vec4(abstimmen(m) + (korn(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+  return m;
 }`;
+const LEICHT = `
+uniform sampler2D bild; uniform vec2 punkt; varying vec2 vUv; ${KORN} ${FARBE} ${GLAETTEN}
+void main() { gl_FragColor = vec4(abstimmen(glaetten(bild, vUv, punkt)) + (korn(gl_FragCoord.xy) - 0.5) / 255.0, 1.0); }`;
 // Kontaktschatten: je Bildpunkt Proben auf einer Spirale; was aus der Fläche herausragt, nimmt Himmelslicht weg. Fern größerer Umkreis.
 const KONTAKT = `
 varying vec2 vUv; uniform vec2 tangens; uniform vec2 schrittW; ${TIEFE} ${KORN}
@@ -75,12 +78,17 @@ void main() {
 }`;
 const ENDE = `
 #include <common>
-uniform sampler2D bild; uniform sampler2D kontakt; varying vec2 vUv; ${KORN} ${FARBE}
+uniform sampler2D bild; uniform sampler2D kontakt; uniform vec2 punkt; varying vec2 vUv; ${KORN} ${FARBE} ${GLAETTEN}
 #ifdef WEIT
 uniform sampler2D schein; uniform sampler2D himmel; uniform vec3 sonneOrt; uniform vec3 sonneFarbe; uniform float strahlen; uniform float seite;
 #endif
 void main() {
-  vec3 c = texture2D(bild, vUv).rgb; float k = texture2D(kontakt, vUv).r;
+#ifdef GLATT
+  vec3 c = glaetten(bild, vUv, punkt);
+#else
+  vec3 c = texture2D(bild, vUv).rgb;
+#endif
+  float k = texture2D(kontakt, vUv).r;
   c *= mix(vec3(1.0), pow(vec3(k), vec3(1.05, 1.0, 0.92)), 0.8);                                                  // Schatten leicht kühl
   float zuf = korn(gl_FragCoord.xy);
 #ifdef WEIT
@@ -114,14 +122,14 @@ export class Nachbild {
     this.glatt = m(GLATT, { tiefe, weitLog, bild: w(null), schrittW: V2() });
     this.ab = m(AB, { bild: w(null), punkt: V2(), erste: w(0) });
     this.auf = m(AUF, { bild: w(null), punkt: V2() }, { transparent: true });
-    this.voll = m(ENDE, { bild: w(null), kontakt: w(null) });
-    this.weit = m(ENDE, { bild: w(null), kontakt: w(null), schein: w(null), himmel: w(null), sonneOrt: w(new THREE.Vector3()), sonneFarbe: licht.sonneFarbe, strahlen: w(0), seite: w(1) }, { toneMapped: true, defines: { WEIT: 1 } });
+    this.voll = m(ENDE, { bild: w(null), kontakt: w(null), punkt: V2() }, { defines: { GLATT: 1 } });
+    this.weit = m(ENDE, { bild: w(null), kontakt: w(null), punkt: V2(), schein: w(null), himmel: w(null), sonneOrt: w(new THREE.Vector3()), sonneFarbe: licht.sonneFarbe, strahlen: w(0), seite: w(1) }, { toneMapped: true, defines: { WEIT: 1 } });
     this.ziel = null; this.stufen = []; this.ks = []; this._g = new THREE.Vector2(); this._s = new THREE.Vector3(); this._v = new THREE.Vector3();
   }
-  // art: leicht | voll | weit; kontakt: Proben der Kontaktschatten (0 = keine); teiler: Auflösung der Kontaktschatten (2 = halb)
-  setze(art, { strahlen = 0, kontakt = 0, teiler = 2 } = {}) {
-    this.strahlen = strahlen; if (art === this.art && kontakt === this.proben && teiler === this.teiler) return;
-    this.weg(); this.art = art; this.proben = kontakt; this.teiler = teiler;
+  // art: leicht | voll | weit; kontakt: Proben der Kontaktschatten (0 = keine); teiler: Auflösung der Kontaktschatten (2 = halb); kanten: Proben je Bildpunkt
+  setze(art, { strahlen = 0, kontakt = 0, teiler = 2, kanten = 4 } = {}) {
+    this.strahlen = strahlen; if (art === this.art && kontakt === this.proben && teiler === this.teiler && kanten === this.kanten) return;
+    this.weg(); this.art = art; this.proben = kontakt; this.teiler = teiler; this.kanten = kanten;
     if (kontakt) { this.kontakt.defines.PROBEN = kontakt; this.kontakt.needsUpdate = true; }
   }
   weg() { this.ziel?.depthTexture?.dispose(); this.ziel?.dispose(); for (const s of [...this.stufen, ...this.ks]) s.dispose(); this.ziel = null; this.stufen = []; this.ks = []; }
@@ -129,10 +137,10 @@ export class Nachbild {
     const g = this.renderer.getDrawingBufferSize(this._g), { x, y } = g;
     if (this.ziel && this.ziel.width === x && this.ziel.height === y) return;
     this.weg();
-    if (this.art === "weit") this.ziel = new THREE.WebGLRenderTarget(x, y, { type: THREE.HalfFloatType, samples: 4, depthBuffer: true });
+    if (this.art === "weit") this.ziel = new THREE.WebGLRenderTarget(x, y, { type: THREE.HalfFloatType, samples: this.kanten, depthBuffer: true });
     else {
       // wie der Bildschirm behandeln: Die Schattierer schreiben fertige Bildschirmfarben (Tonwert und Farbraum), 8 Bit je Farbe genügen
-      this.ziel = new THREE.WebGLRenderTarget(x, y, { samples: this.art === "voll" ? 4 : 0, depthBuffer: true });
+      this.ziel = new THREE.WebGLRenderTarget(x, y, { samples: this.art === "voll" ? this.kanten : 0, depthBuffer: true });
       this.ziel.texture.colorSpace = THREE.SRGBColorSpace; this.ziel.texture.internalFormat = "RGBA8"; this.ziel.isXRRenderTarget = true;
     }
     if (this.proben) {
@@ -168,7 +176,7 @@ export class Nachbild {
       u.sonneOrt.value.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5, vorn > 0.1 ? Math.max(0, 1 - Math.max(0, rand - 1) / 0.5) * Math.min(1, Math.max(0, so.y + 0.02) * 12) : 0);
       u.schein.value = this.stufen[0].texture; u.himmel.value = this.stufen[1].texture; u.strahlen.value = this.strahlen; u.seite.value = kamera.aspect;
     }
-    u.bild.value = Z.texture; this.lauf(ende, null);
+    u.bild.value = Z.texture; u.punkt.value.set(px, py); this.lauf(ende, null);
     r.autoClear = auto;
   }
 }

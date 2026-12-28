@@ -14,6 +14,7 @@ export class Spiegel {
     this.jedesZweite = jedesZweite;    // nur jedes zweite Bild neu zeichnen (Handy)
     this.kam = new THREE.PerspectiveCamera();
     this.ausblenden = [];              // Objekte, die im Spiegelbild fehlen dürfen (spart den zweiten Durchgang)
+    this.tausche = null;               // (an) → Gelände auf die Fassung fürs Spiegelbild umstellen und zurück
     this.vorher = null;                // (hoehe) → weitere Objekte, die diesmal fehlen dürfen (z. B. Kacheln unter dem Wasserspiegel)
     this.ziel = null; this.frisch = false;
     this.zaehler = { durchgaenge: 0, hoehe: null };
@@ -66,12 +67,14 @@ export class Spiegel {
     // zeichnen (im Spiegelbild selbst spiegelt nichts – sonst läse das Wasser aus dem Bild, das gerade entsteht)
     const alt = r.getRenderTarget();
     u.spiegelAn.value = 0; u.spiegelBild.value = this._leer; if (u.spiegelDurchgang) { u.spiegelDurchgang.value = 1; u.spiegelEbene.value = hoehe - 0.05; }
+    this.tausche?.(true);
     r.setRenderTarget(ziel);
     r.clear();
     const weg = this.vorher ? this.ausblenden.concat(this.vorher(hoehe)) : this.ausblenden;
     const war = weg.map((o) => o.visible);
     for (const o of weg) o.visible = false;
     try { r.render(szene, kam); } finally {
+      this.tausche?.(false);
       weg.forEach((o, i) => { o.visible = war[i]; });
       if (u.spiegelDurchgang) u.spiegelDurchgang.value = 0;
       r.setRenderTarget(alt);
@@ -84,7 +87,7 @@ export class Spiegel {
   aufwaermen(szene, kamera) {
     if (!this.anteil) return;
     const ziel = this._ziel(64, 64), alt = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(ziel);
-    try { this.renderer.compile(szene, kamera); } finally { this.renderer.setRenderTarget(alt); }
+    this.renderer.setRenderTarget(ziel); this.tausche?.(true);
+    try { this.renderer.compile(szene, kamera); } finally { this.tausche?.(false); this.renderer.setRenderTarget(alt); }
   }
 }
