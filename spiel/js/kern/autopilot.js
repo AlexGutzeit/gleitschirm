@@ -102,12 +102,15 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
     const zu = (L.soart > 0 ? re : li).erst, dx = zu.x - p.x, dz = zu.z - p.z, d = Math.hypot(dx, dz) || 1, k = vorhalten(dx / d, dz / d);
     return Math.abs(wink(k - jetzt)) > 100 ? Math.atan2(-b.g.x, b.g.z) / RAD : k;
   }
-  /** Rückweg nach Luv: Steht windauf ein höherer Grat, mit wie viel Luft käme er im Gleitflug gegen den Wind darüber? (kein Grat: sehr viel) */
+  /** Rückweg nach Luv: Mit wie viel Luft käme er im Gleitflug gegen den Wind über den Grat bzw. über das Plateau bis zur Hangkante? (weder Grat noch Kante: sehr viel) */
   function rueckweg(x, y, z) {
     const w = wind(), ww = Math.hypot(w.x, w.z); if (ww < 2.5) return 1e9;
-    const ex = -w.x / ww, ez = -w.z / ww, gz = gleitGrund(ex, ez), h0 = grund(x, z); let luft = 1e9;
-    for (let s = 100; s <= 1200; s += 100) { const h = grund(x + ex * s, z + ez * s); if (h > h0 + 30) luft = Math.min(luft, y - s / gz - h); }
-    return luft;
+    const ex = -w.x / ww, ez = -w.z / ww, gz = gleitGrund(ex, ez), h0 = grund(x, z); let grat = 1e9, alles = 1e9;
+    for (let s = 100; s <= 1500; s += 100) {
+      const h = grund(x + ex * s, z + ez * s); if (h < h0 - 80) return Math.min(alles, grat);      // Hangkante: dahinter geht es hinunter
+      const l = y - s / gz - h; alles = Math.min(alles, l); if (h > h0 + 30) grat = Math.min(grat, l);
+    }
+    return grat;
   }
   /** Zwei Kreise weiter gedacht: Trägt ihn die Drift hinter den Grat, sodass er nicht mehr nach vorn käme? */
   function treibtInsLee(p) { const w = wind(), t = 45; return rueckweg(p.x + w.x * t, p.y + klemme(P.zustand.lang, -1, 2) * 0.6 * t, p.z + w.z * t) < 60 && rueckweg(p.x, p.y, p.z) > 0; }

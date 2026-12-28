@@ -2,6 +2,7 @@
 """farbe.py – großräumige Farbe der feinen Luftbilder (z13–z15) vereinheitlichen.
 
 Aufruf:  python3 -I werkzeug/farbe.py koessen      (nach luftbild.py; liest bild-roh/, schreibt bild/)
+         python3 -I werkzeug/farbe.py grappa --nur-wasser     (nur Kacheln mit Wasser)
          python3 -I werkzeug/farbe.py pustertal --nur-dunst   (schreibt nur dunst.json, Bezug für Nachbarregionen)
 
 Problem: Orthofotos stammen aus verschiedenen Flugjahren und Jahreszeiten (Bayern fleckig, Tirol heller als Salzburg,
@@ -209,14 +210,19 @@ def schatten_entblauen(aus, wasser):
                                   c=l[k], w=w, y=Y).convert("L") for k in range(3)]
 
 
-def kuehl_ausgleichen(aus, veg, baum, offen, hang):
+def kuehl_ausgleichen(aus, veg, baum, offen, hang, bett=None):
     """Türkisgraue Bildpunkte (wenig Rot, Blau ≈ Grün: Schatten bei tiefer Sonne, Dunst; AGEA 2024 bei Belluno, Auwald am Tagliamento).
-    Vegetation bekommt den Farbton sonniger Vegetation, Orte und Felder werden neutral. Fels bleibt (Rot ≈ Grün), Wasser und Kies sind ausgenommen."""
+    Vegetation bekommt den Farbton sonniger Vegetation, Orte und Felder werden neutral. Fels bleibt (Rot ≈ Grün). Kiesbetten im Schatten
+    (bett: L-Maske Wasser/Kies; mittlere Helligkeit) werden ebenfalls neutral, sonnige türkise Flüsse und dunkle Seen bleiben."""
     r, g, b = [ImageMath.lambda_eval(lambda e: (e["a"] / 255.0) ** 2.2, a=c.convert("F")) for c in aus]
     Y = ImageMath.lambda_eval(lambda e: e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722, r=r, g=g, b=b)
     kuehl = ImageMath.lambda_eval(lambda e: (1.0 - glatt(e, 0.78, 0.92, e["r"] / e["max"](e["g"], 0.002))) * glatt(e, 0.78, 0.98, e["b"] / e["max"](e["g"], 0.002)), r=r, g=g, b=b)
     wv = ImageMath.lambda_eval(lambda e: e["k"] * e["v"] / 255.0 * e["h"] * (1.0 - glatt(e, 0.14, 0.26, e["y"])) * 0.8, k=kuehl, v=veg.convert("F"), h=hang, y=Y)
     wo = ImageMath.lambda_eval(lambda e: e["k"] * e["o"] / 255.0 * (1.0 - e["w"]) * 0.75, k=kuehl, o=offen.convert("F"), w=wv)
+    if bett is not None:
+        wo = ImageMath.lambda_eval(lambda e: e["max"](e["o"], glatt(e, 0.55, 0.85, e["b"] / e["max"](e["g"], 0.002)) * (1.0 - glatt(e, 0.75, 0.95, e["r"] / e["max"](e["g"], 0.002)))
+                                                      * e["m"] / 255.0 * glatt(e, 0.03, 0.055, e["y"]) * (1.0 - glatt(e, 0.13, 0.22, e["y"])) * 0.85 * (1.0 - e["v"])),
+                                   o=wo, v=wv, m=bett.convert("F"), r=r, g=g, b=b, y=Y)
     neu = []
     for c, k, grau in ((r, 0, 0.97), (g, 1, 1.01), (b, 2, 0.98)):
         neu.append(ImageMath.lambda_eval(lambda e: e["min"](e["c"] * (1.0 - e["v"] - e["o"]) + e["y"] * (e["v"] * (ZIEL_GRAS[k] + (ZIEL_BAUM[k] - ZIEL_GRAS[k]) * e["t"] / 255.0) + e["o"] * grau), 1.0) ** (1 / 2.2) * 255.0 + 0.5,
@@ -269,12 +275,14 @@ def main():
     bed_veg = bed.point([round(255 * VEG.get(v, 0.0)) for v in range(256)])
     bed_baum = bed.point([255 if v in (10, 20) else 0 for v in range(256)])
     bed_offen = bed.point([{50: 255, 40: 180, 30: 120}.get(v, 0) for v in range(256)])
+    bed_bett = bed.point([{60: 255, 80: 255}.get(v, 0) for v in range(256)])
     bed_wasser = bed.point([255 if v == 80 else 0 for v in range(256)])
     bed_blatt = bed.point([round(255 * BLATT.get(v, 0.0)) for v in range(256)])
     bed_gruen = bed.point([round(255 * GRUENBAR.get(v, 0.0)) for v in range(256)])
     n = 0
     # grobe Stufen (Sentinel-2 wie in luftbild.py, hier zusätzlich ohne Dunst)
-    for z in (11, 12):
+    nur_wasser = "--nur-wasser" in sys.argv           # nur feine Kacheln mit Wasserflächen neu (nach Änderungen an Flussbetten)
+    for z in () if nur_wasser else (11, 12):
         for x, y in kacheln(z):
             b = lb.mosaik("s2", z, x, y)
             if lut:
@@ -289,6 +297,8 @@ def main():
     for z in (13, 14, 15):
         teil = 2 ** (z - 13)
         for x, y in kacheln(z):
+            if nur_wasser and bed_wasser.crop((int((x / teil - x0) * 256), int((y / teil - y0) * 256), int((x / teil - x0) * 256) + 256 // teil, int((y / teil - y0) * 256) + 256 // teil)).getbbox() is None:
+                continue
             fx, fy, w = (x / teil - x0) * G, (y / teil - y0) * G, G / teil
             kan = Image.open(f"{K}/bild-roh/{z}/{x}/{y}.jpg").convert("RGB").point(dunst_o).split()
             aus = []
@@ -301,7 +311,8 @@ def main():
             hang = hangfaktor(z, x, y)
             aus = vegetation_retten(aus, veg, baum, hang)
             offen = bed_offen.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            aus = kuehl_ausgleichen(aus, veg, baum, offen, hang)
+            bett = bed_bett.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
+            aus = kuehl_ausgleichen(aus, veg, baum, offen, hang, bett)
             wasser = bed_wasser.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
             aus = schatten_entblauen(aus, wasser)
             gruen = bed_gruen.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)

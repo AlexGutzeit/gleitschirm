@@ -78,7 +78,7 @@ Wie Schirm und Luft gerechnet werden, welche Werte belegt und welche geschätzt 
 
 ## 🚀 Selbst betreiben
 
-Das Spiel besteht nur aus statischen Dateien. Die **Geländekacheln liegen nicht im Repository** (zusammen rund 820 MB), man
+Das Spiel besteht nur aus statischen Dateien. Die **Geländekacheln liegen nicht im Repository** (zusammen rund 1,25 GB), man
 erzeugt sie einmal selbst aus den frei verfügbaren Quellen. Nötig sind Node ab Version 20 und Python 3 mit Pillow.
 
 Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, fertige Kacheln in `kacheln/<gebiet>/`.
