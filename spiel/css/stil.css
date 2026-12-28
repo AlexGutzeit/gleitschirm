@@ -16,6 +16,8 @@ b { font-weight: 650; }
 #werte b { font-variant-numeric: tabular-nums; }
 #kompass { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 650;
   background: rgba(0,0,0,.28); padding: 2px 12px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+#kSelbst { position: absolute; top: 42px; left: 50%; transform: translateX(-50%); pointer-events: auto; font: inherit; font-size: 14px; color: #fff; background: rgba(0,0,0,.35);
+  border: 1px solid rgba(255,255,255,.5); border-radius: 10px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
 #windfeld { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: 56px; text-align: center; font-size: 13px; }
 #windrose { width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); margin: 0 auto 2px; position: relative;
   background: rgba(0,0,0,.2); }
@@ -62,7 +64,7 @@ body.touch #gasRahmen { width: 34vw; max-width: 260px; height: 22px; border-radi
 #menue { width: min(97vw, 980px); padding-top: 0; }
 #menue header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -18px 8px; padding: 10px 18px;
   background: rgba(22, 32, 44, .97); border-bottom: 1px solid rgba(255,255,255,.12); }
-#menue header h1 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menue header h1 { margin: 0; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menue header button { flex: none; }
 .spalten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 6px 18px; align-items: start; }
 .raster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px 14px; }
@@ -74,17 +76,17 @@ body.touch #gasRahmen { width: 34vw; max-width: 260px; height: 22px; border-radi
 #schirmInfo { font-size: 13px; background: rgba(255,255,255,.06); border-radius: 10px; padding: 7px 10px; }
 #schirmInfo .grau { display: block; }
 @media (max-width: 700px) { .spalten { grid-template-columns: minmax(0, 1fr); } }
-@media (max-height: 480px) { .tafel { max-height: 98vh; padding-bottom: 10px; } #menue header { padding-top: 7px; padding-bottom: 7px; } button#losfliegen { padding: 7px 18px; } #tagbild { height: 140px !important; } }
+@media (max-height: 480px) { .tafel { max-height: 98vh; padding-bottom: 10px; } #menue header { padding-top: 7px; padding-bottom: 7px; } button#losfliegen, button#zuschauen { padding: 7px 18px; } #tagbild { height: 140px !important; } }
 select { background: #2a3a4b; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 5px 6px; }
 input[type=range] { width: 100%; }
 #tagbild { display: block; width: 100%; height: 170px; margin-top: 2px; background: rgba(255,255,255,.05); border-radius: 10px; }
 #tagbild[hidden] { display: none; }
 #briefing { margin: 8px 0; font-size: 13.5px; background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px 10px; min-height: 3em; }
-button#losfliegen, .reihe button { font: inherit; font-size: 17px; font-weight: 650; padding: 10px 18px; border-radius: 12px; border: 0;
+button#losfliegen, button#zuschauen, .reihe button { font: inherit; font-size: 17px; font-weight: 650; padding: 10px 18px; border-radius: 12px; border: 0;
   background: #e8a33a; color: #1d1d1d; cursor: pointer; }
 button:disabled { opacity: .55; cursor: wait; }
 .reihe { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-.reihe button:not(:first-child) { background: #3c5166; color: #fff; }
+button#zuschauen, .reihe button:not(:first-child) { background: #3c5166; color: #fff; }
 details { margin-top: 10px; font-size: 13px; } details p { margin: 6px 0; opacity: .9; }
 summary { cursor: pointer; font-weight: 600; }
 a { color: #9fd0ff; }

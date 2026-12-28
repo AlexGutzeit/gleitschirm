@@ -9,7 +9,7 @@
 // Startplatz oder in einem Bart, nie in der Nähe des Spielers.
 import { baueSchirm, startZustand, schritt } from "./flugmodell.js";
 import { SCHIRME, pilotFuer } from "./schirm-daten.js";
-import { bauePilot, baueLotse } from "./autopilot.js";
+import { baueAutopilot } from "./autopilot.js";
 import { dreh, v, zufall, klemme } from "./mathe.js";
 
 const DT = 1 / 50, STUECKE = 10, WEIT = 4800, RAD = Math.PI / 180;
@@ -38,8 +38,7 @@ export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, see
     z.t = ort.imFlug ? 100 : 0;                             // Flugzeit dieses Piloten: Der Lotse fliegt die erste halbe Minute nur hinaus
     const m = { nr: nr++, id, S, z, luft, farben: { a: f[0], b: f[1], c: f[2], muster: Math.floor(zz() * 4) }, helm: zz(), v: { x: 0, y: 0, z: 0 }, p: z.p, kurbelt: false, steigen: 0, gelandet: 0, vomStart: !ort.imFlug, klapper: 0 };
     const drehsinn = () => { let best = 0, d0 = 170; for (const a of andere(m)) { if (!a.kurbelt || Math.abs(a.p.y - z.p.y) > 220) continue; const d = Math.hypot(a.p.x - z.p.x, a.p.z - z.p.z); if (d < d0) { d0 = d; best = Math.sign(a.dreht); } } return best; };
-    m.pilot = bauePilot(S, { hoehe: (x, y) => H.hoehe(x, y), radius: 32 + 14 * zz(), einstieg: 0.3 + 0.4 * zz(), drehsinn });
-    m.lotse = baueLotse({ H, A: { get baerte() { return A.baerte; }, get stand() { return A.stand; }, puls: (b, t, k) => A.puls(b, t - z.t + zeit, k) }, P: m.pilot, kurs: ort.kurs, landeplaetze, gleiten: S.d.ziel.gleiten * 0.72, verkehr: () => andere(m), naeheZu: () => (kap.da ? kap.p : null) });
+    m.auto = baueAutopilot({ S, H, hand: { radius: 32 + 14 * zz(), einstieg: 0.3 + 0.4 * zz(), drehsinn }, A: { get baerte() { return A.baerte; }, get stand() { return A.stand; }, puls: (b, t, k) => A.puls(b, t - z.t + zeit, k) }, kurs: ort.kurs, landeplaetze, verkehr: () => andere(m), naeheZu: () => (kap.da ? kap.p : null) });
     lade?.(ort.x, ort.z);
     return m;
   }
@@ -78,16 +77,14 @@ export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, see
       if (a.gelandet) { a.gelandet += dt; if (a.gelandet > 240 || abstandZum(a.p.x, a.p.z) > 1500 && a.gelandet > 20) alle.splice(i, 1); continue; }
       const t0 = zeit - n * DT;
       for (let k = 0; k < n; k++) {
-        const L = a.lotse.denke(a.z, DT), tEigen = a.z.t; a.ein = a.pilot.steuere(a.z, a.luft, DT, L.kurs, L.aufwind, L.ausweichen);
-        const agl = L.landen || k === 0 ? a.p.y + fuss(a).y - (a.hg = H.hoehe(a.p.x, a.p.z)) : 99;
-        if (agl < 3.5 && a.hg > -400) a.ein.bremseL = a.ein.bremseR = klemme((3.5 - agl) / 3, 0.2, 1);      // ausflaren
+        const tEigen = a.z.t, ein = a.auto.steuere(a.z, a.luft, DT), { agl, boden } = a.auto.zustand;
         // die Luft gilt für die gemeinsame Zeit, der Pilot zählt seine eigene Flugzeit
-        a.z.t = t0 + k * DT; schritt(a.S, a.z, a.ein, a.luft, DT); a.z.t = tEigen + DT;
+        a.z.t = t0 + k * DT; schritt(a.S, a.z, ein, a.luft, DT); a.z.t = tEigen + DT;
         a.p = a.z.p;
-        if (agl < 0.3 && a.hg > -400) { a.gelandet = 0.001; a.p.y = a.hg - fuss(a).y; a.v = { x: 0, y: 0, z: 0 }; break; }
+        if (agl < 0.3) { a.gelandet = 0.001; a.p.y = boden - fuss(a).y; a.v = { x: 0, y: 0, z: 0 }; break; }
       }
       if (a.gelandet) continue;
-      a.v = dreh(a.z.qq, a.z.vb); a.kurbelt = a.pilot.zustand.modus === "kurbeln"; a.steigen = a.pilot.zustand.lang; a.dreht = a.pilot.zustand.dreht || 0;
+      a.v = dreh(a.z.qq, a.z.vb); const P = a.auto.pilot.zustand; a.kurbelt = P.modus === "kurbeln"; a.steigen = P.lang; a.dreht = P.dreht || 0;
       if (a.z.geklappt > 0.15) { if (!a.zu) a.klapper++; a.zu = true; } else if (a.z.geklappt < 0.05) a.zu = false;
       a.laden = (a.laden ?? 2 * zz()) - dt; if (a.laden < 0) { a.laden = 4; lade?.(a.p.x, a.p.z); }
       if (abstandZum(a.p.x, a.p.z) > WEIT) alle.splice(i, 1);

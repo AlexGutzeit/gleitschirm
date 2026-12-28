@@ -12,6 +12,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Luft, die sich selbst erklärt.** Sonne und Boden heizen, Hangwind und Bärte saugen Luft an, der Talwind strömt nach. Dazu Lee,
   Turbulenz und Wolken mit der passenden Basis
 - **Jahreszeiten.** Schneegrenze, braune Wiesen, gelbe Lärchen, kahle Laubbäume, und die Thermik passt dazu
+- **Zuschauen.** Auf Wunsch fliegt der Autopilot, sucht Bärte und landet. Übernehmen kann man jederzeit
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
 - **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt, kein Dienst auf dem Server
@@ -56,6 +57,7 @@ von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem 
 | Gewicht verlagern | A/D oder ←/→ | Daumen seitlich |
 | Umschauen | rechte Maustaste halten | im oberen Bildstreifen wischen |
 | Sicht wechseln · nach vorn schauen | C · B | Knopf „Sicht“ |
+| Autopilot an oder aus | T | Knopf oben, in der Pause „Autopilot“ |
 | Pause, Lautstärke | P oder Esc | Knopf ❚❚ |
 
 Vario und Umgebungsgeräusche haben getrennte Regler im Menü und in der Pause.
@@ -120,7 +122,7 @@ node test/klassen.mjs        # alle Schirme: Leistung, Klapper, Spirale, Trudeln
 node test/luft.mjs           # Massenerhalt des Windfelds und Testflüge mit einem Regel-Piloten
 node test/mitflieger.mjs     # Schwarm: Abstände, Hang, Klapper, Landungen, Rechenzeit
 npm install playwright && npx playwright install chromium
-node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, wald, wasser, haeuser, orte, pilot
+node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, zuschauen, wald, wasser, haeuser, orte, pilot
 ```
 
 Die Browser-Prüfungen erwarten den Webserver aus `werkzeug/dienst.mjs`.

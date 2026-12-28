@@ -12,28 +12,47 @@ const N = NK - 1;
 
 // Gitter je Auflösung (64 oder 32 Felder je Seite): Dreiecke mit derselben Diagonale wie Hoehen.hoehe (Nordwest → Südost),
 // dazu Schürzen (4 Ränder, unter die Randpunkte gehängt, beidseitig). Ferne Stufen nehmen das halbe Gitter.
+// Im selben Zahlenfeld folgen dieselben Dreiecke mit halber und viertel Dichte: Ein ebener Talboden braucht keine 8192 Dreiecke. Welche
+// Dichte gezeichnet wird, entscheidet je Bild der Höhenfehler gegen den Abstand (aktualisiere), umgeschaltet nur über den Zeichenbereich.
 // Die Zahlenfelder werden geteilt, die BufferAttribute-Objekte NICHT – three.js löscht beim dispose() einer Geometrie die
 // GL-Puffer ihrer Attribute; geteilte Attribute rissen sonst Löcher in andere Kacheln.
 const RASTER = {};
 function raster(M) {
   if (RASTER[M]) return RASTER[M];
-  const MK = M + 1, idx = [];
-  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-    const a = j * MK + i, b = a + 1, c = a + MK, d = c + 1;
-    idx.push(a, c, d, a, d, b);
-  }
+  const MK = M + 1, idx = [], dichte = [];
   const base = MK * MK;
   const rand = (k) => { const r = Math.floor(k / MK), i = k % MK; return r === 0 ? i : r === 1 ? M * MK + i : r === 2 ? i * MK : i * MK + M; };   // N, S, W, O
-  for (let r = 0; r < 4; r++) for (let i = 0; i < M; i++) {
-    const k = r * MK + i, t0 = rand(k), t1 = rand(k + 1), s0 = base + k, s1 = base + k + 1;
-    idx.push(t0, s0, s1, t0, s1, t1, t0, s1, s0, t0, t1, s1);
+  for (const q of [1, 2, 4]) {
+    const start = idx.length;
+    for (let j = 0; j < M; j += q) for (let i = 0; i < M; i += q) {
+      const a = j * MK + i, b = a + q, c = a + q * MK, d = c + q;
+      idx.push(a, c, d, a, d, b);
+    }
+    for (let r = 0; r < 4; r++) for (let i = 0; i < M; i += q) {
+      const k = r * MK + i, t0 = rand(k), t1 = rand(k + q), s0 = base + k, s1 = base + k + q;
+      idx.push(t0, s0, s1, t0, s1, t1, t0, s1, s0, t0, t1, s1);
+    }
+    dichte.push({ start, anzahl: idx.length - start });
   }
   const verts = MK * MK + 4 * MK, uv = new Float32Array(verts * 2);
   for (let j = 0; j < MK; j++) for (let i = 0; i < MK; i++) { uv[(j * MK + i) * 2] = i / M; uv[(j * MK + i) * 2 + 1] = j / M; }
   for (let k = 0; k < 4 * MK; k++) { const t = rand(k); uv[(base + k) * 2] = uv[t * 2]; uv[(base + k) * 2 + 1] = uv[t * 2 + 1]; }
   const schuerze = new Float32Array(verts); schuerze.fill(1, base);    // 1 = Schürze (im Spiegelbild unsichtbar)
-  return (RASTER[M] = { M, MK, idx: new Uint16Array(idx), uv, schuerze, rand, verts, dreiecke: idx.length / 3 });
+  return (RASTER[M] = { M, MK, idx: new Uint16Array(idx), uv, schuerze, rand, verts, dichte });
 }
+// Höhenunterschied (m) zwischen vollem Gitter und einem mit q-fachem Abstand (gleiche Diagonale), den nur 2 % der Punkte überschreiten.
+// Der größte Einzelwert taugt nicht als Maß: Ein Felszacken hielte die ganze Kachel fein.
+const FACH = new Uint16Array(400);       // Zählfächer zu 0,1 m
+function gitterFehler(pos, MK, q) {
+  const M = MK - 1, y = (i, j) => pos[(j * MK + i) * 3 + 1]; let n = 0; FACH.fill(0);
+  for (let j = 0; j < M; j += q) for (let i = 0; i < M; i += q) {
+    const a = y(i, j), b = y(i + q, j), c = y(i, j + q), d = y(i + q, j + q);
+    for (let v = 0; v < q; v++) for (let u = 0; u < q; u++) { if (!u && !v) continue; const s = u / q, t = v / q, h = s > t ? a + (b - a) * s + (d - b) * t : a + (c - a) * t + (d - c) * s; FACH[Math.min(399, Math.abs(h - y(i + u, j + v)) * 10 | 0)]++; n++; }
+  }
+  let rest = 0.02 * n, k = 399; while (k > 0 && (rest -= FACH[k]) > 0) k--;
+  return (k + 1) / 10;
+}
+let FEHLER_WINKEL = 0.0018;        // erlaubter Höhenfehler je Meter Abstand: gut ein Bildpunkt; höchstens 0,2 % des Bilds ändern sich merklich (gemessen)
 function gemeinsameAttribute() { raster(64); raster(32); }
 
 const VERT = /* glsl */`
@@ -216,6 +235,7 @@ ${tiefeFrag}
 }`;
 
 export class Gelaende {
+  static set fehlerWinkel(w) { FEHLER_WINKEL = w; }       // zum Messen
   // wurzelWeite: Wurzelkacheln (gröbste Stufe) nur in diesem Umkreis laden und zeichnen, ab wurzelWeite + 15 km wieder freigeben –
   // so bleibt der Speicher auch in einer großen Region begrenzt (Fernsicht: Dunst 42 km am Boden, in der Höhe dünner)
   constructor(szene, hoehen, renderer, licht, { basis, wasser, faktor = 1.4, gleichzeitig = 6, vorrat = 260, grobBis = 12, wurzelWeite = 100000 } = {}) {
@@ -362,7 +382,7 @@ export class Gelaende {
     mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     mesh.visible = false;
     this.gruppe.add(mesh);
-    k.dreiecke = R.dreiecke;
+    k.dichten = R.dichte; k.fehler = [0, gitterFehler(pos, MK, 2), gitterFehler(pos, MK, 4)]; k.dichte = -1;
     k.mesh = mesh; k.tex = tex; k.wtex = wtex; k.hmin = hmin; k.hmax = hmax; k.groesse = groesse; k.ecke = ecke;
   }
   static grau() {
@@ -402,7 +422,12 @@ export class Gelaende {
       if (!k.mesh) continue;
       const an = this.sichtbar.has(k);
       k.mesh.visible = an;
-      if (an) { dreiecke += k.dreiecke; k.mesh.material = this.abstand(k, kam) < 120 ? k.matNah : k.matFern; }
+      if (!an) continue;
+      const d = this.abstand(k, kam); k.mesh.material = d < 120 ? k.matNah : k.matFern;
+      // gröber zeichnen, wo man es nicht sieht; zurück erst bei 20 % Überschreitung, damit nichts hin und her springt
+      const w = d * FEHLER_WINKEL, taugt = (q) => k.fehler[q] < w * (k.dichte >= q ? 1.2 : 1), q = taugt(2) ? 2 : taugt(1) ? 1 : 0;
+      if (q !== k.dichte) { k.dichte = q; k.mesh.geometry.setDrawRange(k.dichten[q].start, k.dichten[q].anzahl); }
+      dreiecke += k.dichten[q].anzahl / 3;
     }
     this.zaehler.dreiecke = dreiecke; this.zaehler.kacheln = this.sichtbar.size;
     // Nachladen: dringendste zuerst

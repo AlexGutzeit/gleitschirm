@@ -1,6 +1,6 @@
 // steuerung.js – Maus, Tastatur und zwei Daumen.
 // Maus (nach Klick eingefangen): nach hinten ziehen = beide Bremsen, nach links/rechts = linke/rechte Leine dazu; Rad = Beschleuniger.
-//   Rechte Maustaste halten = umschauen. A/D oder ←/→ = Gewicht verlagern. Leertaste/H = Hände hoch (Bremsen lösen).
+//   Rechte Maustaste halten = umschauen (beim Zuschauen jede Taste, ohne eingefangene Maus). A/D oder ←/→ = Gewicht verlagern. Leertaste/H = Hände hoch (Bremsen lösen).
 // Handy: linke und rechte Bildschirmhälfte je ein Daumen. Nach unten ziehen = Bremse dieser Seite, Loslassen = Hände hoch.
 //   Gasregler unten in der Mitte: antippen/schieben, bleibt stehen (wie ein eingehakter Beschleuniger). Auch: beide Daumen
 //   nach oben schieben = Beschleuniger, solange gehalten. Daumen seitlich = Gewicht verlagern. Wischen im oberen Streifen = umschauen.
@@ -14,14 +14,17 @@ export class Steuerung {
     this.tasten = new Set();
     this.daumen = new Map();           // Touch-ID → {seite, x0, y0, x, y, blick}
     this.umschauen = false;
+    this.zuschauen = false;            // Autopilot fliegt: Maus und Finger drehen nur den Blick
+    this.blickRuhe = 0;                // s, seit denen niemand den Blick bewegt hat
     this.rad = 0;                      // Mausrad/Touchpad: aufgelaufener Weg bis zur nächsten Stufe
     this.beiTaste = null;
     this.istTouch = matchMedia("(pointer: coarse)").matches;
 
-    flaeche.addEventListener("click", () => { if (!this.istTouch && document.pointerLockElement !== flaeche) flaeche.requestPointerLock?.()?.catch?.(() => {}); });   // kurz nach Esc lehnt der Browser ab
+    flaeche.addEventListener("click", () => { if (!this.istTouch && !this.zuschauen && document.pointerLockElement !== flaeche) flaeche.requestPointerLock?.()?.catch?.(() => {}); });   // kurz nach Esc lehnt der Browser ab
     document.addEventListener("mousemove", (e) => {
-      if (document.pointerLockElement !== flaeche) return;
+      if (document.pointerLockElement !== flaeche && !(this.zuschauen && this.umschauen)) return;
       if (this.umschauen) {
+        this.blickRuhe = 0;
         this.blick.gier -= e.movementX * 0.004; this.blick.nick -= e.movementY * 0.004;
         this.blick.nick = Math.max(-1.3, Math.min(1.45, this.blick.nick));
         return;
@@ -30,8 +33,8 @@ export class Steuerung {
       this.stick.x = Math.max(-1, Math.min(1, this.stick.x + e.movementX * k));
       this.stick.y = Math.max(0, Math.min(1, this.stick.y + e.movementY * k));
     });
-    flaeche.addEventListener("mousedown", (e) => { if (e.button === 2) this.umschauen = true; });
-    document.addEventListener("mouseup", (e) => { if (e.button === 2) this.umschauen = false; });
+    flaeche.addEventListener("mousedown", (e) => { if (e.button === 2 || this.zuschauen) this.umschauen = true; });
+    document.addEventListener("mouseup", (e) => { if (e.button === 2 || this.zuschauen) this.umschauen = false; });
     flaeche.addEventListener("contextmenu", (e) => e.preventDefault());
     flaeche.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -68,7 +71,7 @@ export class Steuerung {
           this.setzeGas(t.clientX, r);
           continue;
         }
-        const blick = t.clientY < innerHeight * 0.22;
+        const blick = this.zuschauen || t.clientY < innerHeight * 0.22;
         this.daumen.set(t.identifier, { seite: t.clientX < innerWidth / 2 ? -1 : 1, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, blick, gier0: this.blick.gier, nick0: this.blick.nick });
       }
     }, opt);
@@ -89,10 +92,12 @@ export class Steuerung {
     this.barStufe = v < 0.06 ? 0 : v;
   }
 
+  freigeben() { this.stick.x = this.stick.y = 0; this.barStufe = 0; this.daumen.clear(); this.umschauen = false; }
   loslassen() { this.stick.x = 0; this.stick.y = 0; this.barStufe = 0; this.rad = 0; this.daumen.clear(); this.blick.gier = this.blick.nick = 0; }
 
   // je Bild: Eingaben zu Steuerwerten
   lies(dt) {
+    this.blickRuhe += dt;
     let bL = 0, bR = 0, gew = 0, bar = this.barStufe;
     if (document.pointerLockElement === this.flaeche) {
       bL = this.stick.y + Math.max(0, -this.stick.x);
@@ -111,6 +116,7 @@ export class Steuerung {
       for (const d of this.daumen.values()) {
         if (d.gas) continue;
         if (d.blick) {
+          this.blickRuhe = 0;
           this.blick.gier = d.gier0 - (d.x - d.x0) * 0.008;
           this.blick.nick = Math.max(-1.3, Math.min(1.45, d.nick0 - (d.y - d.y0) * 0.008));
           continue;

@@ -1,11 +1,12 @@
 // autopilot.js – ein einfacher Pilot aus Regeln. Ohne three.js. Fliegt die Mitflieger (kern/mitflieger.js) und die Testflüge (test/luft.mjs).
 //   bauePilot: die Hände – Kurs halten, Bärte zentrieren, abfangen. Er benutzt nur, was ein Pilot auch merkt: Vario, Kurs, Lage, Ort und den
 //              Abstand zum Gelände, nicht das Windfeld selbst.
+//   baueAutopilot: beides zusammen, samt Ausflaren vor dem Aufsetzen.
 //   baueLotse: der Kopf – wohin als Nächstes (Wolken und Auslöser lesen), Abstand zum Hang, zur Basis und zu anderen Schirmen, landen.
 //
 // Zentrieren: Er merkt sich die letzten 24 s (Ort und Steigen), verschiebt die Orte mit der eigenen Winddrift (aus den Kreisen
 // geschätzt) und legt den Kreis um die Stelle, an der es am besten stieg. Wird es überall schlechter, sucht er weiter.
-import { lageWinkel, klemme, dreh } from "./mathe.js";
+import { lageWinkel, klemme, dreh, v } from "./mathe.js";
 import { messwerte } from "./flugmodell.js";
 
 const wink = (a) => ((a + 540) % 360 + 360) % 360 - 180, RAD = Math.PI / 180;
@@ -47,6 +48,21 @@ export function bauePilot(S, { einstieg = 0.4, radius = 36, hoehe = null, drehsi
     return { bremseL: klemme(b0 + Math.max(0, -r), 0, 0.75), bremseR: klemme(b0 + Math.max(0, r), 0, 0.75), gewicht: klemme(soll / 18, -1, 1), beschleuniger: 0 };
   }
   return { steuere, zustand: M };
+}
+
+/**
+ * Hände und Kopf zusammen: steuere(z, luft, dt) → Steuerung für schritt(). S: Schirm, übrige Angaben wie bei baueLotse und bauePilot.
+ * zustand.agl: Höhe der Füße über Grund (m), zustand.boden: Geländehöhe (m, unter −400: unbekannt)
+ */
+export function baueAutopilot({ S, H, hand = {}, ...rest }) {
+  const pilot = bauePilot(S, { hoehe: (x, z) => H.hoehe(x, z), ...hand }), lotse = baueLotse({ H, P: pilot, gleiten: S.d.ziel.gleiten * 0.72, ...rest }), M = { agl: 999, boden: 0 };
+  const fuss = v(S.rPilot.x, S.rPilot.y - 0.35, S.rPilot.z);
+  return { pilot, lotse, zustand: M, steuere(z, luft, dt) {
+    const L = lotse.denke(z, dt), ein = pilot.steuere(z, luft, dt, L.kurs, L.aufwind, L.ausweichen);
+    M.boden = H.hoehe(z.p.x, z.p.z); M.agl = M.boden > -400 ? z.p.y + dreh(z.qq, fuss).y - M.boden : 999;
+    if (M.agl < 3.5) ein.bremseL = ein.bremseR = klemme((3.5 - M.agl) / 3, 0.2, 1);       // ausflaren
+    return ein;
+  } };
 }
 
 /**

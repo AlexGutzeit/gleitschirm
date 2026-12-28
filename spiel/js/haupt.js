@@ -14,6 +14,7 @@ import { Gelaende } from "./welt/gelaende.js";
 import { Himmel } from "./welt/himmel.js";
 import { Schirm3D } from "./welt/schirm3d.js";
 import { baueMitflieger } from "./kern/mitflieger.js";
+import { baueAutopilot } from "./kern/autopilot.js";
 import { Mitflieger3D } from "./welt/mitflieger3d.js";
 import { Wald } from "./welt/wald.js";
 import { vonVorn } from "./welt/tiefe.js";
@@ -272,14 +273,15 @@ gelaende.ladeWurzeln((f) => { $("losfliegen").textContent = `Gelände lädt … 
     sp.bergab = { x: Math.sin(ri * Math.PI / 180), z: -Math.cos(ri * Math.PI / 180) };
   }
   bereit = true;
-  $("losfliegen").disabled = false; $("losfliegen").textContent = "Losfliegen";
+  $("losfliegen").disabled = $("zuschauen").disabled = false; $("losfliegen").textContent = "Losfliegen";
   briefing();
 });
 briefing();
 
 // ------------------------------------------------------------------ Flug
 
-async function starteFlug() {
+// auto: der Autopilot fliegt, man schaut zu und kann jederzeit übernehmen
+async function starteFlug(auto = false) {
   const e = leseMenue();
   const { sonne, schnee } = wetterAus(e);
   himmel.setzeSonne(sonne.richtung, sonne.hoehe);
@@ -312,20 +314,37 @@ async function starteFlug() {
   $("laden").hidden = true;
   flug = { z, atmo, e, start: { x: sx, z: sz }, hMax: z.p.y, vario: 0, akku: 0, nachladen: 0, gelandet: false, wind: { x: 0, z: 0 }, sonneZeit: 0, anzeigeNr: 0, landeplatz: naechsterLandeplatz(sp) };
   mitflieger3d.leeren();
+  flug.kurs = sp.richtung; flug.landeplaetze = verbund.landeplaetze.map((l) => { const w = H.geoZuWelt(l.lat, l.lon); return { x: w.x, z: w.z, h: l.hoehe ?? H.hoehe(w.x, w.z) }; }).filter((l) => l.h > -400);
   if (e.piloten) {
     flug.schwarm = baueMitflieger({ H, A: atmo, start: { x: sp.welt.x, z: sp.welt.z, bergab: sp.bergab, kurs: sp.richtung }, anzahl: e.piloten, seed: 1 + Math.floor(Math.random() * 1e6),
-      landeplaetze: verbund.landeplaetze.map((l) => { const w = H.geoZuWelt(l.lat, l.lon); return { x: w.x, z: w.z, h: l.hoehe ?? H.hoehe(w.x, w.z) }; }).filter((l) => l.h > -400), lade: (x, zz) => H.ladeUm(x, zz, 900, Math.min(14, H.feinsteStufe(x, zz))) });
+      landeplaetze: flug.landeplaetze, lade: (x, zz) => H.ladeUm(x, zz, 900, Math.min(14, H.feinsteStufe(x, zz))) });
     flug.schwarm.besetze();
   }
   bord.leeren();
-  steuerung.loslassen();
+  steuerung.loslassen(); setzeAuto(auto);
   schirm3d.gruppe.visible = true;
   $("menue").hidden = true; $("pausemenue").hidden = true; $("anzeige").hidden = false;
-  $("daumenHinweis").hidden = !istTouch;
+  $("daumenHinweis").hidden = !istTouch || auto;
   setTimeout(() => { $("daumenHinweis").hidden = true; }, 9000);
   ton.starte();
   laeuft = true; pausiert = false;
-  if (!istTouch && !TEST) flaeche.requestPointerLock?.()?.catch?.(() => {});
+  fangeMaus();
+}
+const fangeMaus = () => { if (!istTouch && !TEST && !flug?.auto) flaeche.requestPointerLock?.()?.catch?.(() => {}); };
+
+// Autopilot an oder aus: mitten im Flug, ohne Ruck (die Hände bewegen sich nur begrenzt schnell)
+function setzeAuto(an) {
+  if (!flug) return;
+  flug.auto = an ? baueAutopilot({ S, H, A: flug.atmo, kurs: flug.kurs, landeplaetze: flug.landeplaetze, verkehr: () => (flug?.schwarm ? flug.schwarm.alle.filter((a) => !a.gelandet) : []) }) : null;
+  steuerung.freigeben(); steuerung.zuschauen = !!an; steuerung.blickRuhe = 9;
+  $("kSelbst").hidden = !an; $("pAuto").textContent = an ? "Selbst fliegen" : "Autopilot";
+  if (an && document.pointerLockElement) document.exitPointerLock();
+}
+// Beim Zuschauen wandert der Blick langsam, solange ihn niemand selbst führt
+function rundblick(dt) {
+  if (steuerung.blickRuhe < 9) return;
+  const t = flug.z.t, B = steuerung.blick, ego = kamera.modus === "ego", k = Math.min(1, dt / 4), g = ego ? 0.55 * Math.sin(t / 9) * Math.sin(t / 23) : 0.5 + 1.0 * Math.sin(t / 26), n = ego ? 0.05 : 0.04 + 0.14 * Math.sin(t / 37);
+  B.gier += (g - B.gier) * k; B.nick += (n - B.nick) * k;
 }
 
 function pause(an, titel = "Pause", text = "") {
@@ -333,17 +352,20 @@ function pause(an, titel = "Pause", text = "") {
   pausiert = an;
   $("pausemenue").hidden = !an;
   $("pauseTitel").textContent = titel; $("pauseText").innerHTML = text;
-  $("pWeiter").hidden = !!flug.gelandet;
+  $("pWeiter").hidden = $("pAuto").hidden = !!flug.gelandet;
   ton.pause(an, !!flug.gelandet);
   if (an && document.pointerLockElement) document.exitPointerLock();
-  if (!an && !istTouch && !TEST) flaeche.requestPointerLock?.()?.catch?.(() => {});
+  if (!an) fangeMaus();
 }
 
 $("losfliegen").addEventListener("click", () => { if (bereit) { ton.wecke(); starteFlug(); } });
+$("zuschauen").addEventListener("click", () => { if (bereit) { ton.wecke(); starteFlug(true); } });
+$("kSelbst").addEventListener("click", () => { setzeAuto(false); if (!pausiert) fangeMaus(); });
+$("pAuto").addEventListener("click", () => { ton.wecke(); setzeAuto(!flug?.auto); pause(false); });
 $("kPause").addEventListener("click", () => pause(true));
 $("kKamera").addEventListener("click", () => kamera.wechsle());
 $("pWeiter").addEventListener("click", () => { ton.wecke(); pause(false); });
-$("pNeu").addEventListener("click", () => { ton.wecke(); $("pausemenue").hidden = true; starteFlug(); });
+$("pNeu").addEventListener("click", () => { ton.wecke(); $("pausemenue").hidden = true; starteFlug(!!flug?.auto); });
 $("pMenue").addEventListener("click", () => {
   laeuft = false; flug?.atmo.ende(); flug = null; if (schirm3d) schirm3d.gruppe.visible = false; wolken.leeren(); mitflieger3d.leeren();
   $("pausemenue").hidden = true; $("anzeige").hidden = true; $("menue").hidden = false; ton.pause(true); briefing();
@@ -352,9 +374,10 @@ steuerung.beiTaste = (code) => {
   if (!flug) return;
   if (code === "KeyC") kamera.wechsle();
   if (code === "KeyP" || code === "Escape") pause(!pausiert);
-  if (code === "KeyR") { ton.wecke(); starteFlug(); }
+  if (code === "KeyR") { ton.wecke(); starteFlug(!!flug.auto); }
+  if (code === "KeyT" && !flug.gelandet) { setzeAuto(!flug.auto); if (!pausiert) fangeMaus(); }
 };
-document.addEventListener("pointerlockchange", () => { if (!TEST && flug && laeuft && !pausiert && !flug.gelandet && !document.pointerLockElement && !istTouch) pause(true); });
+document.addEventListener("pointerlockchange", () => { if (!TEST && flug && laeuft && !pausiert && !flug.gelandet && !flug.auto && !document.pointerLockElement && !istTouch) pause(true); });
 document.addEventListener("visibilitychange", () => { if (!TEST && document.hidden && flug && !pausiert) pause(true); });
 
 // ------------------------------------------------------------------ Qualität: bei Ruckeln stufenweise zurücknehmen
@@ -375,8 +398,17 @@ function pruefeQualitaet(dt) {
 // ------------------------------------------------------------------ Hauptschleife
 let tAlt = performance.now(), hudZeit = 0, fpsZaehler = 0, fpsZeit = 0, fps = 0;
 const kamPos = new THREE.Vector3();
+// Kein Stau vor der Grafikkarte: Braucht sie länger als einen Bildwechsel, sammeln sich sonst Bilder an und kommen schubweise (gemessen: alle
+// 0,7 s ein Hänger von 250 ms). Ein neues Bild beginnt erst, wenn höchstens eines noch in Arbeit ist; das hält auch die Steuerung direkt.
+const gl = renderer.getContext(), inArbeit = [];
+function karteFrei() {
+  if (gl.isContextLost()) { inArbeit.length = 0; return true; }
+  while (inArbeit.length && gl.clientWaitSync(inArbeit[0], 0, 0) !== gl.TIMEOUT_EXPIRED) gl.deleteSync(inArbeit.shift());
+  return inArbeit.length < 2;
+}
 function bild(jetzt) {
   requestAnimationFrame(bild);
+  if (!karteFrei() && jetzt - tAlt < 1000) return;
   const dt = Math.min(0.1, (jetzt - tAlt) / 1000); tAlt = jetzt;
   fpsZaehler++; fpsZeit += dt; if (fpsZeit > 1) { fps = fpsZaehler / fpsZeit; fpsZaehler = 0; fpsZeit = 0; }
   pruefeQualitaet(dt);
@@ -386,9 +418,10 @@ function bild(jetzt) {
     flug.akku += dt;
     flug.atmo.verwalten(z.p, z.t);
     while (flug.akku >= DT) {
-      schritt(S, z, ein, luft, DT);
+      schritt(S, z, flug.auto ? flug.auto.steuere(z, luft, DT) : ein, luft, DT);
       flug.akku -= DT;
     }
+    if (flug.auto) rundblick(dt);
     flug.schwarm?.schritt(z, flug.m, dt);
     // Boden: Füße des Piloten
     const fuss = dreh(z.qq, v(S.rPilot.x, S.rPilot.y - 0.35, S.rPilot.z));
@@ -448,6 +481,7 @@ function bild(jetzt) {
   kamera.kam.updateMatrixWorld();
   spiegel.vorZeichnen(szene, kamera.kam, gelaende.spiegelHoehe(kamera.kam, kamPos));
   renderer.render(szene, kamera.kam);
+  const zaun = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (zaun) inArbeit.push(zaun);
 }
 requestAnimationFrame(bild);
 
@@ -496,4 +530,4 @@ function anzeige(m, hb) {
 }
 
 // für Prüfskripte
-window.__sim = { get flug() { return flug; }, H, gelaende, wald, haeuser, spiegel, renderer, kamera, starteFlug, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };
+window.__sim = { get flug() { return flug; }, H, gelaende, wald, haeuser, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };

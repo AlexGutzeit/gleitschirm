@@ -19,6 +19,7 @@
   </div>
   <div id="windfeld"><div id="windrose"><div id="windnord">N</div><div id="windpfeil"></div></div><div id="windtext">–</div><canvas id="thermikkreis" width="220" height="220" hidden></canvas></div>
   <div id="kompass"><span id="kurs">–</span></div>
+  <button id="kSelbst" title="Steuerung übernehmen (T)" hidden>Autopilot · selbst fliegen</button>
   <div class="balken links"><div id="bremseL"></div></div>
   <div class="balken rechts"><div id="bremseR"></div></div>
   <div id="gas"><span>Gas</span><div id="gasRahmen"><div id="gasWert"></div></div></div>
@@ -30,6 +31,7 @@
 <div id="menue" class="tafel">
   <header>
     <h1>Gleitschirm <span id="gebietTitel"></span></h1>
+    <button id="zuschauen" disabled title="Der Autopilot fliegt, du schaust zu und kannst jederzeit übernehmen">Zuschauen</button>
     <button id="losfliegen" disabled>Gelände lädt …</button>
   </header>
   <div class="spalten">
@@ -65,10 +67,12 @@
     <summary>Steuerung</summary>
     <p><b>Maus:</b> ins Bild klicken (fängt die Maus ein). Maus nach hinten = beide Bremsen, nach links oder rechts = diese Leine dazu.
       Mausrad = Beschleuniger. Rechte Taste halten = umschauen. A/D oder ←/→ = Gewicht verlagern. Leertaste = Hände hoch.
-      C = Sicht wechseln, B = Blick nach vorn, P oder Esc = Pause (dort auch die Lautstärke).</p>
+      C = Sicht wechseln, B = Blick nach vorn, T = Autopilot an oder aus, P oder Esc = Pause (dort auch die Lautstärke).</p>
     <p><b>Handy:</b> quer halten. Linker und rechter Daumen sind die beiden Bremsen: nach unten ziehen = bremsen, loslassen = Hände hoch (Trimmflug).
       Gas: den Regler unten in der Mitte antippen oder schieben – er bleibt stehen, ganz nach links = aus (oder beide Daumen nach oben schieben und halten).
       Daumen seitlich = Gewicht verlagern. Im oberen Bildstreifen wischen = umschauen.</p>
+    <p><b>Zuschauen:</b> Der Autopilot fliegt, sucht sich Bärte und landet auch. Ziehen mit Maus oder Finger dreht den Blick. Über den Knopf oben
+      übernimmst du selbst, in der Pause gibst du wieder ab.</p>
     <p><b>Ton:</b> Vario und Umgebung (Fahrtwind, Schirm, Glocken, Vögel, Wasser) haben eigene Regler: hier im Menü und in der Pause unter „Einstellungen“.
       Der kleine Lautsprecher vor jedem Regler schaltet nur diesen Teil stumm.</p>
   </details>
@@ -102,7 +106,7 @@
   <div id="pauseText"></div>
   <h3>Einstellungen</h3>
   <div id="tonPause" class="tonfeld"></div>
-  <div class="reihe"><button id="pWeiter">Weiter</button><button id="pNeu">Neu starten</button><button id="pMenue">Menü</button></div>
+  <div class="reihe"><button id="pWeiter">Weiter</button><button id="pAuto">Autopilot</button><button id="pNeu">Neu starten</button><button id="pMenue">Menü</button></div>
 </div>
 
 <div id="laden" hidden><div id="ladeText">Lade …</div></div>
