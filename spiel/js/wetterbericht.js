@@ -1,12 +1,8 @@
 // wetterbericht.js – Tagesverlauf und Höhenwind fürs Startmenü, aus derselben Rechnung wie die Luft im Flug (kern/luft/schichtung.js).
 // Links: nutzbare Höhe je Uhrzeit, gefärbt nach dem erwarteten Steigen, Wolken auf der Basis. Rechts: Wind je Höhe zur gewählten Zeit.
-import { G, CP, RHO } from "./kern/luft/schichtung.js";
+import { steigwert, kennzeiten, wolkenArt } from "./kern/luft/schichtung.js";
 
-/** erwartetes Steigen (m/s) eines guten Barts, abzüglich Eigensinken; Verhältnis zu w* aus Testflügen (test/luft.mjs) */
-export function steigwert(st) {
-  const ws = Math.cbrt(Math.max(0, G / 288 * st.H * Math.max(100, st.zi - st.zb) / (RHO * CP)));
-  return Math.max(0, 1.25 * ws - 0.5);
-}
+export { steigwert, kennzeiten };
 const farbe = (w) => { const s = [[0, [150, 165, 175]], [0.7, [120, 180, 150]], [1.6, [120, 200, 90]], [2.4, [245, 200, 60]], [3.4, [235, 100, 40]]]; let i = 0; while (i < s.length - 2 && w > s[i + 1][0]) i++; const t = Math.min(1, Math.max(0, (w - s[i][0]) / (s[i + 1][0] - s[i][0]))); return `rgb(${s[i][1].map((a, k) => Math.round(a + (s[i + 1][1][k] - a) * t)).join(",")})`; };
 
 export function zeichneTag(leinwand, { tag, stunde, startHoehe }) {
@@ -41,11 +37,5 @@ export function zeichneTag(leinwand, { tag, stunde, startHoehe }) {
 
 // 0 keine, 1 erste flache Quellwolken (nur die stärksten Bärte schießen bis zum Kondensationsniveau durch), 2 Quellwolken.
 // Schwellen am Luftmodell ausgezählt (Kössen April/Juli/September): ab −260 m einzelne, ab −130 m über fast jedem Bart.
-export function wolkenArt(st) { const d = st.zi - st.lcl; return steigwert(st) < 0.3 || d < -240 ? 0 : d < -130 ? 1 : 2; }
+export { wolkenArt };
 
-/** Zeitpunkte des Tages: erste brauchbare Thermik, Ende, erste Quellwolke, größte Höhe */
-export function kennzeiten(tag, startHoehe) {
-  const hoch = Math.max(startHoehe + 150, tag.zb + 600);              // Thermik zählt erst, wenn sie über den Startplatz reicht
-  let ab = null, bis = null, wolke = null, zi = 0; for (let s = 7; s <= 21; s += 0.25) { const st = tag.stand(s), v = steigwert(st); if (v > 0.8 && st.zi > hoch) { ab ??= s; bis = s; } if (wolkenArt(st) > 0) wolke ??= s; zi = Math.max(zi, st.zi); }
-  return { ab, bis, wolke, zi };
-}

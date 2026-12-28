@@ -198,6 +198,7 @@ export class Insel {
   }
 
   geoZuOrt(lat, lon) { const n = 2 ** this.d.z; return { x: (lonZuU(lon) * n - this.d.x) * this.G - this.halbX, z: (latZuV(lat) * n - this.d.y) * this.G - this.halbZ }; }
+  ortZuGeo(x, z) { const n = 2 ** this.d.z; return { lat: vZuLat(((z + this.halbZ) / this.G + this.d.y) / n), lon: (((x + this.halbX) / this.G + this.d.x) / n) * 360 - 180 }; }
   /** echte Höhe (m) am Ort, ohne Überhöhung */
   hoehe(x, z) {
     const fx = Math.min(this.W - 1.001, Math.max(0, (x + this.halbX) / this.dx)), fy = Math.min(this.Hn - 1.001, Math.max(0, (z + this.halbZ) / this.dx)), i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, k = j * this.W + i, h = this.h;

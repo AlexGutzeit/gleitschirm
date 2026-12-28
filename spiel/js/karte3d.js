@@ -1,8 +1,11 @@
 // karte3d.js – 3D-Karte im Menü: alle Gebiete als schwebende Insel, Start- und Landeplätze als Fähnchen. Drehen, neigen, schieben, zoomen mit
 // Maus, Finger oder Tasten; ein Fähnchen antippen zeigt den Platz, „Hier starten“ übernimmt ihn (auch in einem anderen Gebiet).
 // Das Bild macht welt/insel.js, hier stecken Kamera, Bedienung, Beschriftung und Auswahl.
+// Dieselbe Karte dient auch im Flug (bordkarte.js: eigener Ort, Spur, Flugplanung) und dem Flugbuch (betrachter.js): Beide hängen sich als „Aufsatz“ ein
+// ({ art, rand(), beiOeffnen(), bild(dt, jetzt), tippe(px, py, schild) → true, wenn erledigt, beiSchliessen() }) und legen ihre Tafeln über das Bild.
 import * as THREE from "../vendor/three.module.js";
 import { Insel } from "./welt/insel.js";
+import { Fluglinien } from "./welt/fluglinien.js";
 import { abruf } from "./welt/abruf.js";
 
 const G2R = Math.PI / 180, klemme = (v, a, b) => Math.min(b, Math.max(a, v)), glatt = (a, b, x) => { const t = klemme((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -23,7 +26,7 @@ export async function vorschauPunkt(knopf, punkt, gebiet, start) {
 export class Karte3D {
   /** wahl: { feld (das Overlay), renderer, nachbild, verbund, touch, gebiet, start: () => Nummer, tag: () => { sonne, schnee, gruen }, nimm(gebiet, nr) } */
   constructor(w) {
-    this.w = w; this.offen = false; this.insel = null; this.feld = w.feld; this.gewaehlt = -1; this.schilder = []; this.finger = new Map(); this.uhr = 0; this.tasten = new Set();
+    this.w = w; this.offen = false; this.insel = null; this.feld = w.feld; this.gewaehlt = -1; this.schilder = []; this.finger = new Map(); this.uhr = 0; this.tasten = new Set(); this.aufsatz = null; this.linien = null; this.marken = new Map(); this.rand = { l: 0, r: 0, o: 0, u: 0 };
     this.kam = new THREE.PerspectiveCamera(34, 1, 200, 4e6); this.kam.rotation.order = "YXZ";
     // Lage der Kamera: Ziel auf der Insel, Abstand, Richtung (0 = Blick nach Norden), Neigung (90° = senkrecht von oben); soll läuft voraus, ist gleitet nach
     this.ist = { x: 0, z: 0, y: 0, a: 6e5, g: 0, n: 0.6 }; this.soll = { ...this.ist };
@@ -32,21 +35,29 @@ export class Karte3D {
     this.bindeEingabe();
   }
 
-  async oeffne() {
-    if (this.offen) return; this.offen = true; this.feld.hidden = false; document.body.classList.add("inKarte"); this.uhr = 0; this.q("#karteLaden").hidden = false; this.q("#karteLaden").textContent = "Lade die Insel …";
+  /** Ist etwas zu sehen? (im Flug bleibt bis dahin der Blick aus dem Cockpit) */
+  get bereit() { return this.offen && !!this.insel?.fertig; }
+  async oeffne(aufsatz = null) {
+    if (this.offen) return; this.offen = true; this.aufsatz = aufsatz; this.feld.dataset.art = aufsatz?.art ?? "wahl"; this.feld.hidden = false; document.body.classList.add("inKarte"); this.uhr = 0; this.q("#karteLaden").hidden = false; this.q("#karteLaden").textContent = "Lade die Insel …";
     if (!this.insel?.fertig) {
-      const insel = new Insel();
-      try { await insel.lade(this.w.verbund, { grob: this.w.touch ? 4 : 3, melde: (f) => { this.q("#karteLaden").textContent = `Lade die Insel … ${Math.round(f * 100)} %`; } }); }
-      catch (e) { console.warn("3D-Karte", e); this.q("#karteLaden").textContent = "Die 3D-Karte lässt sich gerade nicht laden. Netz prüfen und noch einmal öffnen."; return; }
-      this.insel = insel; this.beschrifte();
+      try { await (this.ladet ||= this.ladeInsel()); } catch (e) { console.warn("3D-Karte", e); this.ladet = null; this.q("#karteLaden").textContent = "Die 3D-Karte lässt sich gerade nicht laden. Netz prüfen und noch einmal öffnen."; return; }
     }
+    if (this.aufsatz !== aufsatz) return;
+    if (!this.offen || !this.insel) return;                                     // inzwischen wieder zu
     const t = this.w.tag(); this.insel.setzeTag(t.sonne, t.schnee, t.gruen);
+    if (aufsatz) { this.zeigePlatz(-1); this.q("#karteLaden").hidden = true; aufsatz.beiOeffnen(); return; }
     this.zeigePlatz(this.insel.plaetze.findIndex((p) => p.art === "start" && p.gebiet === this.w.gebiet && p.nr === this.w.start())); this.q("#platzkarte").hidden = true;
     this.ganz(true); this.q("#karteLaden").hidden = true; this.q("#karteHinweis").hidden = false; setTimeout(() => { this.q("#karteHinweis").hidden = true; }, 9000);
   }
-  schliesse() { this.offen = false; this.feld.hidden = true; document.body.classList.remove("inKarte"); this.finger.clear(); this.tasten.clear(); }
+  async ladeInsel() {
+    const insel = new Insel(), nr = this.ladeNr = (this.ladeNr || 0) + 1;
+    await insel.lade(this.w.verbund, { grob: this.w.touch ? 4 : 3, melde: (f) => { this.q("#karteLaden").textContent = `Lade die Insel … ${Math.round(f * 100)} %`; } });
+    if (nr !== this.ladeNr) { insel.entferne(); return; }                       // inzwischen nicht mehr gebraucht
+    this.insel = insel; this.linien = new Fluglinien(insel); this.beschrifte();
+  }
+  schliesse() { if (!this.offen) return; this.offen = false; this.aufsatz?.beiSchliessen?.(); this.aufsatz = null; this.linien?.leere(); for (const id of [...this.marken.keys()]) this.nimmMarke(id); this.feld.hidden = true; document.body.classList.remove("inKarte"); this.finger.clear(); this.tasten.clear(); }
   /** Speicher freigeben (Flug beginnt) */
-  entferne() { this.schliesse(); this.insel?.entferne(); this.insel = null; this.q("#schilder").textContent = ""; this.schilder = []; }
+  entferne() { this.schliesse(); this.ladeNr = (this.ladeNr || 0) + 1; this.ladet = null; this.insel?.entferne(); this.insel = null; this.linien = null; this.q("#schilder").textContent = ""; this.schilder = []; }
 
   // ---- Kamera
   /** ganze Insel ins Bild; mitFahrt: von weiter weg heranschweben */
@@ -58,8 +69,8 @@ export class Karte3D {
   fliegeZu(x, z, abstand, neigung = null) { const s = this.soll; s.x = x; s.z = z; s.a = abstand; if (neigung != null) s.n = neigung; }
   ueberhoehung(a) { return 1.25 + 1.65 * glatt(30000, 380000, a); }
   begrenze() {
-    const s = this.soll, I = this.insel; s.a = klemme(s.a, NAH, FERN);
-    const r = Math.hypot(s.x, s.z), R = I.randBei(s.x, s.z) * 0.98; if (r > R) { s.x *= R / r; s.z *= R / r; }
+    const s = this.soll, I = this.insel; s.a = klemme(s.a, this.aufsatz ? 2200 : NAH, FERN);
+    const r = Math.hypot(s.x, s.z), R = I.randBei(s.x, s.z) * 0.98; if (r > R && !this.aufsatz?.frei) { s.x *= R / r; s.z *= R / r; }
     s.n = klemme(s.n, (5 - 19 * glatt(260000, 420000, s.a - r)) * G2R, 89.4 * G2R);              // von weit draußen auch ein Stück von unten, nie auf dem Kopf
   }
   setzeKamera(dt) {
@@ -67,27 +78,31 @@ export class Karte3D {
     for (const f of ["x", "z", "g", "n"]) i[f] += (s[f] - i[f]) * k; i.a *= (s.a / i.a) ** k;
     const u = I.u.ueb.value = this.ueberhoehung(i.a), schwebe = Math.sin(this.uhr * 0.55) * 1500 * glatt(2e5, 5e5, i.a);
     I.gruppe.position.y = schwebe; I.gruppe.updateMatrixWorld();
-    i.y += (I.hoehe(i.x, i.z) * u + schwebe - i.y) * (1 - Math.exp(-dt * 6));
+    i.y += ((this.aufsatz?.grund?.() ?? I.hoehe(i.x, i.z)) * u + schwebe - i.y) * (1 - Math.exp(-dt * 6));
     kam.rotation.set(-i.n, i.g, 0);
     kam.position.set(i.x + i.a * Math.cos(i.n) * Math.sin(i.g), i.y + i.a * Math.sin(i.n), i.z + i.a * Math.cos(i.n) * Math.cos(i.g));
-    const p = kam.position; if (Math.hypot(p.x, p.z) < I.randBei(p.x, p.z) + 3000) p.y = Math.max(p.y, I.hoehe(p.x, p.z) * u + schwebe + 500 + i.a * 0.02);   // nicht in den Berg
-    kam.aspect = innerWidth / innerHeight; kam.near = Math.max(100, i.a * 0.02); kam.updateProjectionMatrix(); kam.updateMatrixWorld(); I.u.dunstWeite.value = i.a;
+    const p = kam.position; if (Math.hypot(p.x, p.z) < I.randBei(p.x, p.z) + 3000) p.y = Math.max(p.y, I.hoehe(p.x, p.z) * u + schwebe + (this.aufsatz ? 120 : 500) + i.a * 0.02);   // nicht in den Berg
+    kam.aspect = innerWidth / innerHeight; kam.near = Math.max(this.aufsatz ? 40 : 100, i.a * 0.02);
+    // Liegt am Rand eine Tafel, rückt die Bildmitte in den freien Teil
+    const R = this.aufsatz?.rand?.() ?? this.rand, ox = (R.r - R.l) / 2, oy = (R.u - R.o) / 2; if (ox || oy) kam.setViewOffset(innerWidth, innerHeight, ox, oy, innerWidth, innerHeight); else if (kam.view) kam.clearViewOffset();
+    kam.updateProjectionMatrix(); kam.updateMatrixWorld(); I.u.dunstWeite.value = i.a;
   }
   /** Punkt der Insel unter dem Bildschirmpunkt, oder null */
   treffer(px, py) {
     const I = this.insel, u = I.u.ueb.value, o = this.kam.position, r = new THREE.Vector3(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2, 0.5).unproject(this.kam).sub(o).normalize(), oben = 4000 * u + I.gruppe.position.y;
     let t = r.y < 0 ? Math.max(0, (oben - o.y) / r.y) : 0; const weit = r.y < 0 ? (-2000 - o.y) / r.y : 1.6 * this.ist.a, n = 160, d = (weit - t) / n; if (!(d > 0)) return null;
-    for (let i = 0; i <= n; i++, t += d) { const x = o.x + r.x * t, z = o.z + r.z * t, y = o.y + r.y * t - I.gruppe.position.y; if (Math.hypot(x, z) < I.randBei(x, z) && y < I.hoehe(x, z) * u) return { x, z, t }; }
+    for (let i = 0; i <= n; i++, t += d) { const x = o.x + r.x * t, z = o.z + r.z * t, y = o.y + r.y * t - I.gruppe.position.y; if (Math.hypot(x, z) < I.randBei(x, z) && y < I.hoehe(x, z) * u) return { x, z, t, y: I.hoehe(x, z) }; }
     return null;
   }
   drehe(dx, dy) { this.soll.g -= dx * 0.0052; this.soll.n += dy * 0.0046; }
   schiebe(dx, dy) {
+    this.geschoben = true;
     const s = this.soll, m = 2 * s.a * Math.tan(this.kam.fov * G2R / 2) / innerHeight, vor = m / Math.max(0.42, Math.sin(Math.abs(s.n))), c = Math.cos(s.g), si = Math.sin(s.g);
     s.x -= dx * m * c + dy * vor * si; s.z -= -dx * m * si + dy * vor * c;
   }
   /** f < 1 = näher; der Punkt unter dem Zeiger bleibt stehen */
   zoome(f, px, py) {
-    const s = this.soll, a = klemme(s.a * f, NAH, FERN), k = 1 - a / s.a, p = this.treffer(px, py); if (p) { s.x += (p.x - s.x) * k; s.z += (p.z - s.z) * k; } s.a = a;
+    const s = this.soll, a = klemme(s.a * f, this.aufsatz ? 2200 : NAH, FERN), k = 1 - a / s.a, p = this.treffer(px, py); if (p) { s.x += (p.x - s.x) * k; s.z += (p.z - s.z) * k; } s.a = a;
   }
 
   // ---- Eingabe
@@ -110,7 +125,8 @@ export class Karte3D {
     f.addEventListener("pointerup", los); f.addEventListener("pointercancel", los);
     f.addEventListener("wheel", (e) => { e.preventDefault(); if (this.insel) this.zoome(Math.exp(klemme(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * 0.0016), e.clientX, e.clientY); }, { passive: false });
     f.addEventListener("dblclick", (e) => { if (!this.insel) return; const p = this.treffer(e.clientX, e.clientY); if (p) this.fliegeZu(p.x, p.z, Math.max(NAH, this.soll.a * 0.4)); });
-    addEventListener("keydown", (e) => { if (!this.offen) return; if (e.code === "Escape") { this.schliesse(); e.stopPropagation(); return; } if (e.code === "Enter" && this.platz?.art === "start" && document.activeElement?.tagName !== "BUTTON") this.uebernimm(); this.tasten.add(e.code); });
+    addEventListener("keydown", (e) => { if (!this.offen) return; if (e.target.closest?.("input, select")) return; if (this.aufsatz?.art === "flug") return;      // im Flug gehören die Tasten der Steuerung
+      if (e.code === "Escape") { this.schliesse(); e.stopPropagation(); return; } if (e.code === "Enter" && this.platz?.art === "start" && document.activeElement?.tagName !== "BUTTON") this.uebernimm(); this.tasten.add(e.code); });
     addEventListener("keyup", (e) => this.tasten.delete(e.code));
   }
   tastatur(dt) {
@@ -131,9 +147,22 @@ export class Karte3D {
   }
   schwebe(px, py) { const s = this.unter(px, py), n = s?.nr ?? -1; this.q("#karteFang").style.cursor = s ? "pointer" : "grab"; this.ueber = n; }
   tippe(px, py) {
-    const s = this.unter(px, py); if (!s) return;
+    const s = this.unter(px, py); if (this.aufsatz?.tippe?.(px, py, s)) return; if (!s) return;
     if (s.art === "gebiet") { this.fliegeZu(s.x, s.z, s.weit, 0.62); return; }
     this.zeigePlatz(s.nr); const p = this.insel.plaetze[s.nr]; this.fliegeZu(p.x, p.z, Math.min(this.soll.a, Math.max(26000, this.soll.a * 0.45)), klemme(this.soll.n, 0.35, 0.95));
+  }
+
+  // ---- Marken: Schirme, Wendepunkte und Ähnliches als HTML über dem Bild, wandern mit
+  /** e: Element; x, z, y: Karten-Meter und echte Höhe; mitte: Punkt des Elements, der auf dem Ort sitzt (Anteile); kurs: Grad, dreht das erste Kind mit; frei: Namen von Plätzen weichen ihr aus */
+  setzeMarke(id, e, x, z, y, { mitte = [0.5, 0.5], kurs = null, frei = false } = {}) { let m = this.marken.get(id); if (!m) { m = { e }; this.marken.set(id, m); this.q("#marken").append(e); } if (frei && m.text !== e.textContent) { m.text = e.textContent; m.b = e.offsetWidth; m.h = e.offsetHeight; m.voll = Math.max(m.b, e.scrollWidth); } Object.assign(m, { x, z, y, mitte, kurs, frei }); return m; }
+  nimmMarke(id) { this.marken.get(id)?.e.remove(); this.marken.delete(id); }
+  schreibeMarken() {
+    const I = this.insel, u = I.u.ueb.value, v = this._w || (this._w = new THREE.Vector3());
+    for (const m of this.marken.values()) {
+      v.set(m.x, m.y * u + I.gruppe.position.y, m.z).applyMatrix4(this.kam.matrixWorldInverse); const da = v.z < -this.kam.near; v.applyMatrix4(this.kam.projectionMatrix); m.sx = (v.x * 0.5 + 0.5) * innerWidth; m.sy = (0.5 - v.y * 0.5) * innerHeight; m.da = da;
+      m.e.style.visibility = da ? "visible" : "hidden"; if (!da) continue;
+      m.e.style.transform = `translate(${m.sx.toFixed(1)}px, ${m.sy.toFixed(1)}px) translate(${-100 * m.mitte[0]}%, ${-100 * m.mitte[1]}%)`; if (m.kurs !== null) m.e.firstElementChild.style.transform = `rotate(${(m.kurs * G2R + this.ist.g).toFixed(3)}rad)`;
+    }
   }
 
   // ---- Auswahl
@@ -174,6 +203,7 @@ export class Karte3D {
       for (const s of this.schilder) if (s.nr != null) s.verdeckt = s.vorn && !this.sichtbar(s);
       // Fähnchen selbst bleiben frei von fremden Namen
       for (const s of this.schilder) if (s.nr != null && s.vorn && a < 160000) belegt.push([s.sx - 3, s.sy - this.gross * (s.p.art === "start" ? 1 : 0.74), s.sx + this.gross * 0.6, s.sy, s]);
+      for (const m of this.marken.values()) if (m.frei && m.da) { const x = m.sx - m.b * m.mitte[0], y = m.sy - m.h * m.mitte[1]; belegt.push([x, y, x + m.voll, y + m.h, m]); }
       for (const s of [...this.schilder].sort((p, q) => rang(p) - rang(q) || p.w - q.w)) {
         let an = s.vorn && darf(s) && s.sx > -40 && s.sx < W + 40 && s.sy > -20 && s.sy < H + 40 && !(s.verdeckt && rang(s) > 1);
         if (an && rang(s) > 0) an = !belegt.some(([x0, y0, x1, y1, wer]) => wer !== s && s.lx < x1 + 4 && s.lx + s.b > x0 - 4 && s.ly < y1 + 1 && s.ly + s.h > y0 - 1);
@@ -187,8 +217,8 @@ export class Karte3D {
   zeichne(dt, jetzt) {
     if (!this.insel?.fertig || !this.q("#karteLaden").hidden) return; this.uhr += dt; this.tastatur(dt); this.setzeKamera(dt);
     this.gross = (this.w.touch ? 30 : 32) * (1.25 - 0.45 * glatt(60000, 500000, this.ist.a));
-    const ruhig = Math.abs(this.soll.a / this.ist.a - 1) < 0.5; if (ruhig) this.insel.fein(this.kam, jetzt, this.w.touch ? { hoechstens: 44, nah: 17000, mittel: 58000 } : { hoechstens: 72, nah: 24000, mittel: 78000 });
+    this.aufsatz?.bild?.(dt, jetzt); const ruhig = Math.abs(this.soll.a / this.ist.a - 1) < 0.5; if (ruhig) this.insel.fein(this.kam, jetzt, this.w.touch ? { hoechstens: 44, nah: 17000, mittel: 58000 } : { hoechstens: 72, nah: 24000, mittel: 78000 });
     this.insel.vorZeichnen(this.kam, innerWidth, innerHeight, this.uhr, this.gross);
-    this.w.nachbild.zeichne(this.insel.szene, this.kam); this.schreibe(jetzt);
+    this.w.nachbild.zeichne(this.insel.szene, this.kam); this.schreibe(jetzt); this.schreibeMarken();
   }
 }

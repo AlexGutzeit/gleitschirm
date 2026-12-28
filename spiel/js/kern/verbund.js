@@ -12,7 +12,7 @@ export class Verbund {
     this.gebiete = gebiete; this.gemerkt = new Map();
     this.stufen = gebiete.flatMap((g) => g.gebiet.stufen);
     this.landeplaetze = gebiete.flatMap((g) => g.gebiet.landeplaetze || []);
-    this.muster = /(?:^|\/)(?:h|bild|wald|haus|wasser|luft\/boden)\/(\d+)\/(\d+)\/(\d+)\.\w+$/;
+    this.muster = /(?:^|\/)(?:h|bild|wald|haus|wasser|leitung|luft\/boden)\/(\d+)\/(\d+)\/(\d+)\.\w+$/;
   }
   /** feinste Stufe, die ein Gebiet unter der Kachel (z, x, y) hat; −1, wenn es die Kachel selbst nicht hat */
   static tiefe(g, z, x, y) {
@@ -41,6 +41,11 @@ export class Verbund {
     const m = this.muster.exec(url); if (!m) return url;
     const o = this.ordner(+m[1], +m[2], +m[3]);
     return o && o !== start ? o + url.slice(start.length) : url;
+  }
+  /** Welche Leitungskacheln es gibt: Versprechen auf eine Menge "x/y" (Stufe 13); fehlt ein Verzeichnis, fehlen dort die Leitungen */
+  leitungsIndex(hole) {
+    const da = new Set();
+    return Promise.all(this.gebiete.map((g) => hole(`${g.ordner}leitung/index.json`).then((j) => { for (const k of j?.k || []) { const [x, y] = k.split("/").map(Number); if (this.ordner(j.z, x, y) === g.ordner) da.add(k); } }).catch((e) => console.warn("Leitungen", g.ordner, e)))).then(() => da);
   }
   /** Wasserverzeichnisse aller Gebiete in einem Objekt; das des Startgebiets steht, wenn das Versprechen erfüllt ist, die anderen folgen */
   wasserIndex(hole) {

@@ -451,8 +451,8 @@ function grundform(F) {
 }
 
 export class Wald {
-  constructor(szene, H, licht, { basis, radius = 1700, voll = 1000, nah = 140, mittel = 420, haeuser = null, wasserU = {} } = {}) {
-    this.H = H; this.basis = basis; this.haeuser = haeuser;
+  constructor(szene, H, licht, { basis, radius = 1700, voll = 1000, nah = 140, mittel = 420, haeuser = null, leitungen = null, wasserU = {} } = {}) {
+    this.H = H; this.basis = basis; this.haeuser = haeuser; this.leitungen = leitungen;
     // gewünschte Entfernungen; die gezeichneten (ist) laufen langsam nach, damit eine neue Qualitätsstufe nichts springen lässt
     this.radius = radius; this.voll = voll; this.nah = nah; this.mittel = mittel;
     this.ist = { radius, voll, nah, mittel };
@@ -505,14 +505,15 @@ export class Wald {
   }
   setzeSchlag(an) { if (!!this.schlag !== an) { this.schlag = an; for (const { m } of this.mats) schalteSchlag(m, an); } }
 
-  // Bäume einer Kachel erzeugen (Waldkarte + Luftbild + Höhen + Hausumrisse)
+  // Bäume einer Kachel erzeugen (Waldkarte + Luftbild + Höhen + Hausumrisse, Trassen unter Leitungen und Bahnen bleiben frei)
   async baue(k) {
-    const H = this.H, { x, y } = k;
+    const H = this.H, { x, y } = k, LT = this.leitungen, eck = H.kachelEcke(Z, x, y), halb = H.kachelGroesse(Z) / 2;
     const [karte, pix, , haus] = await Promise.all([
       abruf(`${this.basis}wald/${Z}/${x}/${y}.u8`).then((b) => (b ? new Uint8Array(b) : null)),
       luftbildPixel(this.basis, Z, x, y),
       H.laden(Z, x, y).catch(() => null),
       this.haeuser ? this.haeuser.daten(x, y) : [],
+      LT ? LT.ladeUm(eck.x + halb, eck.z + halb, halb + 25) : null,
     ]);
     if (!karte || !pix) return { nadel: [], laub: [], latsche: [] };
     const g = H.kachelGroesse(Z), ecke = H.kachelEcke(Z, x, y), n = Math.floor(g / RASTER), W = PW;
@@ -592,6 +593,7 @@ export class Wald {
       const istLaub = r2 < laubAnteil;
       const h = basis * (0.78 + 0.42 * r3) * (istLaub ? 0.9 : 1);
       const kr = h * (istLaub ? 0.27 + 0.08 * r4 : 0.15 + 0.045 * r4);
+      if (LT && LT.schneise(ecke.x + X, ecke.z + Zl, hb + h, kr)) continue;
       // Farbe: Luftbild; Fichten mit einem Drittel Fichtengrün (Einzelbäume nehmen sonst Wiese oder Straße mit) [A]
       const [fr, fg, fb] = istLaub ? [R, G, B] : [0.67 * R + 0.33 * 38, 0.67 * G + 0.33 * 58, 0.67 * B + 0.33 * 44];
       (istLaub ? laub : nadel).push(X, hb - 0.3, Zl, h, kr, rnd() * 6.283, Math.min(255, fr * hell), Math.min(255, fg * hell), Math.min(255, fb * hell), blk);

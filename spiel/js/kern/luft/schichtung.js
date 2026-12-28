@@ -110,3 +110,18 @@ export function hypsometrie(hoehen) {
   const h = Float32Array.from(hoehen).filter((x) => x > -400).sort(), n = h.length;
   return (z) => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (h[m] < z) a = m + 1; else b = m; } return n ? a / n : 1; };
 }
+
+/** erwartetes Steigen (m/s) eines guten Barts, abzüglich Eigensinken; Verhältnis zu w* aus Testflügen (test/luft.mjs) */
+export function steigwert(st) {
+  const ws = Math.cbrt(Math.max(0, G / 288 * st.H * Math.max(100, st.zi - st.zb) / (RHO * CP)));
+  return Math.max(0, 1.25 * ws - 0.5);
+}
+/** Quellwolken: 0 keine, 1 einzelne kleine, 2 gut entwickelte */
+export function wolkenArt(st) { const d = st.zi - st.lcl; return steigwert(st) < 0.3 || d < -240 ? 0 : d < -130 ? 1 : 2; }
+
+/** Zeitpunkte des Tages: erste brauchbare Thermik, Ende, erste Quellwolke, größte Höhe */
+export function kennzeiten(tag, startHoehe) {
+  const hoch = Math.max(startHoehe + 150, tag.zb + 600);              // Thermik zählt erst, wenn sie über den Startplatz reicht
+  let ab = null, bis = null, wolke = null, zi = 0; for (let s = 7; s <= 21; s += 0.25) { const st = tag.stand(s), v = steigwert(st); if (v > 0.8 && st.zi > hoch) { ab ??= s; bis = s; } if (wolkenArt(st) > 0) wolke ??= s; zi = Math.max(zi, st.zi); }
+  return { ab, bis, wolke, zi };
+}

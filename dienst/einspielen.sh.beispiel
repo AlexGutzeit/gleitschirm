@@ -9,7 +9,7 @@ M=benutzer@mein-server.example
 WEB=/var/www/gleitschirm
 PROBE=(); [ "${1:-}" = "--probe" ] && PROBE=(--dry-run --itemize-changes)
 # nur die fertigen Kacheln, keine Rohbilder und Masken; zuerst die Kacheln, dann die Seite
-AUSWAHL=(--include /gebiet.json --include /stufen.json --include '/h/***' --include '/bild/***' --include '/wald/***' --include '/haus/***' --include '/wasser/***' --include '/luft/***' --exclude '*')
+AUSWAHL=(--include /gebiet.json --include /stufen.json --include '/h/***' --include '/bild/***' --include '/wald/***' --include '/haus/***' --include '/wasser/***' --include '/leitung/***' --include '/luft/***' --exclude '*')
 for G in "${GEBIETE[@]}"; do rsync -a --delete "${PROBE[@]}" "${AUSWAHL[@]}" "$KACHELN/$G/" "$M:$WEB/kacheln/$G/"; done
 rsync -a "${PROBE[@]}" "$KACHELN/uebersicht/" "$M:$WEB/kacheln/uebersicht/"      # 3D-Karte im Menü
 rsync -a --delete "${PROBE[@]}" --exclude /kacheln/ "$Q/spiel/" "$M:$WEB/"

@@ -12,7 +12,10 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Luft, die sich selbst erklärt.** Sonne und Boden heizen, Hangwind und Bärte saugen Luft an, der Talwind strömt nach. Dazu Lee,
   Turbulenz und Wolken mit der passenden Basis
 - **Jahreszeiten.** Schneegrenze, braune Wiesen, gelbe Lärchen, kahle Laubbäume, und die Thermik passt dazu
-- **Zuschauen.** Auf Wunsch fliegt der Autopilot, sucht Bärte und landet. Übernehmen kann man jederzeit
+- **Zuschauen.** Auf Wunsch fliegt der Autopilot: plant eine Runde über die Gipfel, fliegt sie über Stunden und landet. Übernehmen kann man jederzeit
+- **Karte im Flug.** Eigene Position, Flugspur und Flugplanung auf der 3D-Karte. Der Schirm fliegt weiter, eine Pausentaste gibt es draußen auch nicht
+- **Flugbuch.** Jeder Flug lässt sich als IGC-Datei speichern und noch einmal ansehen, bis zu sechs nebeneinander, auch echte Flüge vom eigenen Vario
+- **Leitungen und Seilbahnen.** Freileitungen, Lifte, Gondeln und Materialseilbahnen stehen, wo sie hingehören, und wer hineinfliegt, hat Pech
 - **3D-Karte.** Alle Gebiete als schwebende Insel zum Drehen, Schieben und Zoomen. Fähnchen zeigen die Plätze, Antippen wählt den Start
 - **Grafik nach Gerät.** Fünf Stufen oder Automatik: vom sparsamen Flug am alten Laptop bis zu Schlagschatten, weitem Wald und Sonnenstrahlen
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
@@ -63,19 +66,24 @@ von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem 
 | Gewicht verlagern | A/D oder ←/→ | Daumen seitlich |
 | Umschauen | rechte Maustaste halten | im oberen Bildstreifen wischen |
 | Sicht wechseln · nach vorn schauen | C · B | Knopf „Sicht“ |
-| Autopilot an oder aus | T | Knopf oben, in der Pause „Autopilot“ |
-| Pause, Lautstärke | P oder Esc | Knopf ❚❚ |
+| Autopilot an oder aus | T | Knopf oben, auf der Karte „Autopilot“ |
+| Zeitraffer beim Zuschauen | Z | Knopf oben |
+| Karte, Flugplanung, Lautstärke, Grafik | P, M oder Esc | Knopf ❚❚ |
 
-Vario und Umgebungsgeräusche haben getrennte Regler im Menü und in der Pause, dort steht auch die Grafikstufe.
+Auf der Karte plant man die Strecke: Gipfel oder Punkte antippen, sie werden zu Wendepunkten. Der Schirm fliegt dabei in Trimmstellung weiter.
+Vario und Umgebungsgeräusche haben getrennte Regler im Menü und auf der Karte, dort steht auch die Grafikstufe.
+
+Das **Flugbuch** (im Menü und nach der Landung) hebt Flüge ab einer Minute im Browser auf. Dort kann man auch eigene IGC-Dateien öffnen; sie bleiben auf
+dem Gerät und werden nirgendwohin geschickt.
 
 ## 🧱 Aufbau
 
 | Ordner | Inhalt |
 |---|---|
 | `spiel/` | die Webseite: `index.html`, `css/`, `js/`, three.js unter `vendor/` |
-| `spiel/js/kern/` | Rechenkern ohne Zeichnung: Flugmodell, Schirmdaten, Atmosphäre, Regel-Pilot, Mitflieger, Sonne, Höhen. Läuft auch in Node |
+| `spiel/js/kern/` | Rechenkern ohne Zeichnung: Flugmodell, Schirmdaten, Atmosphäre, Autopilot, Streckenplanung, Mitflieger, Leitungen, Flugdatei, Sonne, Höhen. Läuft auch in Node |
 | `spiel/js/kern/luft/` | Schichtung über den Tag, Windfeld, Thermik, Turbulenz |
-| `spiel/js/welt/` | Zeichnung: Gelände, Wald, Häuser, Himmel, Wasser, Schirm |
+| `spiel/js/welt/` | Zeichnung: Gelände, Wald, Häuser, Leitungen, Himmel, Wasser, Schirm |
 | `werkzeug/` | Datenkette von den Rohdaten bis zu den Kacheln, dazu ein kleiner Webserver |
 | `test/` | Prüfungen des Flugmodells in Node und Rundgänge im Testbrowser |
 | `dienst/` | Beispiel zum Kopieren auf einen Webserver |
@@ -103,6 +111,8 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/wald.mjs koessen                               # Baumanteil
    node werkzeug/haeuser.mjs koessen                            # Gebäude aus OpenStreetMap
    python3 -I werkzeug/haeuser_bild.py koessen                  # Dachfarben, Häuser aus dem Luftbild nehmen
+   node werkzeug/leitungen_holen.mjs koessen                    # Leitungen, Seilbahnen, Zäune, Gipfel holen
+   node werkzeug/leitungen.mjs koessen                          # … und zu Hindernissen verarbeiten
    node werkzeug/waerme.mjs koessen                             # Bodenart für die Thermik
    node --max-old-space-size=1200 werkzeug/talwind.mjs relief   # einmal: grobes Relief des Alpenraums
    node werkzeug/talwind.mjs koessen                            # Talachsen und Talwind
@@ -112,6 +122,7 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
 
    ```sh
    node werkzeug/uebersicht.mjs && python3 -I werkzeug/uebersicht_bild.py && node werkzeug/uebersicht_vorschau.mjs
+   node werkzeug/gipfel.mjs                                     # Gipfelnamen für Karte und Streckenplanung
    ```
 
    Die Region `pustertal` braucht vor `hoehen.mjs` noch `suedtirol_dgm.mjs`, `trentino_dgm.mjs` und einmal
@@ -135,8 +146,12 @@ node test/luft.mjs           # Massenerhalt des Windfelds und Testflüge mit ein
 node test/mitflieger.mjs     # Schwarm: Abstände, Hang, Klapper, Landungen, Rechenzeit
 node test/landen.mjs         # Landeanflüge des Autopiloten: Abstand zum Platz, Fahrt, Sinken
 node test/aussen.mjs         # Außenlandungen: findet er eine ebene Wiese statt Wald und Hang?
+node test/strecke.mjs        # Der Autopilot fliegt eine Strecke, Stunden in wenigen Minuten
+node test/kurbeln.mjs        # Wie gut nutzt er einen Bart?
+node test/leitungen.mjs      # Leitungen und Seilbahnen: Bodenfreiheit, Hineinfliegen wird bemerkt
+node test/flugdatei.mjs      # IGC schreiben und lesen, Auswertung
 npm install playwright && npx playwright install chromium
-node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, karte, grafik, zuschauen, wald, wasser, haeuser, orte, pilot
+node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, karte, bordkarte, flugbuch, leitungen_bild, grafik, zuschauen, wald, …
 ```
 
 Die Browser-Prüfungen erwarten den Webserver aus `werkzeug/dienst.mjs`.
@@ -152,5 +167,5 @@ Nennungen stehen in [QUELLEN.md](QUELLEN.md) und im Spiel unter „Quellen“.
   Autonome Provinz Bozen – Südtirol, Provincia Autonoma di Trento, AgEA Ortofoto 2023/2024 (alle CC BY 4.0, Farbe angeglichen),
   [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)
 - Wald und Bodenbedeckung: © ESA WorldCover project 2021 (CC BY 4.0)
-- Gebäude, Gewässer, Start- und Landeplätze: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)
+- Gebäude, Gewässer, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)
 - Bodentextur: [Poly Haven](https://polyhaven.com) (CC0) · Grafik: [three.js](https://threejs.org) (MIT)

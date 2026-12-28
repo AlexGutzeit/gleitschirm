@@ -1,0 +1,33 @@
+// flugspeicher.js – das Flugbuch auf diesem Gerät (IndexedDB): Flüge als gepackte IGC-Dateien. Nichts davon verlässt den Browser.
+import { liesIGC, werteAus } from "./kern/flugdatei.js";
+
+const packe = async (text) => ("CompressionStream" in window ? new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer() : text);
+const entpacke = async (d) => (typeof d === "string" ? d : new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+const versprich = (anfrage) => new Promise((ja, nein) => { anfrage.onsuccess = () => ja(anfrage.result); anfrage.onerror = () => nein(anfrage.error); });
+
+/** Eckwerte für die Liste, ohne die Datei wieder zu öffnen */
+export function eckwerte(f) { const w = f.wert || werteAus(f).wert, W = w.wertung; return { pilot: f.kopf.pilot, schirm: f.kopf.schirm, ort: f.kopf.ort, sim: !!f.kopf.sim, beginn: f.kopf.tag + f.t[f.von ?? 0] * 1000, versatz: f.kopf.versatz, dauer: w.dauer, hMax: w.hMax, km: Math.max(W.frei.km, W.dreieck.km), fai: W.fai.km }; }
+
+export class Flugspeicher {
+  async db() { return this._db ??= new Promise((ja, nein) => { const a = indexedDB.open("gleitschirm-flugbuch", 1); a.onupgradeneeded = () => { a.result.createObjectStore("kopf", { keyPath: "id" }); a.result.createObjectStore("datei"); }; a.onsuccess = () => ja(a.result); a.onerror = () => nein(a.error); }); }
+  /** Flug ablegen; igc: Dateiinhalt. Rückgabe: Kennung (derselbe Flug nur einmal) */
+  async lege(f, igc) {
+    const k = eckwerte(f), id = `${Math.round(k.beginn / 1000)}-${Math.round(k.dauer)}-${Math.round(f.lat[0] * 1e4)}-${Math.round(f.lon[0] * 1e4)}`, daten = await packe(igc), t = (await this.db()).transaction(["kopf", "datei"], "readwrite");
+    t.objectStore("kopf").put({ id, ...k, gespeichert: Date.now() }); t.objectStore("datei").put(daten, id); await new Promise((ja, nein) => { t.oncomplete = ja; t.onerror = t.onabort = () => nein(t.error); }); return id;
+  }
+  /** alle Flüge, zuletzt gespeicherte zuerst */
+  async liste() { return (await versprich((await this.db()).transaction("kopf").objectStore("kopf").getAll())).sort((a, b) => b.gespeichert - a.gespeichert); }
+  async text(id) { const d = await versprich((await this.db()).transaction("datei").objectStore("datei").get(id)); if (d === undefined) throw new Error("Diesen Flug gibt es nicht mehr."); return entpacke(d); }
+  async hole(id) { return werteAus(liesIGC(await this.text(id))); }
+  async loesche(id) { const t = (await this.db()).transaction(["kopf", "datei"], "readwrite"); t.objectStore("kopf").delete(id); t.objectStore("datei").delete(id); await new Promise((ja, nein) => { t.oncomplete = ja; t.onerror = () => nein(t.error); }); }
+}
+
+const nn = (n) => String(n).padStart(2, "0");
+/** z. B. 2026-07-15-1330-Seceda-Sued.igc */
+export function dateiname(f) {
+  const d = new Date(f.kopf.tag + (f.t[0] + f.kopf.versatz * 3600) * 1000), ort = (f.kopf.ort || "Flug").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
+  return `${d.getUTCFullYear()}-${nn(d.getUTCMonth() + 1)}-${nn(d.getUTCDate())}-${nn(d.getUTCHours())}${nn(d.getUTCMinutes())}-${ort}.igc`;
+}
+export function ladeHerunter(name, text) {
+  const u = URL.createObjectURL(new Blob([text], { type: "application/vnd.fai.igc" })), a = document.createElement("a"); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000);
+}
