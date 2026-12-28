@@ -7,7 +7,7 @@ import { schneeGrenze, vegetation } from "./kern/jahreszeit.js";
 import { Luftdaten, tagUm } from "./kern/luft/umgebung.js";
 import { baueAtmosphaere } from "./kern/atmosphaere.js";
 import { SCHIRME, STANDARD_SCHIRM, pilotFuer } from "./kern/schirm-daten.js";
-import { baueSchirm, startZustand, schritt, messwerte } from "./kern/flugmodell.js";
+import { baueSchirm, startZustand, schritt, messwerte, naesse } from "./kern/flugmodell.js";
 import { lageWinkel, dreh, drehZurueck, v } from "./kern/mathe.js";
 import { abruf, setzeWeiche } from "./welt/abruf.js";
 import { Gelaende } from "./welt/gelaende.js";
@@ -25,6 +25,7 @@ import { Werke, schirmPunkte } from "./kern/bauwerke.js"; import { Umfeld, freih
 import { Leitungen, schirmMass, ARTEN } from "./kern/leitungen.js";
 import { Leitungsbild } from "./welt/leitungen.js";
 import { Wolken } from "./welt/wolken.js";
+import { Wetterbild } from "./welt/wetterbild.js";
 import { Spiegel } from "./welt/spiegel.js";
 import { Steuerung } from "./steuerung.js";
 import { Kamera } from "./kamera.js";
@@ -128,11 +129,12 @@ function nimmSchirm(id, gewicht) {
 }
 const wolken = new Wolken(szene, renderer, himmel.licht, { hoehen: H, max: 14000 });
 const windsaecke = new Windsaecke(szene, H, verbund.landeplaetze);
+const wetterbild = new Wetterbild(szene, himmel, wolken, H);      // Regen, Nebel in Wolken, Blitze
 const mitflieger3d = new Mitflieger3D(szene, himmel.licht);
 // Spiegelbild für Seen und Flüsse (zweiter Durchgang; Größe je nach Grafikstufe)
 const spiegel = new Spiegel(renderer, gelaende.wasserU);
 spiegel.vorher = (h) => gelaende.unterWasser(h); spiegel.tausche = (an) => gelaende.spiegelFassung(an);
-spiegel.ausblenden = [wald.fern, mitflieger3d.gruppe];   // Bäume in der Fernform fehlen im Spiegelbild (das Luftbild zeigt den Wald dort ohnehin dunkel)
+spiegel.ausblenden = [wald.fern, mitflieger3d.gruppe, wetterbild.tropfen, wetterbild.dunst];   // Bäume in der Fernform fehlen im Spiegelbild (das Luftbild zeigt den Wald dort ohnehin dunkel)
 
 // Licht: Bergschatten und Himmelsanteil aus den Höhendaten, Schlagschatten von Bäumen und Häusern, Nachbearbeitung
 const bergschatten = new Bergschatten(H, himmel.licht);
@@ -146,7 +148,7 @@ const startplaetze = gebiet.startplaetze.map((s) => ({ ...s, sektor: SEKTOR[s.ri
 
 // ------------------------------------------------------------------ Menü
 const einst = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}");
-for (const [id, k] of [["wMonat", "monat"], ["wZeit", "zeit"], ["wRichtung", "windaus"], ["wWind", "wind"], ["wThermik", "thermik"], ["wSicht", "sicht"], ["wPiloten", "piloten"], ["wStrecke", "strecke"]])
+for (const [id, k] of [["wMonat", "monat"], ["wZeit", "zeit"], ["wRichtung", "windaus"], ["wWind", "wind"], ["wThermik", "thermik"], ["wLabil", "labil"], ["wSicht", "sicht"], ["wPiloten", "piloten"], ["wStrecke", "strecke"]])
   if (einst[k] != null) $(id).value = einst[k];
 startplaetze.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = s.name; $("wStart").append(o); });
 const startFrueher = FRUEHER[GEBIET_ROH] ? startplaetze.findIndex((s) => s.name.includes(FRUEHER[GEBIET_ROH][1])) : -1;
@@ -226,17 +228,17 @@ function begrenzeZeit(monat) {
 }
 // Runde mit Freunden (netz/runde.js): Uhrzeit und Wetter gelten für alle und kommen vom Rundendienst
 let runde = null;
-const WETTERFELDER = ["wGebiet", "wMonat", "wZeit", "wRichtung", "wWind", "wThermik", "wPiloten"];
+const WETTERFELDER = ["wGebiet", "wMonat", "wZeit", "wRichtung", "wWind", "wThermik", "wLabil", "wPiloten"];
 function leseMenue() {
   begrenzeZeit(+$("wMonat").value);
   const e = {
     start: +$("wStart").value, monat: +$("wMonat").value, zeit: +$("wZeit").value, richtung: windAus(+$("wStart").value), windaus: $("wRichtung").value,
-    wind: +$("wWind").value, thermik: +$("wThermik").value, sicht: $("wSicht").value, piloten: +$("wPiloten").value,
+    wind: +$("wWind").value, thermik: +$("wThermik").value, labil: +$("wLabil").value, sicht: $("wSicht").value, piloten: +$("wPiloten").value,
     schirm: $("wSchirm").value, gewicht: meinGewicht, strecke: $("wStrecke").value,
   };
   const alt = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}");
   if (runde?.drin) {                                                 // eigene Wettereinstellungen bleiben gemerkt, geflogen wird mit denen der Runde
-    const W = runde.wetter; Object.assign(e, { runde: runde.fassung.id, monat: W.monat, zeit: runde.zeit(), richtung: W.windgrad, wind: W.wind, thermik: W.thermik, bezug: W.hoehe, piloten: 0 }); const { sicht, schirm, gewicht, strecke } = e;
+    const W = runde.wetter; Object.assign(e, { runde: runde.fassung.id, monat: W.monat, zeit: runde.zeit(), richtung: W.windgrad, wind: W.wind, thermik: W.thermik, labil: W.labil || 0, bezug: W.hoehe, piloten: 0 }); const { sicht, schirm, gewicht, strecke } = e;
     localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...alt, sicht, schirm, gewicht, strecke, startJe: { ...alt.startJe, [GEBIET]: e.start } })); return e;
   }
   localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...e, tonstand: tonregler.s, grafik: grafik.s, startJe: { ...alt.startJe, [GEBIET]: e.start } }));
@@ -245,7 +247,7 @@ function leseMenue() {
 // Wetter aus den Einstellungen: die Luft selbst (Schichtung, Basis, Talwind, Thermik) rechnet kern/luft/ aus Datum, Uhrzeit und Gelände
 function wetterAus(e) {
   const tag = 15, sonne = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, e.monat, tag, e.zeit), schnee = schneeGrenze(e.monat, gebiet.schneegrenzePlus || 0);
-  const wahl = { jahr: JAHR, monat: e.monat, tag, thermik: e.thermik, wind: e.wind / 3.6, windRichtung: e.richtung, bezugHoehe: e.bezug ?? startplaetze[e.start].hoehe ?? 1500, schneePlus: gebiet.schneegrenzePlus || 0, turbulenz: 1 };
+  const wahl = { jahr: JAHR, monat: e.monat, tag, thermik: e.thermik, labil: e.labil, wind: e.wind / 3.6, windRichtung: e.richtung, bezugHoehe: e.bezug ?? startplaetze[e.start].hoehe ?? 1500, schneePlus: gebiet.schneegrenzePlus || 0, turbulenz: 1 };
   return { sonne, schnee, wahl };
 }
 function setzeJahreszeit(monat, schnee) {
@@ -256,7 +258,7 @@ const windWort = (w) => { const U = Math.hypot(w.x, w.z) * 3.6; return U < 2 ? "
 // Vorschau: Das Strömungsfeld am Startplatz wird schon im Menü gerechnet (im Hintergrund) → Wind am Start und am Landeplatz im
 // Wetterbericht, und „Losfliegen“ muss nicht darauf warten.
 const vorschau = { key: "", atmo: null, fertig: null, uhr: 0 };
-const vorschauKey = (e) => (e.runde ? [e.runde, e.start, Math.floor(runde.ms() / 6e5)] : [e.start, e.monat, e.zeit, e.richtung, e.wind, e.thermik]).join("|");
+const vorschauKey = (e) => (e.runde ? [e.runde, e.start, Math.floor(runde.ms() / 6e5)] : [e.start, e.monat, e.zeit, e.richtung, e.wind, e.thermik, e.labil]).join("|");
 function planeVorschau(e) {
   const key = vorschauKey(e); if (key === vorschau.key || !bereit) return;
   clearTimeout(vorschau.uhr);
@@ -292,7 +294,7 @@ function briefing() {
   $("wRichtung").options[0].textContent = sp.richtung != null ? `${himmelsrichtung(sp.richtung)} (passend zum Start)` : "passend zum Start";
   if (!bereit) { $("briefing").innerHTML = "Wetterbericht kommt, sobald das Gelände geladen ist …"; return; }
   planeVorschau(e);
-  const key = [e.start, e.monat, e.richtung, e.wind, e.thermik].join("|");
+  const key = [e.start, e.monat, e.richtung, e.wind, e.thermik, e.labil].join("|");
   if (key !== berichtKey) {
     berichtKey = key; berichtTag = null;
     H.ladeUm(sp.welt.x, sp.welt.z, 8300, 12).then(() => { if (berichtKey === key) { berichtTag = tagUm(H, sp.welt.x, sp.welt.z, wahl); briefing(); } });
@@ -307,16 +309,25 @@ function briefing() {
     txt += `<b>Am Start</b> (${sp.hoehe.toFixed(0)} m, schaut nach ${himmelsrichtung(sp.richtung)}) ${windWort(T.start.wind)}${startUrteil(T.start.wind, sp.richtung)}${T.start.lee > 0.35 ? " – im Lee, verwirbelt!" : ""}. `;
     if (T.landen) txt += `<b>Am Landeplatz</b> (${T.landen.hoehe.toFixed(0)} m) ${windWort(T.landen.wind)}. `;
   } else txt += `<b>Start</b> ${sp.hoehe.toFixed(0)} m, schaut nach ${himmelsrichtung(sp.richtung)}; örtlicher Wind wird gerechnet … `;
+  if (e.labil > 0) txt += schauerText(e, sp);
   if (schnee.nord < 2600 + (gebiet.schneegrenzePlus || 0)) txt += `<b>Schnee</b> ab etwa ${rund(schnee.nord)} m an Nordhängen, ${rund(schnee.sued)} m an Südhängen – darüber kaum Thermik. `;
   if (e.wind > 22) txt += "Kräftiger Höhenwind: Lee hinter Graten meiden.";
   $("briefing").innerHTML = txt;
+}
+// Überentwicklung im Bericht: wann und wie viele Schauer im Umkreis von 20 km zu erwarten sind (aus der Vorschau der Luft am Startplatz)
+function schauerText(e, sp) {
+  const S = vorschau.key === vorschauKey(e) && vorschau.tafel ? vorschau.atmo?.schauer : undefined; if (S === undefined) return "";
+  const L = S ? S.alle.filter((c) => Math.hypot(c.x - sp.welt.x, c.z - sp.welt.z) < 20000) : []; if (!L.length) return "<b>Schauer:</b> kaum zu erwarten. ";
+  const R = L.filter((c) => c.nass > 0.3), ab = Math.min(...(R.length ? R : L).map((c) => c.t0)) / 3600 + (R.length ? 0.35 : 0.1), um = uhr(Math.floor(ab * 2) / 2);
+  if (!R.length) return `<b>Überentwicklung:</b> einzelne hohe Quelltürme ab etwa ${um} Uhr, Regen unwahrscheinlich. Unter dunklen Wolken Abstand zur Basis halten. `;
+  return `<b>Überentwicklung:</b> ${R.length < 4 ? "einzelne Schauer" : R.length < 14 ? "Schauer" : "Schauer und Gewitter"} in der Umgebung ab etwa ${um} Uhr. Vor der Böenfront landen: Der Wind dreht in Sekunden und bläst vom Regen weg. `;
 }
 function startUrteil(w, richtung) {
   const U = Math.hypot(w.x, w.z) * 3.6; if (U < 3) return "";
   const rel = Math.abs(((Math.atan2(-w.x, w.z) * 180 / Math.PI - richtung + 540 + 360) % 360) - 180);
   return `, ${rel < 35 ? "von vorn" : rel < 80 ? "schräg von vorn" : rel < 125 ? "seitlich – Vorsicht" : "von hinten – nicht starten!"}${U > 28 ? " und stark" : ""}`;
 }
-for (const id of ["wStart", "wMonat", "wZeit", "wRichtung", "wWind", "wThermik", "wSicht", "wSchirm", "wGewicht"]) $(id).addEventListener("input", briefing);
+for (const id of ["wStart", "wMonat", "wZeit", "wRichtung", "wWind", "wThermik", "wLabil", "wSicht", "wSchirm", "wGewicht"]) $(id).addEventListener("input", briefing);
 
 // ------------------------------------------------------------------ Laden der Wurzelstufe (läuft, während das Menü offen ist)
 let bereit = false;
@@ -462,12 +473,22 @@ $("pBuch").addEventListener("click", async () => { const id = await sichereFlug(
 $("kRaffer").addEventListener("click", () => stelleRaffer({ 1: 2, 2: 4, 4: 8 }[flug?.raffer] ?? 1));
 $("pNeu").addEventListener("click", () => { ton.wecke(); $("pausemenue").hidden = true; karte.schliesse(); starteFlug(!!flug?.auto); });
 $("pMenue").addEventListener("click", () => {
-  laeuft = false; karte.schliesse(); pausiert = false; beendeFlug(); if (schirm3d) schirm3d.gruppe.visible = false; wolken.leeren(); mitflieger3d.leeren();
+  laeuft = false; karte.schliesse(); pausiert = false; beendeFlug(); if (schirm3d) schirm3d.gruppe.visible = false; wolken.leeren(); wetterbild.leeren(); mitflieger3d.leeren();
   $("pausemenue").hidden = true; $("anzeige").hidden = true; $("menue").hidden = false; ton.pause(true); briefing(); zaehleFluege();
 });
+// Abstiegshilfen: Hände an die A- oder B-Gurte
+function greife(was) {
+  if (!flug || flug.auto || pausiert || flug.gelandet) return;
+  if (was === "bstall" && S.d.leinen <= 2) return notiz(`${S.d.name}: Ein Zweileiner hat keine B-Ebene für den B-Stall. Ohren oder Steilspirale gehen.`, 6);
+  steuerung.greife(was);
+}
+$("kOhren").addEventListener("click", () => greife("ohren"));
+$("kBStall").addEventListener("click", () => greife("bstall"));
 steuerung.beiTaste = (code) => {
   if (!flug || runde?.taste(code)) return;
   if (code === "KeyC") kamera.wechsle();
+  if (code === "KeyO") greife("ohren");
+  if (code === "KeyX") greife("bstall");
   if (code === "KeyP" || code === "Escape") { if (!flug.gelandet) pause(!pausiert); }
   if (code === "KeyM" && !flug.gelandet) pause(!pausiert);
   if (code === "KeyZ" && flug.auto && !flug.gelandet) $("kRaffer").click();
@@ -493,11 +514,18 @@ function klinge(dt) {
   if (!laeuft || flug.gelandet || !flug.m) return;
   const z = flug.z, tw = flug.tonWerte || (flug.tonWerte = { ohr: new THREE.Vector3(), rechts: new THREE.Vector3() });
   tw.vario = (flug.auto ? flug.raffer : 1) > 2 ? 0 : flug.m.vario; tw.fahrt = flug.m.fahrt; tw.sigma = flug.sigma || 0;
-  tw.bremse = Math.max(z.bL, z.bR); tw.abriss = z.abrissAnteil; tw.geklappt = z.geklappt;
+  tw.bremse = Math.max(z.bL, z.bR); tw.abriss = z.abrissAnteil; tw.geklappt = z.geklappt - 0.75 * z.ohrFlaeche;
   tw.p = z.p; tw.agl = flug.hb > -100 ? z.p.y - flug.hb : 999;
   tw.ohr.copy(kamera.kam.position); tw.rechts.setFromMatrixColumn(kamera.kam.matrixWorld, 0);
+  tw.regen = wetterbild.regen; const D = wetterbild.donner; if (D) { wetterbild.donner = null; ton.donner(D.d, ((D.x - tw.ohr.x) * tw.rechts.x + (D.z - tw.ohr.z) * tw.rechts.z) / (Math.hypot(D.x - tw.ohr.x, D.z - tw.ohr.z) || 1)); }
   tw.uhr = flug.e.zeit + z.t / 3600; tw.monat = flug.e.monat; tw.bodenwind = flug.bodenwind ? Math.hypot(flug.bodenwind.x, flug.bodenwind.z) : 0;
   ton.aktualisiere(dt, tw);
+}
+// Schauer in der Nähe: ein Hinweis je Zelle, sobald die Böenfront in gut fünf Minuten da ist oder die Wolke zu nah kommt (im echten Flug: Blick und Funk)
+function warneSchauer(z) {
+  const g = z.t > 20 && (flug.schauerNr = (flug.schauerNr || 0) + 1) % 16 === 0 ? flug.atmo.gefahr(z.p, z.t) : null; if (!g || (flug.gewarnt ||= new Set()).has(g.id) || !(g.front < 330 || g.d < 2500)) return;
+  flug.gewarnt.add(g.id); const wo = himmelsrichtung(Math.atan2(g.x - z.p.x, -(g.z - z.p.z)) * 180 / Math.PI), km = Math.max(1, Math.round(Math.hypot(g.x - z.p.x, g.z - z.p.z) / 1000));
+  notiz(g.front < 60 ? `Böenfront vom Schauer (${km} km ${wo}) ist da` : g.front < 330 ? `Schauer ${km} km ${wo}: Böenfront in etwa ${Math.round(g.front / 60)} min – jetzt landen` : `Überentwicklung ${km} km ${wo}: Abstand halten, rechtzeitig landen`);
 }
 const HAENDE_HOCH = { bremseL: 0, bremseR: 0, gewicht: 0, beschleuniger: 0 };
 // Ein Stück Flug rechnen: Luft, Schirm, Mitflieger, Boden, Aufzeichnung, Anzeige
@@ -523,7 +551,7 @@ function fliege(dt) {
     flug.vario += (m.vario - flug.vario) * Math.min(1, dtFlug / 0.8);
     flug.hMax = Math.max(flug.hMax, z.p.y);
     const g = dreh(z.qq, z.vb), agl = hb > -100 ? Math.max(0, z.p.y + fuss.y - hb) : 9999, jetztGelandet = z.p.y + fuss.y < hb;
-    flug.schrieb.nimm(z.t, z.p, { vario: flug.vario, agl: Math.min(agl, 9999), fahrt: m.fahrt, grund: m.grund, spur: (Math.atan2(g.x, -g.z) * 180 / Math.PI + 360) % 360, kurs: m.kurs, wind: flug.wind, bremseL: z.bL, bremseR: z.bR, gas: z.bar, klapp: z.geklappt, auto: !!flug.auto }, jetztGelandet);
+    flug.schrieb.nimm(z.t, z.p, { vario: flug.vario, agl: Math.min(agl, 9999), fahrt: m.fahrt, grund: m.grund, spur: (Math.atan2(g.x, -g.z) * 180 / Math.PI + 360) % 360, kurs: m.kurs, wind: flug.wind, bremseL: z.bL, bremseR: z.bR, gas: z.bar, klapp: z.geklappt - z.ohrFlaeche, auto: !!flug.auto }, jetztGelandet);
     if (raffer > 1 && agl < 200 && flug.auto.lotse.zustand.landen) stelleRaffer(1);          // die Landung in Ruhe
     if (jetztGelandet || seil) landung(m, jetztGelandet ? null : seil);
     // feine Höhen für die Physik in der Nähe halten
@@ -538,6 +566,7 @@ function fliege(dt) {
     flug.tonZeit = (flug.tonZeit || 0) - dt;
     if (flug.tonZeit < 0) {                                   // viermal je Sekunde: örtlicher Wind für Anzeige, Ton und Wasser
       flug.tonZeit = 0.25; const tl = flug.atmo.teile(z.p, z.t), f = z.t < 1 ? 1 : 0.12;
+      naesse(z, tl.regen, 0.25 * raffer); warneSchauer(z);
       flug.sigma = tl.sigma; flug.wind.x += (tl.wind.x - flug.wind.x) * f; flug.wind.z += (tl.wind.z - flug.wind.z) * f;
       if (hb > -100) flug.bodenwind = flug.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind;
     }
@@ -572,7 +601,7 @@ function bild(jetzt) {
     kamera.aktualisiere(dt, flug.z, S, schirm3d, steuerung.blick, (x, z) => H.hoehe(x, z));
     schirm3d.aktualisiere(flug.z, kamera.modus === "ego", kamera.kam, renderer.domElement.height);
     mitflieger3d.aktualisiere([flug.schwarm, runde?.mit], kamera.kam, renderer.domElement.height);
-    wolken.aktualisiere(flug.atmo, flug.z.t, kamera.kam.position);
+    wolken.aktualisiere(flug.atmo, flug.z.t, kamera.kam.position); wetterbild.aktualisiere(dt, flug.atmo, flug.z.t, kamera.kam, flug.wind, { b: renderer.domElement.width, h: renderer.domElement.height });
     windsaecke.aktualisiere(dt, flug.atmo, flug.z.t, kamera.kam.position);
     klinge(dt);
   } else {
@@ -653,7 +682,9 @@ function anzeige(m, hb) {
   $("streckenzeile").hidden = !n; if (n) { $("zielpfeil").style.transform = `rotate(${n.kurs - m.kurs}deg)`; $("zieltext").textContent = `${n.name} · ${zielText(n)}`; }
   $("bremseL").style.height = `${z.bL * 100}%`; $("bremseR").style.height = `${z.bR * 100}%`;
   $("gasWert").style.width = `${z.bar * 100}%`;
-  const meld = z.geklappt > 0.15 ? "Klapper!" : z.abrissAnteil > 0.3 ? "Strömungsabriss!" : "";
+  const meld = z.geklappt - (z.ohrNach ? 0.3 : 0) > 0.15 ? "Klapper!" : z.bStall > 0 || z.bNach > 0 ? "" : z.abrissAnteil > 0.3 ? (z.ohren > 0 ? "Sackflug! Ohren auf, Gas" : "Strömungsabriss!") : "";
+  const hilfe = !flug.auto && !flug.gelandet; $("kOhren").hidden = !hilfe || (!istTouch && !steuerung.ein.ohren); $("kBStall").hidden = !hilfe || S.d.leinen <= 2 || (!istTouch && !steuerung.ein.bStall);
+  $("kOhren").classList.toggle("an", !!steuerung.ein.ohren); $("kBStall").classList.toggle("an", !!steuerung.ein.bStall);
   $("meldung").hidden = !meld; $("meldung").textContent = meld;
   $("bildrate").hidden = !grafikWahl.anzeige; if (grafikWahl.anzeige) $("bildrate").textContent = grafik.text(fps);
   if (parameter.has("fps")) $("zeit").textContent += ` · ${fps.toFixed(0)} fps · ${gelaende.zaehler.kacheln} K · ${((gelaende.zaehler.dreiecke + wald.zaehler.dreiecke + haeuser.zaehler.dreiecke) / 1000).toFixed(0)}k △ · ${(wald.zaehler.baeume / 1000).toFixed(1)}k 🌲 · ${haeuser.zaehler.haeuser} 🏠${spiegel.zaehler.hoehe != null ? " · 🪞" : ""} · ${grafik.stufe}`;
@@ -662,15 +693,15 @@ function anzeige(m, hb) {
 // ------------------------------------------------------------------ Mit Freunden fliegen
 let eigeneFelder = null;
 runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz, ort: () => startplaetze[+$("wStart").value].name,
-  wetter: () => { const e = leseMenue(); return { monat: e.monat, zeit: e.zeit, wind: e.wind, thermik: e.thermik, windaus: e.windaus === "auto" ? "auto" : +e.windaus, windgrad: e.richtung, hoehe: startplaetze[e.start].hoehe ?? 1500 }; },
+  wetter: () => { const e = leseMenue(); return { monat: e.monat, zeit: e.zeit, wind: e.wind, thermik: e.thermik, labil: e.labil, windaus: e.windaus === "auto" ? "auto" : +e.windaus, windgrad: e.richtung, hoehe: startplaetze[e.start].hoehe ?? 1500 }; },
   waehleGebiet: (g) => { $("wGebiet").value = g; $("wGebiet").dispatchEvent(new Event("change")); }, stellen: (L) => { flug?.e.runde && flug.atmo.nimmStellen(L); vorschau.atmo?.nimmStellen(L); },
   wechsle: (drin) => {                                              // Wetterfelder zeigen die Runde und sind so lange fest
     document.body.classList.toggle("runde", drin); if (drin && !eigeneFelder) eigeneFelder = WETTERFELDER.map((id) => $(id).value);
-    if (drin) { const W = runde.wetter; $("wMonat").value = W.monat; begrenzeZeit(W.monat); $("wZeit").value = W.zeit; $("wRichtung").value = W.windaus === "auto" ? "auto" : W.windaus; $("wWind").value = W.wind; $("wThermik").value = W.thermik; $("wPiloten").value = 0; }
+    if (drin) { const W = runde.wetter; $("wMonat").value = W.monat; begrenzeZeit(W.monat); $("wZeit").value = W.zeit; $("wRichtung").value = W.windaus === "auto" ? "auto" : W.windaus; $("wWind").value = W.wind; $("wThermik").value = W.thermik; $("wLabil").value = [0, 0.5, 1, 2].reduce((a, b) => (Math.abs(b - (W.labil || 0)) < Math.abs(a - (W.labil || 0)) ? b : a)); $("wPiloten").value = 0; }
     else if (eigeneFelder) { WETTERFELDER.forEach((id, i) => { $(id).value = eigeneFelder[i]; }); eigeneFelder = null; if (flug?.e.runde) { flug.e.runde = null; if (flug.schwarm) flug.schwarm.anzahl = Math.max(6, flug.schwarm.alle.length); if (flug.auto) $("kRaffer").hidden = false; } }
     for (const id of WETTERFELDER) $(id).disabled = drin; vorschau.key = ""; berichtKey = ""; if (!flug) briefing();
   } });
 setInterval(() => { if (runde.drin && !flug && bereit) briefing(); }, 60000);
 
 // für Prüfskripte
-window.__sim = { runde, bauwerke, werke, umfeld, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };
+window.__sim = { wetterbild, himmel, runde, bauwerke, werke, umfeld, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };

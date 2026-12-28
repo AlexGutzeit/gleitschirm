@@ -28,6 +28,8 @@ const GRUND = {
   bremsBereich: [0.0, 0.5],   // Bremswirkung ab diesem Anteil der Halbspannweite voll
   rollDaempfung: 400,         // Nm·s je rad bei Trimmfahrt (Ersatz für Pilot/Leinen/Kappenverformung)
   pilotCdA: 0.30,             // m² Pilot + Gurtzeug (Liegegurtzeug)
+  ohrAnteil: 0.37,            // Ohren: so viel der Halbspannweite klappt weg (≈ 26 % der Fläche)
+  cdOhr: 0.28,                // Widerstandsbeiwert des gefalteten, schlagenden Tuchs auf seine Fläche
   bremsWeg: 75,               // cm Handweg bei voller Bremse im Modell (Hände oben → unter das Sitzbrett)
 };
 const PROFIL = { a0: 5.4, alpha0: -3.0, alphaMax: 11.5, bremseAlpha0: -20.0, bremseAlphaMax: -10, stallBreite: 3.0, cd0: 0.0160, k2: 0.010, clMinD: 0.3,

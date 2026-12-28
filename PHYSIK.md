@@ -121,6 +121,21 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
   Bodenreibung, Thermik, Lee und Windsprung. Die Wirbel ziehen mit der Luft und altern, beim nächsten Kreis trifft man also nicht wieder
   dieselben.
 
+### Schauer und Böenfront (`schauer.js`)
+
+Nur wenn im Menü Schauer zugelassen sind. Ob und wann über einem Berg eine Zelle entsteht, folgt aus einer Rate je Stunde: Labilität und Jahreszeit,
+mal Tageszustand der Luft (kommt die Thermik über das Kondensationsniveau, wie kräftig ist sie?), mal Heizung am Berg (Sonne auf den Hängen, Schnee, Höhe).
+Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht weiß: Feuchte in der Höhe und eingemischte trockene Luft. Erst Wolken ab etwa
+3 km Mächtigkeit regnen; kleinere Türme fallen nach gut einer halben Stunde trocken zusammen und schicken keine Kaltluft los.
+
+- **Aufbau (≈ 20 min):** Der Turm wächst auf 6 bis 10 km, unter der Basis saugt es großflächig.
+- **Reife (≈ 25 min):** Regen fällt neben dem Aufwind aus und kühlt die Luft. Sie stürzt mit herab und läuft am Boden als Dichtestrom auseinander: rund 12 m/s, am Kopf mit
+  Böen. Täler leiten sie, Berge halten sie auf.
+- **Vor der Front** wird die warme Luft gehoben: kräftiges, großflächiges Steigen, stärkere Bärte, neue Wolken, manchmal die nächste Zelle. **Dahinter** ist die Thermik aus.
+- **Zerfall (≈ 25 min):** Die Kaltluft schneidet den Nachschub ab, der Turm löst sich von unten auf, der Amboss bleibt.
+- Aufwind, Regenschacht und Ausfluss stammen wie die Bärte aus Stromfunktionen; es strömt überall so viel hinein wie heraus.
+- Regen macht das Obersegel rau, die Strömung reißt früher ab [A].
+
 ### Andere Piloten (`mitflieger.js`, `autopilot.js`)
 
 - Jeder Mitflieger rechnet dasselbe Flugmodell in derselben Luft, nur gröber: 10 statt 24 Flügelstücke, 50 statt 150 Schritte je Sekunde.
@@ -133,7 +148,7 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
 
 ### Annahmen und Grenzen
 
-- Monatswerte für Temperatur und Feuchte gelten für fliegbare Schönwettertage der Ostalpen. Fronten, Gewitter und Föhn gibt es nicht.
+- Monatswerte für Temperatur und Feuchte gelten für fliegbare Schönwettertage der Ostalpen. Wetterfronten und Föhn gibt es nicht; Schauer haben keine Windscherung, keinen Hagel.
 - Das Gitter hat 125 m Maschenweite. Kleinere Kanten kennt die Thermik nicht; eine ortsfeste Streuung steht dafür.
 - Wie viel Wärme im geordneten Kern eines Barts aufsteigt, ist geschätzt und an üblichen Steigwerten der Ostalpen geeicht.
 - Rotoren sind Turbulenz und Gegenströmung, keine einzelne stehende Walze. Wolkenstraßen fehlen.
@@ -144,4 +159,5 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
 - Vergeiner & Dreiseitl 1987; Steinacker 1984: Volumeneffekt und Talwind
 - Morton, Taylor & Turner 1956; Siebesma u. a. 2007: Auftriebsfahnen und Einmischung
 - Sasaki-Verfahren wie in WindNinja, Hangwindansatz wie in CALMET, Nachlaufzonen nach Röckle
+- Byers & Braham 1949 (Thunderstorm Project): Lebenslauf einer Gewitterzelle · Benjamin 1968, Simpson 1997: Dichteströme und Böenfronten
 - Deardorff: Konvektionsgeschwindigkeit · Stull 1988: Grenzschicht · Kolmogorow: Energieverteilung · Tennekes 1975: große Wirbel tragen kleine

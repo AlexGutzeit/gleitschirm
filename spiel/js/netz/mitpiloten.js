@@ -10,6 +10,7 @@ import { klemme } from "../kern/mathe.js";
 
 // Kennfarben der Freunde auf Karte, Liste und Namensschild (Gelb ist der eigene Schirm, Rosa die geplante Strecke)
 const KENNFARBEN = ["#57d1ff", "#ffb066", "#c9a2ff", "#8ff0d0", "#ff9fb5", "#d6e86b", "#9fb8ff", "#f0e0c0"];
+const OHR = SCHIRME[STANDARD_SCHIRM].ohrAnteil;
 export const EINTRAG = 40; const STUMM = 7000;      // ms ohne Nachricht, dann verschwindet er
 const byte = (x) => Math.round(klemme(x, 0, 1) * 255), i8 = (x) => Math.round(klemme(x, -1, 1) * 127), i16 = (x) => Math.round(klemme(x, -32767, 32767));
 /** Füllung einer Flügelhälfte: seite −1 links, 1 rechts */
@@ -21,13 +22,13 @@ export function schreibe(d, o, nr, ms, S, z, e) {
   d.setInt16(o + 16, i16(e.v.x * 100), true); d.setInt16(o + 18, i16(e.v.y * 100), true); d.setInt16(o + 20, i16(e.v.z * 100), true); const q = z.qq, s = 32767 / Math.max(1e-6, Math.hypot(q.x, q.y, q.z, q.w));
   d.setInt16(o + 22, i16(q.x * s), true); d.setInt16(o + 24, i16(q.y * s), true); d.setInt16(o + 26, i16(q.z * s), true); d.setInt16(o + 28, i16(q.w * s), true);
   d.setUint8(o + 30, byte(z.bL)); d.setUint8(o + 31, byte(z.bR)); d.setUint8(o + 32, byte(z.bar || 0)); d.setInt8(o + 33, i8(z.ws || 0)); d.setUint8(o + 34, byte(fuellung(S, z, -1))); d.setUint8(o + 35, byte(fuellung(S, z, 1)));
-  d.setInt8(o + 36, i8((z.pilot?.nick || 0) / Math.PI)); const g = (z.pilot?.gier || 0) / Math.PI; d.setInt8(o + 37, i8(g - 2 * Math.round(g / 2))); d.setUint8(o + 38, (e.kurbelt ? 1 : 0) | (e.gelandet ? 2 : 0) | (e.auto ? 4 : 0)); d.setInt8(o + 39, Math.round(klemme(e.steigen || 0, -12.7, 12.7) * 10));
+  d.setInt8(o + 36, i8((z.pilot?.nick || 0) / Math.PI)); const g = (z.pilot?.gier || 0) / Math.PI; d.setInt8(o + 37, i8(g - 2 * Math.round(g / 2))); d.setUint8(o + 38, (e.kurbelt ? 1 : 0) | (e.gelandet ? 2 : 0) | (e.auto ? 4 : 0) | (z.ohrNach ? 8 : 0) | (z.bStall > 0.5 ? 16 : 0)); d.setInt8(o + 39, Math.round(klemme(e.steigen || 0, -12.7, 12.7) * 10));
 }
 /** jetzt: Rundenzeit (ms), aus ihr folgt, in welcher der 655-s-Runden des Zeitstempels die Lage liegt */
 export function lies(d, o, jetzt) {
   let dt = (Math.floor(jetzt / 10) & 65535) - d.getUint16(o + 2, true); if (dt > 32768) dt -= 65536; if (dt < -32768) dt += 65536; const k = d.getUint8(o + 38), i = (n) => d.getInt16(o + n, true);
   return { nr: d.getUint16(o, true), t: jetzt - dt * 10, x: d.getInt32(o + 4, true) / 100, y: d.getInt32(o + 8, true) / 100, z: d.getInt32(o + 12, true) / 100, vx: i(16) / 100, vy: i(18) / 100, vz: i(20) / 100, q: [i(22) / 32767, i(24) / 32767, i(26) / 32767, i(28) / 32767],
-    bL: d.getUint8(o + 30) / 255, bR: d.getUint8(o + 31) / 255, bar: d.getUint8(o + 32) / 255, ws: d.getInt8(o + 33) / 127, fL: d.getUint8(o + 34) / 255, fR: d.getUint8(o + 35) / 255, nick: d.getInt8(o + 36) / 127 * Math.PI, gier: d.getInt8(o + 37) / 127 * Math.PI, kurbelt: !!(k & 1), gelandet: !!(k & 2), auto: !!(k & 4), steigen: d.getInt8(o + 39) / 10 };
+    bL: d.getUint8(o + 30) / 255, bR: d.getUint8(o + 31) / 255, bar: d.getUint8(o + 32) / 255, ws: d.getInt8(o + 33) / 127, fL: d.getUint8(o + 34) / 255, fR: d.getUint8(o + 35) / 255, nick: d.getInt8(o + 36) / 127 * Math.PI, gier: d.getInt8(o + 37) / 127 * Math.PI, ohren: k & 8 ? 1 : 0, bStall: k & 16 ? 1 : 0, kurbelt: !!(k & 1), gelandet: !!(k & 2), auto: !!(k & 4), steigen: d.getInt8(o + 39) / 10 };
 }
 
 export class Mitpiloten {
@@ -80,6 +81,8 @@ export class Mitpiloten {
   lage(z, u, w, s) {
     let [x, y, q, c] = u.q; const e = w.q, m = x * e[0] + y * e[1] + q * e[2] + c * e[3] < 0 ? -s : s; x = x * (1 - s) + e[0] * m; y = y * (1 - s) + e[1] * m; q = q * (1 - s) + e[2] * m; c = c * (1 - s) + e[3] * m; const l = Math.hypot(x, y, q, c) || 1;
     z.qq.x = x / l; z.qq.y = y / l; z.qq.z = q / l; z.qq.w = c / l; const f = (k) => u[k] + (w[k] - u[k]) * s; z.bL = f("bL"); z.bR = f("bR"); z.bar = f("bar"); z.ws = f("ws"); z.pilot.nick = f("nick"); let g = w.gier - u.gier; g -= 2 * Math.PI * Math.round(g / (2 * Math.PI)); z.pilot.gier = u.gier + g * s;
-    const fL = f("fL"), fR = f("fR"), S = z.f.length; for (let i = 0; i < S; i++) z.f[i] = i < S / 2 ? fL : fR; z.geklappt = 1 - (fL + fR) / 2;
+    const fL = f("fL"), fR = f("fR"), S = z.f.length; z.geklappt = 1 - (fL + fR) / 2; z.ohrNach = w.ohren; z.bStall = f("bStall");
+    // Mit Ohren ist die Füllung außen weg, sonst gleichmäßig (übertragen wird nur das Mittel je Hälfte)
+    for (let i = 0; i < S; i++) { const m = i < S / 2 ? fL : fR, u = Math.abs((2 * i + 1) / S - 1); z.f[i] = !w.ohren ? m : u > 1 - OHR ? klemme(1 - (1 - m) / OHR, 0.03, 1) : 1; }
   }
 }

@@ -5,6 +5,8 @@ Aufruf:  python3 -I werkzeug/farbe.py koessen      (nach luftbild.py; liest bild
          python3 -I werkzeug/farbe.py grappa --nur-wasser     (nur Kacheln mit Wasser)
          python3 -I werkzeug/farbe.py grappa --nur-grob       (nur Fernsicht z11/z12)
          python3 -I werkzeug/farbe.py allgaeu --nur-schnee    (nur Kacheln um die Schneefelder, nach schnee.py)
+         python3 -I werkzeug/farbe.py allgaeu --nur-fein      (ohne Fernsicht z11/z12)
+         python3 -I werkzeug/farbe.py allgaeu --nur-z13 --ordner=bild-probe      (Probe: nur z13, anderer Zielordner)
          python3 -I werkzeug/farbe.py pustertal --nur-dunst   (schreibt nur dunst.json, Bezug für Nachbarregionen)
 
 Problem: Orthofotos stammen aus verschiedenen Flugjahren und Jahreszeiten (Bayern fleckig, Tirol heller als Salzburg,
@@ -42,8 +44,14 @@ rötlicher ist als Sommergras dieser Höhe, rückt sein Rot/Grün-Verhältnis do
 Grün entblauen (Claude 28.12.2026): Auch nach Abzug des Dunstsockels lag Blau/Grün der Talwiesen bei 0,74 (linear), Wiesen wirkten türkis.
 Gras und Laub werfen im Blauen nur etwa 40–50 % des Grüns zurück. Klar grüne Bildpunkte rücken deshalb zu drei Vierteln auf BLAU_GRUEN,
 Helligkeit unverändert; Wasser ist ausgenommen (Bedeckung, in der Fernsicht über das geringe Rot türkiser Seen).
+
+Farbband (Claude 28.12.2026, nach Alex: „Verbesserungen immer auf allen Karten gleichmäßig“): Die Befliegungen haben eigene Farbstiche, und sie stoßen mitten im
+Hang aneinander (Bayern: westlich Oberaudorf giftgrün neben graugrün; Karnien und Vorarlberg gelbgrün). Je Bodenklasse und Höhe gibt es deshalb EINEN Sollfarbton
+für alle Gebiete (Median über 2.900 Kacheln der vier Regionen). Bis zu einer Bandbreite darf ein Bildpunkt davon abweichen – das ist Natur: gemähte Wiese, Lärchen,
+Laubwald –, darüber hinaus wird die Abweichung gestaucht (band()). Weil je Bildpunkt gerechnet wird, gibt es keine Höfe an den Flugstreifen. Helligkeit unverändert.
+Fels, Wege und Dächer behalten ihre Farbe, nur Violett- und Blaustiche gehen weg. Messen: Streuung der Kachelmediane je Klasse (NOTIZEN.md).
 """
-import importlib.util, json, math, os, struct, sys, time
+import importlib.util, json, math, multiprocessing, os, struct, sys, time
 from PIL import Image, ImageFilter, ImageMath
 
 GEBIET = sys.argv[1] if len(sys.argv) > 1 else "koessen"
@@ -155,6 +163,47 @@ def sommergruen(aus, gruenbar, ziel):
     Y2 = ImageMath.lambda_eval(helligkeit, r=r2, g=g, b=b2)
     return [ImageMath.lambda_eval(lambda e: e["min"](e["c"] * e["y"] / e["max"](e["n"], 0.0005), 1.0) ** (1 / 2.2) * 255.0 + 0.5, c=c, y=Y, n=Y2).convert("L")
             for c in (r2, g, b2)]
+
+
+# Sollfarbton je WorldCover-Klasse (linear): Rot/Grün im Tal, ab 2000 m, ab 2600 m; Blau/Grün; Bandbreiten (ln) Rot, Blau; Anteil
+SOLL = {10: (0.67, 0.72, 0.76, 0.60, 0.10, 0.09, 1.0), 20: (0.69, 0.74, 0.80, 0.58, 0.10, 0.09, 1.0), 30: (0.74, 0.84, 0.98, 0.55, 0.11, 0.09, 1.0),
+        40: (0.82, 0.82, 0.90, 0.57, 0.28, 0.14, 0.8), 90: (0.72, 0.82, 0.95, 0.57, 0.11, 0.10, 1.0), 100: (0.84, 0.94, 1.03, 0.66, 0.12, 0.12, 0.9),
+        50: (0.92, 0.92, 0.95, 0.78, 0.30, 0.16, 0.7), 60: (0.99, 0.99, 1.02, 0.88, 0.14, 0.11, 0.9)}
+SOLL_REST = (0.95, 0.95, 0.98, 0.80, 0.4, 0.4, 0.0)       # Wasser, Eis: unberührt
+AUSLAUF = 0.07                                         # so weit (ln) kann ein Bildpunkt das Band höchstens noch verlassen
+
+
+def sollbilder(bed):
+    """Tabellen als Bilder in der Teilung der Bedeckung: ln Rot/Grün (3 Höhen), ln Blau/Grün, Bandbreiten, Anteil, bewachsen (alle L, 0–255)"""
+    ln = lambda i: bed.point([round((math.log(SOLL.get(v, SOLL_REST)[i]) + 1.0) * 200.0) for v in range(256)])
+    br = lambda i: bed.point([round(SOLL.get(v, SOLL_REST)[i] * 500.0) for v in range(256)])
+    return [ln(0), ln(1), ln(2), ln(3), br(4), br(5), bed.point([round(SOLL.get(v, SOLL_REST)[6] * 255.0) for v in range(256)]),
+            bed.point([255 if v in (10, 20, 30, 90, 100) else 0 for v in range(256)])]
+
+
+def band(aus, soll, hoch, hang):
+    """aus: drei L-Bilder (sRGB); soll: acht Bilder der Kachel (sollbilder); hoch: F Meter; hang: F 0–1 (0 = Steilwand)"""
+    r, g, b = [ImageMath.lambda_eval(lambda e: e["max"]((e["a"] / 255.0) ** 2.2, 0.0004), a=c.convert("F")) for c in aus]
+    helligkeit = lambda e: e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722
+    Y = ImageMath.lambda_eval(helligkeit, r=r, g=g, b=b); lt, lm, lh, lb_, br, bb, an, veg = [q.convert("F") for q in soll]
+    ziel = ImageMath.lambda_eval(lambda e: (e["t"] + (e["m"] - e["t"]) * glatt(e, 1300.0, 2000.0, e["h"]) + (e["o"] - e["m"]) * glatt(e, 2000.0, 2600.0, e["h"])) / 200.0 - 1.0, t=lt, m=lm, o=lh, h=hoch)
+    # ln über Potenzen: Pillow kennt keinen Logarithmus. ln q ≈ (q^k − 1)/k mit k = 1/32 (Fehler < 0,3 % im Bereich 0,3–3)
+    ln = lambda a, c: ImageMath.lambda_eval(lambda e: ((e["a"] / e["c"]) ** 0.015625 - (e["c"] / e["a"]) ** 0.015625) * 32.0, a=a, c=c)
+    exp = lambda x: ImageMath.lambda_eval(lambda e: ((e["x"] / 64.0 + 1.0) / (1.0 - e["x"] / 64.0)) ** 32, x=x)
+    lr, lb1 = ln(r, g), ln(b, g)
+    # Graues auf bewachsenem Grund (Weg, Fels, Kies, Dach) bleibt grau, außer im Dunkeln: dort ist Grau nur Himmelslicht im Schatten. An Steilwänden bleibt Fels Fels.
+    grau = ImageMath.lambda_eval(lambda e: glatt(e, -0.36, -0.18, e["b"]) * glatt(e, -0.20, -0.06, e["r"]) * e["max"](glatt(e, 0.045, 0.09, e["y"]), 1.0 - e["h"]) * e["v"] / 255.0, b=lb1, r=lr, y=Y, v=veg, h=hang)
+    w = ImageMath.lambda_eval(lambda e: e["a"] / 255.0 * (1.0 - e["g"]), a=an, g=grau)
+    # Abweichung x: bis zur Bandbreite unverändert, danach auslaufend auf höchstens Band + AUSLAUF
+    def stauche(l, z, breite, nur_hoch=None):
+        x = ImageMath.lambda_eval(lambda e: e["l"] - e["z"], l=l, z=z); u = ImageMath.lambda_eval(lambda e: e["max"](abs(e["x"]) - e["b"] / 500.0, 0.0), x=x, b=breite)
+        weg = ImageMath.lambda_eval(lambda e: e["u"] - e["u"] / (1.0 + e["u"] / AUSLAUF), u=u)      # so viel kommt weg
+        return ImageMath.lambda_eval(lambda e: e["w"] * e["g"] * (e["min"](e["x"] * 1000.0, 1.0)), w=weg, x=ImageMath.lambda_eval(lambda e: e["max"](e["x"] * 1000.0, -1.0) / 1000.0, x=x), g=w)
+    zb = ImageMath.lambda_eval(lambda e: e["b"] / 200.0 - 1.0, b=lb_); dr, db = stauche(lr, ziel, br), stauche(lb1, zb, bb)
+    # Kahles und Orte: Rot darf bleiben (Gneis, Verrucano, Ziegel), nur nach unten (grünlich) begrenzen
+    dr = ImageMath.lambda_eval(lambda e: e["d"] * e["v"] / 255.0 + e["min"](e["d"], 0.0) * (1.0 - e["v"] / 255.0), d=dr, v=veg)
+    r2, b2 = ImageMath.lambda_eval(lambda e: e["c"] / e["f"], c=r, f=exp(dr)), ImageMath.lambda_eval(lambda e: e["c"] / e["f"], c=b, f=exp(db)); Y2 = ImageMath.lambda_eval(helligkeit, r=r2, g=g, b=b2)
+    return [ImageMath.lambda_eval(lambda e: e["min"](e["c"] * e["y"] / e["n"], 1.0) ** (1 / 2.2) * 255.0 + 0.5, c=c, y=Y, n=Y2).convert("L") for c in (r2, g, b2)]
 
 
 def hangfaktor(z, x, y, von=42.0, bis=55.0):
@@ -340,40 +389,50 @@ def main():
     nur_schnee = "--nur-schnee" in sys.argv           # nur, wo schnee.py etwas geändert hat, samt einer z13-Kachel ringsum (so weit reicht das Farbfeld)
     if nur_schnee:
         d = f"{K}/bild-schneefrei/13"; um = {(int(a) + i, int(b[:-4]) + j) for a in os.listdir(d) for b in os.listdir(f"{d}/{a}") for i in (-1, 0, 1) for j in (-1, 0, 1)}
-    n = 0 if nur_wasser or nur_schnee else grobe_stufen(dunst_s, lut, t0)
-    for z in (13, 14, 15):
-        teil = 2 ** (z - 13)
+    soll = sollbilder(bed); n = 0 if nur_wasser or nur_schnee or "--nur-fein" in sys.argv or "--nur-z13" in sys.argv else grobe_stufen(dunst_s, lut, t0)
+
+    def feine(auftrag):
+        z, x, y = auftrag; teil = 2 ** (z - 13); fx, fy, w = (x / teil - x0) * G, (y / teil - y0) * G, G / teil
+        kan = rohbild(z, x, y).point(dunst_o).split()
+        aus = []
+        for k in range(3):
+            r = feld[k].transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR)
+            aus.append(ImageMath.lambda_eval(lambda e: e["a"] * e["r"] + 0.5, a=kan[k].convert("F"), r=r).convert("L"))
+        bx, by, bw = (x / teil - x0) * 256, (y / teil - y0) * 256, 256 / teil
+        hole = lambda q: q.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
+        veg, baum, hang = hole(bed_veg), hole(bed_baum), hangfaktor(z, x, y)
+        aus = vegetation_retten(aus, veg, baum, hang)
+        aus = kuehl_ausgleichen(aus, veg, baum, hole(bed_offen), hang, hole(bed_bett), hangfaktor(z, x, y, 14.0, 26.0))
+        aus = schatten_entblauen(aus, wasser_osm(z, x, y, hole(bed_wasser)))
+        aus = sommergruen(gruen_entblauen(aus, hole(bed_blatt)), hole(bed_gruen), sommerziel(z, x, y))
+        aus = band(aus, [hole(q) for q in soll], hoehenbild(z, x, y, lambda m: m), hang)
+        ziel = f"{K}/{ORDNER}/{z}/{x}/{y}.jpg"
+        os.makedirs(os.path.dirname(ziel), exist_ok=True)
+        Image.merge("RGB", aus).save(ziel, "JPEG", quality=84, optimize=True)
+        return 1
+
+    global _feine
+    _feine = feine
+    for z in (13,) if "--nur-z13" in sys.argv else (13, 14, 15):
+        teil = 2 ** (z - 13); liste = []
         for x, y in kacheln(z):
             if nur_schnee and (x // teil, y // teil) not in um:
                 continue
             if nur_wasser and bed_wasser.crop((int((x / teil - x0) * 256), int((y / teil - y0) * 256), int((x / teil - x0) * 256) + 256 // teil, int((y / teil - y0) * 256) + 256 // teil)).getbbox() is None:
                 continue
-            fx, fy, w = (x / teil - x0) * G, (y / teil - y0) * G, G / teil
-            kan = rohbild(z, x, y).point(dunst_o).split()
-            aus = []
-            for k in range(3):
-                r = feld[k].transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR)
-                aus.append(ImageMath.lambda_eval(lambda e: e["a"] * e["r"] + 0.5, a=kan[k].convert("F"), r=r).convert("L"))
-            bx, by, bw = (x / teil - x0) * 256, (y / teil - y0) * 256, 256 / teil
-            veg = bed_veg.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            baum = bed_baum.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            hang = hangfaktor(z, x, y)
-            aus = vegetation_retten(aus, veg, baum, hang)
-            offen = bed_offen.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            bett = bed_bett.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            flach = hangfaktor(z, x, y, 14.0, 26.0)
-            aus = kuehl_ausgleichen(aus, veg, baum, offen, hang, bett, flach)
-            wasser = bed_wasser.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            wasser = wasser_osm(z, x, y, wasser)
-            aus = schatten_entblauen(aus, wasser)
-            gruen = bed_gruen.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            blatt = bed_blatt.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            aus = sommergruen(gruen_entblauen(aus, blatt), gruen, sommerziel(z, x, y))
-            ziel = f"{K}/bild/{z}/{x}/{y}.jpg"
-            os.makedirs(os.path.dirname(ziel), exist_ok=True)
-            Image.merge("RGB", aus).save(ziel, "JPEG", quality=84, optimize=True)
-            n += 1
+            liste.append((z, x, y))
+        with multiprocessing.get_context("fork").Pool(PROZESSE) as pool:        # die Prozesse erben Farbfeld und Bedeckung
+            n += sum(pool.imap_unordered(_eine_feine, liste, 8))
         print(f"  z{z} fertig, {n} Kacheln  ({time.time() - t0:.0f} s)", flush=True)
+
+
+PROZESSE = 6
+ORDNER = next((a[9:] for a in sys.argv if a.startswith("--ordner=")), "bild")     # anderes Ziel zum Vergleichen
+_feine = None
+
+
+def _eine_feine(auftrag):
+    return _feine(auftrag)
 
 
 if __name__ == "__main__":

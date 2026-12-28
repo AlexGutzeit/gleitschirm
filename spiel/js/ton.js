@@ -7,7 +7,8 @@
 //   ≈ v^2,5 (tiefes Grollen) und v³ (Zischen). Böen nach der Turbulenz. Leinen singen durch Wirbelablösung (Strouhal:
 //   f ≈ 0,2 · v / d, Leinen 0,8…1,3 mm → 1,5…3 kHz bei Trimmfahrt), hörbar erst mit Beschleuniger.
 // Schirm: Flattern der Hinterkante bei tiefer Bremse und Strömungsabriss, Knall beim Klapper, Plopp beim Wiederöffnen,
-//   Aufsetzen bei der Landung.
+//   Aufsetzen bei der Landung. Regen: Prasseln einzelner Tropfen auf Helm und Kappe, dazu Rauschen. Donner: Knall und Grollen, je weiter weg,
+//   desto dumpfer und länger (der Blitzkanal ist kilometerlang, sein Schall kommt nacheinander an).
 // Umgebung nahe am Boden: Kuhglocken auf Weiden (Alm Juni–September), Vögel im Wald (Frühjahr am meisten), Blätterrauschen
 //   bei Wind, Fluss, Kirchenglocken (Viertel- und Stundenschlag, Mittag- und Abendläuten). Pegel ≈ 1/Abstand, hohe Töne
 //   verlieren mit der Strecke (Luftdämpfung), der Schall kommt um Abstand / 343 m/s verspätet an, links/rechts nach der Blickrichtung.
@@ -137,6 +138,19 @@ function raschel(ctx, rnd) {
   }, 0.7);
 }
 
+// Tropfen auf gespanntem Tuch und Helmschale: kurze, gedämpfte Klicks in zufälliger Folge, nahtlos umlaufend
+function prasseln(ctx, rnd) {
+  const sr = ctx.sampleRate, n = Math.floor(3.1 * sr), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); let m = 0;
+  for (let k = 0; k < 1500; k++) { const i0 = Math.floor(rnd() * n), f = 900 * 6 ** rnd(), a = 0.15 + 0.85 * rnd() ** 4, tau = (0.0012 + 0.003 * rnd()) * sr, w = 2 * Math.PI * f / sr; for (let i = 0; i < 5 * tau; i++) d[(i0 + i) % n] += a * Math.exp(-i / tau) * Math.sin(w * i); }
+  for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= 0.9 / m;
+  return b;
+}
+function donner(ctx, rnd, nah) {
+  const sek = nah ? 7 : 11, S = Array.from({ length: nah ? 9 : 12 }, (_, i) => [i ? 0.2 + (sek - 4) * rnd() ** 1.3 : 0.05, (i ? 0.25 + 0.55 * rnd() : nah ? 1 : 0.5), 0.12 + 0.7 * rnd()]);
+  return puffer(ctx, sek, (d, sr) => { let l1 = 0, l2 = 0, l3 = 0; const a = 1 - Math.exp(-2 * Math.PI * (nah ? 160 : 70) / sr), h = 1 - Math.exp(-2 * Math.PI * 1500 / sr);
+    for (let i = 0; i < d.length; i++) { const t = i / sr, r = rnd() * 2 - 1; l1 += (r - l1) * a; l2 += (l1 - l2) * a; l3 += (r - l3) * h; let e = 0; for (const [t0, s, tau] of S) if (t > t0) e += s * Math.min(1, (t - t0) / 0.03) * Math.exp(-(t - t0) / tau); d[i] = l2 * e * 6 + (nah ? 0.5 * l3 * Math.exp(-t / 0.09) : 0); } });
+}
+
 // ------------------------------------------------------------------ Ton
 export class Ton {
   constructor(orte = null, H = null) {
@@ -252,6 +266,10 @@ export class Ton {
     this.flussP = ctx.createStereoPanner ? ctx.createStereoPanner() : gain(1);
     quelle(3.3).connect(this.flussH).connect(this.flussF).connect(this.flussG).connect(this.flussP).connect(this.umweltBus);
 
+    // Regen am Piloten
+    this.regenF = filter("bandpass", 3200, 0.4); this.regenG = gain(); quelle(1.9).connect(this.regenF).connect(this.regenG).connect(this.windBus);
+    this.prassG = gain(); const pr = ctx.createBufferSource(); pr.buffer = prasseln(ctx, rnd); pr.loop = true; pr.connect(this.prassG).connect(this.schirmBus); pr.start();
+
     // Einzelklänge
     this.kuhPuffer = [430, 520, 600, 690, 790, 900, 1040].map((f) => kuhglocke(ctx, rnd, f * (0.97 + 0.06 * rnd())));
     this.vogelPuffer = {};
@@ -296,6 +314,7 @@ export class Ton {
     this.variometer(this.vT, this.pegel.vario > 0);
     this.fahrtwind(dt, w.fahrt, w.sigma);
     this.schirm(dt, w);
+    const nass = w.regen || 0; this.setze(this.regenG.gain, 0.035 * nass / effBand(3200, 0.4, this.sr), 0.3); this.setze(this.prassG.gain, 0.3 * nass ** 0.7, 0.3);
     if (this.orte && this.H) { this.kuhglocken(dt, w); this.voegel(dt, w); this.rauschen(dt, w); this.glocken(dt, w); }
   }
 
@@ -359,6 +378,12 @@ export class Ton {
         else if (d < -0.025) { this.spiele(this.plopp, jetzt, Math.min(0.45, 0.15 + 3 * -d), null, 0.9 + 0.25 * this.rnd(), this.schirmBus); this.klSperre = jetzt + 0.2; }
       }
     }
+  }
+  // Blitz in d Metern Abstand: Der Schall braucht d / 343 s; über ≈ 15 km hört man nichts mehr
+  donner(d, seite) {
+    if (!this.ctx || !this.fertig || this.still || !this.laeuft || d > 16000) return;
+    if (!this.donnerPuffer) this.donnerPuffer = [donner(this.ctx, this.rnd, true), donner(this.ctx, this.rnd, false), donner(this.ctx, this.rnd, false)];
+    this.spiele(this.donnerPuffer[d < 2500 ? 0 : 1 + Math.floor(this.rnd() * 2)], this.ctx.currentTime + d / SCHALL, Math.min(0.85, 0.75 * (2000 / Math.max(700, d)) ** 0.9), { d, seite: seite * 0.6 }, 0.85 + 0.3 * this.rnd());
   }
   landung(hart) {
     if (!this.ctx || !this.fertig || this.still) return;

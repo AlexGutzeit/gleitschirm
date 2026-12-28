@@ -61,7 +61,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
 ## 🎯 Fliegen
 
-Im Menü wählt man auf der 3D-Karte oder in der Liste Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind, Thermik und wie viele andere Piloten unterwegs sind; ein Wetterbericht zeigt, was daraus
+Im Menü wählt man auf der 3D-Karte oder in der Liste Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind, Thermik, Schauerneigung und wie viele andere Piloten unterwegs sind; ein Wetterbericht zeigt, was daraus
 wird. Der Wind kommt von selbst passend zum Startplatz, also
 von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem Startplatz.
 
@@ -73,6 +73,8 @@ von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem 
 | Gewicht verlagern | A/D oder ←/→ | Daumen seitlich |
 | Umschauen | rechte Maustaste halten | im oberen Bildstreifen wischen |
 | Sicht wechseln · nach vorn schauen | C · B | Knopf „Sicht“ |
+| Ohren anlegen (Abstieg) | O | Knopf „Ohren“ |
+| B-Stall (Abstieg, nur Schirme mit drei Leinenebenen) | X | Knopf „B-Stall“ |
 | Autopilot an oder aus | T | Knopf oben, auf der Karte „Autopilot“ |
 | Zeitraffer beim Zuschauen | Z | Knopf oben |
 | Karte, Flugplanung, Lautstärke, Grafik | P, M oder Esc | Knopf ❚❚ |
@@ -93,7 +95,7 @@ dem Gerät und werden nirgendwohin geschickt.
 |---|---|
 | `spiel/` | die Webseite: `index.html`, `css/`, `js/`, three.js unter `vendor/` |
 | `spiel/js/kern/` | Rechenkern ohne Zeichnung: Flugmodell, Schirmdaten, Atmosphäre, Autopilot, Streckenplanung, Mitflieger, Leitungen, Flugdatei, Sonne, Höhen. Läuft auch in Node |
-| `spiel/js/kern/luft/` | Schichtung über den Tag, Windfeld, Thermik, Turbulenz |
+| `spiel/js/kern/luft/` | Schichtung über den Tag, Windfeld, Thermik, Turbulenz, Schauer mit Böenfront |
 | `spiel/js/netz/` | gemeinsam fliegen: Verbindung, Lage der anderen Schirme, Runden im Menü |
 | `spiel/js/welt/` | Zeichnung: Gelände, Wald, Häuser, Leitungen, Himmel, Wasser, Schirm |
 | `werkzeug/` | Datenkette von den Rohdaten bis zu den Kacheln, dazu ein kleiner Webserver |
@@ -106,7 +108,7 @@ Wie Schirm und Luft gerechnet werden, welche Werte belegt und welche geschätzt 
 
 ## 🚀 Selbst betreiben
 
-Das Spiel besteht nur aus statischen Dateien. Die **Geländekacheln liegen nicht im Repository** (zusammen rund 1,6 GB), man
+Das Spiel besteht nur aus statischen Dateien. Die **Geländekacheln liegen nicht im Repository** (zusammen rund 5,5 GB), man
 erzeugt sie einmal selbst aus den frei verfügbaren Quellen. Nötig sind Node ab Version 20 und Python 3 mit Pillow.
 
 Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, fertige Kacheln in `kacheln/<gebiet>/`.
@@ -135,6 +137,9 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/talwind.mjs koessen                            # Talachsen und Talwind
    ```
 
+   Dasselbe in einem Rutsch: `werkzeug/kette.sh koessen` (ohne Leitungen, Bodenart und Talwind). Die Gebäude großer Flächen kommen dort aus den
+   Länderauszügen der [Geofabrik](https://download.geofabrik.de/) unter `quellen/osm/`.
+
    Die 3D-Karte im Menü entsteht aus den fertigen Gebieten (die Vorschau braucht den laufenden Webserver und Playwright):
 
    ```sh
@@ -142,7 +147,7 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/gipfel.mjs                                     # Gipfelnamen für Karte und Streckenplanung
    ```
 
-   Die Region `allgaeu` braucht vor `hoehen.mjs` das bayerische Geländemodell: `bayern_dgm.mjs holen allgaeu`, danach `bayern_dgm.mjs gitter allgaeu`.
+   Die Region `allgaeu` braucht vor `hoehen.mjs` das bayerische Geländemodell: `bayern_dgm.mjs holen allgaeu`, danach `bayern_dgm.mjs gitter allgaeu`; `koessen` ebenso für seine bayerische Seite.
    Die Region `pustertal` braucht vor `hoehen.mjs` noch `suedtirol_dgm.mjs`, `trentino_dgm.mjs` und einmal
    `grenze.py trentino 45756`, die Regionen `pustertal` und `grappa` außerdem
    `tinitaly_dgm.mjs` für das übrige Italien. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`
@@ -164,6 +169,9 @@ node test/eichen.mjs fest    # Trimm, Polare, Beschleuniger, Kurven, Abriss in r
 node test/manoever.mjs       # Fullstall, Klapper mit und ohne Gegensteuern
 node test/klassen.mjs        # alle Schirme: Leistung, Klapper, Spirale, Trudeln (mit --schreiben neu eichen)
 node test/luft.mjs           # Massenerhalt des Windfelds und Testflüge mit einem Regel-Piloten
+node test/abstieg.mjs        # Ohren, B-Stall und Steilspirale mit allen Schirmen
+node test/schauer.mjs        # Schauer: Massenerhalt, Ablauf der Böenfront, Zahl der Zellen je Wetterlage
+node test/schauer_flug.mjs   # … und landet der Autopilot rechtzeitig davor?
 node test/mitflieger.mjs     # Schwarm: Abstände, Hang, Klapper, Landungen, Rechenzeit
 node test/landen.mjs         # Landeanflüge des Autopiloten: Abstand zum Platz, Fahrt, Sinken
 node test/aussen.mjs         # Außenlandungen: findet er eine ebene Wiese statt Wald und Hang?

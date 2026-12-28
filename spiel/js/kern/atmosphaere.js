@@ -11,6 +11,7 @@
 //  feld.js        massetreues 3D-Windfeld mit Hangwind, Talwind, Lee und den Fußpunkten der Thermik; alle zwei Minuten neu
 //  bart.js        jeder Schlauch als Auftriebsfahne: Stärke, Durchmesser, Obergrenze
 //  turbulenz.js   Wirbel aller Größen nach Kolmogorow
+//  schauer.js     Überentwicklung: Schauerzellen mit Regen, Kaltluftausfluss, gehobener Warmluft und Folgezellen (nur bei labiler Lage)
 //
 // Der Schlauch ist eine Stromfunktion ψ(r, z, t) = V·e/(2π)·F(r/R). Daraus folgen Aufwind w = ∂ψ/∂r / r und Zustrom u_r = −∂ψ/∂z / r
 // aus derselben Größe: Was oben aufsteigt, wird unten und seitlich angesaugt, ringsum sinkt es. (Für den senkrechten Schlauch stimmt die Bilanz
@@ -21,6 +22,7 @@ import { zufall, klemme, glatt, mix } from "./mathe.js";
 import { eingabe } from "./luft/umgebung.js";
 import { rechneFeld } from "./luft/feld.js";
 import { DZB } from "./luft/bart.js";
+import { baueSchauer } from "./luft/schauer.js";
 import { G, CP, RHO } from "./luft/schichtung.js";
 import { turbulenzWuerfel, lesTurbulenz, WUERFEL } from "./luft/turbulenz.js";
 import { schneeGrenze } from "./jahreszeit.js";
@@ -52,14 +54,16 @@ function rechenwerk() {
 
 /**
  * hoehen, daten: Gelände (Hoehen) und Luftkarten (Luftdaten); uhr: Ortszeit beim Start (h)
- * wahl: { jahr, monat, tag, thermik (Luftmasse 0,6…1,3), wind (m/s am Startplatz), windRichtung (°), bezugHoehe (m), schneePlus, turbulenz }
+ * wahl: { jahr, monat, tag, thermik (Luftmasse 0,6…1,3), wind (m/s am Startplatz), windRichtung (°), bezugHoehe (m), schneePlus, turbulenz,
+ *         labil (0 stabil, 1 einzelne Schauer, 2 gewittrig), schauerSeed }
  * gemeinsam: { uhr0, stellen, melde } für Runden mit mehreren Rechnern. Jeder rechnet seine Umgebung selbst, und trotzdem fliegen alle in derselben Luft:
  *  Die Felder liegen in festen Kacheln von 4 km (an den Grenzen weich überblendet) und entstehen zu festen Zeiten (alle 120 s ab uhr0, der Uhrzeit bei
  *  Rundenbeginn). Die Kennung eines Schlauchs folgt aus seinem Ort; wer eine Ablösestelle zuerst findet, meldet sie allen
  *  (stellen: Kennung → { id, x, z, h, umkehr, stufe, takt }), gerechnet wird mit denen aus früheren Zeitstufen. So hängt das Feld nur von Kachel und Stufe ab.
  */
 export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {}, gemeinsam = null }) {
-  const W = { thermik: 1, wind: 3, windRichtung: 315, bezugHoehe: 1500, turbulenz: 1, schneePlus: 0, monat: 6, ...wahl };
+  const W = { thermik: 1, wind: 3, windRichtung: 315, bezugHoehe: 1500, turbulenz: 1, schneePlus: 0, monat: 6, labil: 0, ...wahl };
+  const schauer = baueSchauer({ hoehen, wahl: W, seed: W.schauerSeed ?? seed }), tagesZeit = (t) => uhr * 3600 + t;
   const zz = zufall(seed), werk = rechenwerk(); WUERFEL_DATEN ??= turbulenzWuerfel(5);
   const T = WUERFEL_DATEN;
   let jetzt = null, alt = null, wechselAb = 0, laeuft = null, tag = null, naechsteId = 1, zeit = 0, feldNr = 0;
@@ -69,7 +73,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   async function neuesFeld(x, z, t, stufe = null, davor = jetzt) {
     if (stufe !== null) t = stufe * ALTER - rundenZeit(0);
     const vorher = stufe !== null ? bekannte(x, z, stufe) : jetzt && jetzt.baerte.map((b) => ({ x: b.x, z: b.z, h: b.h, id: b.id, umkehr: b.umkehr }));
-    const E = await eingabe({ H: hoehen, daten, x, z, uhr: uhrBei(t), wahl: W, vorher, wolken: wolken(t, davor), ...gitter }), ecken = E.ecken, stand = { ...E.stand };
+    const E = await eingabe({ H: hoehen, daten, x, z, uhr: uhrBei(t), wahl: W, vorher, wolken: schatten(t, davor), ...gitter }), ecken = E.ecken, stand = { ...E.stand };
     delete stand.thetaTab;
     const f = await werk.rechne(E);
     f.ecken = ecken; f.stand = stand; f.mx = f.x0 + f.n * f.dx / 2; f.mz = f.z0 + f.n * f.dx / 2; f.t = t; f.stufe = stufe; f.y1 = f.y0 + f.ny * f.dy;
@@ -99,10 +103,11 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   }
   /** vor dem Flug: erstes Feld um den Startplatz */
   async function bereite(p) {
+    await schauer?.plane(p.x, p.z);
     if (G0) { await bereiteGemeinsam(p); return api; }
     jetzt = await neuesFeld(p.x, p.z, 0); tag = jetzt.tag; wechselAb = -BLENDE; feldNr++; return api; }
   function verwalten(p, t) {
-    zeit = t;
+    zeit = t; schauer?.verwalten(p);
     if (alt && t - wechselAb > BLENDE) alt = null;
     if (G0) return verwalteGemeinsam(p, t);
     if (laeuft || !jetzt || alt) return;
@@ -190,7 +195,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     return aus;
   }
 
-  const kontextNeu = () => ({ hg: 0, hag: 0, u: { x: 0, y: 0, z: 0 }, hang: { x: 0, y: 0, z: 0 }, lee: 0, sf: 0, sg: 0, nah: [], frei: { x: 0, z: 0 } });
+  const kontextNeu = () => ({ s: { x: 0, y: 0, z: 0, sigma: 0, thermik: 1, regen: 0, kalt: 0, wolke: 0 }, hg: 0, hag: 0, u: { x: 0, y: 0, z: 0 }, hang: { x: 0, y: 0, z: 0 }, lee: 0, sf: 0, sg: 0, nah: [], frei: { x: 0, z: 0 } });
   function gitterLesen(f, x, y, z, gew, c) {
     const { n, dx, dy, ny } = f, e = n + 1, fx = klemme((x - f.x0) / dx, 0, n - 0.001), fz = klemme((z - f.z0) / dx, 0, n - 0.001);
     // Gelände des Gitters an dieser Stelle; das echte Gelände ist feiner → Höhe über Grund übertragen, weiter oben gilt die wahre Höhe
@@ -215,11 +220,12 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const hg = hoehen.hoehe(p.x, p.z); c.hg = hg > -400 ? hg : p.y - 500; c.hag = Math.max(0.5, p.y - c.hg);
     c.u.x = c.u.y = c.u.z = c.lee = c.hx = c.hz = c.hd = 0; c.nah.length = 0;
     if (!jetzt) { const o = { x: 0, z: 0 }; c.sf = c.sg = c.schief = 0; c.amBoden = c.randF = 1; c.frei = o; return c; }
-    const hag = c.hag;
+    const hag = c.hag, s = c.s; if (schauer) schauer.wirkung(p, tagesZeit(t), c.hg, jetzt.stand.lcl, s);
     for (const [f, g] of anteile(p, t)) {
       if (g <= 0) continue; gitterLesen(f, p.x, p.y, p.z, g, c);
-      for (const b of vorwahl(f, p, t, merken)) { if (p.y < b.h) continue; const i = Math.min(b.n - 1, ((p.y - b.h) / DZB) | 0); if (Math.hypot(p.x - b.cx[i], p.z - b.cz[i]) > 6.5 * b.R[i] + 60) continue; const s = schnitt(b, p.y, t, 0.65, g, hag); if (s) c.nah.push(s); }
+      for (const b of vorwahl(f, p, t, merken)) { if (p.y < b.h) continue; const i = Math.min(b.n - 1, ((p.y - b.h) / DZB) | 0); if (Math.hypot(p.x - b.cx[i], p.z - b.cz[i]) > 6.5 * b.R[i] + 60) continue; const q = schnitt(b, p.y, t, 0.65, g * s.thermik, hag); if (q) c.nah.push(q); }
     }
+    c.u.x += s.x; c.u.y += s.y; c.u.z += s.z;
     // Boden: durch den Hang weht nichts → Anteil senkrecht zum Gelände verschwindet nahe am Boden; Reibung nach dem logarithmischen Profil
     const g = hoehen.gefaelle(p.x, p.z, 45, 14), nl = Math.hypot(g.x, 1, g.z), un = (-g.x * c.u.x + c.u.y - g.z * c.u.z) / nl, k = Math.exp(-hag / 70);
     c.u.x += g.x / nl * un * k; c.u.y -= un / nl * k; c.u.z += g.z / nl * un * k;
@@ -237,7 +243,9 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const sprungS = 0.25 * jetzt.sprung * Math.exp(-(((p.y - zi) / 90) ** 2));
     const reib = 1.25 * ust * Math.exp(-hag / 260);
     c.sf = W.turbulenz * Math.sqrt(0.05 ** 2 + reib ** 2 + (0.11 * ws) ** 2 + leeS ** 2 + sprungS ** 2 + (0.25 * Sg * Math.exp(-hag / Math.max(20, c.hd))) ** 2);
-    c.sg = W.turbulenz * Math.sqrt(0.04 ** 2 + (0.35 * reib) ** 2 + (0.25 * ws) ** 2 + (0.7 * leeS) ** 2 + (0.7 * sprungS) ** 2); c.randF = 1 + 0.6 * (1 - jetzt.ruhig); c.schief = 0.25 * inKonv; c.paket = 0.5 + 0.3 * Math.sqrt(4 * l * (1 - l));
+    c.sg = W.turbulenz * Math.sqrt(0.04 ** 2 + (0.35 * reib) ** 2 + (0.25 * ws) ** 2 + (0.7 * leeS) ** 2 + (0.7 * sprungS) ** 2); c.randF = 1 + 0.6 * (1 - jetzt.ruhig);
+    if (s.sigma > 0) { c.sf = Math.hypot(c.sf, W.turbulenz * 0.8 * s.sigma); c.sg = Math.hypot(c.sg, W.turbulenz * 0.7 * s.sigma); }
+    c.schief = 0.25 * inKonv; c.paket = 0.5 + 0.3 * Math.sqrt(4 * l * (1 - l));
     c.amBoden = Math.min(1, hag / 14);
     return c;
   }
@@ -278,29 +286,34 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   const luft = fuehler();
 
   // ------------------------------------------------------------------ zur Anzeige und Prüfung (stört luft() nicht)
-  const SB = { x: 0, y: 0, z: 0, rand: 0, kern: 0 };
+  const SB = { x: 0, y: 0, z: 0, rand: 0, kern: 0 }, WB = {};
   function teile(p, t) {
     const c = kontext(ctxB, p, t); schlaeuche(c.nah, p, SB);
-    return { boden: c.hg, wind: { x: c.u.x + c.hang.x + SB.x, z: c.u.z + c.hang.z + SB.z }, hang: c.hang.y, umgebung: c.u.y, thermik: SB.y, rand: SB.rand, kern: SB.kern, sigma: Math.hypot(c.sf, c.sg) + W.turbulenz * 0.13 * SB.rand, lee: c.lee, w: c.u.y + c.hang.y + SB.y };
+    return { boden: c.hg, wind: { x: c.u.x + c.hang.x + SB.x, z: c.u.z + c.hang.z + SB.z }, hang: c.hang.y, umgebung: c.u.y, thermik: SB.y, rand: SB.rand, kern: SB.kern, sigma: Math.hypot(c.sf, c.sg) + W.turbulenz * 0.13 * SB.rand, lee: c.lee, regen: c.s.regen, kaltluft: c.s.kalt, inWolke: c.s.wolke, schauer: c.s.y, w: c.u.y + c.hang.y + SB.y };
   }
 
   // ------------------------------------------------------------------ Quellwolken: je Schub eine, solange er über das Kondensationsniveau reicht
   const breite = (dick) => 110 + 1.2 * dick;          // flache Anfangswolken sind klein: nur der Kern des Schubs kommt über die Basis
   function wolken(t, f = jetzt) {
-    const liste = []; if (!f) return liste; const tt = uhr * 3600 + t;
+    const liste = schauer && f ? schauer.frontwolken(tagesZeit(t), f.stand.lcl) : []; if (!f) return liste; const tt = uhr * 3600 + t;
     for (const b of f.baerte) {
       if (!b.wolke) continue;
       const k = klemme(Math.round((b.wolke.basis - b.h) / DZB), 1, b.n - 1), an = b.anteil * b.takt, nr0 = Math.floor((tt - b.lauf[k] + b.phase) / b.takt), wo = f.tag.hoehenwind(b.wolke.basis + 150, f.stand.zi);
       for (let nr = nr0; nr >= nr0 - 3; nr--) {
         const alter = tt - b.lauf[k] + b.phase - nr * b.takt, rest = 150 + 220 * streu(b.id, nr, 5) + 0.15 * (b.wolke.top - b.wolke.basis);      // zerfällt in 3–8 Minuten
         if (alter < 0 || alter > an + rest) continue;
-        const st = 0.75 + 0.5 * streu(b.id, nr, 3), voll = glatt(0, Math.min(420, 0.8 * an + 60), alter) * (1 - glatt(an, an + rest, alter)), weg = Math.max(0, alter - an);
+        const st = 0.75 + 0.5 * streu(b.id, nr, 3); let voll = glatt(0, Math.min(420, 0.8 * an + 60), alter) * (1 - glatt(an, an + rest, alter));
+        const weg = Math.max(0, alter - an);
+        const kalt = schauer ? schauer.kaltBei(b.cx[Math.min(b.n - 1, k)], b.cz[Math.min(b.n - 1, k)], tagesZeit(t)) : 0; if (kalt > 0.95) continue; voll *= 1 - kalt;      // über der Kaltluft fallen die Quellwolken zusammen
         const i = Math.min(b.n - 1, k), dick = Math.min(b.wolke.top - b.wolke.basis, 40 + 0.45 * b.wolke.w * Math.min(alter, an)) * (0.8 + 0.4 * streu(b.id, nr, 6));
         liste.push({ id: b.id * 16 + (nr & 15), x: b.cx[i] + (streu(b.id, nr, 1) - 0.5) * 0.9 * b.R[i] + wo.x * weg, z: b.cz[i] + (streu(b.id, nr, 2) - 0.5) * 0.9 * b.R[i] + wo.z * weg, basis: b.wolke.basis, dick, R: Math.max(Math.min(b.wolke.R * 1.5 * Math.sqrt(st), breite(dick)), 0.55 * dick) * (0.6 + 0.4 * voll), voll, zieht: alter < an });
       }
     }
     return liste;
   }
+
+  /** was die Sonne auf den Auslösern abschirmt: Quellwolken und Schauer */
+  const schatten = (t, f) => (schauer && f ? [...wolken(t, f), ...schauer.schattenwolken(tagesZeit(t), f.stand.lcl)] : wolken(t, f));
 
   /** Quellwolken in der weiteren Umgebung (nur fürs Bild): Basis, Anteil bedeckter Felder, Dicke und Radius der hiesigen Wolken */
   function wolkenlage() {
@@ -310,7 +323,10 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   }
 
   const api = {
-    luft, fuehler, verwalten, teile, wolken, wolkenlage, bereite, wetter: W, uhrBei, schnee: schneeGrenze(W.monat, W.schneePlus),
+    luft, fuehler, verwalten, teile, wolken, schauer, zellen: (t) => (schauer ? schauer.zellen(tagesZeit(t)) : []), gefahr: (p, t) => schauer?.gefahr(p, tagesZeit(t)) ?? null,
+    /** Schauer an einem Ort: { regen, kalt, wolke, … } ohne den Rest der Luft (für Bild und Ton) */
+    wetterBei: (p, t) => { const h = hoehen.hoehe(p.x, p.z); return schauer ? schauer.wirkung(p, tagesZeit(t), h > -400 ? h : 0, jetzt?.stand.lcl ?? 2500, WB) : null; },
+    wolkenlage, bereite, wetter: W, uhrBei, schnee: schneeGrenze(W.monat, W.schneePlus),
     get feld() { return jetzt; }, get stand() { return jetzt?.stand; }, get tag() { return tag; }, get baerte() { return jetzt ? jetzt.baerte : []; }, get arbeitet() { return laeuft; }, bodenBei: (x, z) => daten?.bodenBei(x, z),
     puls: (b, t, k = 0) => { puls(b, uhr * 3600 + t - b.lauf[k]); return P.e; }, ende: () => werk.ende(),
     nimmStellen, /** Uhr nachstellen (Ortszeit bei Flugzeit 0), wenn dieser Rechner hinter der Rundenzeit zurückbleibt */ stelleUhr: (h) => { uhr = h; }, get uhr0() { return uhr; },

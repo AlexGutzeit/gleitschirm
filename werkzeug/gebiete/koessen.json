@@ -2,12 +2,13 @@
   "name": "Kössen",
  "untertitel": "Unterberghorn",
   "ursprung": { "lat": 47.62059, "lon": 12.43646, "hinweis": "Unterberghorn-Gipfel (OSM); Weltursprung des Gebiets" },
+  "hoehenAusland": ["bayern"],
   "stufen": [
-    { "z": 11, "lat": [47.00, 48.05], "lon": [11.75, 13.20] },
-    { "z": 12, "lat": [47.25, 47.97], "lon": [11.90, 13.05] },
-    { "z": 13, "lat": [47.45, 47.82], "lon": [12.10, 12.80] },
-    { "z": 14, "lat": [47.53, 47.72], "lon": [12.20, 12.62] },
-    { "z": 15, "lat": [47.58, 47.69], "lon": [12.27, 12.51], "hinweis": "seit 26.12.2026 nach Westen bis über den Walchsee (Alex: Häuser dort nur Flecken)" }
+    {"z": 11, "lat": [47.0, 48.05], "lon": [11.75, 13.2]},
+    {"z": 12, "lat": [47.25, 47.97], "lon": [11.9, 13.05]},
+    {"z": 13, "lat": [47.45, 47.82], "lon": [12.1, 12.8]},
+    {"z": 14, "lat": [47.4284, 47.8424], "lon": [12.0853, 12.8317], "hinweis": "seit 28.12.2026 die ganze z13-Fläche (Alex: überall gleichmäßig, nicht nur an den Startplätzen)"},
+    {"z": 15, "lat": [47.4284, 47.8424], "lon": [12.0853, 12.8317], "hinweis": "seit 28.12.2026 die ganze z13-Fläche (Alex: überall gleichmäßig, nicht nur an den Startplätzen)"}
   ],
   "startplaetze": [
     { "name": "Unterberghorn 1 und 2 (Bergstation)", "lat": 47.63189, "lon": 12.43186, "quelle": "OSM" },

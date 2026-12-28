@@ -11,10 +11,11 @@ Umrisse). Daher:
   2. Umrisse (auch aus den Nachbarkacheln) um 2 Bildpunkte (≈ 3 m) erweitert maskieren und mit der Umgebung füllen
      (maskiertes Weichzeichnen grob → fein: 40, 16, 6, 3 Bildpunkte; feine Stufe nur, wo genug Boden in der Nähe ist).
   3. Leichter Bodenschatten (Umgebungsverdeckung) um jedes Haus, richtungslos – passt zu jedem Sonnenstand.
-Die Ausgangsbilder liegen in bild-mit-haeusern/15/ (beim ersten Lauf kopiert). Hat farbe.py bild/15 neu geschrieben (Prüfsumme
-weicht von der letzten Retusche ab), wird das neue Bild als Ausgang übernommen.
+Ausgang ist bild/15, wie farbe.py es geschrieben hat; bild-retusche.json merkt sich die Prüfsumme jeder retuschierten Kachel, ein zweiter Lauf lässt
+sie in Ruhe. (Bis 28.12.2026 lagen die Ausgangsbilder zusätzlich in bild-mit-haeusern/15; für ganze Regionen wäre das doppelter Platz. Wer neu
+retuschieren will, lässt farbe.py vorher noch einmal laufen.) Rechnet auf sechs Prozessen, die Häuser werden je Kachel nachgeladen.
 """
-import hashlib, json, os, shutil, sys
+import functools, hashlib, json, multiprocessing, os, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageMath, ImageChops
 
 gebiet = sys.argv[1] if len(sys.argv) > 1 else "koessen"
@@ -32,20 +33,10 @@ def pruef(p):
 liste_pfad = f"{K}/bild-retusche.json"
 retusche = json.load(open(liste_pfad)) if os.path.exists(liste_pfad) else {}
 
-haus = {}
-for x, y in KACHELN15:
+@functools.lru_cache(maxsize=400)
+def haus(x, y):
     p = f"{K}/haus/15/{x}/{y}.json"
-    haus[(x, y)] = json.load(open(p)) if os.path.exists(p) else {"g": []}
-
-def ausgang(x, y):
-    """Pfad des unretuschierten Bilds (bei Bedarf aus bild/15 übernommen)."""
-    roh, aus = f"{K}/bild-mit-haeusern/15/{x}/{y}.jpg", f"{K}/bild/15/{x}/{y}.jpg"
-    if not os.path.exists(aus):
-        return roh if os.path.exists(roh) else None
-    if not os.path.exists(roh) or retusche.get(f"{x}/{y}") != pruef(aus):
-        os.makedirs(os.path.dirname(roh), exist_ok=True)
-        shutil.copy2(aus, roh)
-    return roh
+    return json.load(open(p)) if os.path.exists(p) else {"g": []}
 
 def dachfarbe(img, ring):
     pts = [(ring[i] * f, ring[i + 1] * f) for i in range(0, len(ring), 2)]
@@ -71,23 +62,20 @@ def mal(a, b, ausdruck):
     """Gleitkomma-Ausdruck über zwei Kanäle, auf 0…255 begrenzt."""
     return ImageMath.lambda_eval(lambda e: e["convert"](e["min"](e["max"](ausdruck(e), 0.0), 255.0) + 0.5, "L"), a=a, b=b)   # + 0.5: Pillow schneidet ab
 
-anzahl_haus = anzahl_bild = 0
-for x, y in KACHELN15:
-    eigen = haus[(x, y)]
+def eine(k):
+    """retuschiert eine Kachel; gibt (Kachel, Prüfsumme oder None, Zahl der Dachfarben) zurück"""
+    x, y = k; anzahl_haus = 0; eigen = haus(x, y); ziel = f"{K}/bild/15/{x}/{y}.jpg"
     # Maske aus eigenen und Nachbar-Umrissen
     maske = Image.new("L", (PX, PX), 0)
     d = ImageDraw.Draw(maske)
     for dx in (-1, 0, 1):
         for dy in (-1, 0, 1):
-            for geb in haus.get((x + dx, y + dy), {"g": []})["g"]:
+            for geb in haus(x + dx, y + dy)["g"]:
                 ring = geb[5]
                 d.polygon([(ring[i] * f + dx * PX, ring[i + 1] * f + dy * PX) for i in range(0, len(ring), 2)], fill=255)
-    if not eigen["g"] and not maske.getbbox():
-        continue
-    quelle = ausgang(x, y)
-    if not quelle:
-        continue
-    img = Image.open(quelle).convert("RGB")
+    if not eigen["g"] and not maske.getbbox() or not os.path.exists(ziel) or retusche.get(f"{x}/{y}") == pruef(ziel):
+        return k, None, 0
+    img = Image.open(ziel).convert("RGB")
     # 1. Dachfarben der eigenen Gebäude
     if eigen["g"]:
         for geb in eigen["g"]:
@@ -96,10 +84,10 @@ for x, y in KACHELN15:
                 geb.append("")
             geb[6] = "%02x%02x%02x" % c if c else ""
             anzahl_haus += 1
-        json.dump(eigen, open(f"{K}/haus/15/{x}/{y}.json", "w"), separators=(",", ":"))
+        p = f"{K}/haus/15/{x}/{y}.json"; json.dump(eigen, open(p + ".teil", "w"), ensure_ascii=False, separators=(",", ":")); os.replace(p + ".teil", p)      # Nachbarprozesse lesen mit
     # 2. Maske erweitern
     if not maske.getbbox():
-        continue
+        return k, None, anzahl_haus
     umriss = maske
     maske = maske.filter(ImageFilter.MaxFilter(5))           # + 2 Bildpunkte (≈ 3 m)
     frei = ImageChops.invert(maske)                            # 255 = Boden behalten
@@ -118,9 +106,16 @@ for x, y in KACHELN15:
     schatten = umriss.filter(ImageFilter.GaussianBlur(2.5))
     faktor = schatten.point(lambda v: round(255 - 0.22 * v))
     neu = Image.merge("RGB", [ImageChops.multiply(k, faktor) for k in neu.split()])
-    ziel = f"{K}/bild/15/{x}/{y}.jpg"
     neu.save(ziel, "JPEG", quality=84, optimize=True)
-    retusche[f"{x}/{y}"] = pruef(ziel)
-    anzahl_bild += 1
-json.dump(retusche, open(liste_pfad, "w"), indent=0)
-print(f"{anzahl_haus} Dachfarben, {anzahl_bild} Luftbilder retuschiert")
+    return k, pruef(ziel), anzahl_haus
+
+
+if __name__ == "__main__":
+    n = [0, 0]
+    with multiprocessing.get_context("fork").Pool(6) as pool:
+        for (x, y), summe, h in pool.imap_unordered(eine, KACHELN15, 16):
+            n[0] += h
+            if summe:
+                retusche[f"{x}/{y}"] = summe; n[1] += 1
+    json.dump(retusche, open(liste_pfad, "w"), indent=0)
+    print(f"{n[0]} Dachfarben, {n[1]} Luftbilder retuschiert")

@@ -8,23 +8,16 @@
   "schneegrenzeHinweis": "ANNAHME: inneralpin (Dolomiten, Pustertal) trockener und sonniger als der Nordalpenrand → Schneegrenze ≈ 200 m höher",
   "luftbildAusland": ["suedtirol", "trentino", "agea2024", "agea2023"],
   "hoehenAusland": ["suedtirol", "trentino", "tinitaly"],
+  "schneeKalk": [125, 160],
+  "schnee": [
+    { "name": "Hohe Tauern von Defereggen bis zum Mölltal", "box": [46.90, 12.115, 47.04, 13.05], "boden": 2000, "hinweis": "boden = ab dieser Höhe; darunter helle Bachschutt-Rinnen. basemap.at zeigt dort einen Herbstflug nach Neuschnee; Gneis und Schiefer sind dunkel, die Regel „boden“ trennt sauber" }
+  ],
   "stufen": [
-    { "z": 11, "lat": [45.95, 47.45], "lon": [10.90, 14.00], "hinweis": "Fernsicht: Ortler-Rand, Ötztaler, Zillertaler, Hohe Tauern, Marmolada, Civetta, Julische Alpen" },
-    { "z": 12, "lat": [46.20, 47.25], "lon": [11.20, 13.80] },
-    { "z": 13, "lat": [46.40, 47.02], "lon": [11.45, 13.55], "hinweis": "ganze Flugstrecke Gröden–Pustertal–Drautal; reicht über zwei WorldCover-Kacheln (N45E009, N45E012)" },
-    { "z": 14, "lat": [46.42, 46.82], "lon": [11.53, 12.12], "hinweis": "West: Seiser Alm, Gröden, Langkofel/Sella, Fassatal, Marmolada, Gadertal, Kronplatz, Rodeneck/Lüsen, Bruneck" },
-    { "z": 14, "lat": [46.59, 46.90], "lon": [12.10, 13.45], "hinweis": "Ost: Pustertal ab Olang, Drei Zinnen, Sexten, Sillian, Lienz, Lienzer Dolomiten, Drautal, Weissensee" },
-    { "z": 15, "lat": [46.49, 46.62], "lon": [11.66, 11.80], "hinweis": "Gröden: Seceda, St. Ulrich, Langkofel" },
-    { "z": 15, "lat": [46.72, 46.79], "lon": [11.90, 12.00], "hinweis": "Kronplatz, Reischach" },
-    { "z": 15, "lat": [46.665, 46.815], "lon": [12.29, 12.66], "hinweis": "Innichen bis Obertilliach: Helm, Sexten, Sillian, Thurntaler, Golzentipp" },
-    { "z": 15, "lat": [46.81, 46.88], "lon": [12.74, 12.84], "hinweis": "Lienz: Zettersfeld, Landeplatz Postleite" },
-    { "z": 15, "lat": [46.70, 46.83], "lon": [13.05, 13.35], "hinweis": "Drautal Dellach–Steinfeld: Emberger Alm, Greifenburg, Rottenstein" },
-    { "z": 15, "lat": [46.52, 46.72], "lon": [11.80, 11.95], "hinweis": "Talfurche Gadertal: Grödner Joch, Corvara, St. Martin – Strecke Gröden → Kronplatz (Außenlandungen im Tal)" },
-    { "z": 15, "lat": [46.715, 46.81], "lon": [12.00, 12.29], "hinweis": "Talfurche Pustertal: Bruneck, Olang, Welsberg, Toblach, Innichen" },
-    { "z": 15, "lat": [46.76, 46.85], "lon": [12.66, 12.74], "hinweis": "Talfurche Drautal: Thal, Leisach (zwischen Sillian und Lienz)" },
-    { "z": 15, "lat": [46.72, 46.84], "lon": [12.84, 13.05], "hinweis": "Talfurche Drautal: Dölsach, Nikolsdorf, Oberdrauburg, Dellach" },
-    { "z": 15, "lat": [46.455, 46.53], "lon": [11.70, 11.83], "hinweis": "Sella und Fassatal (Trentino): Col Rodella, Passo Sella, Campitello, Canazei, Pordoijoch" },
-    { "z": 15, "lat": [46.52, 46.58], "lon": [11.55, 11.66], "hinweis": "Seiser Alm: Spitzbühel, Kastelruth" }
+    {"z": 11, "lat": [45.95, 47.45], "lon": [10.9, 14.0], "hinweis": "Fernsicht: Ortler-Rand, Ötztaler, Zillertaler, Hohe Tauern, Marmolada, Civetta, Julische Alpen"},
+    {"z": 12, "lat": [46.2, 47.25], "lon": [11.2, 13.8]},
+    {"z": 13, "lat": [46.4, 47.02], "lon": [11.45, 13.55], "hinweis": "ganze Flugstrecke Gröden–Pustertal–Drautal; reicht über zwei WorldCover-Kacheln (N45E009, N45E012)"},
+    {"z": 14, "lat": [46.3776, 47.0399], "lon": [11.4261, 13.5788], "hinweis": "seit 28.12.2026 die ganze z13-Fläche (Alex: überall gleichmäßig, nicht nur an den Startplätzen)"},
+    {"z": 15, "lat": [46.3776, 47.0399], "lon": [11.4261, 13.5788], "hinweis": "seit 28.12.2026 die ganze z13-Fläche (Alex: überall gleichmäßig, nicht nur an den Startplätzen)"}
   ],
   "startplaetze": [
     { "name": "Seceda Süd (Gröden)", "lat": 46.60040, "lon": 11.72706, "quelle": "OSM, Seceda South" },

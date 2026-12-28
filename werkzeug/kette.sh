@@ -1,0 +1,29 @@
+#!/bin/bash
+# kette.sh <gebiet> [schritte …] – Datenkette eines Gebiets in der richtigen Reihenfolge, jeder Schritt mit eigenem Protokoll.
+# Ohne Schritte: alle. Beispiel nur Bilder: werkzeug/kette.sh koessen bilder schnee farbe haus_bild naht
+# Voraussetzung: werkzeug/gebiete/<gebiet>.json, amtliche Höhengitter (bayern_dgm.mjs, suedtirol_dgm.mjs …), OSM-Auszüge unter quellen/osm/,
+# farbangleich.json (für ein neues Gebiet zuerst python3 -I werkzeug/luftbild.py <gebiet>).
+set -eu -o pipefail
+cd "$(dirname "$0")/.."; g=$1; shift
+D=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}; P=$D/arbeit/protokoll; mkdir -p "$P"
+declare -A AUSZUG=([koessen]=oberbayern,austria [allgaeu]=schwaben,oberbayern,austria [pustertal]=austria,nord-est [grappa]=nord-est)
+alle=(gebiet hoehen bedeckung wald haus wasser bilder schnee farbe haus_bild naht)
+(($#)) || set -- "${alle[@]}"
+for s in "$@"; do
+  t=$SECONDS; echo "$(date +%H:%M) $g $s"
+  case $s in
+    gebiet)    node werkzeug/gebiet.mjs "$g" ;;
+    hoehen)    nice node --max-old-space-size=1500 werkzeug/hoehen.mjs "$g" ;;
+    bedeckung) nice node --max-old-space-size=1500 werkzeug/bedeckung.mjs "$g" ;;
+    wald)      nice node --max-old-space-size=1500 werkzeug/wald.mjs "$g" ;;
+    haus)      nice node --max-old-space-size=2500 werkzeug/haeuser.mjs "$g" --auszug="${AUSZUG[$g]}" ;;
+    wasser)    nice python3 -I werkzeug/wasser.py "$g" ;;
+    bilder)    nice python3 -I werkzeug/luftbild.py "$g" --ergaenzen ;;
+    schnee)    nice python3 -I werkzeug/schnee.py "$g" ;;
+    farbe)     nice python3 -I werkzeug/farbe.py "$g" ;;
+    haus_bild) nice python3 -I werkzeug/haeuser_bild.py "$g" ;;
+    naht)      if grep -q "\"$g\"" werkzeug/naehte.json; then nice python3 -I werkzeug/naht.py "$g"; fi ;;
+    *) echo "unbekannter Schritt $s"; exit 2 ;;
+  esac > "$P/$g-$s.log" 2>&1 || { echo "  FEHLER, siehe $P/$g-$s.log"; tail -3 "$P/$g-$s.log"; exit 1; }
+  echo "  $((SECONDS - t)) s: $(tail -1 "$P/$g-$s.log" | cut -c1-200)"
+done

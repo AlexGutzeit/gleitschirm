@@ -17,6 +17,11 @@ Farbangleich: basemap.at ist die Bezugsfarbe. Auslandsquellen und Sentinel-2 wer
 angepasst; gemessen dort, wo beide dieselbe Fläche zeigen (die Länder liefern meist einen Streifen über die Grenze hinaus; für
 Sentinel-2 werden einige rein österreichische z12-Kacheln zusätzlich von basemap.at geholt).
 Rohdaten bleiben im Zwischenspeicher, ein zweiter Lauf lädt nichts neu.
+
+Große Flächen (28.12.2026, feinste Stufe überall):  python3 -I werkzeug/luftbild.py koessen --ergaenzen
+  baut nur die Kacheln z14/z15, die in bild-roh/ noch fehlen, mit den vorhandenen Farbtabellen (farbangleich.json; sonst sähen alte und neue Kacheln
+  verschieden aus), blockweise je z13-Kachel, und löscht deren Rohdaten danach wieder (ein bayerisches Rohbild ist zehnmal so groß wie die fertige
+  Kachel). Abbrechen und neu starten geht jederzeit. --hoechstens=300 begrenzt die Zahl der Blöcke.
 Die feinen Stufen landen in bild-roh/; danach werkzeug/farbe.py laufen lassen (vereinheitlicht die Farbe, schreibt bild/).
 """
 import io, json, math, os, sys, threading, time, urllib.parse, urllib.request
@@ -326,7 +331,78 @@ def kachelliste(zs):
                         yield s["z"], x, y, masken[f"{s['z']}/{x}/{y}"]
 
 
+def feinbild(z, x, y, art, luts, lut_s2):
+    """Orthofoto einer Kachel z13–z15 aus allen Quellen zusammengesetzt (512² RGB, Farbe noch nicht vereinheitlicht)"""
+    bild = None
+    if art != "a":
+        a = None
+        for q in reversed(QUELLEN):           # niedrigster Vorrang zuerst, die nächste deckt darüber
+            by = wms(q, z, x, y)
+            rgb = angleichen(by.convert("RGB"), luts.get(q))
+            aq = by.getchannel("A")
+            bild, a = (rgb, aq) if bild is None else (Image.composite(rgb, bild, aq), ImageChops.lighter(a, aq))
+        if a.getextrema()[0] < 255:          # Lücken in den Auslandsbildern: Sentinel-2 darunter
+            s2 = mosaik("s2", z, x, y)
+            if lut_s2:
+                s2 = s2.point(lut_s2)
+            bild = Image.composite(bild, s2, a)
+    if art != "x":
+        bm = mosaik("bm", z, x, y)
+        if bild is None:
+            bild = bm
+        else:
+            at = maske_at(z, x, y, art)
+            # nahe der Grenze: weiße basemap-Füllung nicht übernehmen
+            band = ImageChops.subtract(at.filter(ImageFilter.MaxFilter(15)), at.filter(ImageFilter.MinFilter(15)))
+            band = band.point(lambda v: 255 if v > 0 else 0)
+            raus = ImageChops.multiply(weiss(bm).filter(ImageFilter.MaxFilter(3)), band)
+            alpha = ImageChops.multiply(at, ImageChops.invert(raus)).filter(ImageFilter.GaussianBlur(1.5))
+            bild = Image.composite(bm, bild, alpha)
+    return bild
+
+
+def ergaenzen():
+    """fehlende feine Kacheln blockweise holen, zusammensetzen, Rohdaten der Blöcke wieder löschen"""
+    t0 = time.time(); luts = json.load(open(f"{KACHELN}/farbangleich.json")); lut_s2 = luts.pop("sentinel2", None)
+    grenze = next((int(a[13:]) for a in sys.argv if a.startswith("--hoechstens=")), 10 ** 9); bloecke = {}
+    for z, x, y, art in kachelliste((13, 14, 15)):
+        if not os.path.exists(f"{KACHELN}/bild-roh/{z}/{x}/{y}.jpg"):
+            bloecke.setdefault((x >> (z - 13), y >> (z - 13)), []).append((z, x, y, art))
+    offen = sorted(bloecke.items(), key=lambda b: (b[0][1], b[0][0]))[:grenze]; gesamt = sum(len(v) for _, v in offen); fertig = [0, 0]; sperre = threading.Lock()
+    print(f"{gesamt} Kacheln fehlen, in {len(offen)} Blöcken", flush=True)
+
+    def block(b):
+        (bx, by_), liste = b; weg = set(); fehler = zaehler["fehler"]
+        for z, x, y, art in liste:
+            ziele = [(u, p) for u, p, _, _ in mosaik_ziele("bm", z, x, y)] if art != "x" else []
+            if art != "a":
+                ziele += [a for q in QUELLEN if beruehrt(q, z, x, y) for a in ausland_ziele(q, z, x, y)]
+            if z > 13:                                  # z13 bleibt liegen: die Quellen mit Vorrang werden dort nachgeschlagen
+                weg.update(p for _, p in ziele)
+        # acht Blöcke nebeneinander; der Takt je Dienst (≤ 4 Anfragen/s) gilt für alle zusammen
+        for z, x, y, art in liste:
+            bild = feinbild(z, x, y, art, luts, lut_s2)
+            if zaehler["fehler"] > fehler:              # lieber fehlen lassen und beim nächsten Lauf neu versuchen als ein Loch speichern
+                return
+            ziel = f"{KACHELN}/bild-roh/{z}/{x}/{y}.jpg"; os.makedirs(os.path.dirname(ziel), exist_ok=True)
+            bild.save(ziel + ".teil", "JPEG", quality=84, optimize=True); os.replace(ziel + ".teil", ziel)
+        for p in weg:
+            if os.path.exists(p):
+                os.remove(p)
+        with sperre:
+            fertig[0] += 1; fertig[1] += len(liste)
+            if fertig[0] % 10 == 0:
+                s = time.time() - t0; print(f"  {fertig[1]}/{gesamt} Kacheln, {zaehler}  ({s:.0f} s, noch etwa {s / fertig[1] * (gesamt - fertig[1]) / 60:.0f} min)", flush=True)
+
+    with ThreadPoolExecutor(8) as ex:
+        for f in [ex.submit(block, b) for b in offen]:
+            f.result()
+    print(f"fertig: {fertig[1]} von {gesamt} Kacheln, {zaehler}  ({time.time() - t0:.0f} s)", flush=True)
+
+
 def main():
+    if "--ergaenzen" in sys.argv:
+        return ergaenzen()
     t0 = time.time()
     fein = list(kachelliste((13, 14, 15)))
     grob = list(kachelliste((11, 12)))
@@ -395,31 +471,7 @@ def main():
             if lut_s2:
                 bild = bild.point(lut_s2)
         else:
-            bild = None
-            if art != "a":
-                a = None
-                for q in reversed(QUELLEN):           # niedrigster Vorrang zuerst, die nächste deckt darüber
-                    by = wms(q, z, x, y)
-                    rgb = angleichen(by.convert("RGB"), luts.get(q))
-                    aq = by.getchannel("A")
-                    bild, a = (rgb, aq) if bild is None else (Image.composite(rgb, bild, aq), ImageChops.lighter(a, aq))
-                if a.getextrema()[0] < 255:          # Lücken in den Auslandsbildern: Sentinel-2 darunter
-                    s2 = mosaik("s2", z, x, y)
-                    if lut_s2:
-                        s2 = s2.point(lut_s2)
-                    bild = Image.composite(bild, s2, a)
-            if art != "x":
-                bm = mosaik("bm", z, x, y)
-                if bild is None:
-                    bild = bm
-                else:
-                    at = maske_at(z, x, y, art)
-                    # nahe der Grenze: weiße basemap-Füllung nicht übernehmen
-                    band = ImageChops.subtract(at.filter(ImageFilter.MaxFilter(15)), at.filter(ImageFilter.MinFilter(15)))
-                    band = band.point(lambda v: 255 if v > 0 else 0)
-                    raus = ImageChops.multiply(weiss(bm).filter(ImageFilter.MaxFilter(3)), band)
-                    alpha = ImageChops.multiply(at, ImageChops.invert(raus)).filter(ImageFilter.GaussianBlur(1.5))
-                    bild = Image.composite(bm, bild, alpha)
+            bild = feinbild(z, x, y, art, luts, lut_s2)
         os.makedirs(os.path.dirname(ziel), exist_ok=True)
         bild.save(ziel, "JPEG", quality=84, optimize=True)
         n += 1

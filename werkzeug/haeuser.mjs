@@ -6,11 +6,14 @@
 // Ecken in 1/8192 der Kachelgröße ab ihrer Nordwestecke (x nach Ost, z nach Süd; ≈ 0,1 m), äußerer Ring ohne Wiederholung des
 // ersten Punkts. Fehlende Angaben = 0 bzw. "". Diese Kacheln sind eine abgeleitete Datenbank und stehen ebenfalls unter ODbL.
 // Aufruf: node werkzeug/haeuser.mjs [gebiet] [--neu]   (--neu holt die Daten erneut von Overpass)
+//         node --max-old-space-size=2500 werkzeug/haeuser.mjs grappa --auszug=nord-est,austria     (ganze Region aus Geofabrik-Auszügen
+//         quellen/osm/<name>-latest.osm.pbf statt Overpass; so seit 28.12.2026, weil die feinste Stufe jetzt die ganze Fläche deckt)
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { kachelZuLat, kachelZuLon, stufenKacheln } from "./geo.mjs";
+import { kachelZuLat, kachelZuLon, stufenKacheln, stufenHuelle } from "./geo.mjs";
+import { flaechen } from "./osm_pbf.mjs";
 
 const gebiet = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "koessen";
-const neu = process.argv.includes("--neu");
+const neu = process.argv.includes("--neu"), auszug = process.argv.find((a) => a.startsWith("--auszug="))?.slice(9).split(",");
 const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`;
 const AUS = `${DATEN}/kacheln/${gebiet}`;
 const QUELLE = `${DATEN}/quellen/osm`;
@@ -23,7 +26,7 @@ const latZuFy = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.log(M
 
 mkdirSync(QUELLE, { recursive: true });
 const roh = { elements: [] }, schon = new Set();
-for (const [i, st] of rechtecke.entries()) {
+for (const [i, st] of auszug ? [] : rechtecke.entries()) {
   const w = kachelZuLon(st.x[0], Z), e = kachelZuLon(st.x[1] + 1, Z), n = kachelZuLat(st.y[0], Z), s = kachelZuLat(st.y[1] + 1, Z);
   const flaeche = [s, w, n, e].map((v) => v.toFixed(4)).join("_");
   const ablage = `${QUELLE}/${gebiet}-gebaeude${rechtecke.length > 1 ? `-${flaeche}` : ""}.json`;   // nach Fläche benannt: Rechtecke dürfen sich ändern
@@ -58,27 +61,19 @@ const zahl = (v) => { const x = parseFloat(String(v ?? "").replace(",", ".")); r
 const kacheln = new Map();
 let anzahl = 0, ohne = 0;
 const arten = {};
-for (const el of roh.elements) {
-  const t = el.tags || {};
+/** Ein Gebäude in die Kachel seines Schwerpunkts; ring: [lon, lat, …] in Grad */
+function gebaeude(t, ring) {
   const art = t.building;
-  if (!art || ["no", "ruins", "construction", "demolished", "destroyed", "collapsed", "proposed"].includes(art)) continue;
-  // Ring: Weg direkt, Multipolygon → größter äußerer Ring
-  let ring = null;
-  if (el.type === "way" && el.geometry) ring = el.geometry;
-  else if (el.type === "relation" && el.members) {
-    let best = 0;
-    for (const m of el.members) if (m.role === "outer" && m.geometry && m.geometry.length > best) { best = m.geometry.length; ring = m.geometry; }
-  }
-  if (!ring || ring.length < 4) { ohne++; continue; }
-  const pts = ring.map((p) => [lonZuFx(p.lon), latZuFy(p.lat)]);
+  if (!art || ["no", "ruins", "construction", "demolished", "destroyed", "collapsed", "proposed"].includes(art)) return;
+  if (!ring || ring.length < 8) { ohne++; return; }
+  const pts = []; for (let i = 0; i < ring.length; i += 2) pts.push([lonZuFx(ring[i]), latZuFy(ring[i + 1])]);
   if (pts.length > 1 && pts[0][0] === pts.at(-1)[0] && pts[0][1] === pts.at(-1)[1]) pts.pop();
-  if (pts.length < 3) { ohne++; continue; }
+  if (pts.length < 3) { ohne++; return; }
   let cx = 0, cy = 0;
   for (const [x, y] of pts) { cx += x; cy += y; }
   cx /= pts.length; cy /= pts.length;
-  const kx = Math.floor(cx), ky = Math.floor(cy);
-  const key = `${kx}/${ky}`;
-  if (!imGebiet.has(key)) continue;
+  const kx = Math.floor(cx), ky = Math.floor(cy), key = `${kx}/${ky}`;
+  if (!imGebiet.has(key)) return;
   if (!kacheln.has(key)) kacheln.set(key, []);
   const flach = [];
   for (const [x, y] of pts) flach.push(Math.round((x - kx) * TEIL), Math.round((y - ky) * TEIL));
@@ -89,6 +84,22 @@ for (const el of roh.elements) {
   kacheln.get(key).push([typ, stock, Math.round(hoehe * 10) / 10, dach, dachStock, flach]);
   arten[typ] = (arten[typ] || 0) + 1;
   anzahl++;
+}
+if (auszug) {
+  // Nachbarländer überlappen sich an der Grenze: jede OSM-Kennung nur einmal
+  const h = stufenHuelle(stufen, Z), kasten = [kachelZuLat(h.y[1] + 1, Z) - 0.01, kachelZuLon(h.x[0], Z) - 0.01, kachelZuLat(h.y[0], Z) + 0.01, kachelZuLon(h.x[1] + 1, Z) + 0.01];
+  for (const name of auszug) {
+    const t0 = Date.now(), r = flaechen(`${QUELLE}/${name}-latest.osm.pbf`, kasten, "building", ["height", "building:levels", "roof:shape", "roof:levels", "amenity", "tower:type", "man_made"], (typ, id, tags, ring) => {
+      const k = (typ === "way" ? "w" : "r") + id; if (schon.has(k)) return; schon.add(k); gebaeude(tags, ring);
+    });
+    console.log(`${name}: ${r.zahl} Gebäude im Kasten, ${r.knoten} Knoten (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  }
+} else for (const el of roh.elements) {
+  // Weg direkt, Multipolygon → größter äußerer Ring
+  let ring = null;
+  if (el.type === "way" && el.geometry) ring = el.geometry;
+  else if (el.type === "relation" && el.members) { let best = 0; for (const m of el.members) if (m.role === "outer" && m.geometry && m.geometry.length > best) { best = m.geometry.length; ring = m.geometry; } }
+  gebaeude(el.tags || {}, ring?.flatMap((p) => [p.lon, p.lat]));
 }
 let dateien = 0;
 for (const [x, y] of liste) {

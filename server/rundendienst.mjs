@@ -28,7 +28,7 @@ const kennung = (t) => (typeof t === "string" && /^[a-z0-9_-]{1,32}$/i.test(t) ?
 const farbe = (x) => (Number.isInteger(x) && x >= 0 && x <= 0xffffff ? x : 0xffffff);
 function pruefeWetter(w) {
   const o = w && typeof w === "object" ? w : {}; const windaus = o.windaus === "auto" ? "auto" : zahl(+o.windaus, 0, 360);
-  const r = { monat: zahl(o.monat, 0, 11), zeit: zahl(o.zeit, 6, 20), wind: zahl(o.wind, 0, 60), thermik: zahl(o.thermik, 0.3, 1.6), windaus, windgrad: zahl(o.windgrad, 0, 360, 315), hoehe: zahl(o.hoehe, 0, 4000, 1500) };
+  const r = { monat: zahl(o.monat, 0, 11), zeit: zahl(o.zeit, 6, 20), wind: zahl(o.wind, 0, 60), thermik: zahl(o.thermik, 0.3, 1.6), labil: zahl(o.labil, 0, 2, 0), windaus, windgrad: zahl(o.windgrad, 0, 360, 315), hoehe: zahl(o.hoehe, 0, 4000, 1500) };
   return Object.values(r).some((x) => x === null) ? null : r;
 }
 const zeigeFlieger = (p, f) => ({ k: f.k, schirm: f.schirm, bot: f.bot, farben: f.farben, helm: f.helm, jacke: f.jacke, name: f.name, nr: p.nr * 32 + f.k, spur: f.k ? undefined : p.spur });

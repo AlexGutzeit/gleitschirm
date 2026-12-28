@@ -47,6 +47,7 @@ Gebäude anhand der OSM-Umrisse herausretuschiert und ein leichter Bodenschatten
 | Freileitungen (power=line, minor_line), Seilbahnen und Lifte (aerialway=*) und Zäune (barrier=fence) aus OpenStreetMap; je Gebiet und Thema eine Overpass-Abfrage am 28.12.2026 (`werkzeug/leitungen_holen.mjs`, Rohdaten `quellen/osm/<gebiet>-leitungen.json`, `-zaeune.json`); `werkzeug/leitungen.mjs` → `leitung/13/x/y.json`. **Masthöhen, fehlende Masten und Durchhang sind geschätzt.** Abgeleitete Datenbank, ebenfalls ODbL 1.0 | OpenStreetMap-Mitwirkende | ODbL 1.0 | „© OpenStreetMap-Mitwirkende“ (im Spiel unter „Quellen“) |
 | Gipfelnamen für Karte und Flugplanung (natural=peak, 28.12.2026, `quellen/osm/<gebiet>-gipfel.json`); `werkzeug/gipfel.mjs` → `uebersicht/gipfel.json`. Abgeleitete Datenbank, ebenfalls ODbL 1.0 | OpenStreetMap-Mitwirkende | ODbL 1.0 | „© OpenStreetMap-Mitwirkende“ (im Spiel unter „Quellen“) |
 | Provinzgrenze Trentino (OpenStreetMap-Relation 45756 „Provincia di Trento“, Overpass 27.12.2026, `quellen/grenzen/trentino.json`, `werkzeug/grenze.py`): nur als Maske für das Trentiner Luftbild, wird nicht ausgeliefert | OpenStreetMap-Mitwirkende | ODbL 1.0 | „© OpenStreetMap-Mitwirkende“ (im Spiel unter „Quellen“) |
+| Gebäude, Gewässer und Orte großer Flächen (28.12.2026): Länderauszüge `oberbayern`, `schwaben`, `austria`, `nord-est` (`https://download.geofabrik.de/europe/…-latest.osm.pbf`, Prüfsummen verglichen, `quellen/osm/*.osm.pbf`), gelesen mit `werkzeug/osm_pbf.mjs`. Abgeleitete Datenbank, ebenfalls ODbL 1.0 | OpenStreetMap-Mitwirkende, Auszüge von der Geofabrik GmbH | ODbL 1.0 | „© OpenStreetMap-Mitwirkende“ (im Spiel unter „Quellen“) |
 | Bodentextur `spiel/texturen/boden.jpg` (nur Helligkeit, großräumig ausgeglichen; `werkzeug/bodentextur.py`) aus Poly Haven „Leafy Grass“ und „Rock Face 03“ (Kopie aus der Drachenwacht, dort seit 19.12.2026 im Einsatz) | Poly Haven | CC0 | keine Pflicht; im Spiel trotzdem genannt |
 
 ## Schirmdaten (technische Kennwerte)
@@ -67,4 +68,8 @@ Logos oder Muster; Farben und Formen im Spiel sind eigene. Alle Namen gehören i
 Prüfberichte: https://para-test.com (Moxie L, Buzz Z7 L, Rush 6 L, Iota 3 DLS 27, Sigma 12 DLS 26, Artik 7 P 26, Artik R 2 25, Zeno 2 ML). Tests mit
 gemessenen Geschwindigkeiten: https://xcmag.com/gear-guide/paraglider-reviews/ und https://ziadbassil.blogspot.com. Fehlende Werte sind nach Klasse
 geschätzt.
+
+Abstiegshilfen (Sinkwerte und Ablauf; nur Zahlen übernommen): https://flybubble.com/blogs/blog/how-to-do-big-ears-safely ,
+https://www.manualslib.com/manual/1867500/Nova-Ra.html?page=47 , https://www.manualslib.com/manual/2501739/Nova-Susi.html?page=12 ,
+https://shgc.org.uk/news/835e67b1-5aeb-4df1-ba89-c1350ac16620 , https://papillon.de/press/show.php?id=721 .
 

@@ -2,6 +2,8 @@
 // Maus (nach Klick eingefangen): nach hinten ziehen = beide Bremsen, nach links/rechts = linke/rechte Leine dazu; Rad = Beschleuniger.
 //   Rechte Maustaste halten = umschauen (beim Zuschauen jede Taste, ohne eingefangene Maus). A/D oder ←/→ = Gewicht verlagern. Leertaste/H = Hände hoch (Bremsen lösen).
 // Handy: linke und rechte Bildschirmhälfte je ein Daumen. Nach unten ziehen = Bremse dieser Seite, Loslassen = Hände hoch.
+//   Knöpfe neben dem Gas (Tasten O und X): Ohren und B-Stall ziehen, noch einmal = loslassen. Solange sind die Hände an den Gurten: Zug an einer
+//   Bremse verlagert nur das Gewicht, beide Bremsen kräftig ziehen lässt die Gurte los.
 //   Gasregler unten in der Mitte: antippen/schieben, bleibt stehen (wie ein eingehakter Beschleuniger). Auch: beide Daumen
 //   nach oben schieben = Beschleuniger, solange gehalten. Daumen seitlich = Gewicht verlagern. Wischen im oberen Streifen = umschauen.
 export class Steuerung {
@@ -18,6 +20,7 @@ export class Steuerung {
     this.blickRuhe = 0;                // s, seit denen niemand den Blick bewegt hat
     this.rad = 0;                      // Mausrad/Touchpad: aufgelaufener Weg bis zur nächsten Stufe
     this.beiTaste = null;
+    this.griff = null;                 // Hände an den Gurten: "ohren", "bstall" oder null
     this.istTouch = matchMedia("(pointer: coarse)").matches;
 
     flaeche.addEventListener("click", () => { if (!this.istTouch && !this.zuschauen && document.pointerLockElement !== flaeche) flaeche.requestPointerLock?.()?.catch?.(() => {}); });   // kurz nach Esc lehnt der Browser ab
@@ -47,7 +50,7 @@ export class Steuerung {
     addEventListener("keydown", (e) => {
       if (e.repeat) return;
       this.tasten.add(e.code);
-      if (e.code === "Space" || e.code === "KeyH") { this.stick.x = 0; this.stick.y = 0; }
+      if (e.code === "Space" || e.code === "KeyH") { this.stick.x = 0; this.stick.y = 0; this.griff = null; }
       if (e.code === "KeyW") this.barStufe = Math.min(1, this.barStufe + 0.25);
       if (e.code === "KeyS") this.barStufe = Math.max(0, this.barStufe - 0.25);
       if (e.code === "KeyB") { this.blick.gier = 0; this.blick.nick = 0; }
@@ -92,8 +95,11 @@ export class Steuerung {
     this.barStufe = v < 0.06 ? 0 : v;
   }
 
-  freigeben() { this.stick.x = this.stick.y = 0; this.barStufe = 0; this.daumen.clear(); this.umschauen = false; }
-  loslassen() { this.stick.x = 0; this.stick.y = 0; this.barStufe = 0; this.rad = 0; this.daumen.clear(); this.blick.gier = this.blick.nick = 0; }
+  /** Ohren oder B-Stall ziehen, noch einmal: loslassen */
+  greife(was) { this.griff = this.griff === was ? null : was; this.stick.x = this.stick.y = 0; if (this.griff === "bstall") this.barStufe = 0; }
+
+  freigeben() { this.griff = null; this.stick.x = this.stick.y = 0; this.barStufe = 0; this.daumen.clear(); this.umschauen = false; }
+  loslassen() { this.griff = null; this.stick.x = 0; this.stick.y = 0; this.barStufe = 0; this.rad = 0; this.daumen.clear(); this.blick.gier = this.blick.nick = 0; }
 
   // je Bild: Eingaben zu Steuerwerten
   lies(dt) {
@@ -131,6 +137,10 @@ export class Steuerung {
       if (nVor === 2) bar = Math.max(bar, vor / 2);
       if (nSeit) gew += seit / nSeit;
     }
+    if (this.griff) {
+      if (Math.min(bL, bR) > 0.35) this.griff = null; else { gew += bR - bL; bL = bR = 0; }
+    }
+    this.ein.ohren = this.griff === "ohren" ? 1 : 0; this.ein.bStall = this.griff === "bstall" ? 1 : 0;
     this.ein.bremseL = Math.min(1, bL); this.ein.bremseR = Math.min(1, bR);
     this.ein.gewicht = Math.max(-1, Math.min(1, gew));
     this.ein.beschleuniger = bar;

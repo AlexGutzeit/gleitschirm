@@ -16,6 +16,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Pakete: Landkreise (amtlicher Schlüssel) und Rechteck in UTM-Kilometern [Ost von, bis), [Nord von, bis) */
 const PAKETE = {
   allgaeu: { kreise: ["09776", "09777", "09780", "09180", "09190", "09173"], e: [560, 682], n: [5230, 5293] },   // Lindau, Ost-/Oberallgäu, Garmisch, Weilheim, Tölz (West)
+  koessen: { kreise: ["09187", "09163", "09189", "09172", "09182"], e: [728, 795], n: [5250, 5311] },   // Rosenheim (Land, Stadt), Traunstein, Berchtesgadener Land, Miesbach
 };
 
 async function hole(url, art) {

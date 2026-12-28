@@ -25,6 +25,7 @@ uniform vec3 sonneRichtung;
 uniform vec3 sonneFarbe;
 uniform vec3 zenitFarbe;
 uniform vec3 dunstFarbe;
+uniform float regenGrau;       // im Regen verschwindet der Himmel hinter den Tropfen
 varying vec3 vRicht;
 void main() {
 ${tiefeFrag}
@@ -35,7 +36,8 @@ ${tiefeFrag}
   float cs = dot(r, sonneRichtung);
   c += sonneFarbe * (0.06 * pow(max(cs, 0.0), 6.0) + 0.25 * pow(max(cs, 0.0), 64.0));
   c += sonneFarbe * 20.0 * smoothstep(0.99995, 0.99999, cs);
-  gl_FragColor = vec4(c, 2.0);                       // Alpha 2 = freier Himmel (Maske für die Sonnenstrahlen, nachbild.js); auf dem Bildschirm ohne Wirkung
+  c = mix(c, dunstFarbe * (1.0 + 0.12 * r.y), regenGrau);
+  gl_FragColor = vec4(c, 2.0 - regenGrau);                       // Alpha 2 = freier Himmel (Maske für die Sonnenstrahlen, nachbild.js); auf dem Bildschirm ohne Wirkung
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -77,6 +79,7 @@ export class Himmel {
       hell: { value: 1.0 },
       ...bergLichtUniforms(),                    // Bergschatten und Himmelsanteil (bergschatten.js füllt)
       ...schlagUniforms(), ...schirmSchattenUniforms(),
+      regenGrau: { value: 0 },
       sonneFrei: { value: 1 },                   // Sonne an der Kamera (Bergschatten)
       // Schatten der Quellwolken (wolken.js zeichnet die Karte), Zufallsfelder für alle Schattierer
       wolkenKarte: { value: null }, wolkenLage: { value: new THREE.Vector4(0, 0, 0, 2500) }, rauschTex: { value: rauschTextur() },
@@ -114,7 +117,16 @@ export class Himmel {
     // Belichtung: Auge und Kamera gleichen einen Teil des schwächeren Lichts bei tiefer Sonne aus (Licht auf ebenem Boden, hoch 0,6 [A])
     const eben = 0.35 * (0.35 + 0.65 * staerke) + (0.25 + 1.1 * staerke) * (0.25 + 0.75 * Math.max(0, s.y));
     this.licht.hell.value = Math.min(1.75, 1.08 * Math.pow(1.45 / eben, 0.6));
-    this.sonneVektor = s;
+    this.sonneVektor = s; this.grund = { dunst: this.licht.dunstFarbe.value.clone(), himmel: this.licht.himmelFarbe.value.clone(), kraft: this.himmelLicht.intensity }; this.trueb(this.truebung?.regen || 0, this.truebung?.dunkel || 0);
+  }
+
+  // Schauer: regen 0…1 am Ort der Kamera nimmt Sicht (im kräftigen Regen gut 2 km), dunkel 0…1 (unter der Schauerwolke) Himmelslicht
+  trueb(regen, dunkel) {
+    if (!this.grund) return; this.truebung = { regen, dunkel }; const L = this.licht, luft = Math.max(0.05, Math.exp(-(L.kameraHoehe.value - L.dunstBoden.value) / L.dunstSkala.value));
+    L.dunstWeite.value = 1 / (1 / 42000 + regen / (1400 * luft));
+    const k = 1 - 0.42 * dunkel, g = Math.max(dunkel, regen) * 0.6, D = L.dunstFarbe.value.copy(this.grund.dunst), w = (D.r + D.g + D.b) / 3; D.setRGB(D.r + (w * 0.97 - D.r) * g, D.g + (w - D.g) * g, D.b + (w * 1.04 - D.b) * g).multiplyScalar(1 - 0.5 * Math.max(dunkel * 0.95, regen * 0.8));
+    L.regenGrau.value = 1 - Math.exp(-3.2 * regen);
+    L.himmelFarbe.value.copy(this.grund.himmel).multiplyScalar(k); this.himmelLicht.intensity = this.grund.kraft * k;
   }
 
   // je Bild: Kuppel und Licht mit der Kamera führen

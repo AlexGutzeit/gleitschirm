@@ -456,9 +456,12 @@ export class Schirm3D {
       }
       y -= zu * 0.25;
     }
+    // B-Stall: Knick quer durch die ganze Kappe, wo die B-Leinen ziehen; Nase und Hinterteil stehen höher
+    if (this.knickB > 0) y -= this.knickB * (0.13 * Math.exp(-(((x - 0.30) / 0.14) ** 2)) - 0.02);
     // in die Schnittebene: x → nach hinten (Körper +z), y → Flächennormale (sin φ, cos φ, 0)
-    const sp = Math.sin(sn.phi), cp = Math.cos(sn.phi), c = sn.c;
-    aus.set(sn.x + y * c * sp, sn.y + y * c * cp, sn.zLE + x * c);
+    const o = sn._ohr, phi = o ? o.phi : sn.phi, sp = Math.sin(phi), cp = Math.cos(phi), c = sn.c;
+    if (o) { y *= 1 - 0.55 * o.zu; x += 0.10 * o.zu * o.weit; }          // Ohr: Luft weitgehend heraus, vom Fahrtwind nach hinten gezogen
+    aus.set((o ? o.x : sn.x) + y * c * sp, (o ? o.y : sn.y) + y * c * cp, sn.zLE + x * c);
     return aus;
   }
 
@@ -483,12 +486,24 @@ export class Schirm3D {
     return L;
   }
 
+  // Ohren: Alles außerhalb der Faltlinie klappt um sie herum nach unten und innen und schlägt dabei etwas im Wind. Rückgabe: Füllung ohne den Ohrklapper
+  falteOhr(sn, f, z) {
+    const falt = (this._falt ??= [-1, 1].map((seite) => { const L = this.schnitte.filter((s) => s.seite === seite || Math.abs(s.x) < 1e-6).sort((a, b) => Math.abs(a.x) - Math.abs(b.x)), n = L.findIndex((s) => Math.max(Math.abs(this.S.stuecke[s.iL].u), Math.abs(this.S.stuecke[s.iR].u)) > 1 - this.S.d.ohrAnteil + 0.02); return L[n < 0 ? L.length - 1 : n]; }))[sn.seite < 0 ? 0 : 1];
+    if (Math.abs(sn.x) <= Math.abs(falt.x) + 1e-6) { sn._ohr = null; return Math.max(f, z.ohren > 0 ? 0.85 : f); }
+    const o = sn._ohrPlatz ??= {}, zu = Math.min(1, (1 - f) / 0.9), dx = sn.x - falt.x, dy = sn.y - falt.y, s = Math.hypot(dx, dy); o.zu = zu; o.weit = Math.min(1, s / 1.5);
+    const w = sn.seite * (zu * 2.05 * Math.min(1, 0.45 + s / 1.2) + zu * 0.10 * Math.sin(z.t * 17 + sn.seite + s * 1.7) * o.weit), c = Math.cos(w), si = Math.sin(w);
+    o.x = falt.x + dx * c + dy * si; o.y = falt.y - dx * si + dy * c; o.phi = sn.phi + w; sn._ohr = o;
+    return 1;
+  }
+
   // Kappe nach Bremse und Füllung formen
   forme(z) {
+    this.knickB = z.bStall || 0;
     const pos = this.kappe.geometry.attributes.position.array, v = this._v;
     for (let s = 0; s < this.schnitte.length; s++) {
       const sn = this.schnitte[s];
-      const f = Math.min(z.f[sn.iL], z.f[sn.iR]);
+      let f = Math.min(z.f[sn.iL], z.f[sn.iR]);
+      if (z.ohrNach) f = this.falteOhr(sn, f, z); else sn._ohr = null;
       const b = sn.seite < 0 ? z.bL : z.bR;
       for (let p = 0; p < P; p++) { this.punkt(sn, this.prof[p], b, f, v); pos.set([v.x, v.y, v.z], (s * P + p) * 3); }
       sn._f = f; sn._b = b;
@@ -535,7 +550,7 @@ export class Schirm3D {
       const kar = this._a.set(KARABINER_X * seite, 0, 0).applyMatrix4(mP);
       const mA = richte("A", i, kar, GURT_LAENGE - 0.12 * bar, rA, this.ziele.A[i]);
       // Zweileiner: B bleibt fast stehen. Dreileiner: B geht etwa zur Hälfte mit, C bleibt [A]
-      const mB = richte("B", i, kar, GURT_LAENGE - (g.C ? 0.07 : 0.02) * bar, rB, this.ziele.B[i]);
+      const mB = richte("B", i, kar, GURT_LAENGE - (g.C ? 0.07 : 0.02) * bar - 0.17 * (z.bStall || 0), rB, this.ziele.B[i]);      // B-Stall: beide B-Gurte heruntergezogen
       zwischen(g.A, kar, mA); zwischen(g.B, kar, mB);
       let hinten = mB;
       if (g.C) { hinten = richte("C", i, kar, GURT_LAENGE, rB, this.ziele.C[i]); zwischen(g.C, kar, hinten); }
@@ -553,6 +568,9 @@ export class Schirm3D {
       um(griff, dh);
       // Hände oben: Der Knoten der Schlaufe hängt dicht unter der Bremsrolle, die Faust also eine Schlaufenlänge tiefer; je tiefer die Bremse, desto freier die Hand
       griff.lerp(this._c.set(rolle.x + 0.03 * seite, rolle.y - KNOTEN - 0.012, rolle.z + 0.005), 1 - THREE.MathUtils.smoothstep(bb, 0, 0.45));
+      // Ohren: Hände an den äußeren A-Leinen, B-Stall: an den B-Gurten – immer knapp unter dem Leinenschloss
+      const amGurt = Math.max(z.ohren || 0, z.bStall || 0);
+      if (amGurt > 0) { const wo = (z.bStall || 0) > (z.ohren || 0) ? mB : mA; griff.lerp(this._c.set(wo.x + 0.035 * seite, wo.y - 0.05, wo.z - 0.01), THREE.MathUtils.smoothstep(amGurt, 0, 0.6)); }
       // Arm: Schulter → Ellbogen → Hand (zwei Glieder, Ellbogen nach außen und unten)
       const AR = A.arme[i], sch = this._b.copy(AR.schulter).applyMatrix4(mR);
       const ell = this._ell ??= new THREE.Vector3(), hand = this._hand ??= new THREE.Vector3(); beuge(sch, griff, (this._pol ??= new THREE.Vector3()).set(0.7 * seite, -0.9, 0.45), AR.ober, AR.unter, ell, hand);

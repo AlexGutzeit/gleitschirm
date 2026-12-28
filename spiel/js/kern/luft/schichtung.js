@@ -30,9 +30,9 @@ export function luftmasse(thermik) {
 }
 
 /** hypso: Funktion z → Anteil Luft in dieser Höhe (0…1); talboden: tiefste Höhe der Umgebung (m) */
-export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, talboden, hypso = () => 1, wind = 3, windRichtung = 0, bezugHoehe = 1500, feuchtePlus = 0 }) {
+export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, talboden, hypso = () => 1, wind = 3, windRichtung = 0, bezugHoehe = 1500, feuchtePlus = 0, labil = 0 }) {
   const [t1500, rMonat, jahrF] = MONAT[monat] ?? MONAT[6], M = luftmasse(thermik);
-  const zb = talboden, r = Math.max(1.5, (rMonat + M.feuchte + feuchtePlus) * Math.exp(-(zb - 600) / 4000));   // die Monatswerte gelten für 600 m; Hochtäler sind trockener [A]
+  const zb = talboden, r = Math.max(1.5, (rMonat + M.feuchte + feuchtePlus + 0.5 * labil) * Math.exp(-(zb - 600) / 4000));   // die Monatswerte gelten für 600 m; Hochtäler sind trockener [A]
   const th1500 = t1500 + 14.7;                                    // θ in °C, bezogen auf Meereshöhe 0
   const kalt = M.kaltluft, hKalt = 380;
   const th0 = (z) => th1500 + M.gamma * (z - 1500) - kalt * Math.exp(-Math.max(0, z - zb) / hKalt);
@@ -81,12 +81,14 @@ export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, t
     const lcl = zb + 125 * Math.max(0, tBoden + 0.7 - taupunkt);           // die aufsteigende Luft ist gut ein halbes Grad wärmer
     const decke = lcl + M.deckel;                                          // Absinkinversion: 4 K auf 200 m
     zi = Math.min(zi, decke);
+    // Labile Lage (0…2): Die Sperrschicht über den Quellwolken löst sich zum Nachmittag hin auf, die Wolken türmen sich – das Vorzeichen der Überentwicklung (schauer.js)
+    const turm = decke + 750 * labil * glatt(11.5, 15, h) * (1 - glatt(18, 20, h));
     // Gegen Abend kühlt der Talgrund aus: flache Bodeninversion (dort endet die Thermik zuerst)
     const abend = h > 12 ? glatt(0, 1, -H / 28) : 0;
     const theta = (z) => {
       const frei = th0(z) + kalt * Math.exp(-Math.max(0, z - zb) / hKalt) * 0;
       let v = z < zi ? thm : Math.max(thm, frei);
-      if (z > decke) v += 4 * Math.min(1, (z - decke) / 200);
+      if (z > turm) v += 4 * Math.min(1, (z - turm) / 200);
       return v - abend * 3 * Math.exp(-Math.max(0, z - zb) / 120);
     };
     return { stunde: h, zb, zi, thm, lcl, decke, theta, H, talwind: lies(talw, h), temperatur: (z) => theta(z) - 0.0098 * z, taupunkt, feuchte: r, waermeAnteil: 0.30, jahrF, klar: M.klar, gamma: M.gamma, nachmittag: nachmittag(h) };

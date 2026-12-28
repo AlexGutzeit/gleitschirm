@@ -45,9 +45,9 @@ export class Luftdaten {
   }
 }
 
-/** Tagesgang der Luft um einen Ort: Talboden und Hypsometrie aus dem Gelände im Umkreis von 8 km */
-export function tagUm(H, x, z, wahl) {
-  const L = [], r = 8000; for (let b = -r; b <= r; b += 400) for (let a = -r; a <= r; a += 400) { const h = H.hoehe(x + a, z + b, 12); if (h > -400) L.push(h); }
+/** Tagesgang der Luft um einen Ort: Talboden und Hypsometrie aus dem Gelände im Umkreis von 8 km (Kachelstufe und Schrittweite in m wählbar) */
+export function tagUm(H, x, z, wahl, stufe = 12, schritt = 400) {
+  const L = [], r = 8000; for (let b = -r; b <= r; b += schritt) for (let a = -r; a <= r; a += schritt) { const h = H.hoehe(x + a, z + b, stufe); if (h > -400) L.push(h); }
   L.sort((a, b) => a - b);
   const g = H.weltZuGeo(x, z);
   return baueTag({ lat: g.lat, lon: g.lon, talboden: L.length ? L[Math.floor(L.length * 0.04)] : 600, hypso: hypsometrie(L), ...wahl });

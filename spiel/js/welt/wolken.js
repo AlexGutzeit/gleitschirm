@@ -10,11 +10,13 @@
 // Tiefer in der Wolke wird es dunkler (mehr Wolke zur Sonne hin), die flache Basis liegt im Eigenschatten und ist grau.
 // Gegen die Sonne leuchten die dünnen Ränder (Vorwärtsstreuung der Tröpfchen, „Silberrand“). Kuppel aus vielen kleineren Quellen
 // mit recht scharfem Rand (Blumenkohl), innen wenige große. Flocken je Aufbau von hinten nach vorn sortiert.
+// Schauertürme (wetterbild.js: turmFlocken) laufen durch dieselbe Zeichnung; ihre Unterseite ist viel dunkler, Blitze erhellen sie von innen.
 // Dazu die Flecken für die Schattenkarte am Boden (wolkenschatten.js).
 import * as THREE from "../../vendor/three.module.js";
 import { dunstTonGLSL } from "./himmel.js";
 import { WolkenSchatten } from "./wolkenschatten.js";
-import { zufall } from "../kern/mathe.js";
+import { zufall, glatt } from "../kern/mathe.js";
+import { turmFlocken, SCHAUER_AB } from "./wetterbild.js";
 
 const MAX_FLOCKEN = 6000, FERNZELLE = 1700;
 
@@ -22,15 +24,18 @@ const VERT = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_vertex>
 attribute vec3 iMitte;
-attribute vec4 iWerte;        // Größe, Wolkenhöhe über der Basis, Deckkraft, Saum (0 Kern … 1 äußere Quelle; −1 = flache Unterseite)
+attribute vec4 iWerte;        // Größe, Wolkenhöhe über der Basis, Deckkraft (+ 2 · Drehung 0…15), Saum (0 Kern … 1 äußere Quelle; −1 = flache Unterseite; −0,25 = Eis)
 attribute vec4 iWolke;        // Mitte der ganzen Wolke (x, y, z) und ihr Radius
 varying vec2 vUv;
+varying vec2 vTex;             // Flockenbild je Quelle anders gedreht, sonst sieht man überall denselben Umriss
 varying vec4 vWerte;
 varying vec4 vWolke;
 varying vec3 vWelt;
 void main() {
   vUv = uv;
   vWerte = iWerte; vWolke = iWolke;
+  float dreh = floor(iWerte.z * 0.5); vWerte.z = iWerte.z - 2.0 * dreh; dreh *= 2.39996;
+  vTex = mat2(cos(dreh), sin(dreh), -sin(dreh), cos(dreh)) * (uv - 0.5) + 0.5;
   vec3 rechts = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 oben = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec3 p = iMitte + (iWerte.w < -0.5 ? vec3(position.x, 0.0, position.y) : rechts * position.x + oben * position.y) * iWerte.x;
@@ -50,8 +55,10 @@ uniform vec3 himmelFarbe;
 uniform vec3 zenitFarbe;
 uniform vec3 dunstFarbe;
 uniform float dunstWeite;
+uniform vec4 blitz;            // Ort, Stärke
 ${dunstTonGLSL}
 varying vec2 vUv;
+varying vec2 vTex;
 varying vec4 vWerte;
 varying vec4 vWolke;
 varying vec3 vWelt;
@@ -59,18 +66,21 @@ void main() {
   #include <logdepthbuf_fragment>
   vec2 q = vUv * 2.0 - 1.0;
   float r2 = dot(q, q);
-  float t = texture2D(flocke, vUv).r;
+  float t = texture2D(flocke, vTex).r * step(r2, 1.0);
+  float schwer = smoothstep(${(SCHAUER_AB * 0.7).toFixed(1)}, ${(SCHAUER_AB * 2).toFixed(1)}, vWerte.y);        // Schauerwolke: mehrere Kilometer Wasser über der Basis, unten kommt kaum noch Licht an
+  vec3 zuBlitz = vWelt - blitz.xyz; vec3 funke = vec3(0.75, 0.82, 1.0) * blitz.w * exp(-dot(zuBlitz, zuBlitz) / 4.0e6);
   if (vWerte.w < -0.5) {
     // Unterseite: waagrechte Fläche, Umriss aus Rauschen in Weltmaßen (keine glatten Ellipsen), grau im Eigenschatten der Wolke.
     // Dünne Wolken lassen mehr Licht durch, über Dellen in der Basis ist es etwas dunkler.
     vec2 w = vWelt.xz - vWolke.xz * 0.6;                                              // wandert langsam über das Muster
     float n1 = texture2D(flocke, w / 900.0).g, n2 = texture2D(flocke, w / 310.0 + 0.37).g, n3 = texture2D(flocke, w / 95.0 + 0.71).g;
-    float form = 1.0 - sqrt(r2) + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.55 + (n3 - 0.5) * 0.22;
+    float form = 1.0 - sqrt(r2) + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.55 + (n3 - 0.5) * 0.22 + 0.22 * schwer;
     vec3 sicht = normalize(vWelt - cameraPosition);
     float a = smoothstep(0.16, 0.46, form) * (1.0 - smoothstep(0.80, 0.98, r2)) * vWerte.z * smoothstep(0.05, 0.24, abs(sicht.y));
     if (a < 0.01) discard;
     float dicht = clamp(vWerte.y / 380.0, 0.0, 1.0) * smoothstep(0.2, 0.8, form), beule = (n2 - 0.5) * 0.5 + (n3 - 0.5) * 0.35;
     vec3 c = sonneFarbe * mix(0.46, 0.13, dicht) * (1.0 + beule) + mix(himmelFarbe, zenitFarbe, 0.35) * mix(0.72, 0.55, dicht) * (1.0 + 0.35 * beule) + vec3(0.03, 0.03, 0.025);
+    c = c * mix(1.0, 0.36 + 0.25 * beule, schwer) + funke;
     c = mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6)));
     gl_FragColor = vec4(c, a);
     #include <tonemapping_fragment>
@@ -78,7 +88,9 @@ void main() {
     return;
   }
   // Rand: äußere Quellen scharf (dichte Wolke endet abrupt), innere weich
-  float a = smoothstep(mix(0.10, 0.30, vWerte.w), mix(0.45, 0.42, vWerte.w), t) * vWerte.z;
+  float eis = vWerte.w < -0.1 ? 1.0 : 0.0, rauh = texture2D(flocke, vTex * 1.7 + vWerte.x * 0.013).g - 0.5;
+  float a = smoothstep(mix(0.10, 0.30, vWerte.w), mix(0.45, 0.42, vWerte.w), t + rauh * 0.14) * vWerte.z;
+  if (eis > 0.5) a = vWerte.z * smoothstep(0.0, 1.0, (1.0 - sqrt(r2)) * 1.5 + rauh * 0.9 - 0.12) * 0.8;       // Eiswolke: weich und faserig, kein Rand
   // zur Basis hin weich auslaufen: Viele harte Schnitte in verschiedener Entfernung sähe man von unten als waagrechte Streifen
   a *= smoothstep(basis - 0.10 * vWerte.x, basis + 0.30 * vWerte.x, vWelt.y + (t - 0.5) * 0.3 * vWerte.x) * (1.0 - smoothstep(0.72, 0.98, r2));   // nie bis an den Rand des Vierecks
   if (a < 0.01) discard;
@@ -90,19 +102,20 @@ void main() {
   // Licht vor allem nach der Form der ganzen Wolke (flaches Ellipsoid), die einzelnen Quellen nur als Beulen darauf –
   // Vielfachstreuung gleicht zwischen benachbarten Quellen aus
   vec3 nWolke = normalize(vec3((vWelt.x - vWolke.x) / vWolke.w, (vWelt.y - vWolke.y) / max(vWerte.y * 0.7, 40.0), (vWelt.z - vWolke.z) / vWolke.w));
-  vec3 n = normalize(nWolke * 0.7 + nQuelle * 0.3);
+  vec3 n = normalize(nWolke * 0.7 + nQuelle * mix(0.3, 0.06, eis) + oben * rauh * 0.55);
   float sonnig = clamp(0.5 + 0.5 * dot(n, sonneRichtung), 0.0, 1.0);
   // Höhe in der Wolke: unten mehr Wolke zur Sonne hin → dunkler; Basis grau
   float h = clamp((vWelt.y - basis) / max(vWerte.y, 50.0), 0.0, 1.0);
-  float tiefe = mix(0.45, 1.0, smoothstep(0.0, 0.75, h));
+  float tiefe = mix(0.45, 1.0, smoothstep(0.0, 0.75, h)) * (1.0 + rauh * 0.35 * (1.0 - eis));
   float direkt = mix(0.25, 1.0, sonnig * sonnig) * tiefe;
   // Vorwärtsstreuung am dünnen Rand, wenn man zur Sonne blickt
   vec3 sicht = normalize(vWelt - cameraPosition);
   float mu = max(dot(sicht, sonneRichtung), 0.0);
   float saum = smoothstep(0.35, 0.95, r2) * (1.0 - smoothstep(0.3, 0.7, t)) + 0.15;
   // nur die äußersten Quellen leuchten: innen liegende Flocken haben keinen freien Rand
-  float vor = pow(mu, 10.0) * (0.25 + saum * vWerte.w * 1.1) * mix(0.35, 1.0, h);
+  float vor = pow(mu, 10.0) * (0.25 + saum * max(vWerte.w, 0.0) * 1.1) * mix(0.35, 1.0, h);
   vec3 c = sonneFarbe * (direkt * 0.95 + vor) + mix(himmelFarbe, zenitFarbe, 0.35) * mix(0.55, 0.9, h) + vec3(0.03, 0.03, 0.025);
+  c = c * mix(1.0, mix(0.55, 1.0, smoothstep(0.0, 0.3, h)), schwer) + funke;
   c = mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6)));
   // Kamera in der Wolke: Das Licht kommt vielfach gestreut von allen Seiten – gleichmäßiges, neutrales Grauweiß, nach oben heller
   vec3 k = (cameraPosition - vWolke.xyz) / vec3(vWolke.w, max(vWerte.y * 0.7, 40.0), vWolke.w);
@@ -150,18 +163,26 @@ export class Wolken {
     geo.setAttribute("iWerte", new THREE.InstancedBufferAttribute(this.werte, 4));
     geo.instanceCount = 0;
     this.uniforms = { flocke: { value: flockenTextur() }, basis: { value: 2500 }, sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe,
-      himmelFarbe: licht.himmelFarbe, zenitFarbe: licht.zenitFarbe, sonneFrei: licht.sonneFrei, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite };
+      himmelFarbe: licht.himmelFarbe, zenitFarbe: licht.zenitFarbe, sonneFrei: licht.sonneFrei, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite, blitz: { value: new THREE.Vector4() } };
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, transparent: true, depthWrite: false }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
     szene.add(this.mesh);
-    this.geo = geo; this.naechste = 0; this.licht = licht;
+    this.geo = geo; this.naechste = 0; this.licht = licht; this.liste = []; this.tuerme = [];
     this.schatten = new WolkenSchatten(renderer, licht);
     this._fl = []; this._ord = []; this._dist = new Float32Array(MAX);
   }
 
   deckungBei(p) { return this.schatten.deckungBei(p); }        // für Licht auf Schirm und Pilot
 
-  leeren() { this.stand.clear(); this.atmo = null; this.geo.instanceCount = 0; this.schatten.leeren(); }
+  /** Nebel an einem Weltpunkt: { dicht 0…1, licht (Helligkeit in der Wolke) } – dieselben Formen, die gezeichnet werden */
+  nebelBei(p) {
+    const y = p.y - this.basis, N = this._nebel || (this._nebel = { dicht: 0, licht: 1 }); N.dicht = 0; N.licht = 1; if (!(y > -15)) return N; const auf = glatt(-15, 40, y);
+    for (const w of this.liste) { if (w.dick < y) continue; const q = Math.hypot(p.x - w.x, p.z - w.z) / w.R; if (q > 0.95) continue; const oben = w.dick * (1 - 0.55 * q * q), d = auf * (1 - glatt(0.72, 0.95, q)) * (1 - glatt(oben - 50, oben + 10, y)) * Math.min(1, w.v * 1.4) * glatt(20, 120, w.dick); if (d > N.dicht) { N.dicht = d; N.licht = 0.72 + 0.28 * Math.min(1, y / Math.max(60, w.dick)); } }
+    for (const Z of this.tuerme) { if (Z.hub < y) continue; const q = Math.hypot(p.x - Z.x, p.z - Z.z) / (Z.R * 1.55), f = y / Z.hub, rad = 1 - 0.42 * f ** 1.6, d = auf * (1 - glatt(0.88 * rad, 1.02 * rad, q)) * (1 - glatt(Z.hub - 250, Z.hub, y)) * Z.dichte * (1 - Z.aus * (1 - glatt(0.45, 0.85, f))); if (d > N.dicht) { N.dicht = d; N.licht = 0.24 + 0.7 * glatt(0.1, 1, f) + 0.25 * glatt(0.6, 1, q) * (1 - f); } }
+    return N;
+  }
+
+  leeren() { this.stand.clear(); this.atmo = null; this.liste = []; this.tuerme = []; this.geo.instanceCount = 0; this.schatten.leeren(); }
 
   // Fernwolken je Zelle des Weltrasters: Lage, Takt und Größe aus einem festen Würfel
   fernliste(atmo, t, kamPos, lage, liste) {
@@ -194,21 +215,26 @@ export class Wolken {
     const nah = liste.length; this.fernliste(atmo, t, kamPos, lage, liste);
     liste.sort((a, b) => a.d - b.d); this.zaehler = { nah, fern: liste.length - nah };
     // Bodenschatten: Höhe, aus der sie werfen, aus der mittleren Dicke der 16 nächsten; dünne Fetzen dämpfen nur
+    this.liste = liste.slice(0, 40); const zug = atmo.schauer?.zug, tuerme = this.tuerme = atmo.zellen(t).filter((Z) => Z.dichte > 0.02).map((Z) => ({ ...Z, d: Math.hypot(Z.x - kamPos.x, Z.z - kamPos.z) })).sort((a, b) => a.d - b.d);
     const n16 = Math.min(16, liste.length); let hc = 0; for (let i = 0; i < n16; i++) hc += liste[i].dick;
     const boden = this.H?.hoehe(kamPos.x, kamPos.z, 11);
-    this.schatten.zeichne(liste.map((w) => ({ x: w.x, z: w.z, r: w.R * 0.85, dicht: Math.min(1, w.v * (0.35 + w.dick / 260)) })), basis + 0.3 * (n16 ? hc / n16 : 0), kamPos, boden > -400 ? boden : 800);
+    const flecken = [], Uz = Math.hypot(zug?.x || 0, zug?.z || 0) || 1;
+    for (const Z of tuerme) { const v = 0.8 * Z.R * Z.amboss / Uz; flecken.push({ x: Z.x, z: Z.z, r: Z.R * 1.6, dicht: Z.dichte * (1 - 0.75 * Z.aus) }); if (Z.amboss > 0.05) flecken.push({ x: Z.x + v * zug.x, z: Z.z + v * zug.z, r: Z.R * (1.2 + 2.4 * Z.amboss), dicht: 0.75 * Z.dichte * Z.amboss }); }
+    for (const w of liste) flecken.push({ x: w.x, z: w.z, r: w.R * 0.85, dicht: Math.min(1, w.v * (0.35 + w.dick / 260)) });
+    this.schatten.zeichne(flecken, basis + 0.3 * (n16 ? hc / n16 : 0), kamPos, boden > -400 ? boden : 800);
     // Flocken: x, y, z, Größe, Hc, Deckkraft, Saum, Wolke (x, y, z, R)
     const fl = this._fl; fl.length = 0;
+    const menge = Math.min(1, this.max / 6000); for (const Z of tuerme) { if (fl.length > this.max * 11 * 0.55) break; turmFlocken(Z, basis, zug, kamPos, Math.max(0.3, menge * (Z.d < 7000 ? 1 : Z.d < 14000 ? 0.75 : Z.d < 25000 ? 0.5 : 0.3)), fl); }
     for (const w of liste) {
       if (fl.length >= this.max * 11) break;
       const z = zufall(Math.abs(w.id) * 7919 + 13), R = w.R, Hc = Math.max(25, w.dick), weit = w.d < 4500 ? 0 : w.d < 10000 ? 1 : 2, deck = Math.min(1, 0.25 + w.dick / 160) * Math.min(1, w.v * 1.3);
-      const ym = basis + Hc * 0.35, ballen = (x, h, zz, gr, d, saum) => fl.push(x, basis + h, zz, gr, Hc, d * deck, saum, w.x, ym, w.z, R);
+      const ym = basis + Hc * 0.35, ballen = (x, h, zz, gr, d, saum, dreh = 0) => fl.push(x, basis + h, zz, gr, Hc, d * deck + 2 * (dreh & 15), saum, w.x, ym, w.z, R);
       // Unterseite: eine große und zwei kleinere versetzte Flächen (unregelmäßiger Umriss). Von unten liegt sie vor allem anderen.
       const dreh = z() * 6.283;
       for (let i = 0; i < (weit === 2 ? 1 : 3); i++) { const a = dreh + i * 2.1, r = i ? R * 0.42 : 0; fl.push(w.x + Math.cos(a) * r, basis + 2 + i, w.z + Math.sin(a) * r, R * (i ? 0.75 + 0.15 * z() : 1.15), Hc, deck * 0.9, -1, w.x, ym, w.z, R); }
       // Sockel: große, weiche Ballen knapp über der flachen Basis (goldener Winkel füllt die Fläche gleichmäßig)
       const grS = Math.min(R * 0.55, 60 + Hc * 0.55), nS = weit === 2 ? 2 : Math.round((weit ? 0.6 : 1) * (4 + 2.2 * (R / grS) ** 2));
-      for (let i = 0; i < nS; i++) { const a = i * 2.39996 + dreh, r = R * 0.74 * Math.sqrt((i + 0.4) / nS) * (0.92 + 0.16 * z()); ballen(w.x + Math.cos(a) * r, grS * (0.34 + 0.14 * z()), w.z + Math.sin(a) * r, grS * (0.85 + 0.3 * z()), 0.95, 0.15); }
+      for (let i = 0; i < nS; i++) { const a = i * 2.39996 + dreh, r = R * 0.74 * Math.sqrt((i + 0.4) / nS) * (0.92 + 0.16 * z()); ballen(w.x + Math.cos(a) * r, grS * (0.34 + 0.14 * z()), w.z + Math.sin(a) * r, grS * (0.85 + 0.3 * z()), 0.95, 0.15, i * 5); }
       // Türme: überlappende Ballen, nach oben kleiner; der höchste steht nahe der Mitte
       const nT = weit === 2 ? 3 : Math.round((weit ? 3 : 3) + 3 * z());
       for (let i = 0; i < nT; i++) {
@@ -216,9 +242,9 @@ export class Wolken {
         let x = w.x + Math.cos(a) * r, zz = w.z + Math.sin(a) * r, h = breit * 0.45;
         for (let k = 0; k < 14; k++) {
           const t = Math.min(1, h / hoehe), gr = breit * (1 - 0.48 * t * t); if (h + gr * 0.6 > hoehe && k) break;
-          ballen(x, h, zz, gr, 0.95, 0.35 + 0.4 * t);
+          ballen(x, h, zz, gr, 0.95, 0.35 + 0.4 * t, i * 5 + k * 3);
           // kleinere Quellen auf der Außenseite (Blumenkohl)
-          const nQ = weit ? (weit === 1 && k % 2 === 0 ? 1 : 0) : 3; for (let q = 0; q < nQ; q++) { const b = z() * 6.283, s = gr * (0.36 + 0.22 * z()), d = gr * (0.62 + 0.2 * z()); ballen(x + Math.cos(b) * d, h + gr * (z() * 0.75 - 0.1), zz + Math.sin(b) * d, s, 0.9, 0.75 + 0.25 * t); }
+          const nQ = weit ? (weit === 1 && k % 2 === 0 ? 1 : 0) : 3; for (let q = 0; q < nQ; q++) { const b = z() * 6.283, s = gr * (0.36 + 0.22 * z()), d = gr * (0.62 + 0.2 * z()); ballen(x + Math.cos(b) * d, h + gr * (z() * 0.75 - 0.1), zz + Math.sin(b) * d, s, 0.9, 0.75 + 0.25 * t, i * 5 + k * 3 + q * 7 + 1); }
           h += gr * (weit === 2 ? 0.95 : 0.62); x += (z() - 0.5) * gr * 0.5; zz += (z() - 0.5) * gr * 0.5;
         }
       }

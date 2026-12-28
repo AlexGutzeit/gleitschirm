@@ -14,6 +14,10 @@
 //   Gewichtsverlagerung: Moment aus dem seitlich versetzten Pilotengewicht.
 // • Klapper: fällt der Anstellwinkel eines Stücks unter alphaKlapp, fällt es ein (Füllung → 0) und reißt Nachbarn mit;
 //   Wiederöffnen von selbst, schneller mit Pumpen. Eingeklappt: kein Auftrieb, Widerstand des Tuchs.
+// • Ohren: Der Pilot zieht die äußeren A-Leinen, die Flügelenden falten sich unter die Kappe und bleiben zu, solange er hält. Danach
+//   öffnen sie wie ein Klapper: von selbst oder erst mit Bremsimpuls, je nach Schirm.
+// • B-Stall (nur Schirme mit drei Leinenebenen): Die heruntergezogenen B-Leinen knicken das Profil, die Strömung reißt über der ganzen
+//   Spannweite ab, die Kappe sinkt fast senkrecht. Losgelassen kippt sie vor und fliegt wieder an.
 // • Abgerissen: Platte als Normalkraft plus Nasensog (Tangentialkraft zur Vorderkante, Sheldahl & Klimas 1981).
 // • Pilot an den Karabinern: Kappe und gespannte Leinen sind auch in Wirklichkeit EIN starrer Körper (A- und B-Gurt laufen am
 //   selben Karabiner zusammen) und drehen sich um den Piloten. Der Pilot selbst hängt dort beweglich: Er pendelt um die
@@ -176,6 +180,13 @@ export function baueSchirm(d, pilot, opt = {}) {
   };
 }
 
+// ------------------------------------------------------------------ Nässe
+// Tropfen auf dem Obersegel machen die Oberfläche rau und wellig: Die Strömung löst früher ab, der Schirm geht mit weniger Bremse und bei Ohren
+// ohne Gas leichter in den Sackflug (Warnung aller Hersteller). Stärke [A]: durchnässt 2,2° weniger bis zum Abriss, etwas mehr Widerstand;
+// das Wassergewicht (1–2 kg) ist vernachlässigt. Kräftiger Regen durchnässt in ≈ 2 min, im Fahrtwind trocknet der Schirm in ≈ 10 min.
+export function naesse(z, regen, dt) { z.nass = klemme((z.nass || 0) + dt * (regen > 0.02 ? regen / 120 : -1 / 600), 0, 1); }
+function nassesProfil(S, nass) { const N = S._nass || (S._nass = { ...S.d.profil, von: 0 }); if (N.von !== nass) { N.von = nass; N.alphaMax = S.d.profil.alphaMax - 2.2 * nass; N.cd0 = S.d.profil.cd0 + 0.0025 * nass; } return N; }
+
 // ------------------------------------------------------------------ Zustand
 export function startZustand(S, pos, kursGrad, fahrt = 10.8) {
   const qq = qAchse(v(0, 1, 0), -kursGrad * RAD);   // Kurs 0 = Nord (−z), im Uhrzeigersinn
@@ -183,7 +194,7 @@ export function startZustand(S, pos, kursGrad, fahrt = 10.8) {
     p: { ...pos }, vb: v(0, -1.1, -fahrt), om: v(), qq, t: 0,
     f: new Float64Array(S.N).fill(1), alpha: new Float64Array(S.N), abriss: new Float64Array(S.N),
     wi: Float64Array.from({ length: 2 * S.N }, (_, j) => (j % 2 ? -0.6 : 0)), bL: 0, bR: 0, bLalt: 0, bRalt: 0, ws: 0, bar: 0,
-    beschl: v(), kraftG: 1, geklappt: 0, abrissAnteil: 0, schlaff: 0, leer: 0,
+    beschl: v(), kraftG: 1, geklappt: 0, abrissAnteil: 0, schlaff: 0, leer: 0, ohren: 0, bStall: 0, bNach: 0, ohrFlaeche: 0, ohrNach: 0,
     // Pilot gegenüber der Kappe: Winkel (rad) und eigene Drehraten um Quer- und Hochachse
     pilot: { nick: 0, gier: 0, wx: 0, wy: 0, moment: 0 },
   };
@@ -206,11 +217,24 @@ function pendelPilot(S, z, dt) {
   R.moment = -my;
 }
 
+// Profil im B-Stall: oben geknickte Platte, die Luft kommt von unten. Die Hauptkraft steht senkrecht auf der Kappe (cn, Größenordnung Fallschirm [A]),
+// der Knick quer durch die Kappe bremst auch jede Bewegung längs (ct). Sie greift dort an, wo die B-Leinen halten (cm) → die Kappe steht über dem Piloten.
+// rein, los: Handbewegung je Sekunde · kipp: Losgelassen glättet sich das Profil, die A-Leinen tragen wieder und ziehen die Nase nach unten · daempf: Führen der Gurte
+// beim Freigeben. Beides geeicht auf Vorschießen A bis ≈ 35°, B und C bis ≈ 45° ohne Frontklapper; bis zum Fliegen vergehen 3–4 s (echt eher 1–3 s).
+const BS = { cn: 1.35, ct: 0.6, cm: -0.05, kipp: 0.5, daempf: 2.4, zeit: 3, rein: 1.3, los: 2.5 };
+function bStallProfil(pol, alpha, k) {
+  const n = BS.cn * Math.sin(alpha), t = BS.ct * Math.cos(alpha), si = Math.sin(alpha), co = Math.cos(alpha);
+  pol.cl += (n * co - t * si - pol.cl) * k;
+  pol.cd += (n * si + t * co - pol.cd) * k;
+  pol.cm += (BS.cm * si - pol.cm) * k;
+  pol.ruhe = Math.max(pol.ruhe, k);
+}
+
 const bremsWirkung = (B, tot) => { const x = Math.max(0, (B - tot) / (1 - tot)); return Math.pow(x, 1.15); };
 
 // ------------------------------------------------------------------ Kräfte
 export function kraefte(S, z, ein, luft) {
-  const d = S.d, P = d.profil;
+  const d = S.d, P = z.nass > 0.02 ? nassesProfil(S, z.nass) : d.profil;
   const rho = luftdichte(z.p.y);
   const gB = drehZurueck(z.qq, v(0, -G, 0));
   let F = mul(gB, S.masse), M = v();
@@ -241,6 +265,8 @@ export function kraefte(S, z, ein, luft) {
     const alpha = Math.atan2(-dot(vp, n), dot(vp, c));
     const dB = (s.seite < 0 ? bl : br) * s.bremsGewicht;
     const pol = polare(alpha, dB, P, z.abriss[i]);
+    if (z.bStall > 0) bStallProfil(pol, alpha, z.bStall);
+    if (z.bNach > 0 && z.bStall < 1) pol.cm -= BS.kipp * z.bNach * (1 - z.bStall) * pol.abriss * Math.sin(alpha);
     const fill = z.f[i];
     const qd = 0.5 * rho * V2 * s.S;
     const dh = mul(vp, -1 / V), lh = cross(dh, sp);
@@ -254,8 +280,9 @@ export function kraefte(S, z, ein, luft) {
       // 1 = an der Faltlinie). Gestreckte Flügel mit wenig Leinen halten es weiter außen → sie drehen stärker weg.
       let jo = -1;
       for (let dj = 1; dj < S.N && jo < 0; dj++) for (const j of [i - dj, i + dj]) if (j >= 0 && j < S.N && z.f[j] > 0.5) { jo = j; break; }
-      const rT = jo < 0 ? s.r : add(s.r, mul(sub(S.stuecke[jo].r, s.r), tuchInnen * (1 - fill)));
-      const FT = mul(dh, qd * d.klapp.cdTuch * (1 - fill));
+      // Gehaltene Ohren liegen gefaltet an der Kappe und schlagen im Wind: Widerstand an der Faltlinie, cdOhr je Tuchfläche
+      const ohr = z._ohrHalt[i], rT = jo < 0 ? s.r : add(s.r, mul(sub(S.stuecke[jo].r, s.r), (tuchInnen + (1 - tuchInnen) * ohr) * (1 - fill)));
+      const FT = mul(dh, qd * (d.klapp.cdTuch + (d.cdOhr - d.klapp.cdTuch) * ohr) * (1 - fill));
       F = add(F, FT); M = add(M, cross(rT, FT));
     }
     z.alpha[i] = alpha; z._dB[i] = dB;
@@ -276,11 +303,12 @@ export function kraefte(S, z, ein, luft) {
   // bestimmte Werte für Gleitfallschirme liegen bei −0,012 (Zhao u. a. 2023) bis −0,085 (Slegers & Costello 2005),
   // Moment = Cn_r · ½ρV²·S·b · b·r/(2V). Abgelöste Teile dämpfen kaum noch (Trudeln).
   const Vg = Math.max(4, len(vaCg));
-  const gier = d.gierDaempfung * (1 - 0.7 * z.abrissAnteil) * 0.25 * rho * Vg * S.flaecheProj * S.spannweiteProj * S.spannweiteProj * z.om.y;
+  const gier = d.gierDaempfung * (1 - 0.7 * z.abrissAnteil * (1 - z.bStall)) * 0.25 * rho * Vg * S.flaecheProj * S.spannweiteProj * S.spannweiteProj * z.om.y;
   // ERSATZTERM (Annahme): schlaffe Kappe nach dem Abriss. Solange sie sich nicht wieder prall gefüllt hat, verformt sie sich beim Vorschießen
   // und schluckt Nickbewegung – tiefe, wenig gestreckte Einsteigerflügel viel, schmale Wettbewerbsflügel kaum (stallDaempfung je Klasse).
   // Wer aus voller Bremse schlagartig loslässt, statt sie erst bei halber Bremse füllen zu lassen (leer), verliert die Hälfte davon.
-  const schlaff = 1 + ((d.stallDaempfung || 1) * (1 - 0.5 * z.leer) - 1) * z.schlaff;
+  // Aus dem B-Stall gibt der Pilot die Gurte in seiner Hand frei und führt sie dabei: Das bremst das Vorkippen zusätzlich (BS.daempf).
+  const schlaff = 1 + ((d.stallDaempfung || 1) * (1 - 0.5 * z.leer) - 1) * z.schlaff + BS.daempf * z.bNach;
   M = add(M, v(-d.nickDaempfung * Math.max(0.3, qRel) * schlaff * z.om.x, gier, -d.rollDaempfung * Math.max(0.3, qRel) * z.om.z));
   // Zirkulation → abgehende Wirbel an den Stücksgrenzen → induzierte Strömung je Stück (Sollwert, siehe schritt)
   const N1 = S.N + 1;
@@ -296,16 +324,20 @@ export function kraefte(S, z, ein, luft) {
 }
 
 // ------------------------------------------------------------------ ein Rechenschritt
-// ein = { bremseL, bremseR (0…1), gewicht (−1 links … 1 rechts), beschleuniger (0…1) }
+// ein = { bremseL, bremseR (0…1), gewicht (−1 links … 1 rechts), beschleuniger (0…1), ohren, bStall (0 oder 1: Hände an den A- bzw. B-Gurten) }
 // luft(posWelt, t) → Wind in Weltachsen (inkl. Turbulenz)
 export function schritt(S, z, ein, luft, dt) {
-  if (!z._dB) { z._dB = new Float64Array(S.N); z._gam = new Float64Array(S.N); z._wiSoll = new Float64Array(2 * S.N); z._ablSoll = new Float64Array(S.N); z._ablTau = new Float64Array(S.N).fill(0.3); }
+  if (!z._dB) { z._dB = new Float64Array(S.N); z._gam = new Float64Array(S.N); z._wiSoll = new Float64Array(2 * S.N); z._ablSoll = new Float64Array(S.N); z._ablTau = new Float64Array(S.N).fill(0.3); z._ohrHalt = new Float64Array(S.N); }
   // Hände und Füße sind nicht beliebig schnell
   const rate = (ist, soll, r) => ist + klemme(soll - ist, -r * dt, r * dt);
   z.bLalt = z.bL; z.bRalt = z.bR;
   const frei = 1 - glatt(1.9, 2.8, Math.abs(z.pilot.gier));       // eingetwistet: Die Bremsleinen klemmen zwischen den Gurten
-  z.bL = rate(z.bL, klemme(ein.bremseL || 0, 0, 1), 3.5 * frei);
-  z.bR = rate(z.bR, klemme(ein.bremseR || 0, 0, 1), 3.5 * frei);
+  // Ohren und B-Stall: Die Hände greifen an die Gurte, so lange bremst niemand. Eingetwistet kommt keiner an die Leinen
+  z.bStall = rate(z.bStall, ein.bStall && S.d.leinen > 2 && frei > 0.5 ? 1 : 0, z.bStall > 0 && !ein.bStall ? BS.los : BS.rein);
+  z.ohren = rate(z.ohren, ein.ohren && !ein.bStall && frei > 0.5 ? 1 : 0, z.ohren > 0 && !ein.ohren ? 4 : 1.4);
+  const amGurt = 1 - Math.max(z.ohren, z.bStall);
+  z.bL = rate(z.bL, klemme(ein.bremseL || 0, 0, 1) * amGurt, 3.5 * frei);
+  z.bR = rate(z.bR, klemme(ein.bremseR || 0, 0, 1) * amGurt, 3.5 * frei);
   z.ws = rate(z.ws, klemme(ein.gewicht || 0, -1, 1), 2.5);
   z.bar = rate(z.bar, klemme(ein.beschleuniger || 0, 0, 1), 1.5);
 
@@ -341,13 +373,15 @@ export function schritt(S, z, ein, luft, dt) {
   const K = S.d.klapp;
   const pumpL = Math.abs(z.bL - z.bLalt) / dt, pumpR = Math.abs(z.bR - z.bRalt) / dt;
   const Vluft = len(vaCg);
-  let geklappt = 0, abr = 0;
+  let geklappt = 0, abr = 0, ohrF = 0;
+  const falte = 1 - S.d.ohrAnteil * z.ohren;                       // Faltlinie der Ohren (Anteil der Halbspannweite)
   for (let i = 0; i < S.N; i++) {
-    const s = S.stuecke[i];
+    const s = S.stuecke[i], ohr = z._ohrHalt[i] = z.ohren > 0.02 ? glatt(falte - 0.05, falte + 0.05, Math.abs(s.u)) : 0;
+    if (ohr > 0 && z.f[i] > 1 - ohr) z.f[i] = Math.max(1 - ohr, z.f[i] - dt * 4);
     const aK = (K.alphaKlapp - 1.5 * z._dB[i] - (K.ohrFest || 0) * glatt(0.8, 1.0, Math.abs(s.u))) * RAD;   // Stabilo: fester
     const a = z.alpha[i];
     if (a < aK && Vluft > 4) z.f[i] -= dt * Math.min(8, (aK - a) / RAD * 1.4);   // je tiefer unter der Schwelle, desto schneller
-    else if (z.f[i] < 1 && a > aK + 1.5 * RAD && Vluft > 5) {
+    else if (z.f[i] < 1 - ohr && a > aK + 1.5 * RAD && Vluft > 5) {
       const pump = s.seite < 0 ? pumpL : pumpR;
       // Reißverschluss: Füllung und Zug kommen aus der stehenden Kappe nebenan (Querbelüftung), der Klapper geht von dort her auf
       const nebenan = Math.max(i ? z.f[i - 1] : 0, i < S.N - 1 ? z.f[i + 1] : 0), zug = K.grund + K.zug * Math.max(0, nebenan - z.f[i]);
@@ -374,11 +408,15 @@ export function schritt(S, z, ein, luft, dt) {
       z.f[j] -= dt * K.ausbreitung * 6 * (0.5 - z.f[i]) * (1 - glatt(2, 6, marge));
     }
   }
-  for (let i = 0; i < S.N; i++) { z.f[i] = klemme(z.f[i], 0.03, 1); geklappt += (1 - z.f[i]) * S.stuecke[i].S; abr += z.abriss[i] * S.stuecke[i].S; }
+  for (let i = 0; i < S.N; i++) { z.f[i] = klemme(z.f[i], 0.03, 1); geklappt += (1 - z.f[i]) * S.stuecke[i].S; ohrF += Math.min(1 - z.f[i], z._ohrHalt[i]) * S.stuecke[i].S; abr += z.abriss[i] * S.stuecke[i].S; }
   z.geklappt = geklappt / S.d.flaecheFlach;
+  z.ohrFlaeche = ohrF / S.d.flaecheFlach;                          // davon gewollt: gehaltene Ohren
+  z.ohrNach = z.ohren > 0 ? 1 : z.geklappt > 0.04 ? z.ohrNach : 0;    // Ohren gehalten oder gerade am Aufgehen (für Bild, Ton und Meldung)
   z.abrissAnteil = abr / S.d.flaecheFlach;
   // schlaff: steht sofort mit dem Abriss, strafft sich danach in gut einer Sekunde. leer: tief gebremst fällt die Kappe in sich zusammen,
   // bei halber Bremse füllt sie sich in etwa einer Sekunde wieder (Vorfüllen), ganz losgelassen kommt sie dazu nicht mehr rechtzeitig
+  // bNach: 1 im B-Stall, klingt nach dem Loslassen ab (siehe kraefte)
+  z.bNach = z.bStall > 0.5 ? 1 : Math.max(0, z.bNach - dt / BS.zeit);
   z.schlaff = Math.max(z.abrissAnteil, z.schlaff - dt / 1.2);
   const bm = (z.bL + z.bR) / 2, leerSoll = glatt(0.7, 0.95, bm) * z.abrissAnteil;
   z.leer += (leerSoll - z.leer) * Math.min(1, dt / (leerSoll > z.leer ? 0.8 : bm > 0.2 ? 0.9 : 4));
