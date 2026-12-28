@@ -250,7 +250,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
 
   const api = {
     luft, fuehler, verwalten, teile, wolken, wolkenlage, bereite, wetter: W, uhrBei, schnee: schneeGrenze(W.monat, W.schneePlus),
-    get feld() { return jetzt; }, get stand() { return jetzt?.stand; }, get tag() { return tag; }, get baerte() { return jetzt ? jetzt.baerte : []; }, get arbeitet() { return laeuft; },
+    get feld() { return jetzt; }, get stand() { return jetzt?.stand; }, get tag() { return tag; }, get baerte() { return jetzt ? jetzt.baerte : []; }, get arbeitet() { return laeuft; }, bodenBei: (x, z) => daten?.bodenBei(x, z),
     puls: (b, t, k = 0) => { puls(b, uhr * 3600 + t - b.lauf[k]); return P.e; }, ende: () => werk.ende(),
   };
   return api;

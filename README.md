@@ -30,6 +30,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 | Mit eigenen Augen am Col Rodella | Dieselbe Stelle, Sicht von hinten |
 | ![Anflug auf Kössen](bilder/koessen.jpg) | ![Emberger Alm im Drautal](bilder/emberger-alm.jpg) |
 | Kössen | Emberger Alm |
+| ![Über Semonzo am Monte Grappa, Blick in die Ebene](bilder/semonzo-ego.jpg) | ![Vor den Hängen des Monte Grappa](bilder/semonzo.jpg) |
+| Semonzo, Blick in die venetische Ebene | Vor den Hängen des Monte Grappa |
 
 ---
 
@@ -92,11 +94,11 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node --max-old-space-size=1500 werkzeug/hoehen.mjs koessen   # Höhen
    python3 -I werkzeug/luftbild.py koessen                      # Luftbilder (rund 20 min, mit Pausen für den Dienst)
    node werkzeug/bedeckung.mjs koessen                          # Bodenbedeckung
+   python3 -I werkzeug/wasser.py koessen                        # Seen und Flüsse (vor farbe.py)
    python3 -I werkzeug/farbe.py koessen                         # Farben angleichen
    node werkzeug/wald.mjs koessen                               # Baumanteil
    node werkzeug/haeuser.mjs koessen                            # Gebäude aus OpenStreetMap
    python3 -I werkzeug/haeuser_bild.py koessen                  # Dachfarben, Häuser aus dem Luftbild nehmen
-   python3 -I werkzeug/wasser.py koessen                        # Seen und Flüsse
    node werkzeug/waerme.mjs koessen                             # Bodenart für die Thermik
    node --max-old-space-size=1200 werkzeug/talwind.mjs relief   # einmal: grobes Relief des Alpenraums
    node werkzeug/talwind.mjs koessen                            # Talachsen und Talwind
@@ -122,6 +124,7 @@ node test/klassen.mjs        # alle Schirme: Leistung, Klapper, Spirale, Trudeln
 node test/luft.mjs           # Massenerhalt des Windfelds und Testflüge mit einem Regel-Piloten
 node test/mitflieger.mjs     # Schwarm: Abstände, Hang, Klapper, Landungen, Rechenzeit
 node test/landen.mjs         # Landeanflüge des Autopiloten: Abstand zum Platz, Fahrt, Sinken
+node test/aussen.mjs         # Außenlandungen: findet er eine ebene Wiese statt Wald und Hang?
 npm install playwright && npx playwright install chromium
 node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, zuschauen, wald, wasser, haeuser, orte, pilot
 ```

@@ -155,8 +155,8 @@ def sommergruen(aus, gruenbar, ziel):
             for c in (r2, g, b2)]
 
 
-def hangfaktor(z, x, y):
-    """512²-Bild (F): 1 bis ≈ 42° Hangneigung, 0 ab 55° (aus den 65×65 Höhen der Kachel)."""
+def hangfaktor(z, x, y, von=42.0, bis=55.0):
+    """512²-Bild (F): 1 bis zur Hangneigung von (Grad), 0 ab bis (aus den 65×65 Höhen der Kachel)."""
     h = struct.unpack("<4225H", open(f"{K}/h/{z}/{x}/{y}.u16", "rb").read())
     lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 0.5) / 2 ** z))))
     sp = 40075016.686 * math.cos(math.radians(lat)) / 2 ** z / 64
@@ -167,7 +167,7 @@ def hangfaktor(z, x, y):
             gx = (h[j * 65 + i1] - h[j * 65 + i0]) / 10 / ((i1 - i0) * sp)
             gz = (h[j1 * 65 + i] - h[j0 * 65 + i]) / 10 / ((j1 - j0) * sp)
             g = math.degrees(math.atan(math.hypot(gx, gz)))
-            t = min(1.0, max(0.0, (g - 42.0) / 13.0))
+            t = min(1.0, max(0.0, (g - von) / (bis - von)))
             p[i, j] = 1.0 - t * t * (3.0 - 2.0 * t)
     return f.resize((512, 512), Image.BILINEAR)
 
@@ -210,10 +210,20 @@ def schatten_entblauen(aus, wasser):
                                   c=l[k], w=w, y=Y).convert("L") for k in range(3)]
 
 
-def kuehl_ausgleichen(aus, veg, baum, offen, hang, bett=None):
+def wasser_osm(z, x, y, ersatz):
+    """L-Maske echter Seen und Flüsse (wasser.py, OSM). Die Bedeckungskarte hält dunkle Schattenwände für Wasser (Civetta), sie ist nur
+    der Ersatz, solange wasser.py noch nicht gelaufen ist."""
+    if not os.path.exists(f"{K}/wasser/index.json"):
+        return ersatz
+    p = f"{K}/wasser/{z}/{x}/{y}.png"
+    return Image.open(p).convert("RGB").split()[0].resize((512, 512), Image.BILINEAR) if os.path.exists(p) else Image.new("L", (512, 512), 0)
+
+
+def kuehl_ausgleichen(aus, veg, baum, offen, hang, bett=None, flach=None):
     """Türkisgraue Bildpunkte (wenig Rot, Blau ≈ Grün: Schatten bei tiefer Sonne, Dunst; AGEA 2024 bei Belluno, Auwald am Tagliamento).
     Vegetation bekommt den Farbton sonniger Vegetation, Orte und Felder werden neutral. Fels bleibt (Rot ≈ Grün). Kiesbetten im Schatten
-    (bett: L-Maske Wasser/Kies; mittlere Helligkeit) werden ebenfalls neutral, sonnige türkise Flüsse und dunkle Seen bleiben."""
+    (bett: L-Maske Wasser/Kies; mittlere Helligkeit) werden ebenfalls neutral, sonnige türkise Flüsse und dunkle Seen bleiben.
+    flach (F, 0 am Hang): Am Hang ist nichts türkis – AGEA 2024 zeigt Fels im Schatten so (Civetta, Tofana)"""
     r, g, b = [ImageMath.lambda_eval(lambda e: (e["a"] / 255.0) ** 2.2, a=c.convert("F")) for c in aus]
     Y = ImageMath.lambda_eval(lambda e: e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722, r=r, g=g, b=b)
     kuehl = ImageMath.lambda_eval(lambda e: (1.0 - glatt(e, 0.78, 0.92, e["r"] / e["max"](e["g"], 0.002))) * glatt(e, 0.78, 0.98, e["b"] / e["max"](e["g"], 0.002)), r=r, g=g, b=b)
@@ -223,6 +233,9 @@ def kuehl_ausgleichen(aus, veg, baum, offen, hang, bett=None):
         wo = ImageMath.lambda_eval(lambda e: e["max"](e["o"], glatt(e, 0.55, 0.85, e["b"] / e["max"](e["g"], 0.002)) * (1.0 - glatt(e, 0.75, 0.95, e["r"] / e["max"](e["g"], 0.002)))
                                                       * e["m"] / 255.0 * glatt(e, 0.03, 0.055, e["y"]) * (1.0 - glatt(e, 0.13, 0.22, e["y"])) * 0.85 * (1.0 - e["v"])),
                                    o=wo, v=wv, m=bett.convert("F"), r=r, g=g, b=b, y=Y)
+    if flach is not None:
+        wo = ImageMath.lambda_eval(lambda e: e["max"](e["o"], glatt(e, 0.60, 0.90, e["b"] / e["max"](e["g"], 0.002)) * (1.0 - glatt(e, 0.84, 0.98, e["r"] / e["max"](e["g"], 0.002)))
+                                                      * (1.0 - e["f"]) * 0.9 * (1.0 - e["v"])), o=wo, v=wv, f=flach, r=r, g=g, b=b)
     neu = []
     for c, k, grau in ((r, 0, 0.97), (g, 1, 1.01), (b, 2, 0.98)):
         neu.append(ImageMath.lambda_eval(lambda e: e["min"](e["c"] * (1.0 - e["v"] - e["o"]) + e["y"] * (e["v"] * (ZIEL_GRAS[k] + (ZIEL_BAUM[k] - ZIEL_GRAS[k]) * e["t"] / 255.0) + e["o"] * grau), 1.0) ** (1 / 2.2) * 255.0 + 0.5,
@@ -312,8 +325,10 @@ def main():
             aus = vegetation_retten(aus, veg, baum, hang)
             offen = bed_offen.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
             bett = bed_bett.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            aus = kuehl_ausgleichen(aus, veg, baum, offen, hang, bett)
+            flach = hangfaktor(z, x, y, 14.0, 26.0)
+            aus = kuehl_ausgleichen(aus, veg, baum, offen, hang, bett, flach)
             wasser = bed_wasser.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
+            wasser = wasser_osm(z, x, y, wasser)
             aus = schatten_entblauen(aus, wasser)
             gruen = bed_gruen.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
             blatt = bed_blatt.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
