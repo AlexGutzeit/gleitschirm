@@ -28,6 +28,9 @@
   <div id="gas"><span>Gas</span><div id="gasRahmen"><div id="gasWert"></div></div></div>
   <div id="knoepfe"><button id="kKamera" title="Sicht wechseln (C)">Sicht</button><button id="kPause" title="Karte, Strecke, Einstellungen (P)">Karte</button></div>
   <div id="meldung" hidden></div>
+  <div id="mitListe" hidden></div>
+  <div id="mitNamen"></div>
+  <div id="mitFunk"></div>
   <div id="daumenHinweis" hidden>Daumen nach unten = bremsen · loslassen = Hände hoch · Gas: unten in der Mitte schieben (bleibt stehen) · oben wischen = umschauen</div>
 </div>
 
@@ -37,10 +40,12 @@
     <button id="zuschauen" disabled title="Der Autopilot fliegt, du schaust zu und kannst jederzeit übernehmen">Zuschauen</button>
     <button id="losfliegen" disabled>Gelände lädt …</button>
   </header>
+  <div id="rundenband" hidden><b id="rbText"></b><span id="rbZahl"></span><button id="rbAuf">Runde</button></div>
   <div class="spalten">
     <div class="raster">
       <button id="karteAuf" class="breit" title="Alle Gebiete von oben ansehen und den Startplatz dort wählen"><span id="karteAufPunkt" hidden></span><b>3D-Karte</b><small>Alle Gebiete von oben, Startplatz antippen</small></button>
       <button id="buchAuf" class="breit" title="Gespeicherte Flüge und IGC-Dateien ansehen und vergleichen"><b>Flugbuch</b><small id="buchZahl">Flüge ansehen und vergleichen, IGC-Dateien laden</small></button>
+      <button id="rundeAuf" class="breit" title="Eine Runde eröffnen oder bei einer mitfliegen"><b>Mit Freunden fliegen</b><small>Zusammen in derselben Luft, dazu auf Wunsch andere Schirme</small></button>
       <label class="breit">Gebiet <select id="wGebiet"></select></label>
       <label class="breit">Startplatz <select id="wStart"></select></label>
       <label>Monat <select id="wMonat">
@@ -85,6 +90,9 @@
       anderen. Antippen setzt Wendepunkte; der Rechner sucht dazwischen den Weg, der am besten trägt.</p>
     <p><b>Zuschauen:</b> Der Autopilot plant eine Strecke, sucht sich Bärte und landet auch. Ziehen mit Maus oder Finger dreht den Blick, 1× schaltet den
       Zeitraffer (Z). Über den Knopf oben übernimmst du selbst, auf der Karte gibst du wieder ab. Eigene Wendepunkte fliegt er ebenso.</p>
+    <p><b>Mit Freunden:</b> Alle in einer Runde fliegen zur selben Uhrzeit in derselben Luft: Kreist jemand und steigt, dann steigt es dort auch für dich. Der
+      Wetterbericht kommt von dem, der die Runde eröffnet. Namen und Lage der Schirme laufen über den Server des Spiels und werden nicht gespeichert.
+      Tasten 1–6 = Funksprüche, J/N = Anfrage annehmen oder ablehnen.</p>
     <p><b>Flugbuch:</b> Jeder Flug ab einer Minute wird auf diesem Gerät gespeichert und lässt sich als IGC-Datei laden, ansehen und vergleichen – auch mit
       echten Flügen. Nichts davon wird hochgeladen.</p>
     <p><b>Ton:</b> Vario und Umgebung (Fahrtwind, Schirm, Glocken, Vögel, Wasser) haben eigene Regler: hier im Menü und im Flug auf der Karte unter „Ton und Grafik“.
@@ -132,12 +140,47 @@
     <p id="btHinweis" hidden></p>
     <div class="reihe klein"><button id="btVorschlag">Runde vorschlagen</button><button id="btRueck" hidden>Letzten weg</button><button id="btLeer" hidden>Löschen</button></div>
   </div>
+  <div id="pRunde" hidden>
+    <h3>Runde</h3>
+    <ul id="pPiloten" class="rPiloten"></ul>
+    <label class="haken" hidden><input id="pJederDarf" type="checkbox"> Jeder darf sofort mitfliegen</label>
+    <div id="pFunkBuch"></div>
+    <div class="funkzeile"><input id="pFunkText" type="text" maxlength="80" placeholder="Funkspruch …" autocomplete="off"><button id="pFunkAb">Senden</button></div>
+    <div id="pSprueche"></div>
+  </div>
   <details><summary>Ton und Grafik</summary>
     <div id="tonPause" class="tonfeld"></div>
     <div id="grafikPause" class="grafikfeld"></div>
   </details>
   <div class="reihe klein"><button id="pNeu">Neu starten</button><button id="pMenue">Zum Hauptmenü</button></div>
 </div>
+
+<div id="rundentafel" class="tafel" hidden>
+  <div class="btKopf"><h2>Mit Freunden fliegen</h2><button id="rZu" title="Schließen (Esc)">✕</button></div>
+  <p id="rStand" hidden></p>
+  <p id="rHinweis" hidden></p>
+  <div id="rWahl">
+    <label class="rFeld">Dein Name <input id="rName" type="text" maxlength="16" placeholder="Name" autocomplete="off"></label>
+    <h3>Offene Runden</h3>
+    <div id="rListe"></div>
+    <h3>Eigene Runde</h3>
+    <p class="grau">Gebiet, Startplatz, Uhrzeit und Wetter kommen aus dem Hauptmenü und gelten für alle.</p>
+    <label class="rFeld">Andere Schirme <select id="rBots"><option value="0">keine, nur wir</option><option value="6">6</option><option value="12" selected>12</option><option value="18">18</option><option value="24">24</option></select></label>
+    <label class="haken"><input id="rOffen" type="checkbox"> Jeder darf sofort mitfliegen (sonst wirst du gefragt)</label>
+    <div class="reihe"><button id="rNeu">Runde eröffnen</button></div>
+  </div>
+  <div id="rWarten" hidden><p id="rWarteText"></p><div class="reihe"><button id="rZurueck">Zurückziehen</button></div></div>
+  <div id="rDrin" hidden>
+    <h3 id="rDrinName"></h3>
+    <p id="rDrinText" class="grau"></p>
+    <ul id="rPiloten" class="rPiloten"></ul>
+    <label id="rNebenFeld" class="rFeld" hidden>Losfliegen <select id="rNeben"></select></label>
+    <label class="haken" hidden><input id="rJederDarf" type="checkbox"> Jeder darf sofort mitfliegen</label>
+    <div class="reihe"><button id="rFertig">Fertig</button><button id="rLink">Freunde einladen</button><button id="rVerlassen">Runde verlassen</button></div>
+  </div>
+</div>
+
+<div id="anfrage" hidden><span id="anfrageText"></span><button id="anfrageJa">Ja <small class="nurMaus">(J)</small></button><button id="anfrageNein">Nein <small class="nurMaus">(N)</small></button></div>
 
 <div id="karte" hidden>
   <div id="karteFang"></div>

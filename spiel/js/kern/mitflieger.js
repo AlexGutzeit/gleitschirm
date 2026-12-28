@@ -20,13 +20,13 @@ const FARBEN = [[0xe5382e, 0x2b2d33, 0xf4f4f2], [0xf6d33c, 0x33363c, 0xe07a1f], 
   [0x8b3fa8, 0x2f1940, 0xf0e7f5], [0x2f6fd0, 0x14264a, 0xf2c62e], [0xf2efe6, 0x2f8f8a, 0x57b8a6], [0xa7d129, 0x3c4a1f, 0xeef3e2], [0xf5f6f7, 0xc62828, 0x23262c]];
 
 const SCHIRM_LAGER = new Map();        // gerechnete Schirme (Geometrie, Massen) mehrfach verwenden
-function schirmFuer(id) { if (!SCHIRM_LAGER.has(id)) { const d = SCHIRME[id], [u, o] = d.startgewicht; SCHIRM_LAGER.set(id, baueSchirm(d, pilotFuer(d, u + 0.6 * (o - u)), { stuecke: STUECKE })); } return SCHIRM_LAGER.get(id); }
+export function schirmFuer(id) { if (!SCHIRM_LAGER.has(id)) { const d = SCHIRME[id], [u, o] = d.startgewicht; SCHIRM_LAGER.set(id, baueSchirm(d, pilotFuer(d, u + 0.6 * (o - u)), { stuecke: STUECKE })); } return SCHIRM_LAGER.get(id); }
 
 /**
  * H: Höhen, A: Atmosphäre, start: { x, z, bergab: {x, z}, kurs } Startplatz in Weltachsen, landeplaetze: [{ x, z, h }], anzahl, seed
- * lade(x, z): sorgt für feinere Höhen an diesem Ort (darf fehlen)
+ * lade(x, z): sorgt für feinere Höhen an diesem Ort (darf fehlen); fremde(): Schirme, die andere Rechner einer Runde fliegen – ihnen wird ausgewichen, und sie zeigen Bärte an
  */
-export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, seed = 1, lade = null, hindernis = null }) {
+export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, seed = 1, lade = null, hindernis = null, fremde = null }) {
   const zz = zufall(seed), alle = [], kap = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, kurbelt: false, steigen: 0, da: false };
   let akku = 0, naechsterStart = 45 + 50 * zz(), zeit = 0, nr = 0, drehSpieler = 0;
   const fuss = (m) => dreh(m.z.qq, v(m.S.rPilot.x, m.S.rPilot.y - 0.35, m.S.rPilot.z));
@@ -42,9 +42,9 @@ export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, see
     lade?.(ort.x, ort.z);
     return m;
   }
-  const liste = []; const andere = (m) => { liste.length = 0; for (const a of alle) if (a !== m && !a.gelandet) liste.push(a); if (kap.da) liste.push(kap); return liste; };
+  const liste = []; const andere = (m) => { liste.length = 0; for (const a of alle) if (a !== m && !a.gelandet) liste.push(a); for (const a of fremde?.() ?? []) if (!a.gelandet) liste.push(a); if (kap.da) liste.push(kap); return liste; };
   const abstandZum = (x, z) => (kap.da ? Math.hypot(x - kap.p.x, z - kap.p.z) : 1e9);
-  const stoert = (x, y, z) => alle.some((a) => Math.hypot(a.p.x - x, a.p.y - y, a.p.z - z) < 120);
+  const stoert = (x, y, z) => alle.some((a) => Math.hypot(a.p.x - x, a.p.y - y, a.p.z - z) < 120) || (fremde?.() ?? []).some((a) => Math.hypot(a.p.x - x, a.p.y - y, a.p.z - z) < (a.bot ? 120 : 400));      // niemandem vor die Nase
 
   // am Startplatz: wie der Spieler 40 m vor dem Hang in der Luft
   function amStart() { const s = 40, x = start.x + start.bergab.x * s, z = start.z + start.bergab.z * s, h = H.hoehe(x, z); return h > -400 && !stoert(x, h + 35, z) ? { x, y: h + 35, z, kurs: start.kurs } : null; }
@@ -71,6 +71,7 @@ export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, see
       naechsterStart = 45 + 75 * zz();
       if (alle.length < anzahl) { const o = abstandZum(start.x, start.z) > 300 && abstandZum(start.x, start.z) < 3800 ? amStart() : imBart(1500, 3600); if (o) alle.push(neu(o)); }
     }
+    if (alle.length > anzahl) { let k = -1, d0 = 0; alle.forEach((a, i) => { const d = Math.min(abstandZum(a.p.x, a.p.z), ...(fremde?.() ?? []).filter((f) => !f.bot).map((f) => Math.hypot(a.p.x - f.p.x, a.p.z - f.p.z))); if (d > d0) { d0 = d; k = i; } }); if (d0 > 1500 || alle.length > anzahl + 6) alle.splice(k, 1); }      // andere Rechner übernehmen: der fernste geht
     akku += dt; let n = Math.floor(akku / DT); akku -= n * DT; n = Math.min(n, 12);
     for (let i = alle.length - 1; i >= 0; i--) {
       const a = alle[i];
@@ -90,5 +91,5 @@ export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, see
       if (abstandZum(a.p.x, a.p.z) > WEIT) alle.splice(i, 1);
     }
   }
-  return { alle, besetze, schritt: schrittAlle, spieler: kap, get rest() { return akku; } };      // rest: Zeit seit dem letzten Rechenschritt (fürs Bild)
+  return { alle, besetze, schritt: schrittAlle, spieler: kap, get anzahl() { return anzahl; }, set anzahl(n) { anzahl = n; }, get rest() { return akku; } };      // rest: Zeit seit dem letzten Rechenschritt (fürs Bild)
 }

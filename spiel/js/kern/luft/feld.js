@@ -127,11 +127,12 @@ function fusspunkte(F, frei, stand, vorher) {
     return { Q, x: x0 + sx / sw * dx, z: z0 + sz / sw * dx, h: hm[Math.min(n - 1, Math.floor(sz / sw)) * n + Math.min(n - 1, Math.floor(sx / sw))] };
   };
   // Bekannte Auslöser zuerst: Ein Bart bleibt an seinem Ort, solange dort noch 70 % der Mindestwärme ankommen; mit der Sonne wandert er
-  // höchstens 30 m je Neuberechnung (zwei Minuten). Sonst spränge er dem Piloten beim Kurbeln weg.
+  // höchstens 30 m je Neuberechnung (zwei Minuten). Sonst spränge er dem Piloten beim Kurbeln weg. (weit: in gemeinsamen Runden, je nach verstrichener Zeit)
   for (const v of vorher || []) {
     const i = Math.floor((v.x - x0) / dx), j = Math.floor((v.z - z0) / dx); if (v.umkehr || i < 1 || j < 1 || i > n - 2 || j > n - 2) continue;
-    const k = j * n + i, A = abst(hm[k]), r = 0.6 * A, m = mitte(k, r); if (!m) continue;
-    const s = Math.min(1, 30 / Math.max(1, Math.hypot(m.x - v.x, m.z - v.z)));
+    const k = j * n + i, A = abst(hm[k]), r = 0.6 * A; if (v.weit != null && liste.some((o) => Math.hypot(o.x - v.x, o.z - v.z) < 0.35 * (A + o.A))) continue;      // zwei Rechner fanden dieselbe Stelle: die ältere gilt
+    const m = mitte(k, r); if (!m) continue;
+    const s = Math.min(1, (v.weit ?? 30) / Math.max(1, Math.hypot(m.x - v.x, m.z - v.z)));
     summe(k, r, (q) => { rest[q] = 0; });
     liste.push({ x: v.x + (m.x - v.x) * s, z: v.z + (m.z - v.z) * s, h: v.h + (m.h - v.h) * s, Q: m.Q, A, id: v.id });
   }

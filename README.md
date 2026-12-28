@@ -8,6 +8,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
   von Bassano (Semonzo, Monte Grappa) über Feltre und Belluno bis Meduno und Gemona
 - **Von Fluggebiet zu Fluggebiet.** Alle Gebiete liegen in derselben Welt. Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen
 - **Andere Piloten.** Sie fliegen mit demselben Modell in derselben Luft. Steigt einer, dann geht es dort wirklich hoch
+- **Mit Freunden.** Bis zu 16 Leute in einer Runde, dazu auf Wunsch andere Schirme. Alle fliegen in derselben Luft: Kreist jemand und steigt, dann steigt es
+  dort auch für dich. Einladen geht per Link, einsteigen auch mitten im Flug
 - **21 Schirme von EN A bis CCC.** Je heißer, desto schneller, und desto mehr passiert, wenn es klappt
 - **Luft, die sich selbst erklärt.** Sonne und Boden heizen, Hangwind und Bärte saugen Luft an, der Talwind strömt nach. Dazu Lee,
   Turbulenz und Wolken mit der passenden Basis
@@ -20,7 +22,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Grafik nach Gerät.** Fünf Stufen oder Automatik: vom sparsamen Flug am alten Laptop bis zu Schlagschatten, weitem Wald und Sonnenstrahlen
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
-- **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt, kein Dienst auf dem Server
+- **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt. Nur für gemeinsame Flüge braucht es einen kleinen Vermittlungsdienst
 
 **Ausprobieren:** <https://apps.gutzeit.xyz/spielerei/gleitschirm/>
 
@@ -73,6 +75,10 @@ von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem 
 Auf der Karte plant man die Strecke: Gipfel oder Punkte antippen, sie werden zu Wendepunkten. Der Schirm fliegt dabei in Trimmstellung weiter.
 Vario und Umgebungsgeräusche haben getrennte Regler im Menü und auf der Karte, dort steht auch die Grafikstufe.
 
+**Mit Freunden fliegen:** Im Menü eine Runde eröffnen und den Link verschicken. Uhrzeit und Wetter gelten für alle; wer später kommt, startet am Berg oder
+gleich in der Luft neben jemandem, der schon fliegt. Eine Liste zeigt Richtung, Entfernung, Höhenunterschied und Steigen der anderen, die Karte auch ihren Ort.
+Tasten 1 bis 6 sind fertige Funksprüche, auf der Karte kann man selbst etwas schreiben.
+
 Das **Flugbuch** (im Menü und nach der Landung) hebt Flüge ab einer Minute im Browser auf. Dort kann man auch eigene IGC-Dateien öffnen; sie bleiben auf
 dem Gerät und werden nirgendwohin geschickt.
 
@@ -83,10 +89,12 @@ dem Gerät und werden nirgendwohin geschickt.
 | `spiel/` | die Webseite: `index.html`, `css/`, `js/`, three.js unter `vendor/` |
 | `spiel/js/kern/` | Rechenkern ohne Zeichnung: Flugmodell, Schirmdaten, Atmosphäre, Autopilot, Streckenplanung, Mitflieger, Leitungen, Flugdatei, Sonne, Höhen. Läuft auch in Node |
 | `spiel/js/kern/luft/` | Schichtung über den Tag, Windfeld, Thermik, Turbulenz |
+| `spiel/js/netz/` | gemeinsam fliegen: Verbindung, Lage der anderen Schirme, Runden im Menü |
 | `spiel/js/welt/` | Zeichnung: Gelände, Wald, Häuser, Leitungen, Himmel, Wasser, Schirm |
 | `werkzeug/` | Datenkette von den Rohdaten bis zu den Kacheln, dazu ein kleiner Webserver |
 | `werkzeug/figur/` | Pilotenfigur: Skripte für Blender 5.2 vom Körpermodell (CC0) bis zu den gebackenen Bildern in `spiel/modelle/` |
 | `test/` | Prüfungen des Flugmodells in Node und Rundgänge im Testbrowser |
+| `server/` | Vermittlungsdienst für gemeinsame Flüge, [Protokoll](server/PROTOKOLL.md) |
 | `dienst/` | Beispiel zum Kopieren auf einen Webserver |
 
 Wie Schirm und Luft gerechnet werden, welche Werte belegt und welche geschätzt sind, steht in [PHYSIK.md](PHYSIK.md).
@@ -136,6 +144,9 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
 Auf einem Webserver genügt es, `spiel/` zu kopieren und die Kacheln als `kacheln/` daneben zu legen, siehe
 `dienst/einspielen.sh.beispiel`.
 
+**Gemeinsame Flüge** brauchen zusätzlich den Dienst aus `server/`: `cd server && npm install && node rundendienst.mjs`. Der Webserver muss `…/ws` neben der Seite
+dorthin weiterreichen, siehe [server/PROTOKOLL.md](server/PROTOKOLL.md). Ohne ihn läuft alles andere wie gewohnt.
+
 Bitte die Kartendienste schonen: Die Werkzeuge fragen langsam ab und heben alles in einem Zwischenspeicher auf.
 
 ## 🧪 Prüfen
@@ -151,9 +162,12 @@ node test/aussen.mjs         # Außenlandungen: findet er eine ebene Wiese statt
 node test/strecke.mjs        # Der Autopilot fliegt eine Strecke, Stunden in wenigen Minuten
 node test/kurbeln.mjs        # Wie gut nutzt er einen Bart?
 node test/leitungen.mjs      # Leitungen und Seilbahnen: Bodenfreiheit, Hineinfliegen wird bemerkt
+node test/gemeinsam.mjs      # Mehrspieler: Fliegen zwei Rechner in derselben Luft?
+node test/netz.mjs           # … und wie ruhig sieht man die anderen über eine schlechte Leitung?
+node server/probe.mjs        # der Vermittlungsdienst (vorher npm install in server/)
 node test/flugdatei.mjs      # IGC schreiben und lesen, Auswertung
 npm install playwright && npx playwright install chromium
-node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, karte, bordkarte, flugbuch, leitungen_bild, grafik, zuschauen, wald, …
+node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, karte, bordkarte, flugbuch, leitungen_bild, grafik, zuschauen, runde, wald, …
 ```
 
 Die Browser-Prüfungen erwarten den Webserver aus `werkzeug/dienst.mjs`.
@@ -170,4 +184,4 @@ Nennungen stehen in [QUELLEN.md](QUELLEN.md) und im Spiel unter „Quellen“.
   [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)
 - Wald und Bodenbedeckung: © ESA WorldCover project 2021 (CC BY 4.0)
 - Gebäude, Gewässer, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)
-- Bodentextur: [Poly Haven](https://polyhaven.com) (CC0) · Grafik: [three.js](https://threejs.org) (MIT)
+- Bodentextur: [Poly Haven](https://polyhaven.com) (CC0) · Grafik: [three.js](https://threejs.org) (MIT) · Vermittlungsdienst: [ws](https://github.com/websockets/ws) (MIT)

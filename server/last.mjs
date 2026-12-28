@@ -1,0 +1,11 @@
+// last.mjs – wie viel verträgt der Rundendienst? 2 Runden mit je 16 Leuten und 32 Schirmen dicht beieinander: node last.mjs [Sekunden]
+import { spawn } from "node:child_process"; import fs from "node:fs"; import WebSocket from "ws";
+const PORT = 8798, sek = +(process.argv[2] || 15), warte = (ms) => new Promise((r) => setTimeout(r, ms)), W = { monat: 5, zeit: 13, wind: 8, thermik: 1, windaus: "auto", windgrad: 315 }, F = (k) => ({ k, schirm: "codex", bot: k > 0, farben: { a: 1, b: 2, c: 3, muster: 1 }, helm: 0.4, jacke: 2 });
+const d = spawn(process.execPath, ["rundendienst.mjs"], { cwd: import.meta.dirname, env: { ...process.env, PORT, GS_PRO_ADRESSE: 100 }, stdio: ["ignore", "pipe", "inherit"] }); await new Promise((r) => d.stdout.once("data", r));
+const cpu = () => { const s = fs.readFileSync(`/proc/${d.pid}/stat`, "utf8").split(") ")[1].split(" "); return (+s[11] + +s[12]) / 100; }; let byte = 0, lagen = 0; const alle = [];
+for (let r = 0; r < 2; r++) { let id = null; for (let i = 0; i < 16; i++) { const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`), c = { ws }; alle.push(c); ws.on("message", (m, b) => { byte += m.length; if (b) { lagen += m[1]; return; } const n = JSON.parse(m); if (n.t === "drin") { c.nr = n.du; id = n.runde.id; ws.send(JSON.stringify({ t: "flieger", neu: [F(0), F(1)] })); } });
+  await new Promise((o) => ws.on("open", o)); ws.send(JSON.stringify(i ? { t: "anfragen", runde: id, name: `P${i}` } : { t: "erstelle", name: "P0", gebiet: "koessen", ort: "x", wetter: W, bots: 24, offen: true })); while (c.nr == null) await warte(10); } }
+await warte(300); byte = lagen = 0; const c0 = cpu(), t0 = Date.now();
+const u = setInterval(() => { for (const c of alle) { const b = Buffer.alloc(2 + 80); b[0] = 1; b[1] = 2; for (let k = 0; k < 2; k++) { b.writeUInt16LE(c.nr * 32 + k, 2 + 40 * k); b.writeInt32LE(c.nr * 2000 + k, 6 + 40 * k); } c.ws.send(b); } }, 100);
+await warte(sek * 1000); clearInterval(u); const s = (Date.now() - t0) / 1000, rss = +/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${d.pid}/status`, "utf8"))[1] / 1024;
+console.log(`32 Leute, 64 Schirme: ${((cpu() - c0) / s * 100).toFixed(1)} % eines Kerns, ${rss.toFixed(0)} MB, je Gerät ${(byte / s / 32 / 1024).toFixed(1)} kB/s herein, ${(lagen / s / 32 / 30).toFixed(1)} Lagen je Schirm und Sekunde`); d.kill(); process.exit(0);

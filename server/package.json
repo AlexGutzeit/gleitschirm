@@ -1,0 +1,1 @@
+{ "name": "gleitschirm-runden", "private": true, "type": "module", "description": "Vermittelt gemeinsame Flüge der Gleitschirm-Simulation", "scripts": { "start": "node rundendienst.mjs" }, "dependencies": { "ws": "^8.18.0" } }

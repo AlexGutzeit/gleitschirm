@@ -15,11 +15,12 @@ export class Mitflieger3D {
     const d = SCHIRME[STANDARD_SCHIRM], S = baueSchirm(d, pilotFuer(d)), ort = new THREE.Group(), vorlage = new Schirm3D(ort, S, this.licht), z = startZustand(S, { x: 0, y: 0, z: 0 }, 0); z.bL = z.bR = 0.1;
     vorlage.aktualisiere(z, false); this.figur = vorlage.backeFigur(); vorlage.entferne(); return this.figur;
   }
-  aktualisiere(schwarm, kam, hoehePx) {
+  /** schwaerme: Listen { alle, rest } – die hier gerechneten Piloten und die der anderen Rechner einer Runde */
+  aktualisiere(schwaerme, kam, hoehePx) {
     this.nr++; const px = 2 * Math.tan(kam.fov * Math.PI / 360) / hoehePx, p = this._p;
-    for (const a of schwarm.alle) {
+    for (const schwarm of schwaerme) if (schwarm) for (const a of schwarm.alle) {
       let M = this.modelle.get(a.nr);
-      if (!M) { M = new Schirm3D(this.gruppe, a.S, this.licht, { figur: this.figurHolen(), farben: a.farben, jacke: JACKEN[a.nr % JACKEN.length], helm: HELME[Math.floor(a.helm * HELME.length)] }); this.modelle.set(a.nr, M); M.neu = true; }
+      if (!M) { M = new Schirm3D(this.gruppe, a.S, this.licht, { figur: this.figurHolen(), farben: a.farben, jacke: JACKEN[(a.jacke ?? a.nr) % JACKEN.length], helm: HELME[Math.floor(a.helm * HELME.length)] }); this.modelle.set(a.nr, M); M.neu = true; }
       const r = a.gelandet ? 0 : schwarm.rest; p.set(a.p.x + a.v.x * r, a.p.y + a.v.y * r, a.p.z + a.v.z * r); const d = p.distanceTo(kam.position);
       M.aktualisiereMitflieger(a.z, p, d, px, !a.gelandet && (M.neu || (this.nr + a.nr) % (d < 80 ? 1 : d < 400 ? 3 : 20) === 0)); M.neu = false; M.bild = this.nr;
       if (a.gelandet) M.stehe(a.gelandet, a.boden ?? p.y - 1, this.stehend ??= stehendeFigur());

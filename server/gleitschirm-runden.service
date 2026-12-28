@@ -1,0 +1,32 @@
+# Vorlage: nach /etc/systemd/system/ kopieren, Pfad und Herkunft anpassen, systemctl enable --now gleitschirm-runden
+[Unit]
+Description=Gleitschirm: Vermittlung gemeinsamer Fluege
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/gleitschirm-runden/rundendienst.mjs
+WorkingDirectory=/opt/gleitschirm-runden
+Environment=PORT=8791 HOST=127.0.0.1 GS_PROXY=1 GS_HERKUNFT=https://example.org
+DynamicUser=yes
+Restart=on-failure
+RestartSec=3
+MemoryMax=256M
+CPUQuota=40%
+TasksMax=32
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
