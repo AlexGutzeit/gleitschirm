@@ -60,10 +60,12 @@ function frontklapper(S, gas = 0) {
   const dk = Math.abs(((lageWinkel(z.qq).kurs - kurs + 540) % 360) - 180);
   return `zurück ${rueck.toFixed(0)}° vor ${(-vor).toFixed(0)}° offen ${offen === null ? "nein" : offen.toFixed(1) + " s"} weg ${dk.toFixed(0)}° −${(h0 - z.p.y).toFixed(0)} m`;
 }
-// Fullstall wie im Prüfflug: ganz durchbremsen, 6 s halten, langsam vorfüllen (bis halbe Bremse), dann zügig lösen. grob = in 0,5 s loslassen
-function fullstall(S, grob = false) {
+// Fullstall. pruef: wie im Prüfflug – ganz durchbremsen, halten, langsam vorfüllen (knapp halbe Bremse), dann in 1 s lösen und laufen lassen ·
+// grob: aus voller Bremse in 0,5 s loslassen · gekonnt: wie pruef, das Vorschießen aber mit der Bremse abfangen
+function fullstall(S, art = "pruef") {
+  let nv = 0; const grob = art === "grob";
   const z = start(S), t0 = z.t; let vor = 0, hoch = 0, vmax = 0, kl = 0;
-  while (z.t - t0 < 21) { const t = z.t - t0, b = t < 2 ? t / 2 : t < 8 ? 1 : grob ? Math.max(0, 1 - (t - 8) * 2) : t < 11 ? 1 - 0.45 * (t - 8) / 3 : Math.max(0, 0.55 - (t - 11) * 0.55); schritt(S, z, { bremseL: b, bremseR: b }, ruhig, DT); const L = lageWinkel(z.qq); if (t > 8) { vor = Math.min(vor, L.nick); vmax = Math.max(vmax, messwerte(S, z, ruhig).fahrt); kl = Math.max(kl, z.geklappt); } else hoch = Math.max(hoch, L.nick); }
+  while (z.t - t0 < 21) { const t = z.t - t0, b0 = t < 2 ? t / 2 : t < 8 ? 1 : grob ? Math.max(0, 1 - (t - 8) * 2) : t < 11.5 ? Math.max(0.45, 1 - 0.275 * (t - 8)) : Math.max(0, 0.45 - (t - 11.5) * 0.45), n0 = lageWinkel(z.qq).nick, b = art === "gekonnt" && t > 8 && b0 < 0.4 && (n0 - nv) / DT < 5 ? Math.max(b0, Math.min(0.6, (-n0 - 12) / 25)) : b0; nv = n0; schritt(S, z, { bremseL: b, bremseR: b }, ruhig, DT); const L = lageWinkel(z.qq); if (t > 8) { vor = Math.min(vor, L.nick); vmax = Math.max(vmax, messwerte(S, z, ruhig).fahrt); kl = Math.max(kl, z.geklappt); } else hoch = Math.max(hoch, L.nick); }
   return `vor ${(-vor).toFixed(0)}° Fahrt bis ${(vmax * 3.6).toFixed(0)}${kl > 0.05 ? ` Klapper ${(kl * 100).toFixed(0)} %` : ""}`;
 }
 // Steilspirale: mit Gewicht und Innenbremse hinein, bis 14 m/s Sinken bzw. höchstens 2,5 Umdrehungen; dann alles loslassen
@@ -112,5 +114,5 @@ if (import.meta.url === `file://${process.argv[1]}`) for (const [k, roh] of Obje
   if (kurz) continue;
   console.log(`  Abriss bei ${(abrissweg(S) * 100).toFixed(0)} % Bremse | Kreise: Gewicht ${kreise(S, { gewicht: 1 })}, 30 %+G ${kreise(S, { bremseR: 0.3, gewicht: 1 })}, 45 %+G ${kreise(S, { bremseR: 0.45, gewicht: 1 })}, 60 %+G ${kreise(S, { bremseR: 0.6, gewicht: 1 })}`);
   console.log(`  Klapper 50 %: ${klapper(S, 0.5)}\n  Klapper 75 %: ${klapper(S, 0.72)}\n  75 % Vollgas: ${klapper(S, 0.72, 1)}`);
-  console.log(`  Front: ${frontklapper(S)} | Vollgas: ${frontklapper(S, 1)}\n  Fullstall: ${fullstall(S)} | grob gelöst: ${fullstall(S, true)}\n  Spirale: ${spirale(S)}\n  Trudeln: ${trudeln(S)}`);
+  console.log(`  Front: ${frontklapper(S)} | Vollgas: ${frontklapper(S, 1)}\n  Fullstall: ${fullstall(S)} | grob gelöst: ${fullstall(S, "grob")} | abgefangen: ${fullstall(S, "gekonnt")}\n  Spirale: ${spirale(S)}\n  Trudeln: ${trudeln(S)}`);
 }

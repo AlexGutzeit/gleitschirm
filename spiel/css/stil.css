@@ -54,6 +54,11 @@ body.touch #gasRahmen { width: 34vw; max-width: 260px; height: 22px; border-radi
 #tonMenue { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 18px; margin-top: 8px; }
 #tonPause { max-width: 420px; margin-top: 6px; }
 
+/* Grafikstufe (grafik.js) */
+.grafikfeld { font-size: 14px; margin-top: 8px; } .grafikzeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .grafikzeile select { font: inherit; font-size: 15px; flex: none; }
+.grafikzeile span { font-size: 13px; flex: 1; min-width: 150px; } .grafikfeld .tonhaken { margin-top: 5px; }
+#grafikPause { max-width: 420px; } #grafikMenue .grafikzeile b { display: none; }
+
 /* Tafeln */
 .tafel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(94vw, 660px); max-height: 94vh; overflow: auto;
   background: rgba(22, 32, 44, .9); border: 1px solid rgba(255,255,255,.18); border-radius: 16px; padding: 16px 18px; backdrop-filter: blur(6px);
@@ -93,3 +98,28 @@ a { color: #9fd0ff; }
 #laden { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(15,22,30,.55); font-size: 18px; }
 #fehler { position: fixed; left: 8px; right: 8px; bottom: 8px; background: #7a1d1d; padding: 8px; border-radius: 8px; font-size: 13px; white-space: pre-wrap;
   -webkit-user-select: text; user-select: text; }
+
+/* 3D-Karte (karte3d.js): schwebende Insel mit Fähnchen */
+#karteAuf { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; height: 88px; padding: 8px 12px; overflow: hidden; text-align: left; font: inherit; color: #fff; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.3); border-radius: 12px; background: #46627c url("../kacheln/uebersicht/vorschau.jpg") center / cover; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
+#karteAuf::before { content: ""; position: absolute; inset: 0 45% 0 0; background: linear-gradient(90deg, rgba(18,28,40,.8), rgba(18,28,40,0)); } #karteAuf b, #karteAuf small { position: relative; }
+#karteAuf b { font-size: 17px; } #karteAuf small { font-size: 12.5px; opacity: .95; max-width: 40%; } #karteAuf:hover { border-color: #ffd27a; }
+#karteAufPunkt { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #ff6a14; border: 2px solid #fff; box-shadow: 0 0 0 4px rgba(255,106,20,.35), 0 1px 4px rgba(0,0,0,.6); }
+body.inKarte #menue { visibility: hidden; } #karte { position: fixed; inset: 0; z-index: 5; } #karteFang { position: absolute; inset: 0; touch-action: none; cursor: grab; } #karteFang:active { cursor: grabbing !important; }
+#schilder { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#schilder span { position: absolute; left: 0; top: 0; white-space: nowrap; opacity: 0; transition: opacity .18s; font-size: 13px; line-height: 1.2; text-shadow: 0 0 3px #000, 0 1px 3px rgba(0,0,0,.9); }
+#schilder .an { opacity: 1; } #schilder .start { font-weight: 650; } #schilder .lande { font-size: 12px; color: #cfe6ff; }
+#schilder .gebiet { font-size: 15px; font-weight: 700; padding: 3px 10px; background: rgba(18,28,40,.72); border: 1px solid rgba(255,255,255,.35); border-radius: 12px; text-shadow: none; }
+#schilder .ort { font-size: 11.5px; opacity: 0; color: #f3efe2; } #schilder .ort.an { opacity: .82; } #schilder .gipfel { font-size: 11.5px; font-style: italic; color: #fff; } #schilder .gipfel.an { opacity: .8; } #schilder .gipfel::before { content: "▲ "; font-size: 8px; }
+#karteKopf { position: absolute; left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); top: 10px; display: flex; align-items: center; gap: 12px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+#karteKopf > b { font-size: 18px; } #karteKopf button { pointer-events: auto; } #kAlles { margin-left: auto; }
+#karte button { font: inherit; font-size: 14px; color: #fff; background: rgba(18,28,40,.72); border: 1px solid rgba(255,255,255,.4); border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+.fahne::before { content: ""; display: inline-block; width: 13px; height: 10px; margin-right: 5px; background: #1f8fff; border-left: 2px solid #fff; } .fahne.start::before { background: #ff6a14; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+#karteNordFeld { position: absolute; right: calc(16px + env(safe-area-inset-right)); top: 58px; width: 46px; height: 46px; border-radius: 50%; background: rgba(18,28,40,.55); border: 1px solid rgba(255,255,255,.35); pointer-events: none; }
+#karteNord { position: absolute; inset: 0; text-align: center; } #karteNord b { position: absolute; left: 0; right: 0; top: 1px; font-size: 12px; } #karteNord i { position: absolute; left: 50%; top: 16px; margin-left: -5px; border: 5px solid transparent; border-top: 0; border-bottom: 16px solid #ff6a14; }
+#platzkarte { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(94vw, 760px); padding: 9px 12px; background: rgba(18,28,40,.86); border: 1px solid rgba(255,255,255,.25); border-left: 5px solid #ff6a14; border-radius: 12px; }
+#platzkarte.lande { border-left-color: #1f8fff; } #platzkarte div { min-width: 0; } #platzName { display: block; font-size: 16px; } #platzText { display: block; font-size: 13px; opacity: .88; }
+#karte #kStarten { flex: none; font-size: 16px; font-weight: 650; background: #e8a33a; color: #1d1d1d; border: 0; padding: 10px 16px; } #kKarteZu { flex: none; }
+#karteHinweis { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; font-size: 13px; text-align: center; background: rgba(18,28,40,.72); padding: 6px 12px; border-radius: 10px; pointer-events: none; }
+.nurTouch, body.touch .nurMaus { display: none; } body.touch .nurTouch { display: inline; }
+#karteLaden { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; background: #46627c; padding: 0 12vw; text-align: center; pointer-events: none; }

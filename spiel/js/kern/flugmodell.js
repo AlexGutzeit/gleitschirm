@@ -183,7 +183,7 @@ export function startZustand(S, pos, kursGrad, fahrt = 10.8) {
     p: { ...pos }, vb: v(0, -1.1, -fahrt), om: v(), qq, t: 0,
     f: new Float64Array(S.N).fill(1), alpha: new Float64Array(S.N), abriss: new Float64Array(S.N),
     wi: Float64Array.from({ length: 2 * S.N }, (_, j) => (j % 2 ? -0.6 : 0)), bL: 0, bR: 0, bLalt: 0, bRalt: 0, ws: 0, bar: 0,
-    beschl: v(), kraftG: 1, geklappt: 0, abrissAnteil: 0,
+    beschl: v(), kraftG: 1, geklappt: 0, abrissAnteil: 0, schlaff: 0, leer: 0,
     // Pilot gegenüber der Kappe: Winkel (rad) und eigene Drehraten um Quer- und Hochachse
     pilot: { nick: 0, gier: 0, wx: 0, wy: 0, moment: 0 },
   };
@@ -277,7 +277,11 @@ export function kraefte(S, z, ein, luft) {
   // Moment = Cn_r · ½ρV²·S·b · b·r/(2V). Abgelöste Teile dämpfen kaum noch (Trudeln).
   const Vg = Math.max(4, len(vaCg));
   const gier = d.gierDaempfung * (1 - 0.7 * z.abrissAnteil) * 0.25 * rho * Vg * S.flaecheProj * S.spannweiteProj * S.spannweiteProj * z.om.y;
-  M = add(M, v(-d.nickDaempfung * Math.max(0.3, qRel) * z.om.x, gier, -d.rollDaempfung * Math.max(0.3, qRel) * z.om.z));
+  // ERSATZTERM (Annahme): schlaffe Kappe nach dem Abriss. Solange sie sich nicht wieder prall gefüllt hat, verformt sie sich beim Vorschießen
+  // und schluckt Nickbewegung – tiefe, wenig gestreckte Einsteigerflügel viel, schmale Wettbewerbsflügel kaum (stallDaempfung je Klasse).
+  // Wer aus voller Bremse schlagartig loslässt, statt sie erst bei halber Bremse füllen zu lassen (leer), verliert die Hälfte davon.
+  const schlaff = 1 + ((d.stallDaempfung || 1) * (1 - 0.5 * z.leer) - 1) * z.schlaff;
+  M = add(M, v(-d.nickDaempfung * Math.max(0.3, qRel) * schlaff * z.om.x, gier, -d.rollDaempfung * Math.max(0.3, qRel) * z.om.z));
   // Zirkulation → abgehende Wirbel an den Stücksgrenzen → induzierte Strömung je Stück (Sollwert, siehe schritt)
   const N1 = S.N + 1;
   for (let i = 0; i < S.N; i++) {
@@ -373,6 +377,11 @@ export function schritt(S, z, ein, luft, dt) {
   for (let i = 0; i < S.N; i++) { z.f[i] = klemme(z.f[i], 0.03, 1); geklappt += (1 - z.f[i]) * S.stuecke[i].S; abr += z.abriss[i] * S.stuecke[i].S; }
   z.geklappt = geklappt / S.d.flaecheFlach;
   z.abrissAnteil = abr / S.d.flaecheFlach;
+  // schlaff: steht sofort mit dem Abriss, strafft sich danach in gut einer Sekunde. leer: tief gebremst fällt die Kappe in sich zusammen,
+  // bei halber Bremse füllt sie sich in etwa einer Sekunde wieder (Vorfüllen), ganz losgelassen kommt sie dazu nicht mehr rechtzeitig
+  z.schlaff = Math.max(z.abrissAnteil, z.schlaff - dt / 1.2);
+  const bm = (z.bL + z.bR) / 2, leerSoll = glatt(0.7, 0.95, bm) * z.abrissAnteil;
+  z.leer += (leerSoll - z.leer) * Math.min(1, dt / (leerSoll > z.leer ? 0.8 : bm > 0.2 ? 0.9 : 4));
   z.t += dt;
 }
 

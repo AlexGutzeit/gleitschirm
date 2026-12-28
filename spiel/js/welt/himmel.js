@@ -2,6 +2,9 @@
 // Einfaches Modell: Farbverlauf Zenit → Horizont (Rayleigh: tiefblau oben, heller und weißlicher zum Horizont), Sonnenscheibe
 // und Vorwärtsstreuung (Mie) um die Sonne. Tiefe Sonne färbt Licht und Dunst wärmer. Werte in linearem Farbraum.
 import * as THREE from "../../vendor/three.module.js";
+import { bergLichtUniforms } from "./bergschatten.js";
+import { schlagUniforms } from "./schlagschatten.js";
+import { schirmSchattenUniforms } from "./schirmschatten.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
 
 const VERT = /* glsl */`
@@ -31,7 +34,7 @@ ${tiefeFrag}
   float cs = dot(r, sonneRichtung);
   c += sonneFarbe * (0.06 * pow(max(cs, 0.0), 6.0) + 0.25 * pow(max(cs, 0.0), 64.0));
   c += sonneFarbe * 20.0 * smoothstep(0.99995, 0.99999, cs);
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c, 2.0);                       // Alpha 2 = freier Himmel (Maske für die Sonnenstrahlen, nachbild.js); auf dem Bildschirm ohne Wirkung
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -62,6 +65,15 @@ float wolkenDeckung(vec3 p) {
   return s;
 }`;
 
+// Dunst in Blickrichtung r (Einheitsvektor, von der Kamera weg): derselbe helle Hof um die Sonne wie am Himmel (Vorwärtsstreuung), sonst
+// stünden ferne Berge vor der Sonne als kalte Scheiben im warmen Himmel. Steht die Kamera im Bergschatten, fehlt er.
+export const dunstTonGLSL = /* glsl */`
+uniform float sonneFrei;
+vec3 dunstTon(vec3 r) {
+  float c = max(dot(r, sonneRichtung), 0.0), c2 = c * c, c4 = c2 * c2, c16 = c4 * c4 * c4 * c4;
+  return dunstFarbe + sonneFarbe * sonneFrei * (0.06 * c4 * c2 + 0.25 * c16 * c16 * c16 * c16);
+}`;
+
 export class Himmel {
   constructor(szene) {
     this.licht = {
@@ -75,6 +87,9 @@ export class Himmel {
       dunstBoden: { value: 600 },
       kameraHoehe: { value: 1500 },
       hell: { value: 1.0 },
+      ...bergLichtUniforms(),                    // Bergschatten und Himmelsanteil (bergschatten.js füllt)
+      ...schlagUniforms(), ...schirmSchattenUniforms(),
+      sonneFrei: { value: 1 },                   // Sonne an der Kamera (Bergschatten)
       // Schatten der Quellwolken (wolken.js füllt: x, z, Radius, Dichte; Höhe, aus der sie werfen)
       wolkenSchatten: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
       wolkenSchattenHoehe: { value: 2500 },
@@ -103,18 +118,22 @@ export class Himmel {
     const t = THREE.MathUtils.clamp(hoeheGrad / 40, 0, 1);
     const warm = new THREE.Color().setRGB(1.0, 0.62 + 0.36 * t, 0.38 + 0.57 * t);
     const staerke = THREE.MathUtils.clamp(hoeheGrad / 12, 0, 1);
-    this.licht.sonneFarbe.value.copy(warm).multiplyScalar(0.25 + 0.95 * staerke);
+    this.licht.sonneFarbe.value.copy(warm).multiplyScalar(0.25 + 1.1 * staerke);
     this.licht.zenitFarbe.value.setRGB(0.07 + 0.05 * (1 - t), 0.2 + 0.05 * t, 0.52 + 0.1 * t).multiplyScalar(0.35 + 0.65 * staerke);
     this.licht.dunstFarbe.value.setRGB(0.62 + 0.15 * (1 - t), 0.7 + 0.02 * t, 0.82 - 0.12 * (1 - t)).multiplyScalar(0.35 + 0.65 * staerke);
     this.licht.himmelFarbe.value.setRGB(0.42, 0.52, 0.7).multiplyScalar(0.35 + 0.65 * staerke);
     this.sonne.color.copy(warm); this.sonne.intensity = this.sonneKraft = 2.4 * staerke + 0.2;
     this.himmelLicht.intensity = 0.4 + 0.6 * staerke;
+    // Belichtung: Auge und Kamera gleichen einen Teil des schwächeren Lichts bei tiefer Sonne aus (Licht auf ebenem Boden, hoch 0,6 [A])
+    const eben = 0.35 * (0.35 + 0.65 * staerke) + (0.25 + 1.1 * staerke) * (0.25 + 0.75 * Math.max(0, s.y));
+    this.licht.hell.value = Math.min(1.75, 1.08 * Math.pow(1.45 / eben, 0.6));
     this.sonneVektor = s;
   }
 
   // je Bild: Kuppel und Licht mit der Kamera führen
   // deckung: Wolkenschatten am Piloten (dimmt die Sonne für Schirm und Pilot)
-  aktualisiere(kamera, deckung = 0) {
+  aktualisiere(kamera, deckung = 0, frei = 1) {
+    this.licht.sonneFrei.value = frei;
     if (this.sonneKraft !== undefined) this.sonne.intensity = this.sonneKraft * (1 - 0.88 * deckung);
     this.kuppel.position.copy(kamera.position);
     this.kuppel.updateMatrixWorld();

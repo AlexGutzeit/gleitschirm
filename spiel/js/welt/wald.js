@@ -17,7 +17,9 @@
 // Ausdünnen je Baum im Shader: bis `voll` stehen alle Bäume, dahinter bleibt nur ein Anteil (voll/d)² (Rang je Baum zufällig).
 // Ein Baum wächst über die letzten 30 % seiner Reichweite heraus – bei 1000 m sind das 300 m Flugweg, also kein Aufploppen.
 import * as THREE from "../../vendor/three.module.js";
-import { wolkenSchattenGLSL } from "./himmel.js";
+import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
+import { bergLichtGLSL } from "./bergschatten.js";
+import { schlagGLSL, schalteSchlag } from "./schlagschatten.js";
 import { jahresfarbeGLSL } from "./jahresfarbe.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
 import { luftbildPixel, PW } from "./luftbild-pixel.js";
@@ -30,7 +32,9 @@ const RASTER = 8;            // m Abstand der Kandidaten (≈ 150 Bäume je ha b
 
 const VERT = /* glsl */`
 #include <common>
+#ifndef SCHATTEN
 ${tiefeVertKopf}
+#endif
 attribute float stamm;   // 0 Krone (fest), 1 Stamm, 2 Blattbüschel (Karte mit Blatttextur), 3 Kronenkern (dunkel); uv deklariert three selbst
 attribute vec4 aPos;     // x, y, z (im Block), Baumhöhe
 attribute vec4 aForm;    // Kronenradius, Drehung, Rang (0…1), Entstehungszeit (s)
@@ -44,9 +48,11 @@ uniform float bis;         // … bis hier; Überblendung je ± 15 %
 uniform float spiegelDurchgang;
 uniform float laub;        // 1 = Laubbäume (Jahreszeit: kahl bzw. gefärbt)
 ${wolkenSchattenGLSL(true)}
+${bergLichtGLSL}
 ${jahresfarbeGLSL}
 varying float vKahl;
 varying float vWolke;
+varying float vHimmel;
 varying vec3 vFarbe;
 varying vec3 vN;
 varying vec3 vSicht;
@@ -67,7 +73,10 @@ void main() {
   if (spiegelDurchgang > 0.5) { wuchs *= vMisch.y; vMisch.y = 1.0; }   // im Spiegelbild fehlt die Weitform: Bäume schrumpfen am Rand
 #endif
   if (vMisch.x <= 0.0 || vMisch.y <= 0.0 || wuchs < 0.02) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
-  vWolke = 1.0 - 0.88 * wolkenDeckung(fuss.xyz);
+#ifndef SCHATTEN
+  vec2 berg = bergLicht(vec3(fuss.x, fuss.y + position.y * aPos.w, fuss.z));
+  vWolke = (1.0 - 0.88 * wolkenDeckung(fuss.xyz)) * (0.05 + 0.95 * berg.x); vHimmel = mix(0.5, 1.06, berg.y);
+#endif
   float c = cos(aForm.y), s = sin(aForm.y);
   mat2 dreh = mat2(c, -s, s, c);
   vec3 p = position;
@@ -94,7 +103,9 @@ void main() {
   vec4 mv = viewMatrix * w;
   vSicht = mv.xyz;
   gl_Position = projectionMatrix * mv;
+#ifndef SCHATTEN
 ${tiefeVert}
+#endif
 }`;
 const FRAG = /* glsl */`
 #include <common>
@@ -108,7 +119,10 @@ uniform float dunstSkala;
 uniform float dunstBoden;
 uniform float kameraHoehe;
 uniform float hell;
+${schlagGLSL}
+${dunstTonGLSL}
 varying float vWolke;
+varying float vHimmel;
 varying vec3 vFarbe;
 varying vec3 vN;
 varying vec3 vSicht;
@@ -148,7 +162,8 @@ ${tiefeFrag}
   if (!gl_FrontFacing && !karte) n = -n;                          // Blattbüschel: Kugelnormale der Krone, beide Seiten gleich
   // Kronen streuen das Licht (Nadeln/Blätter): weiches Lambert; unten und innen dunkler (Eigenschatten)
   float lw = clamp(dot(n, sonneRichtung) * 0.6 + 0.4, 0.0, 1.0);
-  vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) + sonneFarbe * (0.2 + 0.8 * lw) * vWolke;
+  // Schlagschatten: Blätter und Nadeln streuen Licht in den Schatten hinein (nie ganz dunkel); 1,3 m Abstand, sonst wäre die Außenhaut fleckig
+  vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) * vHimmel + sonneFarbe * (0.2 + 0.8 * lw) * vWolke * (0.22 + 0.78 * schlagSonne(vWp, 1.3));
   float ao = mix(0.5, 1.12, smoothstep(0.1, 1.0, vRel));
   // Fichtenkegel (stamm 0): angedeutete Astetagen – unter jeder Etage dunkler, oben heller
   float etage = vStamm < 0.5 ? 0.8 + 0.3 * smoothstep(0.0, 0.75, fract(vRel * 6.5)) : 1.0;
@@ -166,10 +181,23 @@ ${tiefeFrag}
   float x = dh / dunstSkala;
   float k = abs(x) > 1e-3 ? (1.0 - exp(-x)) / x : 1.0;
   float tau = d / dunstWeite * a * k;
-  c = mix(c, dunstFarbe, 1.0 - exp(-tau));
+  c = mix(c, dunstTon((vWp - cameraPosition) / max(d, 0.01)), 1.0 - exp(-tau));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+}`;
+
+// Tiefe für die Schattenkarten: gleiche Form, gleiche Lücken im Laub
+const FRAG_SCHATTEN = /* glsl */`
+uniform sampler2D blatt;
+varying float vStamm;
+varying vec2 vUv;
+varying vec2 vMisch;
+void main() {
+  float korn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (korn >= vMisch.y || korn < 1.0 - vMisch.x) discard;
+  if (vStamm > 1.5 && vStamm < 2.5 && texture2D(blatt, vUv).a < 0.4) discard;
+  gl_FragColor = vec4(1.0);
 }`;
 
 // ---- Grundformen (Einheitsbaum: Höhe 1, Kronenradius 1); Zahlenfelder werden geteilt, Attribute je Kachel neu
@@ -427,7 +455,7 @@ export class Wald {
     this.H = H; this.basis = basis; this.haeuser = haeuser;
     // gewünschte Entfernungen; die gezeichneten (ist) laufen langsam nach, damit eine neue Qualitätsstufe nichts springen lässt
     this.radius = radius; this.voll = voll; this.nah = nah; this.mittel = mittel;
-    this.voreinst = { radius, voll, nah, mittel }; this.ist = { radius, voll, nah, mittel };
+    this.ist = { radius, voll, nah, mittel };
     this.t0 = performance.now(); this.tAlt = this.t0;
     this.gruppe = new THREE.Group(); szene.add(this.gruppe);
     this.fern = new THREE.Group(); this.gruppe.add(this.fern);   // Weitform getrennt: fehlt im Spiegelbild
@@ -438,6 +466,7 @@ export class Wald {
     for (const stufe of ["nah", "mittel", "weit"]) for (const art of ["baum", "laub", "latsche"]) {
       const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: stufe === "nah" ? {} : stufe === "mittel" ? { TIEFE_ECKE: 1, SPIEGEL_ENDE: 1 } : { TIEFE_ECKE: 1 },
         uniforms: { ...this.gemeinsam, laub: { value: art === "laub" ? 1 : 0 }, voll: { value: 1 }, ende: { value: 1 }, von: { value: 0 }, bis: { value: 1e9 } } });
+      m.userData.schatten = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_SCHATTEN, side: THREE.DoubleSide, defines: { SCHATTEN: 1 }, uniforms: m.uniforms });
       this.mats.push({ m, stufe, f: faktor(art) });
       (this.mat[stufe] ||= {})[art] = m;
     }
@@ -470,11 +499,11 @@ export class Wald {
     N.mesh.geometry.dispose(); N.mesh.geometry = N.geo = geo;
   }
 
-  // Qualitätsstufe 0–3: weniger weit, aber nie Lücken im nahen Wald
-  setzeQualitaet(q) {
-    const v = this.voreinst, f = [[1, 1, 1, 1], [1, 1, 1, 1], [1, 0.7, 1, 0.75], [0.7, 0.55, 0.8, 0.6]][Math.min(3, q)];
-    this.radius = v.radius * f[0]; this.voll = v.voll * f[1]; this.nah = v.nah * f[2]; this.mittel = v.mittel * f[3];
+  // Entfernungen der Grafikstufe (grafik.js); sofort: ohne langsames Nachlaufen (solange noch kein Flug läuft)
+  setzeWeiten({ radius, voll, nah, mittel }, sofort = false) {
+    Object.assign(this, { radius, voll, nah, mittel }); if (sofort) this.ist = { radius, voll, nah, mittel };
   }
+  setzeSchlag(an) { if (!!this.schlag !== an) { this.schlag = an; for (const { m } of this.mats) schalteSchlag(m, an); } }
 
   // Bäume einer Kachel erzeugen (Waldkarte + Luftbild + Höhen + Hausumrisse)
   async baue(k) {

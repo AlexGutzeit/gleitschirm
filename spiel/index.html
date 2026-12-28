@@ -16,6 +16,7 @@
     <div>Höhe <b id="hoehe">–</b> m <span class="grau">· über Grund <b id="agl">–</b> m</span></div>
     <div>Fahrt <b id="fahrt">–</b> <span class="grau">· Grund <b id="grund">–</b> km/h</span></div>
     <div class="grau">Flugzeit <b id="zeit">0:00</b></div>
+    <div id="bildrate" class="grau" hidden></div>
   </div>
   <div id="windfeld"><div id="windrose"><div id="windnord">N</div><div id="windpfeil"></div></div><div id="windtext">–</div><canvas id="thermikkreis" width="220" height="220" hidden></canvas></div>
   <div id="kompass"><span id="kurs">–</span></div>
@@ -36,6 +37,7 @@
   </header>
   <div class="spalten">
     <div class="raster">
+      <button id="karteAuf" class="breit" title="Alle Gebiete von oben ansehen und den Startplatz dort wählen"><span id="karteAufPunkt" hidden></span><b>3D-Karte</b><small>Alle Gebiete von oben, Startplatz antippen</small></button>
       <label class="breit">Gebiet <select id="wGebiet"></select></label>
       <label class="breit">Startplatz <select id="wStart"></select></label>
       <label>Monat <select id="wMonat">
@@ -59,6 +61,10 @@
       <div id="briefing"></div>
     </div>
   </div>
+  <details>
+    <summary>Grafik</summary>
+    <div id="grafikMenue" class="grafikfeld"></div>
+  </details>
   <details>
     <summary>Lautstärke</summary>
     <div id="tonMenue" class="tonfeld"></div>
@@ -106,7 +112,19 @@
   <div id="pauseText"></div>
   <h3>Einstellungen</h3>
   <div id="tonPause" class="tonfeld"></div>
+  <div id="grafikPause" class="grafikfeld"></div>
   <div class="reihe"><button id="pWeiter">Weiter</button><button id="pAuto">Autopilot</button><button id="pNeu">Neu starten</button><button id="pMenue">Menü</button></div>
+</div>
+
+<div id="karte" hidden>
+  <div id="karteFang"></div>
+  <div id="schilder"></div>
+  <div id="karteKopf"><b>3D-Karte</b><span class="fahne start">Start</span><span class="fahne lande">Landung</span>
+    <button id="kAlles">Ganze Insel</button><button id="kZu" title="Zurück zum Menü (Esc)">✕</button></div>
+  <div id="karteNordFeld" title="Norden"><div id="karteNord"><i></i><b>N</b></div></div>
+  <div id="platzkarte" hidden><div><b id="platzName"></b><span id="platzText"></span></div><button id="kStarten">Hier starten</button><button id="kKarteZu" title="Auswahl schließen">✕</button></div>
+  <div id="karteHinweis" hidden><span class="nurMaus">Ziehen = drehen und neigen · rechte Taste oder Umschalt + ziehen = schieben · Mausrad = zoomen</span><span class="nurTouch">Ein Finger = drehen und neigen · zwei Finger = schieben, zoomen, drehen</span></div>
+  <div id="karteLaden" hidden></div>
 </div>
 
 <div id="laden" hidden><div id="ladeText">Lade …</div></div>

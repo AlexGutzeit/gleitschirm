@@ -43,10 +43,21 @@ Was dabei herauskommt (110 kg Startgewicht, Pilot greift nicht ein; Drehung bis 
 Zum Vergleich die veröffentlichten Prüfberichte beim 75-%-Klapper: A dreht weniger als 90° weg und nickt 15–45° vor, B und C liegen meist
 bei 90–180° und 15–45°, einzelne C-Zweileiner bei 45–60°.
 
+Vorschießen beim Ausleiten aus dem Fullstall, einmal wie im Zulassungstest (Bremsen zügig frei, kein Abfangen), einmal vorgefüllt und abgefangen:
+
+| Klasse | wie im Test | abgefangen |
+|---|---|---|
+| A | 30–32° | 27° |
+| B | 34–42° | 27–30° |
+| C | 43–45° | 28–29° |
+| D | 49–51° | 27–28° |
+| CCC | 54–56°, dabei große Frontklapper | 27–30° |
+
+Die Unterschiede zwischen den Klassen kommen hier zum Teil aus einem Ersatzterm: Solange die Kappe nach dem Abriss noch leer ist, dämpft ein
+Beiwert je Klasse das Vornicken. Er ist an den Prüfberichten ausgerichtet, nicht gerechnet.
+
 ### Bekannte Schwächen
 
-- Beim Ausleiten aus dem Fullstall schießen alle Klassen ähnlich weit vor (42–53°). In den Prüfberichten bleibt A unter 30°,
-  D erreicht 60–90°.
 - Leinen sind immer gespannt; Verhänger und Kappenverformung außer Bremse und Klapper gibt es nicht.
 - Nick-, Roll- und Gierdämpfung und die Wirkung der Gewichtsverlagerung enthalten Ersatzterme.
 

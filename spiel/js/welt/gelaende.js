@@ -3,7 +3,10 @@
 // Eine Kachel wird erst gezeigt, wenn Höhen UND Luftbild da sind; bis dahin bleibt die gröbere stehen.
 import * as THREE from "../../vendor/three.module.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
-import { wolkenSchattenGLSL } from "./himmel.js";
+import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
+import { bergLichtGLSL } from "./bergschatten.js";
+import { schlagGLSL, schalteSchlag } from "./schlagschatten.js";
+import { schirmSchattenGLSL } from "./schirmschatten.js";
 import { jahresfarbeGLSL } from "./jahresfarbe.js";
 import { Hoehen, NK } from "../kern/gelaende-daten.js";
 import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
@@ -104,6 +107,10 @@ uniform float schuerzeTiefe;
 uniform sampler2D boden;
 uniform vec2 schneeGrenze;
 ${wolkenSchattenGLSL()}
+${bergLichtGLSL}
+${schlagGLSL}
+${schirmSchattenGLSL}
+${dunstTonGLSL}
 ${jahresfarbeGLSL}
 varying float vSchuerze;
 varying vec2 vUv;
@@ -134,6 +141,7 @@ ${tiefeFrag}
     float daempf = (1.0 - smoothstep(0.08, mix(0.3, 0.45, hochF), sat0)) * step(knie, hi0);
     alb *= mix(1.0, (knie + (hi0 - knie) * 0.4) / hi0, daempf);
   }
+  alb = max(mix(vec3(dot(alb, vec3(0.2126, 0.7152, 0.0722))), alb, 1.14), 0.0);           // Luftbilder sind blasser als die Landschaft (Dunst unter dem Flugzeug) [A]
   if (jahr.x < 8000.0) alb = jahresFarbe(alb, vHoehe, 0.6 * rausch(vWelt / 260.0) + 0.4 * rausch(vWelt / 34.0 + 9.0));
   vec3 n = normalize(vN);
   // Feinstruktur nur in der Nähe; jede Oktave blendet aus, bevor sie kleiner als ein Bildpunkt wird (kein Flimmern)
@@ -174,10 +182,13 @@ ${tiefeFrag}
   }
   // Das Luftbild trägt schon Licht und Schatten der Aufnahme; daher nur maßvoll beleuchten (sonst doppelt schattiert)
   float l = max(dot(n, sonneRichtung), 0.0);
-  float wolke = 1.0 - 0.88 * wolkenDeckung(vec3(vWelt.x, vHoehe, vWelt.y));
-  vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) + sonneFarbe * (0.25 + 0.75 * l) * wolke;
+  vec3 ort = vec3(vWelt.x, vHoehe, vWelt.y);
+  vec2 berg = bergLicht(ort);                                        // Bergschatten, Himmelsanteil
+  float wolke = (1.0 - 0.88 * wolkenDeckung(ort)) * (0.05 + 0.95 * berg.x), hi = mix(0.5, 1.06, berg.y);
+  if (berg.x > 0.0) wolke *= schirmSonne(ort) * (0.1 + 0.9 * schlagSonne(ort + n * 0.15, 0.25));
+  vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) * hi + sonneFarbe * (0.25 + 0.75 * l) * wolke;
   // Schnee trägt keine Schatten aus dem Luftbild → voll beleuchten: Sonnenhang hell, Schattenhang nur Himmelslicht (bläulich)
-  licht = mix(licht, himmelFarbe * (0.3 + 0.35 * n.y) + sonneFarbe * (1.1 * l) * wolke, sch);
+  licht = mix(licht, himmelFarbe * (0.3 + 0.35 * n.y) * hi + sonneFarbe * (1.1 * l) * wolke, sch);
   vec3 c = alb * licht * hell;
   if (wasserAn > 0.5) {
     vec3 wm = texture2D(wasser, vUv).rgb;
@@ -195,6 +206,10 @@ ${tiefeFrag}
       float h1 = rausch(p1), h2 = rausch(p2);
       vec2 grad = vec2(rausch(p1 + vec2(e, 0.0)) - h1, rausch(p1 + vec2(0.0, e)) - h1) / e * 0.35
                 + vec2(rausch(p2 + vec2(e, 0.0)) - h2, rausch(p2 + vec2(0.0, e)) - h2) / e * 0.9 * 0.5;
+      if (dw < 260.0) {                                               // ganz nah eine dritte, feine Lage (Kräuseln)
+        vec2 p3 = vWelt * 2.6 - wellen2 * 2.3; float h3 = rausch(p3);
+        grad += vec2(rausch(p3 + vec2(e, 0.0)) - h3, rausch(p3 + vec2(0.0, e)) - h3) / e * 0.5 * (1.0 - smoothstep(90.0, 260.0, dw));
+      }
       vec3 nw = normalize(vec3(-grad.x * stark, 1.0, -grad.y * stark));
       // Fresnel (Wasser, n = 1,33: senkrecht 2 %)
       float fres = 0.02 + 0.98 * pow(1.0 - max(dot(V, nw), 0.0), 5.0);
@@ -206,13 +221,14 @@ ${tiefeFrag}
           vec4 sk = spiegelMatrix * vec4(vWelt.x, spiegelHoehe, vWelt.y, 1.0);
           vec2 suv = sk.xy / sk.w + nw.xz * 0.35 * min(1.0, 60.0 / max(dw, 1.0));
           vec4 sp = texture2D(spiegelBild, clamp(suv, 0.002, 0.998));
-          spieg = mix(spieg, sp.rgb, passt * sp.a);
+          spieg = mix(spieg, sp.rgb, passt * min(sp.a, 1.0));
         }
       }
-      // Wasserkörper: das Luftbild zeigt den See von oben (am Ufer der Grund); offenes Wasser dunkler, grünlich-blau
-      float offen = wm.g;
-      vec3 tief = vec3(0.025, 0.06, 0.07);
-      vec3 koerper = mix(alb * 0.8, mix(alb * 0.45, tief, 0.5), offen) * (himmelFarbe * 0.6 + sonneFarbe * 0.5 * max(sonneRichtung.y, 0.0));
+      // Wasserkörper: das Luftbild zeigt den See von oben (am Ufer der Grund). Klares Bergwasser schluckt zuerst Rot: am Ufer scheint der Grund
+      // türkis durch, zur Tiefe hin wird es dunkel blaugrün. Flüsse behalten mehr vom Luftbild (Kiesbett, Milchigkeit).
+      float offen = wm.g, trueb = wm.b;
+      vec3 flach = mix(alb * vec3(0.62, 0.95, 0.92), vec3(0.045, 0.16, 0.15), 0.35 * (1.0 - trueb)), tief = vec3(0.010, 0.050, 0.066);
+      vec3 koerper = mix(flach, mix(alb * vec3(0.3, 0.5, 0.5), tief, 0.65), 1.0 - exp(-3.2 * offen)) * (himmelFarbe * 0.6 + sonneFarbe * 0.5 * max(sonneRichtung.y, 0.0) * wolke);
       vec3 cw = mix(koerper, spieg, fres);
       // Sonnenglanz auf den Wellen
       vec3 hv = normalize(sonneRichtung + V);
@@ -228,7 +244,7 @@ ${tiefeFrag}
   float x = dh / dunstSkala;
   float k = abs(x) > 1e-3 ? (1.0 - exp(-x)) / x : 1.0;
   float tau = d / dunstWeite * a * k;
-  c = mix(c, dunstFarbe, 1.0 - exp(-tau));
+  c = mix(c, dunstTon((ort - cameraPosition) / max(d, 0.01)), 1.0 - exp(-tau));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -256,7 +272,7 @@ export class Gelaende {
     this._sicht = new THREE.Frustum(); this._pv = new THREE.Matrix4(); this._kugel = new THREE.Sphere();
     this.szene = szene; this.H = hoehen; this.basis = basis; this.faktor = faktor; this.grobBis = grobBis;
     this.gleichzeitig = gleichzeitig; this.vorrat = vorrat; this.wurzelWeite = wurzelWeite;
-    this.aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    this.anisoMax = renderer.capabilities.getMaxAnisotropy(); this.aniso = Math.min(4, this.anisoMax);
     this.licht = licht;            // gemeinsame Uniform-Objekte (Sonne, Dunst)
     this.kacheln = new Map();      // Schlüssel → Kachel
     this.wunsch = new Map();       // Schlüssel → Vorrang (kleiner = dringender)
@@ -373,7 +389,7 @@ export class Gelaende {
       wtex.onUpdate = () => wbild.close();
       wtex.needsUpdate = true;
     }
-    const mach = (defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines, uniforms });
+    const mach = (defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: this.schlag ? { ...defines, SCHLAG: 1 } : defines, uniforms });
     const uniforms = { ...this.licht, ...this.wasserU, ...this.bodenU, karte: { value: tex || Gelaende.grau() },
         wasser: { value: wtex || Gelaende.grau() }, wasserAn: { value: wtex ? 1 : 0 }, schuerzeTiefe: { value: tiefe } };
     k.matNah = mach({}); k.matFern = mach({ TIEFE_ECKE: 1 });   // je nach Abstand: Tiefe je Bildpunkt oder je Eckpunkt
@@ -384,6 +400,15 @@ export class Gelaende {
     this.gruppe.add(mesh);
     k.dichten = R.dichte; k.fehler = [0, gitterFehler(pos, MK, 2), gitterFehler(pos, MK, 4)]; k.dichte = -1;
     k.mesh = mesh; k.tex = tex; k.wtex = wtex; k.hmin = hmin; k.hmax = hmax; k.groesse = groesse; k.ecke = ecke;
+  }
+  setzeAniso(n) {
+    n = Math.min(n, this.anisoMax); if (n === this.aniso) return; this.aniso = n;
+    // wirkt auf neu geladene Kacheln: Die Bilder liegen nur noch auf der Grafikkarte, ein erneutes Hochladen ginge nicht
+  }
+  // Schlagschatten an oder aus: alle Kachelmaterialien bekommen die andere Fassung des Shaders
+  setzeSchlag(an) {
+    if (!!this.schlag === an) return; this.schlag = an;
+    for (const k of this.kacheln.values()) if (k.mesh) for (const m of [k.matNah, k.matFern]) schalteSchlag(m, an);
   }
   static grau() {
     if (!Gelaende._grau) { const d = new Uint8Array([110, 120, 100, 255]); Gelaende._grau = new THREE.DataTexture(d, 1, 1); Gelaende._grau.needsUpdate = true; }

@@ -4,6 +4,8 @@
 // Claude 26.12.2026: Leinen nach echten Durchmessern (deckend nur so weit, wie sie einen Bildpunkt wirklich füllen),
 // Zweileiner mit vierstufiger Kaskade, Tragegurte mit Maillons und Bremsrolle, Pilot im Liegegurtzeug mit Armen an den Bremsen.
 import * as THREE from "../../vendor/three.module.js";
+import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
+import { bergLichtGLSL } from "./bergschatten.js";
 
 const P_OBEN = 11, P_UNTEN = 9;          // Profilpunkte oben (Hinterkante → Nase) und unten (Nase → Hinterkante)
 const P = P_OBEN + P_UNTEN;
@@ -27,6 +29,9 @@ const KAPPE_VERT = /* glsl */`
 #include <logdepthbuf_pars_vertex>
 attribute vec2 ort;          // x: Zelle (0 … Anzahl), y: Profiltiefe (oben 0 … 1, unten 0 … −1)
 attribute vec3 quer;         // Richtung der Spannweite (Körperachsen)
+${wolkenSchattenGLSL(true)}
+${bergLichtGLSL}
+varying float vSonne;
 varying vec2 vOrt;
 varying vec3 vN;
 varying vec3 vQuer;
@@ -34,6 +39,7 @@ varying vec3 vWelt;
 void main() {
   vOrt = ort;
   vWelt = (modelMatrix * vec4(position, 1.0)).xyz;
+  vSonne = (1.0 - 0.88 * wolkenDeckung(vWelt)) * bergLicht(vWelt).x;
   vN = normalize(mat3(modelMatrix) * normal);
   vQuer = normalize(mat3(modelMatrix) * quer);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -55,6 +61,8 @@ uniform vec3 dunstFarbe;
 uniform float dunstWeite;
 uniform float dunstSkala;
 uniform float dunstBoden;
+${dunstTonGLSL}
+varying float vSonne;
 varying vec2 vOrt;
 varying vec3 vN;
 varying vec3 vQuer;
@@ -77,7 +85,7 @@ void main() {
   float bauch = (ph - 0.5) * 2.0;
   n = normalize(n + vQuer * bauch * abs(bauch) * 0.42 * nah * smoothstep(1.0, 0.8, x));
   float nl = dot(n, sonneRichtung);
-  vec3 licht = himmelFarbe * (0.55 + 0.25 * n.y) + sonneFarbe * (max(nl, 0.0) * 0.9 + max(-nl, 0.0) * 0.55);
+  vec3 licht = himmelFarbe * (0.55 + 0.25 * n.y) + sonneFarbe * (max(nl, 0.0) * 0.9 + max(-nl, 0.0) * 0.55) * vSonne;
   // Naht und Rippe: dunkler Strich, bei Durchlicht als Schatten der Rippe zu sehen
   float rand = min(ph, 1.0 - ph), naht = 1.0 - smoothstep(0.012, 0.03 + fein, rand);
   licht *= 1.0 - (0.18 + 0.20 * unten) * naht * nah;
@@ -85,7 +93,7 @@ void main() {
   float oeff = unten * smoothstep(0.012, 0.022, x) * (1.0 - smoothstep(0.050, 0.062, x)) * smoothstep(0.10, 0.18, rand);
   vec3 c = mix(f * licht, vec3(0.012, 0.013, 0.016) + f * 0.05, oeff * mix(0.55, 1.0, nah));
   float dx = (vWelt.y - cameraPosition.y) / dunstSkala, dk = abs(dx) > 1e-3 ? (1.0 - exp(-dx)) / dx : 1.0;
-  c = mix(c, dunstFarbe, 1.0 - exp(-length(vWelt - cameraPosition) / dunstWeite * exp(-(cameraPosition.y - dunstBoden) / dunstSkala) * dk));
+  c = mix(c, dunstTon(normalize(vWelt - cameraPosition)), 1.0 - exp(-length(vWelt - cameraPosition) / dunstWeite * exp(-(cameraPosition.y - dunstBoden) / dunstSkala) * dk));
   gl_FragColor = vec4(c, deckkraft);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -99,10 +107,14 @@ const LEINE_VERT = /* glsl */`
 #include <logdepthbuf_pars_vertex>
 attribute float dicke;
 uniform float pixelWinkel;
+${wolkenSchattenGLSL(true)}
+${bergLichtGLSL}
+varying float vSonne;
 varying vec3 vFarbe;
 varying float vDeckung;
 void main() {
   vFarbe = color;
+  vec3 ort = (modelMatrix * vec4(position, 1.0)).xyz; vSonne = (1.0 - 0.88 * wolkenDeckung(ort)) * bergLicht(ort).x;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vDeckung = dicke / (max(-mv.z, 0.05) * pixelWinkel);
   gl_Position = projectionMatrix * mv;
@@ -115,12 +127,13 @@ uniform vec3 sonneFarbe;
 uniform vec3 himmelFarbe;
 uniform float verstaerkung;
 uniform float mindest;
+varying float vSonne;
 varying vec3 vFarbe;
 varying float vDeckung;
 void main() {
   #include <logdepthbuf_fragment>
   float a = clamp(vDeckung * verstaerkung, mindest, 1.0);
-  gl_FragColor = vec4(vFarbe * (himmelFarbe * 0.7 + sonneFarbe * 0.6), a);
+  gl_FragColor = vec4(vFarbe * (himmelFarbe * 0.7 + sonneFarbe * 0.6 * vSonne), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -252,8 +265,7 @@ export class Schirm3D {
     const F = opt.farben || S.d.farben || { a: 0xeeeff0, b: 0x47719e, c: 0xcc453f, muster: 0 }, fb = (h) => ({ value: new THREE.Color(h) });
     this.kappe = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       vertexShader: KAPPE_VERT, fragmentShader: KAPPE_FRAG, side: THREE.DoubleSide, transparent: !!opt.figur, forceSinglePass: true,
-      uniforms: { deckkraft: { value: 1 }, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite, dunstSkala: licht.dunstSkala, dunstBoden: licht.dunstBoden,
-        sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe, himmelFarbe: licht.himmelFarbe,
+      uniforms: { ...licht, deckkraft: { value: 1 },
         farbeA: fb(F.a), farbeB: fb(F.b), farbeC: fb(F.c), muster: { value: F.muster || 0 }, zellen: { value: Z } },
     }));
     this.kappe.frustumCulled = false;
@@ -317,7 +329,7 @@ export class Schirm3D {
     lgeo.setAttribute("dicke", new THREE.BufferAttribute(ldick, 1));
     this.leinen = new THREE.LineSegments(lgeo, new THREE.ShaderMaterial({
       vertexShader: LEINE_VERT, fragmentShader: LEINE_FRAG, vertexColors: true, transparent: true, depthWrite: false,
-      uniforms: { sonneFarbe: licht.sonneFarbe, himmelFarbe: licht.himmelFarbe, pixelWinkel: { value: 0.0017 },
+      uniforms: { ...licht, pixelWinkel: { value: 0.0017 },
         verstaerkung: { value: 2.5 }, mindest: { value: 0.06 } },
     }));
     this.leinen.frustumCulled = false;
@@ -531,6 +543,16 @@ export class Schirm3D {
     this.aktualisiereLeinen();
     if (kam && hoehePx) this.leinen.material.uniforms.pixelWinkel.value = 2 * Math.tan(kam.fov * Math.PI / 360) / hoehePx;
     this.helm.visible = this.gesicht.visible = !ego;
+  }
+
+  // Lage der Kappe für den Schatten am Boden: Mitte, halbe Spannweite und halbe Tiefe als Weltvektoren, dazu der Pilot
+  kappenlage() {
+    const L = this._lage ||= (() => { const n = this.schnitte.length, m = (f) => this.schnitte.reduce((a, s) => a + f(s), 0) / n;
+      return { m: new THREE.Vector3(0, m((s) => s.y), m((s) => s.zLE + s.c / 2)), b: Math.max(...this.schnitte.map((s) => s.x)), t: m((s) => s.c) * 0.5, ort: new THREE.Vector3(), quer: new THREE.Vector3(), lang: new THREE.Vector3(), pilot: new THREE.Vector3() }; })();
+    const q = this.gruppe.quaternion, p = this.gruppe.position;
+    L.ort.copy(L.m).applyQuaternion(q).add(p); L.quer.set(L.b, 0, 0).applyQuaternion(q); L.lang.set(0, 0, L.t).applyQuaternion(q);
+    L.pilot.copy(this.pilot.position).applyQuaternion(q).add(p);
+    return L;
   }
 
   // Kappe nach Bremse und Füllung formen

@@ -13,6 +13,8 @@
 // Klapper: alphaKlapp = Anstellwinkel, unter dem die Eintrittskante einfällt · ausbreitung = wie weit ein Klapper zu den
 //   Nachbarn durchreißt (0…1) · oeffnen = Wiederöffnen je Sekunde ohne Zutun · pumpen = Zusatz durch Bremsbewegung ·
 //   cdTuch = Widerstand des eingefallenen Tuchs · tuchInnen = wo er angreift (0 außen … 1 Faltlinie; außen → dreht stärker weg) ·
+//   stallDaempfung = wie stark die noch schlaffe Kappe das Vorschießen nach dem Fullstall bremst (siehe flugmodell.js, geeicht nach dem
+//   Muster der EN 926-2: A bis 30°, B und C 30–60°)
 //   ohrFest = so viel Grad tiefer klappt der Stabilo (geschlossene Zellen, Stabiloleine)
 import { EICHUNG } from "./schirm-eichung.js";
 
@@ -37,31 +39,31 @@ const KLAPP = { grund: 0.85, zug: 1.6, tuchKlein: 0.6 };
 // Klassen [A], geeicht nach EN-Prüfberichten je eines Vertreters und DHV-Loggermessungen (Klapper: Wegdrehen, Vornicken)
 const KLASSEN = {
   A: { gruppe: "EN A – Einstieg", klasse: "EN A", leinen: 3, art: "Gutmütig: viel Bremsweg, öffnet Klapper schnell von selbst.",
-    gierDaempfung: -0.045, gewichtWirkung: 1.25, bremsTotweg: 0.12, beschleunigerOhr: 0.3, schraenkung: 4.0,
+    gierDaempfung: -0.045, gewichtWirkung: 1.25, stallDaempfung: 2.4, bremsTotweg: 0.12, beschleunigerOhr: 0.3, schraenkung: 4.0,
     profil: { alphaMax: 12.5, bremseAlphaMax: -8.5, cd0: 0.0190, cmAbriss: 0.18 },
     klapp: { alphaKlapp: -3.6, ausbreitung: 0.40, oeffnen: 0.90, pumpen: 2.5, cdTuch: 0.33, tuchInnen: 0.08, ohrFest: 7 } },
   B1: { gruppe: "EN B – unterer Bereich", klasse: "EN B", leinen: 3, art: "Ruhig und unkompliziert, etwas mehr Leistung.",
-    gierDaempfung: -0.041, gewichtWirkung: 1.28, bremsTotweg: 0.10, beschleunigerOhr: 0.35, schraenkung: 4.3,
+    gierDaempfung: -0.041, gewichtWirkung: 1.28, stallDaempfung: 2.0, bremsTotweg: 0.10, beschleunigerOhr: 0.35, schraenkung: 4.3,
     profil: { alphaMax: 12.2, bremseAlphaMax: -8.8, cd0: 0.0180, cmAbriss: 0.20 },
     klapp: { alphaKlapp: -3.6, ausbreitung: 0.45, oeffnen: 0.88, pumpen: 2.5, cdTuch: 0.33, tuchInnen: 0.06, ohrFest: 7 } },
   B2: { gruppe: "EN B – oberer Bereich", klasse: "EN B", leinen: 3, art: "Streckenschirm mit Reserven: wendig, dreht nach Klappern spürbar weg.",
-    gierDaempfung: -0.038, gewichtWirkung: 1.3, bremsTotweg: 0.09, beschleunigerOhr: 0.45, schraenkung: 4.6,
+    gierDaempfung: -0.038, gewichtWirkung: 1.3, stallDaempfung: 1.6, bremsTotweg: 0.09, beschleunigerOhr: 0.45, schraenkung: 4.6,
     profil: { alphaMax: 12.0, bremseAlphaMax: -9.0, cd0: 0.0170, cmAbriss: 0.22 },
     klapp: { alphaKlapp: -3.6, ausbreitung: 0.50, oeffnen: 0.83, pumpen: 2.7, cdTuch: 0.31, tuchInnen: 0.05, ohrFest: 6 } },
   C3: { gruppe: "EN C – Dreileiner und 2,5-Leiner", klasse: "EN C", leinen: 3, art: "Sportlich und wendig, verlangt aktives Fliegen.",
-    gierDaempfung: -0.036, gewichtWirkung: 1.3, bremsTotweg: 0.08, beschleunigerOhr: 0.5, schraenkung: 4.8,
+    gierDaempfung: -0.036, gewichtWirkung: 1.3, stallDaempfung: 1.4, bremsTotweg: 0.08, beschleunigerOhr: 0.5, schraenkung: 4.8,
     profil: { alphaMax: 11.8, bremseAlphaMax: -9.3, cd0: 0.0162, cmAbriss: 0.24 },
     klapp: { alphaKlapp: -3.7, ausbreitung: 0.55, oeffnen: 0.80, pumpen: 3.0, cdTuch: 0.29, tuchInnen: 0.05, ohrFest: 6 } },
   C2: { gruppe: "EN C – Zweileiner", klasse: "EN C", leinen: 2, art: "Schnell und stabil im Gas: klappt selten, dann aber deutlich.",
-    gierDaempfung: -0.035, gewichtWirkung: 1.3, bremsTotweg: 0.08, beschleunigerOhr: 0.6, schraenkung: 5.0,
+    gierDaempfung: -0.035, gewichtWirkung: 1.3, stallDaempfung: 1.35, bremsTotweg: 0.08, beschleunigerOhr: 0.6, schraenkung: 5.0,
     profil: { alphaMax: 11.5, bremseAlphaMax: -9.6, cd0: 0.0155, cmAbriss: 0.25 },
     klapp: { alphaKlapp: -3.8, ausbreitung: 0.60, oeffnen: 0.78, pumpen: 3.0, cdTuch: 0.28, tuchInnen: 0.05, ohrFest: 6 } },
   D: { gruppe: "EN D – Zweileiner", klasse: "EN D", leinen: 2, art: "Hohe Leistung, kurzer Bremsweg: Klapper und Abriss brauchen sofort den Piloten.",
-    gierDaempfung: -0.032, gewichtWirkung: 1.3, bremsTotweg: 0.06, beschleunigerOhr: 0.7, schraenkung: 5.0,
+    gierDaempfung: -0.032, gewichtWirkung: 1.3, stallDaempfung: 1.0, bremsTotweg: 0.06, beschleunigerOhr: 0.7, schraenkung: 5.0,
     profil: { alphaMax: 11.5, bremseAlphaMax: -12.0, cd0: 0.0138, cmAbriss: 0.30 },
     klapp: { alphaKlapp: -4.0, ausbreitung: 0.68, oeffnen: 0.68, pumpen: 3.8, cdTuch: 0.28, tuchInnen: 0.06, ohrFest: 5 } },
   W: { gruppe: "CCC – Wettbewerb", klasse: "CCC", leinen: 2, art: "Nur für Könner: am schnellsten und am weitesten, Klapper drehen weit und öffnen kaum allein.",
-    gierDaempfung: -0.030, gewichtWirkung: 1.3, bremsTotweg: 0.05, beschleunigerOhr: 0.75, schraenkung: 5.0,
+    gierDaempfung: -0.030, gewichtWirkung: 1.3, stallDaempfung: 0.8, bremsTotweg: 0.05, beschleunigerOhr: 0.75, schraenkung: 5.0,
     profil: { alphaMax: 11.5, bremseAlphaMax: -13.0, cd0: 0.0124, cmAbriss: 0.33 },
     klapp: { alphaKlapp: -4.3, ausbreitung: 0.75, oeffnen: 0.58, pumpen: 4.2, cdTuch: 0.28, tuchInnen: 0.04, ohrFest: 4 } },
 };

@@ -12,6 +12,7 @@
 // mit recht scharfem Rand (Blumenkohl), innen wenige große. Flocken je Aufbau von hinten nach vorn sortiert.
 // Dazu die Schattenliste für den Boden (wolkenSchatten: x, z, Radius, Dichte), die das Gelände nutzt.
 import * as THREE from "../../vendor/three.module.js";
+import { dunstTonGLSL } from "./himmel.js";
 import { zufall } from "../kern/mathe.js";
 
 const MAX_FLOCKEN = 6000, SCHATTEN = 16, FERNZELLE = 1700;
@@ -48,6 +49,7 @@ uniform vec3 himmelFarbe;
 uniform vec3 zenitFarbe;
 uniform vec3 dunstFarbe;
 uniform float dunstWeite;
+${dunstTonGLSL}
 varying vec2 vUv;
 varying vec4 vWerte;
 varying vec4 vWolke;
@@ -68,7 +70,7 @@ void main() {
     if (a < 0.01) discard;
     float dicht = clamp(vWerte.y / 380.0, 0.0, 1.0) * smoothstep(0.2, 0.8, form), beule = (n2 - 0.5) * 0.5 + (n3 - 0.5) * 0.35;
     vec3 c = sonneFarbe * mix(0.46, 0.13, dicht) * (1.0 + beule) + mix(himmelFarbe, zenitFarbe, 0.35) * mix(0.72, 0.55, dicht) * (1.0 + 0.35 * beule) + vec3(0.03, 0.03, 0.025);
-    c = mix(c, dunstFarbe, 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6)));
+    c = mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6)));
     gl_FragColor = vec4(c, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -100,7 +102,7 @@ void main() {
   // nur die äußersten Quellen leuchten: innen liegende Flocken haben keinen freien Rand
   float vor = pow(mu, 10.0) * (0.25 + saum * vWerte.w * 1.1) * mix(0.35, 1.0, h);
   vec3 c = sonneFarbe * (direkt * 0.95 + vor) + mix(himmelFarbe, zenitFarbe, 0.35) * mix(0.55, 0.9, h) + vec3(0.03, 0.03, 0.025);
-  c = mix(c, dunstFarbe, 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6)));
+  c = mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6)));
   // Kamera in der Wolke: Das Licht kommt vielfach gestreut von allen Seiten – gleichmäßiges, neutrales Grauweiß, nach oben heller
   vec3 k = (cameraPosition - vWolke.xyz) / vec3(vWolke.w, max(vWerte.y * 0.7, 40.0), vWolke.w);
   float innen = (1.0 - smoothstep(0.75, 1.15, length(k))) * (1.0 - smoothstep(300.0, 900.0, length(vWelt - cameraPosition)));
@@ -147,7 +149,7 @@ export class Wolken {
     geo.setAttribute("iWerte", new THREE.InstancedBufferAttribute(this.werte, 4));
     geo.instanceCount = 0;
     this.uniforms = { flocke: { value: flockenTextur() }, basis: { value: 2500 }, sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe,
-      himmelFarbe: licht.himmelFarbe, zenitFarbe: licht.zenitFarbe, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite };
+      himmelFarbe: licht.himmelFarbe, zenitFarbe: licht.zenitFarbe, sonneFrei: licht.sonneFrei, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite };
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, transparent: true, depthWrite: false }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
     szene.add(this.mesh);

@@ -13,6 +13,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
   Turbulenz und Wolken mit der passenden Basis
 - **Jahreszeiten.** Schneegrenze, braune Wiesen, gelbe Lärchen, kahle Laubbäume, und die Thermik passt dazu
 - **Zuschauen.** Auf Wunsch fliegt der Autopilot, sucht Bärte und landet. Übernehmen kann man jederzeit
+- **3D-Karte.** Alle Gebiete als schwebende Insel zum Drehen, Schieben und Zoomen. Fähnchen zeigen die Plätze, Antippen wählt den Start
+- **Grafik nach Gerät.** Fünf Stufen oder Automatik: vom sparsamen Flug am alten Laptop bis zu Schlagschatten, weitem Wald und Sonnenstrahlen
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
 - **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt, kein Dienst auf dem Server
@@ -32,6 +34,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 | Kössen | Emberger Alm |
 | ![Über Semonzo am Monte Grappa, Blick in die Ebene](bilder/semonzo-ego.jpg) | ![Vor den Hängen des Monte Grappa](bilder/semonzo.jpg) |
 | Semonzo, Blick in die venetische Ebene | Vor den Hängen des Monte Grappa |
+| ![Alle Fluggebiete als schwebende Insel](bilder/karte.jpg) | ![Die 3D-Karte nah an der Sella](bilder/karte-sella.jpg) |
+| 3D-Karte: alle Gebiete | Nah heran, hier an der Sella |
 
 ---
 
@@ -47,7 +51,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
 ## 🎯 Fliegen
 
-Im Menü wählt man Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind, Thermik und wie viele andere Piloten unterwegs sind; ein Wetterbericht zeigt, was daraus
+Im Menü wählt man auf der 3D-Karte oder in der Liste Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind, Thermik und wie viele andere Piloten unterwegs sind; ein Wetterbericht zeigt, was daraus
 wird. Der Wind kommt von selbst passend zum Startplatz, also
 von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem Startplatz.
 
@@ -62,7 +66,7 @@ von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem 
 | Autopilot an oder aus | T | Knopf oben, in der Pause „Autopilot“ |
 | Pause, Lautstärke | P oder Esc | Knopf ❚❚ |
 
-Vario und Umgebungsgeräusche haben getrennte Regler im Menü und in der Pause.
+Vario und Umgebungsgeräusche haben getrennte Regler im Menü und in der Pause, dort steht auch die Grafikstufe.
 
 ## 🧱 Aufbau
 
@@ -104,6 +108,12 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/talwind.mjs koessen                            # Talachsen und Talwind
    ```
 
+   Die 3D-Karte im Menü entsteht aus den fertigen Gebieten (die Vorschau braucht den laufenden Webserver und Playwright):
+
+   ```sh
+   node werkzeug/uebersicht.mjs && python3 -I werkzeug/uebersicht_bild.py && node werkzeug/uebersicht_vorschau.mjs
+   ```
+
    Die Region `pustertal` braucht vor `hoehen.mjs` noch `suedtirol_dgm.mjs`, `trentino_dgm.mjs` und einmal
    `grenze.py trentino 45756`, die Regionen `pustertal` und `grappa` außerdem
    `tinitaly_dgm.mjs` für das übrige Italien. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`
@@ -126,7 +136,7 @@ node test/mitflieger.mjs     # Schwarm: Abstände, Hang, Klapper, Landungen, Rec
 node test/landen.mjs         # Landeanflüge des Autopiloten: Abstand zum Platz, Fahrt, Sinken
 node test/aussen.mjs         # Außenlandungen: findet er eine ebene Wiese statt Wald und Hang?
 npm install playwright && npx playwright install chromium
-node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, zuschauen, wald, wasser, haeuser, orte, pilot
+node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, karte, grafik, zuschauen, wald, wasser, haeuser, orte, pilot
 ```
 
 Die Browser-Prüfungen erwarten den Webserver aus `werkzeug/dienst.mjs`.

@@ -9,7 +9,9 @@
 // Dachfarbe = Luftbild (vorab von werkzeug/haeuser_bild.py bestimmt, das die Häuser zugleich aus den z15-Luftbildern retuschiert). Fenster, Fensterläden, Holz und Balkone malt der Shader,
 // nur in der Nähe. Am Rand des Sichtkreises wachsen die Häuser aus dem Boden (kein Aufploppen).
 import * as THREE from "../../vendor/three.module.js";
-import { wolkenSchattenGLSL } from "./himmel.js";
+import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
+import { bergLichtGLSL } from "./bergschatten.js";
+import { schlagGLSL, schalteSchlag } from "./schlagschatten.js";
 import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
 import { zufall } from "../kern/mathe.js";
 
@@ -25,7 +27,10 @@ attribute float aBoden;    // Bezugsboden (m ü. M.)
 uniform vec3 kamPos;
 uniform float radius;
 ${wolkenSchattenGLSL(true)}
+${bergLichtGLSL}
 varying float vWolke;
+varying float vHimmel;
+varying vec3 vOrt;
 varying vec3 vFarbe;
 varying vec3 vN;
 varying vec3 vSicht;
@@ -41,12 +46,18 @@ void main() {
   vN = normal;
   vWand = aWand; vStil = aStil;
   vHoehe = w.y;
-  vWolke = 1.0 - 0.88 * wolkenDeckung(w.xyz);
+#ifndef SCHATTEN
+  vec2 berg = bergLicht(w.xyz);
+  vWolke = (1.0 - 0.88 * wolkenDeckung(w.xyz)) * (0.05 + 0.95 * berg.x); vHimmel = mix(0.5, 1.06, berg.y); vOrt = w.xyz;
+#endif
   vec4 mv = viewMatrix * w;
   vSicht = mv.xyz;
   gl_Position = projectionMatrix * mv;
+#ifndef SCHATTEN
   #include <logdepthbuf_vertex>
+#endif
 }`;
+const FRAG_SCHATTEN = "void main() { gl_FragColor = vec4(1.0); }";
 const FRAG = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
@@ -59,7 +70,11 @@ uniform float dunstSkala;
 uniform float dunstBoden;
 uniform float kameraHoehe;
 uniform float hell;
+${schlagGLSL}
+${dunstTonGLSL}
 varying float vWolke;
+varying float vHimmel;
+varying vec3 vOrt;
 varying vec3 vFarbe;
 varying vec3 vN;
 varying vec3 vSicht;
@@ -75,6 +90,7 @@ void main() {
   float d = length(vSicht);
   float nah = 1.0 - smoothstep(150.0, 600.0, d);          // Fassadendetails nur in der Nähe (sonst Flimmern)
   float l = max(dot(n, sonneRichtung), 0.0);
+  float frei = vWolke * (0.1 + 0.9 * schlagSonne(vOrt + n * 0.2, 0.25));
   vec3 holz = vec3(0.16, 0.085, 0.045) * (0.75 + 0.5 * zuf);  // verwittertes Lärchen-/Fichtenholz (linear)
   vec3 alb = vFarbe;
   vec3 c;
@@ -82,7 +98,7 @@ void main() {
   if (art < 0.5) {
     // Dach: Farbe aus dem Luftbild; Blechfalze bzw. Ziegelreihen nur nah angedeutet
     alb *= 1.0 - 0.07 * nah * smoothstep(0.3, 0.5, abs(fract(u / 0.55) - 0.5));
-    vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) + sonneFarbe * (0.25 + 0.75 * l) * vWolke;
+    vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) * vHimmel + sonneFarbe * (0.25 + 0.75 * l) * frei;
     c = alb * licht;
   } else {
     if (art < 1.5) alb = holz * 0.85;                                  // Dachuntersicht, Ortgang
@@ -123,7 +139,7 @@ void main() {
     }
     float ao = 0.72 + 0.28 * smoothstep(-0.3, 1.5, v);                  // Bodennähe
     float trauf = vWand.w > 0.0 ? 1.0 - 0.35 * smoothstep(He - 1.4, He, v) : 1.0;   // Schatten des Dachvorsprungs
-    vec3 licht = himmelFarbe * (0.6 + 0.15 * n.y) * ao + sonneFarbe * l * trauf * vWolke;
+    vec3 licht = himmelFarbe * (0.6 + 0.15 * n.y) * ao * vHimmel + sonneFarbe * l * trauf * frei;
     c = alb * licht;
     if (glas) {
       // Scheibe spiegelt den Himmel, innen dunkel
@@ -138,7 +154,7 @@ void main() {
   float x = dh / dunstSkala;
   float k = abs(x) > 1e-3 ? (1.0 - exp(-x)) / x : 1.0;
   float tau = d / dunstWeite * a * k;
-  c = mix(c, dunstFarbe, 1.0 - exp(-tau));
+  c = mix(c, dunstTon((vOrt - cameraPosition) / max(d, 0.01)), 1.0 - exp(-tau));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -410,11 +426,14 @@ export class Haeuser {
     this.gruppe = new THREE.Group(); szene.add(this.gruppe);
     this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG,
       uniforms: { ...licht, kamPos: { value: new THREE.Vector3() }, radius: { value: radius } } });
+    this.mat.userData.schatten = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_SCHATTEN, uniforms: this.mat.uniforms, defines: { SCHATTEN: 1 }, side: THREE.DoubleSide });
     this.kacheln = new Map();
     this.roh = new Map();          // Umrisse je Kachel (auch für den Wald: keine Bäume in Häusern)
     this.baut = 0;
     this.zaehler = { haeuser: 0, dreiecke: 0 };
   }
+
+  setzeSchlag(an) { if (!!this.schlag !== an) { this.schlag = an; schalteSchlag(this.mat, an); } }
 
   // Umrisse einer Kachel in Kachelmetern: [{ typ, stock, hoehe, dach, P: [[x, z], …] }]
   daten(x, y) {
