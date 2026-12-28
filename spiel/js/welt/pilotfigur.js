@@ -70,7 +70,7 @@ export class Pilotfigur {
     this.knochen = Object.keys(KNOCHEN).map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
     this.gerippe = new THREE.Skeleton(this.knochen, this.knochen.map(() => new THREE.Matrix4()));
     this.teile = {}; this.himmel = licht.himmelFarbe.value;
-    const stoffe = { sitz: stoff(), jacke: stoff({ color: jacke }), kopf: stoff(), helm: glanz(new THREE.MeshPhongMaterial({ ...relief, color: farbton(helm), shininess: 60, specular: 0x3a3a3a }), licht, 0.5),
+    const stoffe = { sitz: stoff(), jacke: stoff({ color: jacke, side: THREE.DoubleSide }), kopf: stoff(), helm: glanz(new THREE.MeshPhongMaterial({ ...relief, color: farbton(helm), shininess: 60, specular: 0x3a3a3a }), licht, 0.5),
       brille: glanz(new THREE.MeshPhongMaterial({ map: bilder.farbe, shininess: 160, specular: 0x9a9a9a }), licht, 1) };
     for (const [n, geo] of Object.entries(nah.netze)) {
       const m = new THREE.SkinnedMesh(geo, stoffe[n]); m.bindMode = THREE.DetachedBindMode; m.bind(this.gerippe, new THREE.Matrix4()); m.frustumCulled = false; m.name = `figur-${n}`; m.userData.geteilt = true;
@@ -94,8 +94,30 @@ export function beuge(S, H, pol, ober, unter, ell, hand) {
   const a = (ober * ober - unter * unter + L * L) / (2 * L); _p.copy(pol).addScaledVector(d, -pol.dot(d)).normalize();
   ell.copy(S).addScaledVector(d, a).addScaledVector(_p, Math.sqrt(Math.max(0, ober * ober - a * a))); hand.copy(S).addScaledVector(d, L);
 }
+/** Gurtband entlang von Punkten: nrm[i] = Richtung, in die die flache Seite zeigt. Ergebnis ohne Bildkoordinaten, wie verbinde() es nimmt */
+export function band(pkt, nrm, breite, dicke) {
+  const pos = [], nor = [], idx = [], t = new THREE.Vector3(), n = new THREE.Vector3(), w = new THREE.Vector3(), m = pkt.length;
+  for (let i = 0; i < m; i++) {
+    t.subVectors(pkt[Math.min(m - 1, i + 1)], pkt[Math.max(0, i - 1)]).normalize(); n.copy(nrm[i]).addScaledVector(t, -nrm[i].dot(t)).normalize(); w.crossVectors(t, n);
+    for (const [a, b, r, v] of [[1, 1, n, 1], [-1, 1, n, 1], [-1, 1, w, -1], [-1, -1, w, -1], [-1, -1, n, -1], [1, -1, n, -1], [1, -1, w, 1], [1, 1, w, 1]]) {
+      for (const k of ["x", "y", "z"]) { pos.push(pkt[i][k] + w[k] * a * breite / 2 + n[k] * b * dicke / 2); nor.push(r[k] * v); }
+    }
+  }
+  for (let i = 0; i < m - 1; i++) for (let s = 0; s < 8; s += 2) { const a = 8 * i + s, b = a + 1, c = a + 8, d = c + 1; idx.push(a, c, b, b, c, d); }
+  return { pos, nor, idx };
+}
+/** Bremsgriff in Handachsen: Der Steg liegt in der Handfläche (Ursprung), die Bänder laufen auf der Daumen- und der Kleinfingerseite an der Faust vorbei
+ *  und treffen sich über den Knöcheln am Knoten – die Hand steckt in der Schlaufe. Faust mit Handschuh: ±0,05 breit, 0,04 über dem Steg. */
+export const KNOTEN = 0.132;
+export function griffschlaufe() {
+  const halb = [[0, -0.009], [0.034, -0.009], [0.050, -0.006], [0.057, 0.004], [0.059, 0.022], [0.058, 0.044], [0.052, 0.062], [0.038, 0.086], [0.020, 0.110], [0.004, KNOTEN - 0.002]];
+  const p = [...halb.slice(1).reverse().map(([x, y]) => new THREE.Vector3(-x, y, 0)), ...halb.map(([x, y]) => new THREE.Vector3(x, y, 0))];
+  const n = p.map((_, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)]; return new THREE.Vector3(b.y - a.y, a.x - b.x, 0).normalize(); });
+  const fest = (g) => ({ pos: [...g.attributes.position.array], nor: [...g.attributes.normal.array], idx: [...g.index.array] });
+  return verbinde([band(p, n, 0.017, 0.0035), fest(new THREE.CylinderGeometry(0.0095, 0.0095, 0.09, 10).rotateZ(Math.PI / 2)), fest(new THREE.SphereGeometry(0.0065, 8, 6).translate(0, KNOTEN, 0))], false);
+}
 /** Netz in einer festen Haltung ausrechnen: knochen = Matrizen wie oben, behalte(gewicht(knochen), ecke) wählt Dreiecke aus */
-function feste(geo, knochen, behalte = null) {
+export function feste(geo, knochen, behalte = null) {
   const P = geo.attributes.position, N = geo.attributes.normal, I = geo.attributes.skinIndex, W = geo.attributes.skinWeight, pos = [], nor = [], p = new THREE.Vector3(), q = new THREE.Vector3(), idx = [];
   for (let i = 0; i < P.count; i++) {
     q.set(0, 0, 0); const n = new THREE.Vector3();
@@ -117,6 +139,8 @@ export function verbinde(teile, farbig = true) {
   const g = new THREE.BufferGeometry(), f = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); f("position", pos, 3); f("normal", nor, 3); f("uv", uv, 2); if (farbig) f("color", col, 3); g.setIndex(idx); return g;
 }
 
+/** Karabiner des Stehenden: links und rechts am Gurtzeug auf Höhe des Hüftgurts (Füße bei 0, Blick nach −z) */
+export const STEH_KARABINER = new THREE.Vector3(0.205, 1.035, -0.035);
 /** Stehender Pilot nach der Landung (Füße bei 0, Blick nach −z): Oberkörper aufgerichtet, Arme hängend, Rückenteil des Gurtzeugs, Hose und Stiefel */
 export function stehendeFigur() {
   const A = mass, M = () => new THREE.Matrix4(), V = (x, y, z) => new THREE.Vector3(x, y, z), schieb = (v, s = 1) => M().makeTranslation(v.x * s, v.y * s, v.z * s);
@@ -130,6 +154,23 @@ export function stehendeFigur() {
   const N = fern.netze, P = N.sitz.attributes.position, beine = feste(hose.netze.hose, [M()]), c = new THREE.Color(); beine.col = [];
   for (let i = 1; i < beine.pos.length; i += 3) { c.set(beine.pos[i] < 0.13 ? 0x33291f : 0x4a4e52); beine.col.push(c.r, c.g, c.b); }
   // vom Gurtzeug nur Schultergurte, Fäuste und der Rückenteil; der Beinsack ist eingeklappt
-  const sitz = feste(N.sitz, k, (w, i) => w(5) + w(8) > 0.5 || w(1) > 0.5 || (P.getZ(i) > 0.02 && P.getY(i) > -0.42));
-  return { rest: verbinde([sitz, feste(N.kopf, k), beine]), jacke: verbinde([feste(N.jacke, k)], false), helm: verbinde([feste(N.helm, k)], false) };
+  const sitz = feste(N.sitz, k, (w, i) => w(5) + w(8) > 0.5 || w(1) > 0.5 || (P.getZ(i) > 0.02 && V(0, 0, 0).fromBufferAttribute(P, i).applyMatrix4(R).y > 0.915));
+  const jacke = verbinde([feste(N.jacke, k)], false), koerper = new THREE.Mesh(verbinde([feste(N.jacke, k, (w) => w(1) > 0.7), beine], false), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), strahl = new THREE.Raycaster();
+  // Gurte liegen an: von der Achse des Rumpfs oder Schenkels waagrecht nach außen bis auf den Stoff
+  const lege = (ax, az, winkel, y, luft = 0.007, seite = 0) => { const r = V(Math.sin(winkel), 0, -Math.cos(winkel)); strahl.set(V(ax, y, az), r); const tr = strahl.intersectObject(koerper).filter((h) => h.distance < 0.24 && (!seite || h.point.x * seite > 0.004)); return { p: V(ax, y, az).addScaledVector(r, (tr.length ? tr[tr.length - 1].distance : 0.12) + luft), n: r }; };
+  const gurt = (punkte, breite, farbe = 0x23262b) => { const b = band(punkte.map((q) => q.p), punkte.map((q) => q.n), breite, 0.005); c.set(farbe); b.col = b.pos.map((_, i) => [c.r, c.g, c.b][i % 3]); return b; };
+  const reihe = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n)), KH = STEH_KARABINER, gurte = [];
+  gurte.push(gurt(reihe(28, (u) => { const w = (u - 0.5) * 2 * 2.35; return lege(0, 0, w, KH.y - 0.012 + 0.02 * Math.cos(w), Math.abs(w) > 1.2 ? 0.012 : 0.007); }), 0.042));      // Hüft- und Brustgurt, vorn geschlossen
+  // Unterkante des Rückenteils: Einfassung von Karabiner zu Karabiner hintenherum
+  koerper.geometry = verbinde([sitz, beine], false); gurte.push(gurt(reihe(24, (u) => { const w = Math.PI + (u - 0.5) * 2 * 1.35; return lege(0, 0, w, 0.955, 0.004); }), 0.075));
+  koerper.geometry = verbinde([beine], false);
+  for (const s of [-1, 1]) {
+    // Schultergurt: vom unteren Ende vor dem Bauch schräg zum Karabiner
+    let spitze = null; for (const i of sitz.idx) { const x = sitz.pos[3 * i], y = sitz.pos[3 * i + 1], z = sitz.pos[3 * i + 2]; if (x * s > 0.02 && z < -0.06 && y > 1.05 && Math.abs(x) < 0.2 && (!spitze || y < spitze.y)) spitze = V(x, y, z); }
+    if (spitze) { const e = V((KH.x - 0.008) * s, KH.y + 0.02, KH.z - 0.012), n = V(0.55 * s, 0.1, -1).normalize(); spitze.y += 0.03; gurte.push(gurt(reihe(4, (u) => ({ p: spitze.clone().lerp(e, u).addScaledVector(n, 0.012 * Math.sin(Math.PI * u)), n })), 0.03)); }
+    gurte.push(gurt(reihe(24, (u) => { const w = 1.45 - 4.2 * u, y = w > -1.57 ? KH.y - 0.035 - 0.275 * (1.45 - w) / 3.02 : 0.725 + 0.22 * (-1.57 - w) / 1.18; return lege(0.095 * s, 0, s * w, y, 0.008, s); }), 0.036));      // Beinschlaufe: vorn schräg in den Schritt, hinten hinauf zum Rückenteil
+    const ring = new THREE.TorusGeometry(0.03, 0.005, 6, 14).scale(0.8, 1.45, 1).rotateY(Math.PI / 2).translate(KH.x * s, KH.y + 0.02, KH.z); c.set(0x8a939c);
+    gurte.push({ pos: [...ring.attributes.position.array], nor: [...ring.attributes.normal.array], idx: [...ring.index.array], col: Array.from({ length: ring.attributes.position.count * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]) });
+  }
+  return { rest: verbinde([sitz, feste(N.kopf, k), beine, ...gurte]), jacke, helm: verbinde([feste(N.helm, k)], false) };
 }

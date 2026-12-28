@@ -6,7 +6,7 @@
 import * as THREE from "../../vendor/three.module.js";
 import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
 import { bergLichtGLSL } from "./bergschatten.js";
-import { Pilotfigur, figurMasse, fernNetze, verbinde, bilder, farbton, beuge } from "./pilotfigur.js";
+import { Pilotfigur, figurMasse, fernNetze, verbinde, bilder, farbton, beuge, feste, griffschlaufe, KNOTEN, STEH_KARABINER } from "./pilotfigur.js";
 
 const P_OBEN = 11, P_UNTEN = 9;          // Profilpunkte oben (Hinterkante → Nase) und unten (Nase → Hinterkante)
 const P = P_OBEN + P_UNTEN;
@@ -196,6 +196,7 @@ function zwischen(mesh, a, b) {
 
 // Maße des Piloten (m), Ursprung = Mitte zwischen den Karabinern; Oberkörper um 32° zurückgelehnt (Liegegurtzeug)
 const KARABINER_X = 0.21, GURT_LAENGE = 0.53;
+const STEH_GURT = new THREE.BoxGeometry(0.013, 1, 0.003); let STEH_STOFF = null;      // Tragegurte der Gelandeten, für alle dieselben
 const KARABINER_QUER = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
 
 export class Schirm3D {
@@ -353,15 +354,14 @@ export class Schirm3D {
     this.oben = new THREE.Group(); this.oben.position.copy(this.masse.becken); this.blick = 0;
 
     // Bremsgriffe, Tragegurte, Karabiner: jedes Bild neu in Körperachsen gelegt
-    const zyl = (r0, r1, m) => { const g = new THREE.CylinderGeometry(r1, r0, 1, 10, 1); const me = new THREE.Mesh(g, m); this.gruppe.add(me); return me; };
-    this.arme = [-1, 1].map(() => ({ griff: zyl(0.011, 0.011, mat(0x8c1d14)), schlaufe: [zyl(0.0045, 0.0045, mat(0xb8442a)), zyl(0.0045, 0.0045, mat(0xb8442a))] }));
+    const rot = mat(0xb8442a), form = griffschlaufe(); this.arme = [-1, 1].map(() => { const griff = new THREE.Mesh(form, rot); griff.matrixAutoUpdate = false; this.gruppe.add(griff); return { griff }; });
     const quader = (b, d, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(b, 1, d), m); this.gruppe.add(me); return me; };
     const gurtA = mat(0xb03224), gurtB = mat(0x434951); gurtA.map = gurtB.map = gewebe();      // schmale Gurte, wie bei leichten Zweileinern üblich (12–13 mm)
     const dreileiner = (this.S.d.leinen || 3) !== 2;
     this.gurte = [-1, 1].map(() => ({ A: quader(0.013, 0.003, gurtA), B: quader(0.013, 0.003, gurtB), C: dreileiner ? quader(0.013, 0.003, gurtB) : null,
       rolle: (() => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.007, 14), metall); r.rotation.z = Math.PI / 2; this.gruppe.add(r); return r; })(), karabiner: (() => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 8, 22), mat(0x5a6470, 60)); t.scale.set(0.8, 1.45, 1); this.gruppe.add(t); return t; })() }));
     this.kopf = new THREE.Vector3();
-    this._hx = new THREE.Vector3(); this._hy = new THREE.Vector3(); this._hz = new THREE.Vector3(); this._hm = new THREE.Matrix4(); this._g0 = new THREE.Vector3(); this._g1 = new THREE.Vector3();
+    this._hx = new THREE.Vector3(); this._hy = new THREE.Vector3(); this._hz = new THREE.Vector3(); this._hm = new THREE.Matrix4(); this._g0 = new THREE.Vector3();
     this._dh = new THREE.Matrix4(); this._eu = new THREE.Euler();
     this._m = new THREE.Matrix4(); this._a = new THREE.Vector3(); this._b = new THREE.Vector3(); this._c = new THREE.Vector3();
     this.ziele = { A: [new THREE.Vector3(), new THREE.Vector3()], B: [new THREE.Vector3(), new THREE.Vector3()], C: [new THREE.Vector3(), new THREE.Vector3()], Rolle: [new THREE.Vector3(), new THREE.Vector3()] };
@@ -374,7 +374,8 @@ export class Schirm3D {
   backeFigur() {
     const inv = new THREE.Matrix4(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), p = new THREE.Vector3(), rest = [], N = fernNetze();
     this.gruppe.updateMatrixWorld(true); inv.copy(this.gruppe.matrixWorld).invert();
-    const netz = (g) => ({ pos: g.attributes.position.array, nor: [...Array(g.attributes.normal.count * 3).keys()].map((i) => g.attributes.normal.getComponent(Math.floor(i / 3), i % 3)), uv: [...Array(g.attributes.uv.count * 2).keys()].map((i) => g.attributes.uv.getComponent(i >> 1, i & 1)), idx: g.index.array });
+    // Figur in der Haltung der Vorlage, nicht in der Grundhaltung: Nur so sitzen die Fäuste in den Griffschlaufen
+    const haltung = this.figur.knochen.map((b) => b.matrixWorld.clone().premultiply(this._l.makeTranslation(-this.K0.x, -this.K0.y, -this.K0.z))), netz = (g) => feste(g, haltung);
     this.gruppe.traverse((o) => {
       if (!o.isMesh || o.isSkinnedMesh || o === this.kappe || o.material.map === this.varioTex) return;
       const g = o.geometry, P0 = g.attributes.position, N0 = g.attributes.normal, f = o.material.color, pos = [], nor = [], col = []; m.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m);
@@ -415,11 +416,23 @@ export class Schirm3D {
     const g = this.gruppe, w = this._v.set(0, 0, -1).applyQuaternion(g.quaternion), kurs = Math.atan2(-w.x, -w.z), s = THREE.MathUtils.smoothstep;
     if (!this.steher) { this.steher = new THREE.Group(); const teil = this.nahFigur.children; this.steher.add(new THREE.Mesh(figur.rest, teil[0].material), new THREE.Mesh(figur.jacke, teil[1].material), new THREE.Mesh(figur.helm, teil[2].material)); g.parent.add(this.steher); }
     this.steher.position.set(g.position.x, boden, g.position.z); this.steher.rotation.y = kurs; this.steher.visible = this.nahFigur.visible; this.nahFigur.visible = false;
-    if (t > 40) { this.kappe.visible = this.leinen.visible = false; return; }
+    if (!this.stehGurte) { const m = STEH_STOFF ??= [0xb03224, 0x434951].map((c) => new THREE.MeshLambertMaterial({ color: farbton(c) })); this.stehGurte = [0, 1, 2, 3].map((i) => { const b = new THREE.Mesh(STEH_GURT, m[i >> 1]); this.steher.add(b); return b; }); }
+    if (t > 40) { this.kappe.visible = this.leinen.visible = false; for (const b of this.stehGurte) b.visible = false; return; }
     // um die Karabiner nach hinten kippen (Kappe +y → +z), dabei verliert sie ihre Füllung und sackt zu einem flachen Bündel zusammen
     const k = s(t, 0.5, 3.2), flach = 1 - 0.8 * s(t, 1.6, 4.5), x = this._a ??= new THREE.Vector3(), kipp = this._q ??= new THREE.Quaternion();
     g.quaternion.setFromAxisAngle(x.set(0, 1, 0), kurs).multiply(kipp.setFromAxisAngle(x.set(1, 0, 0), 1.64 * k)); g.scale.set(1 - 0.25 * s(t, 2, 5), 1, flach);
-    x.copy(this.K0).multiply(g.scale).applyQuaternion(g.quaternion); g.position.set(g.position.x - x.x, boden + 1.05 - x.y, g.position.z - x.z);
+    x.copy(this.K0).multiply(g.scale).applyQuaternion(g.quaternion); g.position.set(g.position.x - x.x, boden + STEH_KARABINER.y - x.y, g.position.z - x.z);
+    // Tragegurte: von den Karabinern links und rechts am Gurtzeug zuerst nach oben zur Kappe, dann hinter dem Piloten schlaff nach unten; daran alle Leinen
+    if (!this.leinen.visible || t > 6 && this.liegt) return;
+    this.liegt = t > 6; g.updateMatrix(); const um = (this._l ??= new THREE.Matrix4()).makeRotationY(kurs).setPosition(this.steher.position).premultiply((this._m ??= new THREE.Matrix4()).copy(g.matrix).invert()), schlaff = s(t, 2.2, 5), kar = this._b ??= new THREE.Vector3(), r = this._c ??= new THREE.Vector3();
+    for (let i = 0; i < 4; i++) {
+      const seite = i & 1 ? 1 : -1, B = i > 1, ende = this.ziele[B ? "B" : "A"][i & 1]; kar.copy(STEH_KARABINER); kar.x *= seite; kar.y += 0.05;
+      r.set(0.28 * seite, Math.cos(1.64 * k), Math.sin(1.64 * k) + (B ? 0.05 : -0.05)).normalize().lerp(x.set(0.1 * seite, B ? -0.86 : -0.8, B ? 0.42 : 0.52), schlaff).normalize();
+      ende.copy(kar).addScaledVector(r, GURT_LAENGE); zwischen(this.stehGurte[i], kar, ende);
+      if (B) { this.ziele.Rolle[i & 1].lerpVectors(kar, ende, 0.83).applyMatrix4(um); this.griffe[i & 1].copy(this.ziele.Rolle[i & 1]); this.ziele.C[i & 1].copy(ende).applyMatrix4(um); }
+      ende.applyMatrix4(um);
+    }
+    this.aktualisiereLeinen();
   }
 
   // aus der Szene nehmen und Grafikspeicher freigeben (Schirmwechsel)
@@ -535,21 +548,19 @@ export class Schirm3D {
       const bb = Math.max(0, Math.min(1, b));
       const griff = this.griffe[i].set(
         K0.x + seite * (0.292 + 0.02 * bb + 0.03 * Math.sin(Math.PI * bb)),
-        K0.y + 0.385 - 0.64 * bb,
+        K0.y + 0.30 - 0.555 * bb,
         K0.z + 0.02 - 0.33 * bb + 0.41 * bb * bb);          // Hände vor der Brust nach unten, erst bei tiefer Bremse neben die Hüfte
       um(griff, dh);
-      // Hände oben: Der Griff hängt dicht unter der Bremsrolle, also dort, wo der Gurt gerade ist; je tiefer die Bremse, desto freier die Hand
-      griff.lerp(this._c.set(rolle.x + 0.035 * seite, rolle.y - 0.065, rolle.z - 0.02), 1 - THREE.MathUtils.smoothstep(bb, 0, 0.45));
+      // Hände oben: Der Knoten der Schlaufe hängt dicht unter der Bremsrolle, die Faust also eine Schlaufenlänge tiefer; je tiefer die Bremse, desto freier die Hand
+      griff.lerp(this._c.set(rolle.x + 0.03 * seite, rolle.y - KNOTEN - 0.012, rolle.z + 0.005), 1 - THREE.MathUtils.smoothstep(bb, 0, 0.45));
       // Arm: Schulter → Ellbogen → Hand (zwei Glieder, Ellbogen nach außen und unten)
       const AR = A.arme[i], sch = this._b.copy(AR.schulter).applyMatrix4(mR);
       const ell = this._ell ??= new THREE.Vector3(), hand = this._hand ??= new THREE.Vector3(); beuge(sch, griff, (this._pol ??= new THREE.Vector3()).set(0.7 * seite, -0.9, 0.45), AR.ober, AR.unter, ell, hand);
-      // Faust: y = Unterarm, x = quer; der Griff liegt quer in der Hand, zwei Bänder führen zum Knoten der Bremsleine darüber
-      const hy = this._hy.subVectors(hand, ell).normalize(), hx = this._hx.set(1, 0, 0).applyMatrix4(dh); hx.addScaledVector(hy, -hx.dot(hy)).normalize();
+      // Faust: y = Unterarm, x = quer (Steg des Griffs), möglichst rechtwinklig zum Zug der Bremsleine. Die Schlaufe zieht zur Rolle, die Bänder laufen beidseits an der Faust vorbei
+      const zug = this._g0.subVectors(rolle, hand).normalize(), hy = this._hy.subVectors(hand, ell).normalize(), hx = this._hx.set(1, 0, 0).applyMatrix4(dh); hx.addScaledVector(zug, -hx.dot(zug)); hx.addScaledVector(hy, -hx.dot(hy)).normalize();
       const hz = this._hz.crossVectors(hx, hy); F.arm(i, sch, ell, hand, this._hm.makeBasis(hx, hy, hz));
-      const g0 = this._g0.copy(hand).addScaledVector(hx, -0.05), g1 = this._g1.copy(hand).addScaledVector(hx, 0.05);
-      zwischen(arm.griff, g0, g1);
-      const knoten = griff.copy(this._c.subVectors(rolle, hand).setLength(Math.min(0.075, Math.max(0.01, rolle.distanceTo(hand) - 0.02)))).add(hand);
-      zwischen(arm.schlaufe[0], g0, knoten); zwischen(arm.schlaufe[1], g1, knoten);
+      zug.addScaledVector(hx, -zug.dot(hx)).normalize(); arm.griff.matrix.makeBasis(hx, zug, hz.crossVectors(hx, zug)).setPosition(hand); arm.griff.matrixWorldNeedsUpdate = true;
+      griff.copy(hand).addScaledVector(zug, KNOTEN);
     }
   }
 

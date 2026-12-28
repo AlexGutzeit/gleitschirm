@@ -13,7 +13,7 @@ seite.on("console", (m) => { if (m.type() === "error" || m.type() === "warning")
 seite.on("pageerror", (e) => meldungen.push(`Seitenfehler: ${e.message}`));
 await seite.goto(url);
 await seite.waitForFunction(() => !document.getElementById("losfliegen").disabled, null, { timeout: 120000 });
-await seite.evaluate(() => { document.getElementById("wSicht").value = "hinten"; });
+await seite.evaluate((s) => { document.getElementById("wSicht").value = "hinten"; if (s) { const w = document.getElementById("wSchirm"); w.value = s; w.dispatchEvent(new Event("change")); } }, process.env.SCHIRM || "");      // SCHIRM=buzz7: anderer Schirm
 await seite.click("#losfliegen");
 await seite.waitForFunction(() => window.__sim.flug && document.getElementById("laden").hidden, null, { timeout: 60000 });
 await seite.evaluate(() => {
@@ -25,6 +25,7 @@ await seite.evaluate(() => {
   const k = s.kamera, orig = k.aktualisiere.bind(k);
   k.nah = null;
   k.aktualisiere = function (dt, z, S, s3, blick, boden) {
+    window.__s3 = s3;
     if (!this.nah) return orig(dt, z, S, s3, blick, boden);
     const V = this.kam.position.constructor, q = this.kam.quaternion.clone().set(z.qq.x, z.qq.y, z.qq.z, z.qq.w);
     const p = new V(z.p.x, z.p.y, z.p.z);
@@ -56,6 +57,12 @@ await setze({ blick: { nick: -0.9 } }); await bild("i-ego-unten");
 await setze({ blick: { nick: 0.35, gier: 1.0 } }); await bild("j-ego-links");
 await setze({ blick: { nick: 1.25, gier: 0 } }); await bild("k-ego-kappe");
 await setze({ blick: { nick: 0, gier: 0 }, ein: { bremseL: 0.6, bremseR: 0.6 } }); await bild("l-ego-bremse", 1200);
+// Hände in den Griffschlaufen: oben, halb gebremst, tief
+for (const [n, b] of [["oben", 0], ["halb", 0.4], ["tief", 0.95]]) for (const [w, off] of [["vorn", [0.15, 0.1, -0.85]], ["hinten", [0.25, 0.15, 0.85]], ["aussen", [0.85, 0.1, 0.05]]]) {
+  await setze({ ein: { bremseL: b, bremseR: b } }); await seite.waitForTimeout(w === "vorn" ? 1500 : 100);
+  const h = await seite.evaluate(() => { const s = window.__s3, p = s.griffe[1], k = s.K0; return [p.x - k.x, p.y - k.y - 0.06, p.z - k.z]; });
+  await setze({ nah: { off: h.map((x, i) => x + off[i]), ziel: h, fov: 32 } }); await bild(`hand-${n}-${w}`, 250);
+}
 const fps = await seite.evaluate(() => window.__sim.fps.toFixed(0));
 console.log("fps", fps, "· Meldungen:", meldungen.length ? "\n  " + [...new Set(meldungen)].slice(0, 30).join("\n  ") : "keine");
 await browser.close();
