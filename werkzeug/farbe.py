@@ -2,6 +2,7 @@
 """farbe.py – großräumige Farbe der feinen Luftbilder (z13–z15) vereinheitlichen.
 
 Aufruf:  python3 -I werkzeug/farbe.py koessen      (nach luftbild.py; liest bild-roh/, schreibt bild/)
+         python3 -I werkzeug/farbe.py pustertal --nur-dunst   (schreibt nur dunst.json, Bezug für Nachbarregionen)
 
 Problem: Orthofotos stammen aus verschiedenen Flugjahren und Jahreszeiten (Bayern fleckig, Tirol heller als Salzburg,
 Frühjahrsschnee am Kaiser). Die groben Stufen z11/z12 sind Sentinel-2 cloudless (einheitlich, an basemap.at angeglichen).
@@ -155,6 +156,13 @@ def main():
     dunst_o, dunst_s = dunst_lut(ho), dunst_lut(hs)
     print(f"Gesamtbilder {W}×{H}, {lb.zaehler}; Dunstsockel Ortho {[perzentil(ho[k*256:(k+1)*256], 0.005) for k in range(3)]}, "
           f"Sentinel-2 {[perzentil(hs[k*256:(k+1)*256], 0.005) for k in range(3)]}  ({time.time() - t0:.0f} s)", flush=True)
+    json.dump({"ortho": dunst_o, "sentinel2": dunst_s}, open(f"{K}/dunst.json", "w"))
+    if "--nur-dunst" in sys.argv:                    # nur den Sockel für Nachbarregionen („farbBezug“) ablegen, Bilder bleiben unberührt
+        return
+    bezug = lb.gebiet.get("farbBezug")
+    if bezug:                                        # gleicher Sockel wie in der Nachbarregion, sonst springt die Fernsicht an der Naht
+        dunst_s = json.load(open(f"{lb.DATEN}/kacheln/{bezug}/dunst.json"))["sentinel2"]
+        print(f"Dunstsockel Sentinel-2 aus {bezug}", flush=True)
     ortho, s2 = ortho.point(dunst_o), s2.point(dunst_s)
     ob = ortho.filter(ImageFilter.GaussianBlur(GLAETTUNG)); sb = s2.filter(ImageFilter.GaussianBlur(GLAETTUNG))
     # Verhältnis je Kanal; +8 dämpft dunkle Stellen (Schatten, Wald). Helligkeit voll, Farbton nur ±FARBTON um das

@@ -2,6 +2,8 @@
 // OSM kennt hier fast nur den Umriss (8024 Gebäude, 38 mit Stockwerken). Höhe, Dach und Fassade werden daher geschätzt [A],
 // nach Tiroler Bauweise: flaches Satteldach 22–30°, First längs der langen Seite, großer Dachvorsprung (1–1,4 m an der Traufe),
 // Wohnhaus 2–3 Geschosse, oft Holz im Obergeschoss mit Balkon (Geranien), Stadel ganz aus Holz, Hallen mit flachem Dach.
+// Südlich von 46,4° N (Venetien, Friaul) andere Bauweise [A]: verputzt in Ocker, Rosé und Creme, Ziegeldach 16–22° mit kleinem
+// Überstand, oft als Walmdach, Ställe gemauert, kein Holz im Obergeschoss; Glockentürme stehen dort frei neben der Kirche.
 // Umriss → kleinstes umschließendes Rechteck; wenig rechteckige Umrisse (L, T, U) werden in bis zu 4 Rechtecke zerlegt, jedes mit
 // eigenem Dach (die Dächer durchdringen sich wie bei echten Winkelhäusern). Große unregelmäßige Hallen: Umriss mit Flachdach.
 // Dachfarbe = Luftbild (vorab von werkzeug/haeuser_bild.py bestimmt, das die Häuser zugleich aus den z15-Luftbildern retuschiert). Fenster, Fensterläden, Holz und Balkone malt der Shader,
@@ -9,6 +11,7 @@
 import * as THREE from "../../vendor/three.module.js";
 import { wolkenSchattenGLSL } from "./himmel.js";
 import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
+import { zufall } from "../kern/mathe.js";
 
 const Z = 15, TEIL = 8192;
 
@@ -255,21 +258,21 @@ function zerlege(P, R) {
 }
 
 const pause = () => new Promise((r) => setTimeout(r, 0));
-function zufall(seed) {
-  let a = seed >>> 0;
-  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 const PUTZ = [[238, 234, 224], [242, 239, 231], [233, 225, 206], [226, 221, 210], [236, 226, 204], [229, 215, 190], [222, 222, 218]];
+const PUTZ_SUED = [[240, 229, 204], [230, 208, 164], [228, 196, 172], [214, 178, 156], [240, 226, 188], [238, 234, 226], [234, 226, 210], [218, 212, 200], [204, 192, 172]];
+const BETON = [[212, 210, 204], [198, 197, 192], [222, 218, 208], [186, 188, 188]];   // Hallen im Süden
+const SUED_Y = (() => { const r = 46.4 * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** Z); })();
 const KLEIN = new Set(["garage", "garages", "carport", "shed", "hut", "container", "roof", "kiosk", "service", "tent", "wayside_shrine", "shrine", "toilets", "transformer_tower"]);
 const STADEL = new Set(["cowshed", "barn", "stable", "farm_auxiliary", "riding_hall", "sty"]);
 const GROSS = new Set(["hotel", "apartments", "school", "public", "commercial", "retail", "kindergarten", "office", "civic", "hospital", "dormitory"]);
 const HALLE = new Set(["industrial", "warehouse", "sports_hall", "fire_station", "manufacture", "hangar"]);
 
 // Bauart eines Gebäudes schätzen [A]
-function bauart(typ, stock, hoehe, dach, A, b, r) {
-  let art, He, tanP, ueT, ueG;
+function bauart(typ, stock, hoehe, dach, A, b, r, sued) {
+  let art, He, tanP, ueT, ueG, walm = dach === "hipped";
   const deg = (g) => Math.tan(g * Math.PI / 180);
-  if (typ === "wayside_shrine" || typ === "shrine") { art = 5; He = 1.8; tanP = deg(40); ueT = ueG = 0.25; }
+  if (typ === "campanile" || (typ === "tower" && A > 12)) { art = 7; He = Math.min(34, (typ === "tower" ? 12 : 17) + A * 0.2 + 5 * r()); tanP = 0.7 + 1.6 * r(); ueT = ueG = 0.3; }
+  else if (typ === "wayside_shrine" || typ === "shrine") { art = 5; He = 1.8; tanP = deg(40); ueT = ueG = 0.25; }
   else if (KLEIN.has(typ) || (A < 45 && !STADEL.has(typ) && typ !== "chapel")) { art = 5; He = A < 25 ? 2.3 + 0.4 * r() : 2.6 + 0.5 * r(); tanP = deg(15 + 10 * r()); ueT = 0.45; ueG = 0.35; }
   else if (STADEL.has(typ)) { art = 4; He = Math.min(8, 4 + A / 160) + r(); tanP = deg(22 + 6 * r()); ueT = 1.0; ueG = 0.8; }
   else if (typ === "church") { art = 7; He = 9 + 3 * r(); tanP = deg(46 + 6 * r()); ueT = 0.5; ueG = 0.4; }
@@ -282,11 +285,18 @@ function bauart(typ, stock, hoehe, dach, A, b, r) {
     else { art = q < 0.42 ? 3 : q < 0.58 ? 6 : 2; He = A < 90 ? 4.7 + 1.0 * r() : A < 300 ? 5.6 + 1.7 * r() : 7 + 2.5 * r(); }
     tanP = deg(21 + 9 * r()); ueT = 1.0 + 0.4 * r(); ueG = 0.8 + 0.4 * r();
   }
+  if (sued && art !== 7) {                                               // Venetien, Friaul
+    const klein = art === 5 && A < 45;
+    if (art === 4) { art = 5; He *= 0.85; }                               // Stall und Stadel gemauert
+    else if (art === 3 || art === 6) { art = 2; He += 0.8; }              // zwei bis drei verputzte Geschosse
+    if (HALLE.has(typ) || A >= 900) tanP = deg(4 + 4 * r()); else { tanP = deg(16 + 6 * r()); if (!dach && !klein) walm = r() < 0.4; }
+    ueT = klein ? 0.25 : 0.4 + 0.25 * r(); ueG = klein ? 0.2 : 0.15 + 0.2 * r();
+  } else if (sued && typ === "church") { He += 1.5; tanP = deg(24 + 6 * r()); }
   if (stock > 0) He = stock * 2.85 + 0.3;
   if (dach === "flat") tanP = 0;
   tanP = Math.min(tanP, Math.max(0.12, (art === 7 ? 14 : 6.5) / Math.max(b, 1)));   // sehr breite Bauten: Firsthöhe begrenzt
   if (hoehe > 0) He = Math.max(2.4, hoehe - b * tanP);
-  return { art, He, tanP, ueT, ueG };
+  return { art, He, tanP, ueT, ueG, walm: walm && tanP > 0 };
 }
 
 // ---- Geometriepuffer
@@ -316,7 +326,7 @@ function kiste(pf, T, yB, yE, He, bau, wand, dach, zuf, boden, zelt = false) {
     const A = pt(s0, t0, yB), B = pt(s1, t1, yB), C = pt(s1, t1, yE), D = pt(s0, t0, yE), L = Math.hypot(B[0] - A[0], B[2] - A[2]);
     const N = [nx, 0, nz], he = giebel ? -He : He;
     pf.viereck(A, B, C, D, N, wand, W(0, yB, L, he), W(L, yB, L, he), W(L, yE, L, he), W(0, yE, L, he), S(bau.art), boden);
-    if (giebel && tanP > 0 && !zelt) {
+    if (giebel && tanP > 0 && !zelt && !bau.walm) {
       const M = pt((s0 + s1) / 2, (t0 + t1) / 2, yE + b * tanP);
       pf.dreieck(D, C, M, N, wand, W(0, yE, L, he), W(L, yE, L, he), W(L / 2, M[1], L, he), S(bau.art), boden);
     }
@@ -337,6 +347,19 @@ function kiste(pf, T, yB, yE, He, bau, wand, dach, zuf, boden, zelt = false) {
       const l = Math.hypot(...N); N = N.map((v) => v / l);
       pf.dreieck(P, Q, Sp, N, dach, [0, 0, 0, 0], [1, 0, 0, 0], [0.5, 1, 0, 0], S(0), boden);
     }
+    return;
+  }
+  if (bau.walm) {                                                       // Walmdach: vier Flächen, First um die halbe Breite verkürzt
+    const ue = bau.ueT, yT = yE - ue * tanP, yS = yE + b * tanP + d, e = a - b, m = Math.hypot(tanP, 1), lang = (b + ue) * m;
+    const K = [[-a - ue, -b - ue], [a + ue, -b - ue], [a + ue, b + ue], [-a - ue, b + ue]], N4 = [[0, -1], [1, 0], [0, 1], [-1, 0]], F = [pt(-e, 0, yS), pt(e, 0, yS)];
+    for (let i = 0; i < 4; i++) {
+      const P = K[i], Q = K[(i + 1) % 4], [ns, nt] = N4[i], n = [ax * ns + px * nt, az * ns + pz * nt], No = [n[0] * tanP / m, 1 / m, n[1] * tanP / m];
+      const A = pt(P[0], P[1], yT + d), B = pt(Q[0], Q[1], yT + d), l = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+      if (i % 2) pf.dreieck(A, B, F[i === 1 ? 1 : 0], No, dach, [0, lang, 0, 0], [l, lang, 0, 0], [l / 2, 0, 0, 0], S(0), boden);
+      else pf.viereck(A, B, F[i === 0 ? 1 : 0], F[i === 0 ? 0 : 1], No, dach, [0, lang, 0, 0], [l, lang, 0, 0], [l - b, 0, 0, 0], [b, 0, 0, 0], S(0), boden);
+      pf.viereck(pt(P[0], P[1], yT), pt(Q[0], Q[1], yT), B, A, [n[0], 0, n[1]], wand, [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], S(1), boden);
+    }
+    pf.viereck(pt(...K[0], yT), pt(...K[1], yT), pt(...K[2], yT), pt(...K[3], yT), [0, -1, 0], wand, [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0], S(1), boden);
     return;
   }
   if (tanP <= 0) {
@@ -432,7 +455,7 @@ export class Haeuser {
       const recht = A / Math.max(R.A, 1e-6);
       const ganz = alsTeil(R.ux, R.uz, R.s0, R.s1, R.t0, R.t1);
       let teile = recht >= 0.86 ? [ganz] : zerlege(P, R);
-      const bau = bauart(geb.typ, geb.stock, geb.hoehe, geb.dach, A, ganz.b, r);
+      const sued = y > SUED_Y, bau = bauart(geb.typ, geb.stock, geb.hoehe, geb.dach, A, ganz.b, r, sued);
       // Dachfarbe aus dem Luftbild [A]: Aufnahmelicht teils herausrechnen (× 0,86), etwas kräftiger; grünstichig (Baum oder Wiese
       // im Bild) → zu Grau hin entsättigen
       let dach = geb.farbe ? geb.farbe.slice() : [92, 84, 80];
@@ -442,7 +465,7 @@ export class Haeuser {
         const k = gruen ? 0.3 : 1.15;
         dach = dach.map((v) => Math.max(0, Math.min(255, (m + (v - m) * k) * 0.86)));
       }
-      const wand = PUTZ[Math.floor(r() * PUTZ.length)].map((v) => v / 255);
+      const halle = HALLE.has(geb.typ) || (A > 900 && bau.art === 5), putz = sued ? (halle ? BETON : PUTZ_SUED) : PUTZ, wand = putz[Math.floor(r() * putz.length)].map((v) => v / 255);
       const dachF = dach.map((v) => v / 255);
       const zuf = r();
       if (!teile) {
@@ -476,8 +499,8 @@ export class Haeuser {
           const tb = { ...bau, tanP: 3.2 };
           kiste(pf, T, gmin - 2.5, gm + 24 + 6 * zuf, 24 + 6 * zuf, tb, wand, dachF, zuf, gm, true);
         } else {
-          const b2 = { ...bau, tanP: Math.min(bau.tanP, Math.max(0.12, (bau.art === 7 ? 14 : 6.5) / Math.max(T.b, 1))) };
-          kiste(pf, T, gmin - 2.5, gm + bau.He, bau.He, b2, wand, dachF, zuf, gm, geb.dach === "pyramidal" || geb.typ === "tower");
+          const b2 = { ...bau, tanP: Math.min(bau.tanP, Math.max(0.12, (bau.art === 7 ? 14 : 6.5) / Math.max(T.b, 1))), walm: bau.walm && teile.length === 1 };
+          kiste(pf, T, gmin - 2.5, gm + bau.He, bau.He, b2, wand, dachF, zuf, gm, geb.dach === "pyramidal" || geb.typ === "tower" || geb.typ === "campanile");
         }
       });
       anzahl++;

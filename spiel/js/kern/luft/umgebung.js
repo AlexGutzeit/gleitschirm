@@ -7,12 +7,13 @@ import { klemme, glatt } from "../mathe.js";
 const FELD = 64;                         // Felder je Bodenkachel (Stufe 12, ≈ 104 m)
 const STD_BODEN = (5 << 4) | 4;          // ohne Daten: Wiese mit etwas Wald
 
-/** Talwind- und Bodenkarten eines Gebiets; holen(pfad) → Promise<ArrayBuffer> (wie bei Hoehen) */
+/** Talwind- und Bodenkarten; holen(pfad) → Promise<ArrayBuffer> (wie bei Hoehen). gebiete: je Gebiet des Verbunds eine solche Funktion
+ *  (Vorgabe: nur eines). Alle Talwindkarten stammen aus demselben Relief der Alpen, wo sie sich überlappen, sind sie gleich. */
 export class Luftdaten {
-  constructor(hoehen, holen) { this.H = hoehen; this.holen = holen; this.boden = new Map(); this.kopf = null; this.tal = null; this.bereit = this.start(); }
-  async start() {
-    try { this.kopf = JSON.parse(new TextDecoder().decode(await this.holen("luft/talwind.json"))); this.tal = new Uint8Array(await this.holen("luft/talwind.bin")); }
-    catch { this.kopf = null; this.tal = null; }          // Gebiet ohne Talwindkarte: dann eben ohne
+  constructor(hoehen, holen, gebiete = [holen]) { this.H = hoehen; this.holen = holen; this.boden = new Map(); this.karten = []; const l = gebiete.map((h) => this.karte(h)); this.bereit = l[0]; }
+  async karte(holen) {
+    try { const k = JSON.parse(new TextDecoder().decode(await holen("luft/talwind.json"))); k.tal = new Uint8Array(await holen("luft/talwind.bin")); this.karten.push(k); }
+    catch { /* Gebiet ohne Talwindkarte: dann eben ohne */ }
   }
   async ladeUm(x, z, r) {
     await this.bereit;
@@ -31,12 +32,14 @@ export class Luftdaten {
   }
   /** Talwindkarte weich abgelesen: aus = [Ost, Süd] in m/s bei vollem Talwind, Talboden (m), Taltiefe (m) */
   talBei(x, z, aus) {
-    aus[0] = aus[1] = aus[2] = aus[3] = 0; if (!this.tal) return aus;
-    const K = this.kopf, k = this.H.weltZuKachel(x, z, K.z), fx = (k.fx - K.x) * K.felder - 0.5, fy = (k.fy - K.y) * K.felder - 0.5, i = Math.floor(fx), j = Math.floor(fy);
-    if (i < 0 || j < 0 || i >= K.nx - 1 || j >= K.ny - 1) return aus;
-    const u = fx - i, v = fy - j; let sw = 0;
-    for (let q = 0; q < 4; q++) { const o = ((j + (q >> 1)) * K.nx + i + (q & 1)) * 4, w = (q & 1 ? u : 1 - u) * (q >> 1 ? v : 1 - v); if (!this.tal[o + 3]) continue;
-      aus[0] += (this.tal[o] - 128) / 14 * w; aus[1] += (this.tal[o + 1] - 128) / 14 * w; aus[2] += this.tal[o + 2] * 16 * w; aus[3] += this.tal[o + 3] * 10 * w; sw += w; }
+    aus[0] = aus[1] = aus[2] = aus[3] = 0;
+    let K = null, i = 0, j = 0, u = 0, v = 0, sw = 0;
+    for (const c of this.karten) { const k = this.H.weltZuKachel(x, z, c.z), fx = (k.fx - c.x) * c.felder - 0.5, fy = (k.fy - c.y) * c.felder - 0.5; i = Math.floor(fx); j = Math.floor(fy);
+      if (i >= 0 && j >= 0 && i < c.nx - 1 && j < c.ny - 1) { K = c; u = fx - i; v = fy - j; break; } }
+    if (!K) return aus;
+    const tal = K.tal;
+    for (let q = 0; q < 4; q++) { const o = ((j + (q >> 1)) * K.nx + i + (q & 1)) * 4, w = (q & 1 ? u : 1 - u) * (q >> 1 ? v : 1 - v); if (!tal[o + 3]) continue;
+      aus[0] += (tal[o] - 128) / 14 * w; aus[1] += (tal[o + 1] - 128) / 14 * w; aus[2] += tal[o + 2] * 16 * w; aus[3] += tal[o + 3] * 10 * w; sw += w; }
     if (sw > 0) { aus[2] /= sw; aus[3] /= sw; }           // Wind läuft zum Talrand aus, Höhe und Tiefe nicht
     return aus;
   }

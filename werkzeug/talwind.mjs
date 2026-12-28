@@ -155,7 +155,10 @@ else if (process.argv[2]) {
   if (process.argv.includes("--orte")) {
     const orte = { "Kössen": [47.655, 12.40], "St. Johann": [47.52, 12.42], "Walchsee": [47.65, 12.31], "Tannheim": [47.50, 10.52], "Reutte": [47.49, 10.72], "Pfronten": [47.58, 10.56],
       "Greifenburg": [46.747, 13.18], "Oberdrauburg": [46.745, 12.97], "Lienz": [46.83, 12.77], "Sillian": [46.75, 12.42], "Innichen": [46.735, 12.28], "Toblach": [46.73, 12.22], "Welsberg": [46.755, 12.105], "Bruneck": [46.795, 11.94],
-      "St. Lorenzen": [46.785, 11.90], "Campitello": [46.476, 11.742], "Predazzo": [46.31, 11.60], "St. Ulrich": [46.574, 11.672], "Obertilliach": [46.706, 12.617], "Bozen Süd": [46.45, 11.31] };
+      "St. Lorenzen": [46.785, 11.90], "Campitello": [46.476, 11.742], "Predazzo": [46.31, 11.60], "St. Ulrich": [46.574, 11.672], "Obertilliach": [46.706, 12.617], "Bozen Süd": [46.45, 11.31],
+      "Valstagna (Brenta)": [45.86, 11.665], "Bassano": [45.775, 11.73], "Primolano": [45.965, 11.70], "Quero (Piave)": [45.925, 11.94], "Valdobbiadene": [45.895, 11.99], "Feltre": [46.01, 11.90],
+      "Belluno": [46.135, 12.21], "Longarone": [46.265, 12.30], "Vittorio Veneto": [45.99, 12.30], "Alpago": [46.12, 12.36], "Barcis (Cellina)": [46.19, 12.56], "Meduno": [46.215, 12.79],
+      "Gemona (Tagliamento)": [46.27, 13.09], "Tolmezzo": [46.39, 13.02], "Agordo": [46.28, 12.03], "Fiera di Primiero": [46.175, 11.83] };
     for (const [n, [la, lo]] of Object.entries(orte)) {
       const t = nah.filter((q) => Math.hypot((q.lat - la) * 111320, (q.lon - lo) * 76000) < 1600).sort((a, b) => b.km2 - a.km2)[0]; if (!t) continue;
       const aus = (Math.atan2(-t.ux, -t.uy) * 180 / Math.PI + 360) % 360;

@@ -254,15 +254,15 @@ export class Schirm3D {
   }
 
   // ---------------------------------------------------------------- Leinen
-  // Je Seite ein Leinenbaum pro Ebene: Anknüpfpunkte an der Kappe → Kaskadenknoten → Stammleine zum Maillon (A, B) bzw.
-  // zur Bremsrolle am B-Gurt; von der Rolle läuft die Bremsleine zum Griff in der Hand.
+  // Je Seite ein Leinenbaum pro Ebene: Anknüpfpunkte an der Kappe → Kaskadenknoten → Stammleine zum Maillon (A, B, beim
+  // Dreileiner auch C) bzw. zur Bremsrolle am hintersten Gurt; von der Rolle läuft die Bremsleine zum Griff in der Hand.
   baueLeinen(S, licht) {
     const zweileiner = (S.d.leinen || 3) === 2;
     // Lage an der Profilsehne (Anteil von der Nase) [A]; Zweileiner: B-Ebene etwa auf halber Tiefe
     const tragend = zweileiner ? [{ xq: 0.12, ziel: "A" }, { xq: 0.56, ziel: "B" }]
-      : [{ xq: 0.10, ziel: "A" }, { xq: 0.36, ziel: "B" }, { xq: 0.64, ziel: "B" }];
-    // Farben wie bei unummantelten Aramid-/Dyneema-Leinen üblich (eigene Wahl): A rot, B gelb, Bremse orange
-    const farbe = { A: [0.80, 0.14, 0.09], B: [0.95, 0.70, 0.18], Bremse: [1.0, 0.46, 0.08] };
+      : [{ xq: 0.10, ziel: "A" }, { xq: 0.36, ziel: "B" }, { xq: 0.64, ziel: "C" }];
+    // Farben wie bei unummantelten Aramid-/Dyneema-Leinen üblich (eigene Wahl): A rot, B gelb, C grün, Bremse orange
+    const farbe = { A: [0.80, 0.14, 0.09], B: [0.95, 0.70, 0.18], C: [0.28, 0.62, 0.20], Bremse: [1.0, 0.46, 0.08] };
     this.baeume = [];
     for (const seite of [-1, 1]) {
       // Schnitte dieser Seite von der Mitte nach außen (die Mittelrippe selbst trägt keine Leine)
@@ -413,13 +413,14 @@ export class Schirm3D {
     }));
     const quader = (b, d, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(b, 1, d), m); this.gruppe.add(me); return me; };
     const gurtA = mat(0xb03224), gurtB = mat(0x434951); gurtA.map = gurtB.map = gewebe();      // schmale Gurte, wie bei leichten Zweileinern üblich (12–13 mm)
-    this.gurte = [-1, 1].map(() => ({ A: quader(0.013, 0.003, gurtA), B: quader(0.013, 0.003, gurtB),
+    const dreileiner = (this.S.d.leinen || 3) !== 2;
+    this.gurte = [-1, 1].map(() => ({ A: quader(0.013, 0.003, gurtA), B: quader(0.013, 0.003, gurtB), C: dreileiner ? quader(0.013, 0.003, gurtB) : null,
       rolle: (() => { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.007, 14), metall); r.rotation.z = Math.PI / 2; this.gruppe.add(r); return r; })(), karabiner: (() => { const t = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 8, 22), mat(0x5a6470, 60)); t.scale.set(0.8, 1.45, 1); this.gruppe.add(t); return t; })() }));
     this.kopf = new THREE.Vector3();
     this._hx = new THREE.Vector3(); this._hy = new THREE.Vector3(); this._hz = new THREE.Vector3(); this._hm = new THREE.Matrix4(); this._g0 = new THREE.Vector3(); this._g1 = new THREE.Vector3();
     this._dm = new THREE.Matrix4(); this._dh = new THREE.Matrix4(); this._eu = new THREE.Euler();
     this._m = new THREE.Matrix4(); this._a = new THREE.Vector3(); this._b = new THREE.Vector3(); this._c = new THREE.Vector3();
-    this.ziele = { A: [new THREE.Vector3(), new THREE.Vector3()], B: [new THREE.Vector3(), new THREE.Vector3()], Rolle: [new THREE.Vector3(), new THREE.Vector3()] };
+    this.ziele = { A: [new THREE.Vector3(), new THREE.Vector3()], B: [new THREE.Vector3(), new THREE.Vector3()], C: [new THREE.Vector3(), new THREE.Vector3()], Rolle: [new THREE.Vector3(), new THREE.Vector3()] };
     this.griffe = [new THREE.Vector3(), new THREE.Vector3()];
   }
 
@@ -489,12 +490,15 @@ export class Schirm3D {
       // Tragegurte: Karabiner am Gurtzeug, Maillons oben; der Beschleuniger zieht den A-Gurt herunter [A: 12 cm bei Vollgas]
       const kar = this._a.set(KARABINER_X * seite, 0, 0).applyMatrix4(mP);
       const mA = this.ziele.A[i].set(K0.x + MAILLON_X * seite, K0.y + GURT_LAENGE - 0.12 * bar, K0.z - 0.04);
-      const mB = this.ziele.B[i].set(K0.x + MAILLON_X * seite, K0.y + GURT_LAENGE - 0.02 * bar, K0.z + 0.04);
+      // Zweileiner: B bleibt fast stehen. Dreileiner: B geht etwa zur Hälfte mit, C bleibt [A]
+      const mB = this.ziele.B[i].set(K0.x + MAILLON_X * seite, K0.y + GURT_LAENGE - (g.C ? 0.07 : 0.02) * bar, K0.z + (g.C ? 0 : 0.04));
       um(mA, dm); um(mB, dm);
       zwischen(g.A, kar, mA); zwischen(g.B, kar, mB);
+      let hinten = mB;
+      if (g.C) { hinten = um(this.ziele.C[i].set(K0.x + MAILLON_X * seite, K0.y + GURT_LAENGE, K0.z + 0.045), dm); zwischen(g.C, kar, hinten); }
       g.karabiner.position.copy(kar); g.karabiner.rotation.set(0, Math.PI / 2, 0);
-      // Bremsrolle am B-Gurt, 9 cm unter dem Maillon
-      const rolle = this.ziele.Rolle[i].lerpVectors(kar, mB, (GURT_LAENGE - 0.09) / GURT_LAENGE);
+      // Bremsrolle am hintersten Gurt, 9 cm unter dem Maillon
+      const rolle = this.ziele.Rolle[i].lerpVectors(kar, hinten, (GURT_LAENGE - 0.09) / GURT_LAENGE);
       rolle.x += 0.012 * seite; rolle.z += 0.01;
       g.rolle.position.copy(rolle);
       // Hand am Bremsgriff: Hände oben = knapp unter der Rolle; volle Bremse = neben der Hüfte

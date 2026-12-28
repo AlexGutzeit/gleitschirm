@@ -18,11 +18,12 @@
 // Ein Baum wächst über die letzten 30 % seiner Reichweite heraus – bei 1000 m sind das 300 m Flugweg, also kein Aufploppen.
 import * as THREE from "../../vendor/three.module.js";
 import { wolkenSchattenGLSL } from "./himmel.js";
+import { jahresfarbeGLSL } from "./jahresfarbe.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
 import { luftbildPixel, PW } from "./luftbild-pixel.js";
 import { hausMaske } from "./haeuser.js";
 import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
-import { glatt } from "../kern/mathe.js";
+import { glatt, zufall } from "../kern/mathe.js";
 
 const Z = 15, MW = 128;      // Stufe und Auflösung der Waldkarte
 const RASTER = 8;            // m Abstand der Kandidaten (≈ 150 Bäume je ha bei geschlossenem Wald)
@@ -41,7 +42,10 @@ uniform float ende;        // weiter weg steht keiner
 uniform float von;         // Form gilt ab hier (0 = ganz nah) …
 uniform float bis;         // … bis hier; Überblendung je ± 15 %
 uniform float spiegelDurchgang;
+uniform float laub;        // 1 = Laubbäume (Jahreszeit: kahl bzw. gefärbt)
 ${wolkenSchattenGLSL(true)}
+${jahresfarbeGLSL}
+varying float vKahl;
 varying float vWolke;
 varying vec3 vFarbe;
 varying vec3 vN;
@@ -78,7 +82,12 @@ void main() {
   vec3 n = normal; n.xz = dreh * n.xz;
   vN = normalize(vec3(n.x / aForm.x, n.y / aPos.w, n.z / aForm.x));
   vRel = position.y; vStamm = stamm; vUv = uv;
-  vFarbe = pow(aFarbe, vec3(2.2));
+  vFarbe = pow(aFarbe, vec3(2.2)); vKahl = 0.0;
+  if (laub > 0.5 && jahr.y < 8000.0) {
+    float zuf = fract(aForm.z * 7.31 + aForm.y * 0.37), w = ohneGruen(fuss.y + (zuf - 0.5) * 400.0, jahr.y);
+    vFarbe = mix(vFarbe, tonLaub(dot(vFarbe, vec3(0.2126, 0.7152, 0.0722)), zuf), w);
+    vKahl = w * mix(1.0, 0.45 * smoothstep(jahr.y + 200.0, jahr.y + 1100.0, fuss.y), jahr.z);     // Herbst: erst weit über der Grenze fällt das Laub
+  }
   vec4 w = modelMatrix * vec4(q, 1.0);
   vHoehe = w.y;
   vWp = w.xyz;
@@ -112,6 +121,7 @@ varying vec2 vMisch;
 uniform float spiegelDurchgang;
 uniform float spiegelEbene;
 uniform sampler2D blatt;
+varying float vKahl;
 float hash13(vec3 p3) { p3 = fract(p3 * 0.1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
 float rausch3(vec3 p) {
   vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
@@ -127,6 +137,7 @@ ${tiefeFrag}
   vec2 tx = dFdx(vUv * vec2(512.0, 256.0)), ty = dFdy(vUv * vec2(512.0, 256.0));   // außerhalb der Verzweigung (Ableitungen)
   float stufe = max(0.0, 0.5 * log2(max(dot(tx, tx), dot(ty, ty))));   // Mipmap-Stufe: gemittelte Ränder sonst zu durchsichtig
   bool karte = vStamm > 1.5 && vStamm < 2.5, holz = vStamm > 0.5 && vStamm < 1.5, kern = vStamm > 2.5;
+  if (vKahl > 0.0 && !holz && fract(52.9829189 * fract(dot(gl_FragCoord.yx + 19.0, vec2(0.06711056, 0.00583715)))) < vKahl * 0.62) discard;     // kahle Krone: durchsichtiges Astwerk
   vec3 tex = vec3(0.5);
   if (karte) {
     vec4 t = texture2D(blatt, vUv);
@@ -400,11 +411,6 @@ function blattTextur() {
   return t;
 }
 
-function zufall(seed) {
-  let a = seed >>> 0;
-  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
 const GROSS = { nah: "Nah", mittel: "Mittel", weit: "Weit" };
 function grundform(F) {
   const geo = new THREE.InstancedBufferGeometry();
@@ -429,9 +435,9 @@ export class Wald {
     // je Form (nah/mittel/weit) und Größe (Baum/Latsche) ein Material mit eigenen Entfernungen
     this.mats = [];
     this.mat = {};
-    for (const stufe of ["nah", "mittel", "weit"]) for (const art of ["baum", "latsche"]) {
+    for (const stufe of ["nah", "mittel", "weit"]) for (const art of ["baum", "laub", "latsche"]) {
       const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: stufe === "nah" ? {} : stufe === "mittel" ? { TIEFE_ECKE: 1, SPIEGEL_ENDE: 1 } : { TIEFE_ECKE: 1 },
-        uniforms: { ...this.gemeinsam, voll: { value: 1 }, ende: { value: 1 }, von: { value: 0 }, bis: { value: 1e9 } } });
+        uniforms: { ...this.gemeinsam, laub: { value: art === "laub" ? 1 : 0 }, voll: { value: 1 }, ende: { value: 1 }, von: { value: 0 }, bis: { value: 1e9 } } });
       this.mats.push({ m, stufe, f: faktor(art) });
       (this.mat[stufe] ||= {})[art] = m;
     }
@@ -440,7 +446,7 @@ export class Wald {
     for (const stufe of ["nah", "mittel"]) {
       const S = this.sammel[stufe] = { stufe, pos: null, alt: true, arten: {} };
       for (const art of ARTEN) {
-        const mesh = new THREE.Mesh(new THREE.InstancedBufferGeometry(), this.mat[stufe][art === "latsche" ? "latsche" : "baum"]);
+        const mesh = new THREE.Mesh(new THREE.InstancedBufferGeometry(), this.mat[stufe][art === "nadel" ? "baum" : art]);
         mesh.frustumCulled = false; mesh.visible = false; mesh.matrixAutoUpdate = false;
         this.gruppe.add(mesh);
         const N = S.arten[art] = { mesh, art, stufe, dreiecke: FORMEN[art + GROSS[stufe]].dreiecke };
@@ -590,7 +596,7 @@ export class Wald {
         geo.setAttribute("aForm", new THREE.InstancedBufferAttribute(aForm, 4));
         geo.setAttribute("aFarbe", new THREE.InstancedBufferAttribute(aFarbe, 3, true));
         geo.instanceCount = 0; geo.dreiecke = F.dreiecke;
-        const mesh = new THREE.Mesh(geo, this.mat.weit[art === "latsche" ? "latsche" : "baum"]);
+        const mesh = new THREE.Mesh(geo, this.mat.weit[art === "nadel" ? "baum" : art]);
         mesh.position.set(block.ecke.x, 0, block.ecke.z);
         mesh.matrixAutoUpdate = false; mesh.updateMatrix();
         mesh.userData = { anz, art, aPos, aForm, aFarbe };

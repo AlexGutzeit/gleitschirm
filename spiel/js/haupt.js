@@ -1,14 +1,15 @@
 // haupt.js – Gleitschirm-Simulation: Laden, Startmenü, Hauptschleife (Physik mit festem Schritt, Zeichnen je Bild), Anzeige.
 import * as THREE from "../vendor/three.module.js";
 import { Hoehen } from "./kern/gelaende-daten.js";
+import { Verbund } from "./kern/verbund.js";
 import { sonnenstand } from "./kern/sonne.js";
-import { schneeGrenze } from "./kern/jahreszeit.js";
+import { schneeGrenze, vegetation } from "./kern/jahreszeit.js";
 import { Luftdaten, tagUm } from "./kern/luft/umgebung.js";
 import { baueAtmosphaere } from "./kern/atmosphaere.js";
 import { SCHIRME, STANDARD_SCHIRM, pilotFuer } from "./kern/schirm-daten.js";
 import { baueSchirm, startZustand, schritt, messwerte } from "./kern/flugmodell.js";
 import { lageWinkel, dreh, v } from "./kern/mathe.js";
-import { abruf } from "./welt/abruf.js";
+import { abruf, setzeWeiche } from "./welt/abruf.js";
 import { Gelaende } from "./welt/gelaende.js";
 import { Himmel } from "./welt/himmel.js";
 import { Schirm3D } from "./welt/schirm3d.js";
@@ -31,7 +32,8 @@ const DT = 1 / 150;
 const parameter = new URLSearchParams(location.search);
 // Gebiet: ?gebiet=… oder zuletzt gewählt (Menü lädt die Seite mit dem neuen Gebiet neu)
 const GEBIETE = { koessen: "Kössen (Unterberghorn)", neunerkoepfle: "Tannheimer Tal (Neunerköpfle)",
-  pustertal: "Dolomiten bis Drautal (Gröden, Sella, Kronplatz, Sillian, Lienz, Emberger Alm)" };
+  pustertal: "Dolomiten bis Drautal (Gröden, Sella, Kronplatz, Sillian, Lienz, Emberger Alm)",
+  grappa: "Bassano bis Meduno (Semonzo, Monte Grappa, Feltre, Belluno, Aviano, Gemona)" };
 // frühere Einzelgebiete gehören jetzt zur durchfliegbaren Region: alte Links und die gemerkte Wahl führen dorthin, zum passenden Startplatz
 const FRUEHER = { sillian: ["pustertal", "Thurntaler"], embergeralm: ["pustertal", "Emberger"] };
 const GEBIET_ROH = [parameter.get("gebiet"), localStorage.getItem("gleitschirm.gebiet"), "koessen"].find((g) => g && (g in GEBIETE || g in FRUEHER));
@@ -70,16 +72,23 @@ addEventListener("resize", groesse); groesse();
 
 const himmel = new Himmel(szene);
 const gebiet = await abruf(BASIS + "gebiet.json", "json");
+// Alle Gebiete gehören zur selben Welt (kern/verbund.js): Man fliegt einfach hinüber, dazwischen liegt grobes Gelände. Geladen wird nur, was
+// in Sichtweite ist. Fehlt ein Gebiet (Ordner nicht da), geht es ohne.
+const nachbarn = parameter.has("daten") || parameter.has("allein") ? [] : await Promise.all(Object.keys(GEBIETE).filter((n) => n !== GEBIET).map(async (n) => {
+  const g = await abruf(`kacheln/${n}/gebiet.json`, "json").catch(() => null); return g && { ordner: `kacheln/${n}/`, gebiet: g }; }));
+const verbund = new Verbund([{ ordner: BASIS, gebiet }, ...nachbarn.filter(Boolean)]);
+setzeWeiche((url) => verbund.weiche(url));
+const wasser = verbund.wasserIndex((url) => abruf(url, "json"));
 const holen = (pfad) => abruf(BASIS + pfad).then((b) => { if (!b) throw Object.assign(new Error(`${pfad} gibt es nicht`), { gibtEsNicht: true }); return b; });
-const H = new Hoehen(gebiet, holen);
-const luftdaten = new Luftdaten(H, holen);     // Bodenwärme und Talachsen für die Luft
-const gelaende = new Gelaende(szene, H, renderer, himmel.licht, { basis: BASIS, faktor: istTouch ? 1.2 : 1.4 });
+const H = new Hoehen({ ...gebiet, stufen: verbund.stufen }, holen);
+const luftdaten = new Luftdaten(H, holen, verbund.gebiete.map((g) => (pfad) => abruf(g.ordner + pfad)));     // Bodenwärme und Talachsen für die Luft
+const gelaende = new Gelaende(szene, H, renderer, himmel.licht, { basis: BASIS, wasser, faktor: istTouch ? 1.2 : 1.4 });
 const haeuser = new Haeuser(szene, H, himmel.licht, { basis: BASIS, radius: istTouch ? 2100 : 2600 });
 renderer.domElement.addEventListener("webglcontextrestored", () => gelaende.neuLaden());
 const wald = new Wald(szene, H, himmel.licht, { basis: BASIS, radius: istTouch ? 1400 : 1700, voll: istTouch ? 750 : 1000, mittel: istTouch ? 300 : 420, haeuser, wasserU: gelaende.wasserU });
 const steuerung = new Steuerung(flaeche);
 const bord = new Bordcomputer();
-const ton = new Ton(new Klangorte(H, BASIS), H);
+const ton = new Ton(new Klangorte(H, BASIS, wasser), H);
 // Schirm: im Menü wählbar; Flugmodell und 3D-Modell werden beim Losfliegen gebaut, wenn sich Schirm oder Gewicht geändert haben
 let S = null, schirm3d = null, schirmWahl = "";
 function nimmSchirm(id, gewicht) {
@@ -89,14 +98,16 @@ function nimmSchirm(id, gewicht) {
   schirmWahl = key; S = baueSchirm(d, pilot); schirm3d = new Schirm3D(szene, S, himmel.licht); schirm3d.gruppe.visible = false;
 }
 const wolken = new Wolken(szene, himmel.licht, { hoehen: H, fern: istTouch ? 24000 : 32000, max: istTouch ? 3600 : 6000 });
-const windsaecke = new Windsaecke(szene, H, gebiet.landeplaetze || []);
+const windsaecke = new Windsaecke(szene, H, verbund.landeplaetze);
 // Spiegelbild für Seen und Flüsse (zweiter Durchgang; Handy kleiner und nur jedes zweite Bild)
 const spiegel = new Spiegel(renderer, gelaende.wasserU, { anteil: parameter.has("ohneSpiegel") ? 0 : istTouch ? 0.35 : 0.5, jedesZweite: true });
 spiegel.vorher = (h) => gelaende.unterWasser(h);
 spiegel.ausblenden = [wald.fern];   // Bäume in der Fernform fehlen im Spiegelbild (das Luftbild zeigt den Wald dort ohnehin dunkel)
 
-// Startplätze mit Höhe und Startrichtung (bergab)
-const startplaetze = gebiet.startplaetze.map((s) => ({ ...s, welt: H.geoZuWelt(s.lat, s.lon) }));
+// Startplätze mit Höhe und Startrichtung: bergab nach dem Gelände; nennt die Quelle eine Himmelsrichtung (gebiet.json „richtung“), bleibt
+// die Startrichtung höchstens 35° neben ihr – auf Kuppen und schmalen Rücken zeigt das örtliche Gefälle sonst leicht zur falschen Seite
+const SEKTOR = { N: 0, NO: 45, O: 90, SO: 135, S: 180, SW: 225, W: 270, NW: 315 };
+const startplaetze = gebiet.startplaetze.map((s) => ({ ...s, sektor: SEKTOR[s.richtung], richtung: SEKTOR[s.richtung], welt: H.geoZuWelt(s.lat, s.lon) }));
 
 // ------------------------------------------------------------------ Menü
 const einst = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}");
@@ -152,7 +163,14 @@ function windAus(start) {
   const w = $("wRichtung").value;
   return w === "auto" ? Math.round((startplaetze[start]?.richtung ?? 315) / 5) * 5 % 360 : +w;
 }
+// Der Zeitregler endet mit dem Tageslicht des Monats (höchstens 19:30 Uhr), eine spätere Wahl rutscht mit
+const letzteZeit = {};
+function begrenzeZeit(monat) {
+  letzteZeit[monat] ??= (() => { let h = 19.5; while (h > 12 && sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, monat, 15, h).hoehe < -1) h -= 0.25; return h; })();
+  if (+$("wZeit").max !== letzteZeit[monat]) $("wZeit").max = letzteZeit[monat];
+}
 function leseMenue() {
+  begrenzeZeit(+$("wMonat").value);
   const e = {
     start: +$("wStart").value, monat: +$("wMonat").value, zeit: +$("wZeit").value, richtung: windAus(+$("wStart").value), windaus: $("wRichtung").value,
     wind: +$("wWind").value, thermik: +$("wThermik").value, sicht: $("wSicht").value,
@@ -167,6 +185,10 @@ function wetterAus(e) {
   const tag = 15, sonne = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, e.monat, tag, e.zeit), schnee = schneeGrenze(e.monat, gebiet.schneegrenzePlus || 0);
   const wahl = { jahr: JAHR, monat: e.monat, tag, thermik: e.thermik, wind: e.wind / 3.6, windRichtung: e.richtung, bezugHoehe: startplaetze[e.start].hoehe ?? 1500, schneePlus: gebiet.schneegrenzePlus || 0, turbulenz: 1 };
   return { sonne, schnee, wahl };
+}
+function setzeJahreszeit(monat, schnee) {
+  const g = vegetation(monat);
+  himmel.licht.schneeGrenze.value.set(schnee.nord, schnee.sued); himmel.licht.jahr.value.set(g.wiese, g.laub, g.herbst, 0);
 }
 const windWort = (w) => { const U = Math.hypot(w.x, w.z) * 3.6; return U < 2 ? "fast still" : `${Math.round(U)} km/h aus ${himmelsrichtung(Math.atan2(-w.x, w.z) * 180 / Math.PI)}`; };
 // Vorschau: Das Strömungsfeld am Startplatz wird schon im Menü gerechnet (im Hintergrund) → Wind am Start und am Landeplatz im
@@ -190,7 +212,7 @@ function holeAtmo(e) {
 }
 // nächster Landeplatz im Umkreis von 6 km
 function naechsterLandeplatz(sp) {
-  let lp = null, d0 = 6000; for (const l of gebiet.landeplaetze || []) { const w = H.geoZuWelt(l.lat, l.lon), d = Math.hypot(w.x - sp.welt.x, w.z - sp.welt.z); if (d < d0) { d0 = d; lp = { name: l.name, x: w.x, z: w.z }; } }
+  let lp = null, d0 = 6000; for (const l of verbund.landeplaetze) { const w = H.geoZuWelt(l.lat, l.lon), d = Math.hypot(w.x - sp.welt.x, w.z - sp.welt.z); if (d < d0) { d0 = d; lp = { name: l.name, x: w.x, z: w.z }; } }
   if (lp) lp.hoehe = H.hoehe(lp.x, lp.z);
   return lp;
 }
@@ -203,7 +225,7 @@ let berichtTag = null, berichtKey = "";
 function briefing() {
   const e = leseMenue(), { sonne, schnee, wahl } = wetterAus(e), sp = startplaetze[e.start];
   $("zeitText").textContent = uhr(e.zeit); $("windText").textContent = `${e.wind} km/h`;
-  if (!flug) { himmel.setzeSonne(sonne.richtung, sonne.hoehe); himmel.licht.schneeGrenze.value.set(schnee.nord, schnee.sued); }
+  if (!flug) { himmel.setzeSonne(sonne.richtung, sonne.hoehe); setzeJahreszeit(e.monat, schnee); }
   $("wRichtung").options[0].textContent = sp.richtung != null ? `${himmelsrichtung(sp.richtung)} (passend zum Start)` : "passend zum Start";
   if (!bereit) { $("briefing").innerHTML = "Wetterbericht kommt, sobald das Gelände geladen ist …"; return; }
   planeVorschau(e);
@@ -241,9 +263,10 @@ gelaende.ladeWurzeln((f) => { $("losfliegen").textContent = `Gelände lädt … 
     await H.ladeUm(sp.welt.x, sp.welt.z, 600, H.feinsteStufe(sp.welt.x, sp.welt.z));
     sp.hoehe = H.hoehe(sp.welt.x, sp.welt.z);
     const g = H.gefaelle(sp.welt.x, sp.welt.z, 40);
-    sp.bergab = { x: -g.x, z: -g.z };
-    const l = Math.hypot(sp.bergab.x, sp.bergab.z) || 1; sp.bergab.x /= l; sp.bergab.z /= l;
-    sp.richtung = (Math.atan2(sp.bergab.x, -sp.bergab.z) * 180 / Math.PI + 360) % 360;
+    let ri = Math.atan2(-g.x, g.z) * 180 / Math.PI;
+    if (sp.sektor != null) ri = sp.sektor + Math.max(-35, Math.min(35, ((ri - sp.sektor + 540) % 360) - 180));
+    sp.richtung = (ri + 360) % 360;
+    sp.bergab = { x: Math.sin(ri * Math.PI / 180), z: -Math.cos(ri * Math.PI / 180) };
   }
   bereit = true;
   $("losfliegen").disabled = false; $("losfliegen").textContent = "Losfliegen";
@@ -257,7 +280,7 @@ async function starteFlug() {
   const e = leseMenue();
   const { sonne, schnee } = wetterAus(e);
   himmel.setzeSonne(sonne.richtung, sonne.hoehe);
-  himmel.licht.schneeGrenze.value.set(schnee.nord, schnee.sued);
+  setzeJahreszeit(e.monat, schnee);
   const sp = startplaetze[e.start];
   flug?.atmo.ende(); flug = null;
   nimmSchirm(e.schirm, e.gewicht);

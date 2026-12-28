@@ -6,8 +6,8 @@
   "wolkenbasisHinweis": "ANNAHME: eine Basis für die ganze Region – Mittel aus Hochpustertal (+500, Talboden ≈ 1100 m), Drautal (+300) und Gröden (Talboden ≈ 1250 m, inneralpin)",
   "schneegrenzePlus": 200,
   "schneegrenzeHinweis": "ANNAHME: inneralpin (Dolomiten, Pustertal) trockener und sonniger als der Nordalpenrand → Schneegrenze ≈ 200 m höher",
-  "luftbildAusland": ["suedtirol", "trentino"],
-  "hoehenAusland": ["suedtirol", "trentino"],
+  "luftbildAusland": ["suedtirol", "trentino", "agea2024", "agea2023"],
+  "hoehenAusland": ["suedtirol", "trentino", "tinitaly"],
   "stufen": [
     { "z": 11, "lat": [45.95, 47.45], "lon": [10.90, 14.00], "hinweis": "Fernsicht: Ortler-Rand, Ötztaler, Zillertaler, Hohe Tauern, Marmolada, Civetta, Julische Alpen" },
     { "z": 12, "lat": [46.20, 47.25], "lon": [11.20, 13.80] },

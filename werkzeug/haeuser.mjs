@@ -83,7 +83,7 @@ for (const el of roh.elements) {
   for (const [x, y] of pts) flach.push(Math.round((x - kx) * TEIL), Math.round((y - ky) * TEIL));
   const hoehe = zahl(t.height) || 0, stock = zahl(t["building:levels"]) || 0;
   const dach = t["roof:shape"] || "", dachStock = zahl(t["roof:levels"]) || 0;
-  const typ = (t.amenity === "place_of_worship" && art === "yes") ? "church" : (t["man_made"] === "tower" && art === "yes") ? "tower" : art;
+  const typ = (t.amenity === "place_of_worship" && art === "yes") ? "church" : t["tower:type"] === "bell_tower" ? "campanile" : (t["man_made"] === "tower" && art === "yes") ? "tower" : art;
   kacheln.get(key).push([typ, stock, Math.round(hoehe * 10) / 10, dach, dachStock, flach]);
   arten[typ] = (arten[typ] || 0) + 1;
   anzahl++;

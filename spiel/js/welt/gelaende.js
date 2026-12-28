@@ -4,6 +4,7 @@
 import * as THREE from "../../vendor/three.module.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
 import { wolkenSchattenGLSL } from "./himmel.js";
+import { jahresfarbeGLSL } from "./jahresfarbe.js";
 import { Hoehen, NK } from "../kern/gelaende-daten.js";
 import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
 
@@ -84,6 +85,7 @@ uniform float schuerzeTiefe;
 uniform sampler2D boden;
 uniform vec2 schneeGrenze;
 ${wolkenSchattenGLSL()}
+${jahresfarbeGLSL}
 varying float vSchuerze;
 varying vec2 vUv;
 varying vec3 vN;
@@ -113,6 +115,7 @@ ${tiefeFrag}
     float daempf = (1.0 - smoothstep(0.08, mix(0.3, 0.45, hochF), sat0)) * step(knie, hi0);
     alb *= mix(1.0, (knie + (hi0 - knie) * 0.4) / hi0, daempf);
   }
+  if (jahr.x < 8000.0) alb = jahresFarbe(alb, vHoehe, 0.6 * rausch(vWelt / 260.0) + 0.4 * rausch(vWelt / 34.0 + 9.0));
   vec3 n = normalize(vN);
   // Feinstruktur nur in der Nähe; jede Oktave blendet aus, bevor sie kleiner als ein Bildpunkt wird (kein Flimmern)
   float dd = length(vSicht);
@@ -215,11 +218,11 @@ ${tiefeFrag}
 export class Gelaende {
   // wurzelWeite: Wurzelkacheln (gröbste Stufe) nur in diesem Umkreis laden und zeichnen, ab wurzelWeite + 15 km wieder freigeben –
   // so bleibt der Speicher auch in einer großen Region begrenzt (Fernsicht: Dunst 42 km am Boden, in der Höhe dünner)
-  constructor(szene, hoehen, renderer, licht, { basis, faktor = 1.4, gleichzeitig = 6, vorrat = 260, grobBis = 12, wurzelWeite = 100000 } = {}) {
+  constructor(szene, hoehen, renderer, licht, { basis, wasser, faktor = 1.4, gleichzeitig = 6, vorrat = 260, grobBis = 12, wurzelWeite = 100000 } = {}) {
     gemeinsameAttribute();
     // Wasser: welche Kacheln Seen/Flüsse haben (mit Pegel), gemeinsame Uniforms für Spiegelbild, Zeit und Wind
-    this.wasserIndex = {};
-    this.wasserBereit = abruf(`${basis}wasser/index.json`, "json").then((j) => { this.wasserIndex = j?.k || {}; }).catch((e) => console.warn("Wasser", e));
+    this.wasserIndex = wasser.index;
+    this.wasserBereit = wasser.bereit;
     this.wasserU = { spiegelBild: { value: null }, spiegelMatrix: { value: new THREE.Matrix4() }, spiegelAn: { value: 0 },
       spiegelHoehe: { value: 0 }, spiegelDurchgang: { value: 0 }, spiegelEbene: { value: 0 }, wellen1: { value: new THREE.Vector2() }, wellen2: { value: new THREE.Vector2() }, wind: { value: new THREE.Vector2() } };
     // Bodentextur für die Nähe (Gras/Fels, Poly Haven CC0); bis sie geladen ist, ein neutrales Grau (= keine Körnung)

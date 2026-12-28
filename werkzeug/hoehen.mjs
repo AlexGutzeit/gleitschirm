@@ -3,7 +3,7 @@
 // Je Web-Mercator-Kachel 65×65 Höhen (Kachelecken eingeschlossen, Nachbarn teilen den Rand), Uint16 = (h + 500)·10.
 // Quelle: Österreich-DGM 10 m (EPSG:31287); wo es fehlt, die amtlichen Geländemodelle aus „hoehenAusland“: "suedtirol" (DTM 2,5 m,
 // vorab mit werkzeug/suedtirol_dgm.mjs geholt) und "trentino" (LiDAR-DTM 5 m, werkzeug/trentino_dgm.mjs), zellgenau zu einem Gitter
-// vereint; sonst Copernicus GLO-30 (Oberflächenmodell, 1″). Copernicus ist an steilen Felstürmen grob falsch (Große Zinne 2595
+// vereint; darunter, wo verlangt ("tinitaly"), TINITALY 1.1 (INGV, 10 m, ganz Italien, werkzeug/tinitaly_dgm.mjs); sonst Copernicus GLO-30 (Oberflächenmodell, 1″). Copernicus ist an steilen Felstürmen grob falsch (Große Zinne 2595
 // statt 2999 m), deshalb lohnt jedes amtliche Geländemodell.
 // Grobe Stufen werden vor dem Abtasten blockweise gemittelt (sonst flimmern Grate und Täler fallen durch).
 // Eine Stufe darf aus mehreren Rechtecken bestehen (zusammenhängende Region: fein an den Startplätzen, mittel entlang der Täler);
@@ -38,7 +38,9 @@ async function copLaden(lat, lon) {
 }
 // Copernicus ist ein Oberflächenmodell (Wald, Häuser): im Kössener Gebiet im Mittel 7,4 m über dem DGM (Streuung 12 m, gemessen
 // mit --karte auf 2 Mio. Punkten). Pauschal abziehen, damit an der Staatsgrenze keine Stufe entsteht. Annahme: gilt auch in Bayern.
+// Auf offenen Feldern der Ebene und auf dem Meer steht kein Wald: Abzug unter 250 m auslaufend, ab 40 m keiner (Poebene, Adria = 0 m).
 const COP_KORR = -7;
+const copKorr = (h) => { const t = Math.min(1, Math.max(0, (h - 40) / 210)); return COP_KORR * t * t * (3 - 2 * t); };
 function copHoehe(lat, lon) {
   const c = cop.get(Math.floor(lat) * 1000 + Math.floor(lon));
   if (!c) return NaN;
@@ -46,7 +48,34 @@ function copHoehe(lat, lon) {
   const fx = Math.min(c.w - 1, Math.max(0, (lon - c.ox) / c.rx - c.punkt)), fy = Math.min(c.h - 1, Math.max(0, (lat - c.oy) / c.ry - c.punkt));
   const x = Math.floor(fx), y = Math.floor(fy), u = fx - x, v = fy - y, x1 = Math.min(x + 1, c.w - 1), y1 = Math.min(y + 1, c.h - 1);
   const a = c.d[y * c.w + x], b = c.d[y * c.w + x1], e = c.d[y1 * c.w + x], f = c.d[y1 * c.w + x1];
-  return (a * (1 - u) + b * u) * (1 - v) + (e * (1 - u) + f * u) * v + COP_KORR;
+  const h = (a * (1 - u) + b * u) * (1 - v) + (e * (1 - u) + f * u) * v;
+  return h + copKorr(h);
+}
+
+// TINITALY: Felder zu 10 × 10 km (UTM 32), bei Bedarf geladen, höchstens 40 im Speicher. Ersetzt Copernicus als Grundlage, wo es Daten hat;
+// damit läuft auch der Außenrand von Südtirol/Trentino weich darauf aus.
+const TINI = (G.hoehenAusland || []).includes("tinitaly") ? new Map() : null;
+let tiniTreffer = 0, tiniFehl = new Set();
+function tiniFeld(e, n) {
+  const k = `E${e * 10}_N${n * 10}`; let f = TINI.get(k);
+  if (f === undefined) {
+    const p = `${QUELLEN}/tinitaly/${k}.u16`; if (existsSync(p)) { const b = readFileSync(p); f = new Uint16Array(b.buffer, b.byteOffset, b.length / 2); } else { f = null; tiniFehl.add(k); }
+    TINI.set(k, f); if (TINI.size > 40) TINI.delete(TINI.keys().next().value);
+  }
+  return f;
+}
+/** Zelle (Spalte, Zeile von Süden, je 10 m); NaN ohne Daten */
+function tiniZelle(i, j) { const e = Math.floor(i / 1000), n = Math.floor(j / 1000), f = tiniFeld(e, n); if (!f) return NaN; const v = f[(999 - (j - n * 1000)) * 1000 + i - e * 1000]; return v ? v / 10 - 500 : NaN; }
+function tiniHoehe(lat, lon, abstand) {
+  const [E, N] = wgsZuUtm(lat, lon), fx = E / 10 - 0.5, fy = N / 10 - 0.5, k = Math.max(1, Math.floor(abstand / 10 / 1.5));
+  if (k === 1) {
+    const x = Math.floor(fx), y = Math.floor(fy), u = fx - x, v = fy - y; let s = 0, sw = 0;
+    for (const [i, j, g] of [[x, y, (1 - u) * (1 - v)], [x + 1, y, u * (1 - v)], [x, y + 1, (1 - u) * v], [x + 1, y + 1, u * v]]) { const w = tiniZelle(i, j); if (w === w) { s += w * g; sw += g; } }
+    return sw > 0.5 ? s / sw : NaN;
+  }
+  const x0 = Math.round(fx - (k - 1) / 2), y0 = Math.round(fy - (k - 1) / 2), sch = k > 8 ? 2 : 1; let s = 0, n = 0, m = 0;       // grobe Stufen: jede zweite Zelle genügt
+  for (let j = 0; j < k; j += sch) for (let i = 0; i < k; i += sch) { const w = tiniZelle(x0 + i, y0 + j); m++; if (w === w) { s += w; n++; } }
+  return n > m / 2 ? s / n : NaN;
 }
 
 // Südtirol/Trentino: Gitter in UTM 32 (EPSG:25832), Float32, NaN = keine Daten. Fein (10 m) für z13–z15, grob (40 m) für z11/z12.
@@ -190,11 +219,11 @@ async function kachel(z, kx, ky) {
     if (h > -500) {
       if (KARTE && z >= 13) { const c = copHoehe(pts[k], pts[k + 1]); if (c > -500) { diff.n++; diff.s += h - c; diff.ss += (h - c) ** 2; } }
     } else {
-      const [hs, w] = ST ? stHoehe(pts[k], pts[k + 1], abstand, z) : [NaN, 0], c = copHoehe(pts[k], pts[k + 1]);
+      const [hs, w] = ST ? stHoehe(pts[k], pts[k + 1], abstand, z) : [NaN, 0], ti = TINI && !(hs === hs && w >= 1) ? tiniHoehe(pts[k], pts[k + 1], abstand) : NaN, c = ti > -500 ? ti : copHoehe(pts[k], pts[k + 1]);
       if (hs === hs) {
         if (KARTE && z >= 13 && w >= 1 && c > -500) { diffSt.n++; diffSt.s += hs - c; diffSt.ss += (hs - c) ** 2; }
         h = w < 1 && c > -500 ? hs * w + c * (1 - w) : hs; nSt++; quelle[p] = 3;
-      } else { h = c; nCop++; quelle[p] = 1; }
+      } else if (ti > -500) { h = ti; tiniTreffer++; quelle[p] = 4; } else { h = c; nCop++; quelle[p] = 1; }
     }
     if (!(h > -500)) { h = 0; nLeer++; quelle[p] = 2; }
     hmin = Math.min(hmin, h); hmax = Math.max(hmax, h);
@@ -229,13 +258,14 @@ for (const z of [...new Set(G.stufen.map((s) => s.z))].sort((a, b) => a - b)) {
   const KW = (hu.x[1] - hu.x[0] + 1) * 64, KH = (hu.y[1] - hu.y[0] + 1) * 64, karte = KARTE ? new Uint8Array(KW * KH) : null;
   for (const [kx, ky] of liste) {
     const r = await kachel(z, kx, ky); n++; nc += r.nCop; ns += r.nSt; leer += r.nLeer; hmin = Math.min(hmin, r.hmin); hmax = Math.max(hmax, r.hmax); f = r.f;
-    if (karte) for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) karte[((ky - hu.y[0]) * 64 + j) * KW + (kx - hu.x[0]) * 64 + i] = [0, 128, 255, 64][r.quelle[j * N + i]];
+    if (karte) for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) karte[((ky - hu.y[0]) * 64 + j) * KW + (kx - hu.x[0]) * 64 + i] = [0, 128, 255, 64, 32][r.quelle[j * N + i]];
   }
   if (karte) writeFileSync(`${ZIEL}/../quelle-z${z}.pgm`, Buffer.concat([Buffer.from(`P5 ${KW} ${KH} 255\n`), Buffer.from(karte)]));
   console.log(`z${z}: ${n} Kacheln${rechtecke > 1 ? ` in ${rechtecke} Rechtecken` : ""}, Höhe ${hmin.toFixed(0)}…${hmax.toFixed(0)} m, Copernicus ${(nc / n / N / N * 100).toFixed(1)} %, Südtirol/Trentino ${(ns / n / N / N * 100).toFixed(1)} %, leer ${leer}, Mittelung ${f}×${f}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 if (diff.n) { const m = diff.s / diff.n; console.log(`DGM − Copernicus (z13–15): Mittel ${m.toFixed(1)} m, Streuung ${Math.sqrt(diff.ss / diff.n - m * m).toFixed(1)} m, ${diff.n} Punkte`); }
 if (diffSt.n) { const m = diffSt.s / diffSt.n; console.log(`Südtirol/Trentino − Copernicus (z13–15, abseits vom Rand): Mittel ${m.toFixed(1)} m, Streuung ${Math.sqrt(diffSt.ss / diffSt.n - m * m).toFixed(1)} m, ${diffSt.n} Punkte`); }
+if (TINI) console.log(`TINITALY: ${tiniTreffer} Punkte; Felder nicht geholt (dort Copernicus): ${tiniFehl.size}`);
 writeFileSync(`${ZIEL}/../masken.json`, JSON.stringify(masken));
 writeFileSync(`${ZIEL}/../stufen.json`, JSON.stringify(G.stufen.map(({ z, x, y }) => ({ z, x, y }))));
 // Gebietsbeschreibung fürs Spiel

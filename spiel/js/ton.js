@@ -11,9 +11,9 @@
 // Umgebung nahe am Boden: Kuhglocken auf Weiden (Alm Juni–September), Vögel im Wald (Frühjahr am meisten), Blätterrauschen
 //   bei Wind, Fluss, Kirchenglocken (Viertel- und Stundenschlag, Mittag- und Abendläuten). Pegel ≈ 1/Abstand, hohe Töne
 //   verlieren mit der Strecke (Luftdämpfung), der Schall kommt um Abstand / 343 m/s verspätet an, links/rechts nach der Blickrichtung.
+import { klemme, glatt } from "./kern/mathe.js";
+
 const SCHALL = 343;
-const klemme = (x, a, b) => Math.min(b, Math.max(a, x));
-const glatt = (a, b, x) => { const t = klemme((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function zufall(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c | 0, 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.2832 * r());

@@ -4,7 +4,7 @@
 set -euo pipefail
 Q=$(cd "$(dirname "$0")/.." && pwd)
 KACHELN=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}/kacheln
-GEBIETE=(koessen neunerkoepfle pustertal)
+GEBIETE=(koessen neunerkoepfle pustertal grappa)
 M=benutzer@mein-server.example
 WEB=/var/www/gleitschirm
 PROBE=(); [ "${1:-}" = "--probe" ] && PROBE=(--dry-run --itemize-changes)

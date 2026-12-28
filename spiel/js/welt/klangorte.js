@@ -11,14 +11,13 @@ const Z = 15, MW = 128, TEIL = 8192, R = 64;   // R: Raster für Wiese und Wasse
 const flaeche = (P) => { let a = 0; for (let i = 0; i < P.length; i += 2) { const j = (i + 2) % P.length; a += P[i] * P[j + 1] - P[j] * P[i + 1]; } return Math.abs(a) / 2; };
 
 export class Klangorte {
-  constructor(H, basis) {
+  constructor(H, basis, wasser) {
     this.H = H; this.basis = basis;
     this.kacheln = new Map();   // nah: Wald, Wasser, Wiese
     this.haus = new Map();      // auch fern: Kirchen, Häuserdichte (klein, bleibt)
     this.laedt = 0; this.laedtHaus = 0;
     this.wasserIndex = null;
-    abruf(`${basis}wasser/index.json`, "json").then((j) => { this.wasserIndex = j?.k || {}; })
-      .catch(() => { this.wasserIndex = {}; });
+    wasser.bereit.then(() => { this.wasserIndex = wasser.index; });
   }
 
   // ---------------------------------------------------------------- Laden

@@ -1,4 +1,4 @@
-// jahreszeit.js – Schneegrenze nach Monat und Hangrichtung, gemeinsam für den Gelände-Shader (welt/gelaende.js, gleiche Formel in
+// jahreszeit.js – Schneegrenze und Grün nach Monat, gemeinsam für den Gelände-Shader (welt/gelaende.js, gleiche Formel in
 // GLSL, dort zusätzlich fleckig) und die Thermik (kern/atmosphaere.js: über Schnee kaum fühlbare Wärme). Ohne three.js.
 //
 // Physik: Die Luftbilder sind Sommeraufnahmen. Im Frühjahr liegt oberhalb der Schneegrenze noch geschlossener Schnee; auf
@@ -8,7 +8,10 @@
 // ANNAHME (Erfahrungswerte, keine Messreihe): mittlere Lage Mitte des Monats am Nordalpenrand (Kössen, Tannheimer Tal), je Gebiet
 // verschoben um gebiet.schneegrenzePlus (inneralpin trockener und sonniger → höher). Ein Jahr kann um mehrere hundert Meter abweichen;
 // der Oktober setzt einen frühen Wintereinbruch voraus, der auf Nordhängen liegen blieb.
+import { glatt } from "./mathe.js";
+
 const GRENZE = {           // monat (0 = Januar, wie im Menü) → [Nordhang, Südhang] in m
+  2: [1100, 1500],         // März
   3: [1350, 1750],         // April
   4: [1800, 2150],         // Mai
   5: [2300, 2650],         // Juni: Schneefelder in Karen und Rinnen
@@ -16,6 +19,7 @@ const GRENZE = {           // monat (0 = Januar, wie im Menü) → [Nordhang, S�
   7: [3000, 3300],         // August: nur Gletscher (im Luftbild ohnehin weiß)
   8: [3000, 3300],         // September
   9: [2200, 2700],         // Oktober: erster Schnee auf Nordhängen
+  10: [1800, 2300],        // November
 };
 export const KEIN_SCHNEE = { nord: 9000, sued: 9000 };
 
@@ -24,7 +28,11 @@ export function schneeGrenze(monat, plus = 0) {
   return g ? { nord: g[0] + plus, sued: g[1] + plus } : KEIN_SCHNEE;
 }
 
-function glatt(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+// Grün der Wiesen und Laubwälder: Mitte des Monats steht das Frühjahrsgrün bis zu dieser Höhe (Wiese, Laub), im Herbst ist es darüber schon
+// vergilbt. ANNAHME nach Phänologie der Nordalpen (Wiesen grünen Mitte April bis ≈ 900 m, Buchenaustrieb etwa zwei Wochen nach dem Gras,
+// Laubfärbung Mitte Oktober ab ≈ 700 m; gemähte Talwiesen bleiben bis zum Schnee grün, Almgras wird strohig). Der Alpensüdrand ist im Tal früher dran, das ist nicht nachgebildet.
+const GRUEN = { 2: [350, 50, 0], 3: [900, 600, 0], 4: [1550, 1300, 0], 5: [2200, 2000, 0], 8: [2250, 1500, 1], 9: [1700, 750, 1], 10: [1150, 150, 1] };
+export function vegetation(monat) { const g = GRUEN[monat]; return g ? { wiese: g[0], laub: g[1], herbst: g[2] } : { wiese: 9000, laub: 9000, herbst: 0 }; }
 
 /** Schneebedeckung 0…1 am Ort: h Meereshöhe, n Flächennormale (Weltachsen, z = Süd), sg aus schneeGrenze(). Ohne Flecken. */
 export function schneeAnteil(h, n, sg = KEIN_SCHNEE) {

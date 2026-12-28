@@ -3,12 +3,16 @@
 #
 # Quelle: OSM (ODbL) über Overpass, eine Abfrage für das ganze Gebiet (gröbste Stufe), Zwischenspeicher
 #   quellen/osm/<gebiet>-wasser.json (--neu holt neu). Aufruf: python3 -I werkzeug/wasser.py [gebiet] [--neu]
+#   Große Regionen (gebiet.json „wasserFelder“: [Spalten, Zeilen]) werden feldweise geholt (…-wasser-<Spalte>-<Zeile>.json); außerhalb
+#   der z13-Hülle nur, was in den groben Stufen sichtbar ist (Umfang der Fläche > 600 m, keine Kanäle).
+# Meer: Küstenlinien (natural=coastline, Wasser liegt rechts der Zeichenrichtung) werden auf die Hülle beschnitten und an deren Rand
+#   geschlossen („kueste“: true). Lagunen sind in OSM eigene Wasserflächen.
 # Ausgabe je Kachel mit Wasser: kacheln/<gebiet>/wasser/z/x/y.png (256², R = Wasseranteil 0…255, G = Abstand zum Ufer,
 #   255 ≙ ≥ 30 m, B = fließendes Wasser 0…255), dazu wasser/index.json: "z/x/y" → [Wasserspiegel, p10, p90, Wasseranteil]
 #   (Pegel = Median der Geländehöhe unter dem Wasser, in m; Anteil 0…1 der Kachelfläche).
 # Flächen: natural=water, waterway=riverbank, landuse=reservoir (Wege und Multipolygone, Ringe zusammengesetzt).
 # Flüsse nur als Linie (waterway=river/canal ohne Fläche): mit Breite aus dem Tag width, sonst 12 m bzw. 6 m.
-import json, math, os, sys, urllib.request, urllib.parse, array
+import json, math, os, sys, time, urllib.request, urllib.parse, array
 from PIL import Image, ImageDraw, ImageChops, ImageFilter
 
 DATEN = os.environ.get("GLEITSCHIRM_DATEN", os.path.expanduser("~/.local/share/gleitschirm-daten"))
@@ -36,25 +40,115 @@ n0 = 2 ** s0["z"]
 W, O = u2lon(s0["x"][0] / n0), u2lon((s0["x"][1] + 1) / n0)
 N, S = v2lat(s0["y"][0] / n0), v2lat((s0["y"][1] + 1) / n0)
 
-def holen():
-    if os.path.exists(QUELLE) and "--neu" not in sys.argv:
-        return json.load(open(QUELLE))
-    bb = f"({S:.5f},{W:.5f},{N:.5f},{O:.5f})"
-    q = f"""[out:json][timeout:300];
-(
-  way["natural"="water"]{bb}; relation["natural"="water"]{bb};
-  way["waterway"="riverbank"]{bb}; relation["waterway"="riverbank"]{bb};
-  way["landuse"="reservoir"]{bb}; relation["landuse"="reservoir"]{bb};
-  way["waterway"~"^(river|canal)$"]{bb};
-);
-out geom;"""
+def abruf(ablage, q):
+    if os.path.exists(ablage) and "--neu" not in sys.argv:
+        return json.load(open(ablage))
     req = urllib.request.Request("https://overpass-api.de/api/interpreter", data=urllib.parse.urlencode({"data": q}).encode(),
                                  headers={"User-Agent": "gleitschirm-simulation/0.1 (Datenaufbereitung, einmalig)"})
-    with urllib.request.urlopen(req, timeout=400) as r:
-        d = json.load(r)
-    os.makedirs(os.path.dirname(QUELLE), exist_ok=True)
-    json.dump(d, open(QUELLE, "w"))
+    for versuch in range(6):
+        try:
+            with urllib.request.urlopen(req, timeout=400) as r:
+                d = json.load(r)
+            if "remark" in d and "error" in d["remark"]: raise RuntimeError(d["remark"])
+            break
+        except (OSError, RuntimeError, json.JSONDecodeError) as f:        # überlastet oder Zeitgrenze: später noch einmal
+            if versuch == 5: raise
+            print(f"  Overpass: {str(f)[:120]} – neuer Versuch in {45 * (versuch + 1)} s", flush=True); time.sleep(45 * (versuch + 1))
+    os.makedirs(os.path.dirname(ablage), exist_ok=True)
+    json.dump(d, open(ablage + ".teil", "w")); os.replace(ablage + ".teil", ablage)
+    time.sleep(3)
     return d
+
+def frage(su, we, no, os_, grob=False):
+    bb = f"({su:.5f},{we:.5f},{no:.5f},{os_:.5f})"
+    weg = f"{bb}(if:length()>600)" if grob else bb
+    return f"""[out:json][timeout:300];
+(
+  way["natural"="water"]{weg}; relation["natural"="water"]{bb};
+  way["waterway"="riverbank"]{weg}; relation["waterway"="riverbank"]{bb};
+  way["landuse"="reservoir"]{weg}; relation["landuse"="reservoir"]{bb};
+  way["waterway"~"^({"river" if grob else "river|canal"})$"]{bb};
+);
+out geom;"""
+
+def holen():
+    """Liefert die Teilantworten nacheinander (ein Teil je Feld), damit nie alles zugleich im Speicher liegt."""
+    felder = gebiet.get("wasserFelder")
+    if not felder:
+        yield abruf(QUELLE, frage(S, W, N, O)); return
+    f13 = [s for s in gebiet["stufen"] if s["z"] == 13]; m = 2 ** 13
+    w13, o13 = u2lon(min(s["x"][0] for s in f13) / m), u2lon((max(s["x"][1] for s in f13) + 1) / m)
+    n13, s13 = v2lat(min(s["y"][0] for s in f13) / m), v2lat((max(s["y"][1] for s in f13) + 1) / m)
+    nx, ny = felder
+    for j in range(ny):
+        for i in range(nx):
+            we, os_ = W + (O - W) * i / nx, W + (O - W) * (i + 1) / nx
+            su, no = S + (N - S) * j / ny, S + (N - S) * (j + 1) / ny
+            grob = os_ <= w13 or we >= o13 or no <= s13 or su >= n13
+            d = abruf(QUELLE.replace(".json", f"-{i}-{j}.json"), frage(su, we, no, os_, grob))
+            print(f"  Feld {i}/{j}{' (grob)' if grob else ''}: {len(d['elements'])} Elemente", flush=True)
+            yield d
+
+def meer():
+    """Meeresfläche aus Küstenlinien, auf ein Rechteck etwas außerhalb der Hülle beschnitten → Liste von Ringen (Mercator 0…1)."""
+    r = 0.05
+    d = abruf(QUELLE.replace("-wasser", "-kueste"), f"""[out:json][timeout:300];
+way["natural"="coastline"]({S - r - 0.1:.5f},{W - r - 0.1:.5f},{N + r + 0.1:.5f},{O + r + 0.1:.5f});
+out geom;""")
+    x0, x1, y0, y1 = lon2u(W - r), lon2u(O + r), lat2v(N + r), lat2v(S - r)
+    ketten = [merk(e["geometry"]) for e in d["elements"]]
+    anf = {k[0]: k for k in ketten}; ende = {k[-1] for k in ketten}
+    # Ketten in Zeichenrichtung verbinden
+    fertig, benutzt = [], set()
+    def folge(k):
+        aus = list(k); benutzt.add(id(k))
+        while aus[-1] in anf and id(anf[aus[-1]]) not in benutzt:
+            k = anf[aus[-1]]; benutzt.add(id(k)); aus += k[1:]
+        return aus
+    for k in ketten:
+        if k[0] not in ende: fertig.append(folge(k))
+    for k in ketten:
+        if id(k) not in benutzt: fertig.append(folge(k))            # geschlossene Ringe (Inseln)
+    innen = lambda p: x0 <= p[0] <= x1 and y0 <= p[1] <= y1
+    def schnitt(a, b):                                               # a innen, b außen → Randpunkt
+        t = 1.0
+        for i, (lo, hi) in enumerate(((x0, x1), (y0, y1))):
+            d_ = b[i] - a[i]
+            if d_ > 0: t = min(t, (hi - a[i]) / d_)
+            elif d_ < 0: t = min(t, (lo - a[i]) / d_)
+        return (min(x1, max(x0, a[0] + t * (b[0] - a[0]))), min(y1, max(y0, a[1] + t * (b[1] - a[1]))))
+    inseln, stuecke = [], []
+    for k in fertig:
+        if k[0] == k[-1] and all(innen(p) for p in k): inseln.append(k); continue
+        if k[0] == k[-1]:                                            # Ring über den Rand: so drehen, dass er außen beginnt
+            i = next(i for i, p in enumerate(k) if not innen(p)); k = k[i:-1] + k[:i + 1]
+        akt = [k[0]] if innen(k[0]) else None
+        for a, b in zip(k, k[1:]):
+            if innen(a) and innen(b): akt.append(b)
+            elif innen(a): akt.append(schnitt(a, b)); stuecke.append(akt); akt = None
+            elif innen(b): akt = [schnitt(b, a), b]
+        if akt: print(f"  Küstenlinie endet im Bild bei {u2lon(akt[-1][0]):.3f}/{v2lat(akt[-1][1]):.3f}", flush=True)
+    # am Rand schließen: Wasser rechts → nach dem Austritt am Rand entlang im Uhrzeigersinn (auf der Karte) bis zum nächsten Eintritt
+    B, H = x1 - x0, y1 - y0
+    def lage(p):                                                     # Weg im Uhrzeigersinn ab Nordwestecke
+        if abs(p[1] - y0) < 1e-12: return p[0] - x0
+        if abs(p[0] - x1) < 1e-12: return B + p[1] - y0
+        if abs(p[1] - y1) < 1e-12: return B + H + x1 - p[0]
+        return 2 * B + H + y1 - p[1]
+    ecken = [(B, (x1, y0)), (B + H, (x1, y1)), (2 * B + H, (x0, y1)), (2 * (B + H), (x0, y0))]
+    U, ringe_, offen = 2 * (B + H), [], list(stuecke)
+    while offen:
+        erst = offen.pop(); ring = list(erst)
+        while True:
+            von = lage(ring[-1])
+            ziel = min([erst] + offen, key=lambda k: (lage(k[0]) - von) % U)
+            weg = (lage(ziel[0]) - von) % U
+            ring += [e for d_, e in sorted(((l - von) % U, e) for l, e in ecken) if d_ < weg]
+            if ziel is erst: break
+            offen = [k for k in offen if k is not ziel]; ring += ziel
+        ring.append(ring[0]); ringe_.append(ring)
+    print(f"Meer: {len(ketten)} Küstenwege → {len(ringe_)} Flächen, {len(inseln)} Inseln", flush=True)
+    return ringe_, inseln
 
 def ringe(wege):
     """Wegstücke (Punktlisten) zu geschlossenen Ringen zusammensetzen."""
@@ -85,9 +179,12 @@ def zahl(t):
     try: return float(str(t).replace(",", ".").split()[0])
     except Exception: return None
 
-def merkmale(d):
+def merkmale(teile):
+    schon = set()
     flaechen, linien = [], []        # flaechen: (aussen[], innen[], bbox, fläche, fluss); linien: (punkte, breite_m, bbox)
-    for e in d["elements"]:
+    for e in (e for d in teile for e in d["elements"]):
+        if (e["type"], e["id"]) in schon: continue       # Felder überlappen
+        schon.add((e["type"], e["id"]))
         t = e.get("tags", {})
         if e["type"] == "way" and t.get("waterway") in ("river", "canal"):
             p = merk(e["geometry"])
@@ -107,6 +204,11 @@ def merkmale(d):
         xs = [x for r in aussen for x, _ in r]; ys = [y for r in aussen for _, y in r]
         fluss = t.get("waterway") == "riverbank" or t.get("water") in ("river", "canal", "stream", "rapids")
         flaechen.append((aussen, innen, (min(xs), min(ys), max(xs), max(ys)), sum(flaeche(r) for r in aussen), fluss))
+    if gebiet.get("kueste"):
+        aussen, innen = meer()
+        for a in aussen:
+            xs, ys = [x for x, _ in a], [y for _, y in a]
+            flaechen.append(([a], innen, (min(xs), min(ys), max(xs), max(ys)), flaeche(a) + 1, False))
     flaechen.sort(key=lambda f: -f[3])               # große zuerst: Inseln werden frei, kleine Teiche darauf danach wieder Wasser
     return flaechen, linien
 
@@ -175,9 +277,8 @@ def kachel(z, x, y, flaechen, linien):
     return rgb, pegel
 
 def main():
-    d = holen()
-    flaechen, linien = merkmale(d)
-    print(f"OSM: {len(d['elements'])} Elemente → {len(flaechen)} Flächen, {len(linien)} Flusslinien")
+    flaechen, linien = merkmale(holen())
+    print(f"OSM: {len(flaechen)} Flächen, {len(linien)} Flusslinien")
     index = {}
     gesehen = set()
     for st in sorted(gebiet["stufen"], key=lambda s: s["z"]):

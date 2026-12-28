@@ -17,14 +17,13 @@
 //  5. Massenerhalt: kleinste Änderung des Anfangsfelds, sodass überall gleich viel Luft hinein- wie herausströmt (Sasaki-Verfahren wie
 //     WindNinja): Potentialgleichung mit den Quellen und Senken der Hangwindschicht und der Schläuche. Stabile Luft weicht seitlich
 //     aus statt hinüber (kleineres K senkrecht). Daraus folgen Hangaufwind, Düsen, Absinken über der Talmitte am Tag, Aufsteigen am Abend.
+import { klemme, glatt } from "../mathe.js";
 import { einstrahlung } from "../sonne.js";
 import { schneeAnteil } from "../jahreszeit.js";
 import { G, CP, RHO } from "./schichtung.js";
 import { steige, umkehr, DZB } from "./bart.js";
 
 const T0 = 288;
-const klemme = (x, a, b) => (x < a ? a : x > b ? b : x);
-const glatt = (a, b, x) => { const t = klemme((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const MINDEST = 1.2e7;                           // W: weniger Wärme gibt keinen eigenen Schlauch
 const NB = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 

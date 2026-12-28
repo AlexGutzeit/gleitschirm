@@ -10,6 +10,7 @@ Quellen (Lizenzen in daten/QUELLEN.md):
              (gebiet.json „luftbildAusland“, Vorgabe ["bayern"]): Bayern DOP40 (CC BY 4.0), Südtirol Orthofoto 2023
              (20 cm, laut Datenkatalog CC0, laut Beschreibung CC BY 4.0 → mit Nennung), Trentino Ortofoto PAT 2015 (20 cm, CC BY 4.0;
              außerhalb der Provinz nicht durchsichtig, sondern weißes Rauschen → Maske aus der OSM-Grenze, werkzeug/grenze.py);
+             Venetien und Friaul AGEA-Orthofoto 2024 bzw. 2023 (20 cm, CC BY 4.0, Kacheldienst WMTS);
              wo keine etwas hat, Sentinel-2
 
 Farbangleich: basemap.at ist die Bezugsfarbe. Auslandsquellen und Sentinel-2 werden per Histogrammangleich je Farbkanal daran
@@ -18,7 +19,7 @@ Sentinel-2 werden einige rein österreichische z12-Kacheln zusätzlich von basem
 Rohdaten bleiben im Zwischenspeicher, ein zweiter Lauf lädt nichts neu.
 Die feinen Stufen landen in bild-roh/; danach werkzeug/farbe.py laufen lassen (vereinheitlicht die Farbe, schreibt bild/).
 """
-import io, json, math, os, sys, threading, time, urllib.request
+import io, json, math, os, sys, threading, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -36,7 +37,7 @@ R = 6378137.0
 # den Farbton: Südtiroler Nordwände wurden kobaltblau, Schattenwald fast schwarzblau; "hell" dunkelt die Schatten bei gleichem
 # Farbanteil ab → violett (beides 27.12.2026 verglichen). Das Südtiroler Rohbild ist farbtreu, die großräumige Helligkeit
 # vereinheitlicht farbe.py ohnehin aus Sentinel-2 → "roh".
-ANGLEICH = {"bayern": "kanal", "suedtirol": "roh", "trentino": "roh"}
+ANGLEICH = {"bayern": "kanal", "suedtirol": "roh", "trentino": "roh", "agea2024": "roh", "agea2023": "roh"}
 AUSLAND = {
     "bayern": ("by", "https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
                      "&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=TRUE"),
@@ -46,6 +47,11 @@ AUSLAND = {
     "trentino": ("tn", "https://siat.provincia.tn.it/geoserver/stem/ecw-rgb-2015/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
                        "&LAYERS=ecw-rgb-2015&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg"),
 }
+# Kacheldienste (WMTS, EPSG:3857, 256²; außerhalb der Befliegung durchsichtiges PNG). Der dynamische Bildabruf (exportImage) der AGEA liefert
+# verkleinert nur ein Schachbrett, der Kacheldienst die Bilder (28.12.2026).
+_AGEA = ("https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_{j}/ImageServer/WMTS/tile/1.0.0/"
+         "AgEA_Ortofoto_AgEA_{j}/default/GoogleMapsCompatible/")
+KACHELDIENST = {"agea2024": ("ag24", _AGEA.format(j=2024)), "agea2023": ("ag23", _AGEA.format(j=2023))}
 # Quellen ohne Durchsicht: Maske aus der Verwaltungsgrenze (quellen/grenzen/<name>.json von werkzeug/grenze.py). Kacheln, die die
 # Grenze nicht berühren, werden gar nicht erst abgefragt. Die OSM-Grenze liegt auf wenige Meter genau auf der Schnittkante des
 # Dienstes (Pordoi, Sellajoch 27.12.2026 verglichen); 1 Bildpunkt nach innen gezogen. Weiß als Erkennung taugt nicht: heller
@@ -55,9 +61,9 @@ gebiet = json.load(open(f"{KACHELN}/gebiet.json"))
 QUELLEN = gebiet.get("luftbildAusland", ["bayern"])     # Reihenfolge = Vorrang
 stufen = json.load(open(f"{KACHELN}/stufen.json"))
 masken = json.load(open(f"{KACHELN}/masken.json"))
-letzte = [0.0]
-_takt = threading.Lock()
-GLEICHZEITIG = 3        # Vorab-Abruf: so viele Anfragen gleichzeitig (der Südtiroler WMS braucht ≈ 1,3 s je Bild); Takt bleibt ≤ 4/s
+_takte = {}             # je Rechner ein eigener Takt: [Sperre, letzte Anfrage]
+_takte_sperre = threading.Lock()
+GLEICHZEITIG = 5        # Vorab-Abruf: so viele Anfragen gleichzeitig (der Südtiroler WMS braucht ≈ 1,3 s je Bild); Takt bleibt ≤ 4/s
 zaehler = {"geladen": 0, "zwischenspeicher": 0, "fehler": 0}
 
 
@@ -66,12 +72,14 @@ def holen(url, pfad):
     if os.path.exists(pfad):
         zaehler["zwischenspeicher"] += 1
         return open(pfad, "rb").read() or None
+    with _takte_sperre:
+        takt = _takte.setdefault(urllib.parse.urlsplit(url).netloc, [threading.Lock(), 0.0])
     for versuch in range(4):
-        with _takt:                                 # gemeinsamer Takt für alle Abruf-Fäden
-            warte = letzte[0] + PAUSE - time.time()
+        with takt[0]:                               # gemeinsamer Takt für alle Abruf-Fäden, je Dienst
+            warte = takt[1] + PAUSE - time.time()
             if warte > 0:
                 time.sleep(warte)
-            letzte[0] = time.time()
+            takt[1] = time.time()
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30) as r:
                 daten = r.read()
@@ -116,6 +124,14 @@ def mosaik(dienst, z, x, y):
     return bild
 
 
+def ausland_ziele(quelle, z, x, y):
+    """alle (url, pfad), die eine Auslandsquelle für die Kachelfläche braucht"""
+    if quelle in KACHELDIENST:
+        ordner, basis = KACHELDIENST[quelle]
+        return [(f"{basis}{z + 1}/{2 * y + j}/{2 * x + i}", f"{ROH}/{ordner}/{z + 1}/{2 * x + i}/{2 * y + j}.bild") for j in range(2) for i in range(2)]
+    return [wms_ziel(quelle, z, x, y)]
+
+
 def wms_ziel(quelle, z, x, y):
     """(url, pfad) des WMS-Bilds einer Auslandsquelle für die Kachelfläche"""
     ordner, muster = AUSLAND[quelle]
@@ -153,6 +169,14 @@ def grenzmaske(quelle, z, x, y):
 
 def beruehrt(quelle, z, x, y):
     """Kann die Quelle für diese Kachel etwas liefern? (Quellen mit Grenzmaske: nur, wenn die Kachel die Grenze berührt)"""
+    if quelle in KACHELDIENST and z > 13:
+        # die z13-Kachel darüber weiß schon, ob es hier etwas gibt und ob eine vorrangige Quelle ohnehin alles deckt
+        k = (quelle, 13, x >> (z - 13), y >> (z - 13))
+        if k not in _beruehrt:
+            _beruehrt[k] = beruehrt(*k) and wms(*k).getchannel("A").getbbox() is not None
+        return _beruehrt[k] and not verdeckt(quelle, *k[1:])
+    if quelle in KACHELDIENST:
+        return not verdeckt(quelle, z, x, y)
     if quelle not in GRENZMASKE:
         return True
     k = (quelle, z, x, y)
@@ -161,16 +185,32 @@ def beruehrt(quelle, z, x, y):
     return _beruehrt[k]
 
 
+def verdeckt(quelle, z, x, y):
+    """Deckt ein Kacheldienst mit Vorrang die ganze Fläche?"""
+    vor = [q for q in QUELLEN[:QUELLEN.index(quelle)] if q in KACHELDIENST]
+    for q in vor:
+        k = ("voll", q, z, x, y)
+        if k not in _beruehrt:
+            _beruehrt[k] = wms(q, z, x, y).getchannel("A").getextrema()[0] == 255
+        if _beruehrt[k]:
+            return True
+    return False
+
+
 def vorab(fein):
     """Fehlende Rohdaten der feinen Stufen mit GLEICHZEITIG Fäden holen (nur Abruf, das Zusammensetzen bleibt der Reihe nach)."""
-    auftraege = []
-    for z, x, y, art in fein:
-        if art != "a":
-            auftraege += [wms_ziel(q, z, x, y) for q in QUELLEN if beruehrt(q, z, x, y)]
-        if art != "x":
-            auftraege += [(u, p) for u, p, _, _ in mosaik_ziele("bm", z, x, y)]
+    # Reihenfolge: je Stufe (z13 sagt, wo die feineren suchen müssen), je Quelle (die mit Vorrang zuerst)
+    for z in sorted({k[0] for k in fein}):
+        for q in QUELLEN:
+            _hole_liste([a for zz, x, y, art in fein if zz == z and art != "a" and beruehrt(q, z, x, y) for a in ausland_ziele(q, z, x, y)], f"z{z} {q}")
+    _hole_liste([(u, p) for z, x, y, art in fein if art != "x" for u, p, _, _ in mosaik_ziele("bm", z, x, y)], "basemap.at")
+
+
+def _hole_liste(auftraege, was):
     fehlend = [(u, p) for u, p in dict.fromkeys(auftraege) if not os.path.exists(p)]
-    print(f"Vorab-Abruf: {len(fehlend)} von {len(auftraege)} Rohbildern fehlen", flush=True)
+    if not fehlend:
+        return
+    print(f"Vorab-Abruf {was}: {len(fehlend)} von {len(auftraege)} Rohbildern fehlen", flush=True)
     t0 = time.time()
     with ThreadPoolExecutor(GLEICHZEITIG) as ex:
         for k, _ in enumerate(ex.map(lambda a: holen(*a), fehlend), 1):
@@ -182,6 +222,17 @@ def wms(quelle, z, x, y):
     """512²-RGBA einer Auslandsquelle für die Kachelfläche (EPSG:3857); durchsichtig, wo die Quelle nichts hat."""
     if not beruehrt(quelle, z, x, y):
         return Image.new("RGBA", (512, 512))
+    if quelle in KACHELDIENST:
+        bild = Image.new("RGBA", (512, 512))
+        for n, (url, pfad) in enumerate(ausland_ziele(quelle, z, x, y)):
+            daten = holen(url, pfad)
+            if daten:
+                try:
+                    bild.paste(Image.open(io.BytesIO(daten)).convert("RGBA"), (256 * (n % 2), 256 * (n // 2)))
+                except Exception:
+                    os.remove(pfad)
+                    zaehler["fehler"] += 1
+        return bild
     url, pfad = wms_ziel(quelle, z, x, y)
     daten = holen(url, pfad)
     if not daten:
@@ -280,6 +331,7 @@ def main():
     fein = list(kachelliste((13, 14, 15)))
     grob = list(kachelliste((11, 12)))
     vorab(fein)
+    _hole_liste([(u, p) for z, x, y, art in grob + ([k for k in fein if k[0] == 13]) for u, p, _, _ in mosaik_ziele("s2", z, x, y)], "Sentinel-2")
 
     # 1) Farbangleich jeder Auslandsquelle → basemap.at im Überlappstreifen der gemischten Kacheln
     luts = {}
@@ -327,6 +379,9 @@ def main():
         hs = summe(hs, s2.histogram(mask=sel))
         hz = summe(hz, bm.histogram(mask=sel))
     lut_s2 = lut_aus(hs, hz) if hs else None
+    if not lut_s2 and gebiet.get("farbBezug"):       # Region ohne basemap.at: Tabelle der Nachbarregion, damit die Übergänge passen
+        lut_s2 = json.load(open(f"{DATEN}/kacheln/{gebiet['farbBezug']}/farbangleich.json")).get("sentinel2")
+        print(f"  keine Probekacheln, Tabelle aus {gebiet['farbBezug']}", flush=True)
     print(f"  ({time.time() - t0:.0f} s)", flush=True)
     json.dump({**luts, "sentinel2": lut_s2}, open(f"{KACHELN}/farbangleich.json", "w"))
 
