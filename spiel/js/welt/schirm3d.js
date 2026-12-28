@@ -30,8 +30,10 @@ attribute vec3 quer;         // Richtung der Spannweite (Körperachsen)
 varying vec2 vOrt;
 varying vec3 vN;
 varying vec3 vQuer;
+varying vec3 vWelt;
 void main() {
   vOrt = ort;
+  vWelt = (modelMatrix * vec4(position, 1.0)).xyz;
   vN = normalize(mat3(modelMatrix) * normal);
   vQuer = normalize(mat3(modelMatrix) * quer);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -48,9 +50,15 @@ uniform vec3 farbeB;
 uniform vec3 farbeC;
 uniform float muster;
 uniform float zellen;
+uniform float deckkraft;
+uniform vec3 dunstFarbe;
+uniform float dunstWeite;
+uniform float dunstSkala;
+uniform float dunstBoden;
 varying vec2 vOrt;
 varying vec3 vN;
 varying vec3 vQuer;
+varying vec3 vWelt;
 void main() {
   #include <logdepthbuf_fragment>
   float zelle = clamp(vOrt.x, 0.0, zellen - 0.001), ph = fract(zelle), x = abs(vOrt.y);
@@ -76,7 +84,9 @@ void main() {
   // Eintrittsöffnungen vorn unten
   float oeff = unten * smoothstep(0.012, 0.022, x) * (1.0 - smoothstep(0.050, 0.062, x)) * smoothstep(0.10, 0.18, rand);
   vec3 c = mix(f * licht, vec3(0.012, 0.013, 0.016) + f * 0.05, oeff * mix(0.55, 1.0, nah));
-  gl_FragColor = vec4(c, 1.0);
+  float dx = (vWelt.y - cameraPosition.y) / dunstSkala, dk = abs(dx) > 1e-3 ? (1.0 - exp(-dx)) / dx : 1.0;
+  c = mix(c, dunstFarbe, 1.0 - exp(-length(vWelt - cameraPosition) / dunstWeite * exp(-(cameraPosition.y - dunstBoden) / dunstSkala) * dk));
+  gl_FragColor = vec4(c, deckkraft);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -195,8 +205,9 @@ const OA = 0.29, UA = 0.30;               // Oberarm, Unterarm bis Griffmitte
 const KARABINER_X = 0.21, MAILLON_X = 0.24, GURT_LAENGE = 0.53;
 
 export class Schirm3D {
-  constructor(szene, S, licht) {
-    this.S = S;
+  /** opt.figur: gebackener Pilot (backeFigur) statt des beweglichen – für Mitflieger; opt.farben: andere Farben als die des Schirms; opt.jacke, opt.helm */
+  constructor(szene, S, licht, opt = {}) {
+    this.S = S; this.dick = 1;
     this.gruppe = new THREE.Group();
     szene.add(this.gruppe);
     const N = S.N, st = S.stuecke;
@@ -238,10 +249,11 @@ export class Schirm3D {
     geo.setAttribute("ort", new THREE.BufferAttribute(ort, 2));
     geo.setAttribute("quer", new THREE.BufferAttribute(quer, 3));
     geo.setIndex(idx);
-    const F = S.d.farben || { a: 0xeeeff0, b: 0x47719e, c: 0xcc453f, muster: 0 }, fb = (h) => ({ value: new THREE.Color(h) });
+    const F = opt.farben || S.d.farben || { a: 0xeeeff0, b: 0x47719e, c: 0xcc453f, muster: 0 }, fb = (h) => ({ value: new THREE.Color(h) });
     this.kappe = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-      vertexShader: KAPPE_VERT, fragmentShader: KAPPE_FRAG, side: THREE.DoubleSide,
-      uniforms: { sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe, himmelFarbe: licht.himmelFarbe,
+      vertexShader: KAPPE_VERT, fragmentShader: KAPPE_FRAG, side: THREE.DoubleSide, transparent: !!opt.figur, forceSinglePass: true,
+      uniforms: { deckkraft: { value: 1 }, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite, dunstSkala: licht.dunstSkala, dunstBoden: licht.dunstBoden,
+        sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe, himmelFarbe: licht.himmelFarbe,
         farbeA: fb(F.a), farbeB: fb(F.b), farbeC: fb(F.c), muster: { value: F.muster || 0 }, zellen: { value: Z } },
     }));
     this.kappe.frustumCulled = false;
@@ -249,7 +261,7 @@ export class Schirm3D {
 
     this.K0 = new THREE.Vector3(0, -S.cg.y, 0.02 - S.cg.z);     // Mitte zwischen den Karabinern (Körperachsen)
     this.baueLeinen(S, licht);
-    this.bauePilot();
+    if (opt.figur) this.baueFigur(opt); else this.bauePilot();
     this._v = new THREE.Vector3();
   }
 
@@ -424,15 +436,62 @@ export class Schirm3D {
     this.griffe = [new THREE.Vector3(), new THREE.Vector3()];
   }
 
+  // ---------------------------------------------------------------- Mitflieger: Pilot als feste Figur
+  // Alle Teile des Piloten in Grundhaltung zu drei Netzen zusammenfassen (Bezug: Karabinermitte): Jacke und Helm einzeln, damit jeder seine
+  // Farben bekommt. Finger und Bildschirm fallen weg, das sieht man aus der Entfernung nicht.
+  backeFigur() {
+    const teile = { rest: [], jacke: [], helm: [] }, inv = this.gruppe.matrixWorld.clone().invert(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), p = new THREE.Vector3();
+    this.gruppe.updateMatrixWorld(true); inv.copy(this.gruppe.matrixWorld).invert();
+    const jacke = this.rumpf.material;
+    this.gruppe.traverse((o) => { if (!o.isMesh || o === this.kappe || o.geometry.type === "CapsuleGeometry" || o.material.map === this.varioTex) return; (o === this.helm ? teile.helm : o.material === jacke ? teile.jacke : teile.rest).push(o); });
+    const netz = (liste) => {
+      const pos = [], nor = [], col = [], idx = [];
+      for (const o of liste) {
+        const g = o.geometry, P0 = g.attributes.position, N0 = g.attributes.normal, C0 = g.attributes.color, f = o.material.color, n0 = pos.length / 3; m.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m);
+        for (let i = 0; i < P0.count; i++) {
+          p.fromBufferAttribute(P0, i).applyMatrix4(m).sub(this.K0); pos.push(p.x, p.y, p.z); p.fromBufferAttribute(N0, i).applyMatrix3(nm).normalize(); nor.push(p.x, p.y, p.z);
+          if (C0) col.push(C0.getX(i), C0.getY(i), C0.getZ(i)); else col.push(f.r, f.g, f.b);
+        }
+        if (g.index) for (const i of g.index.array) idx.push(n0 + i); else for (let i = 0; i < P0.count; i++) idx.push(n0 + i);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); if (liste !== teile.jacke && liste !== teile.helm) g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
+    };
+    return { rest: netz(teile.rest), jacke: netz(teile.jacke), helm: netz(teile.helm), fern: new THREE.SphereGeometry(1, 8, 6).scale(0.3, 0.42, 0.75).translate(0, -0.12, -0.15) };
+  }
+  baueFigur({ figur, jacke = 0x2f4a6e, helm = 0xe9e6de }) {
+    const K0 = this.K0; this.figur = new THREE.Group(); this.figur.position.copy(K0); this.gruppe.add(this.figur);
+    this.nahFigur = new THREE.Group(); this.figur.add(this.nahFigur);
+    this.nahFigur.add(new THREE.Mesh(figur.rest, new THREE.MeshLambertMaterial({ vertexColors: true })), new THREE.Mesh(figur.jacke, new THREE.MeshLambertMaterial({ color: jacke })), new THREE.Mesh(figur.helm, new THREE.MeshPhongMaterial({ color: helm, shininess: 40, specular: 0x333333, side: THREE.DoubleSide })));
+    this.fernFigur = new THREE.Mesh(figur.fern, new THREE.MeshLambertMaterial({ color: 0x3a4048 })); this.figur.add(this.fernFigur);
+    const paar = (f) => [-1, 1].map((s) => f(s).add(K0)), P3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    this.ziele = { A: paar((s) => P3(MAILLON_X * s, GURT_LAENGE, -0.04)), B: paar((s) => P3(MAILLON_X * s, GURT_LAENGE, 0)), C: paar((s) => P3(MAILLON_X * s, GURT_LAENGE, 0.045)), Rolle: paar((s) => P3((MAILLON_X + 0.008) * s, GURT_LAENGE - 0.09, 0.04)) };
+    this.griffe = paar((s) => P3(0.292 * s, 0.32, 0));
+  }
+  /** Mitflieger zeichnen: d = Abstand zur Kamera, px = Winkel eines Bildpunkts, formNeu: Kappe neu formen (Bremse, Klapper) */
+  aktualisiereMitflieger(z, p, d, px, formNeu) {
+    this.gruppe.position.set(p.x, p.y, p.z); this.gruppe.quaternion.set(z.qq.x, z.qq.y, z.qq.z, z.qq.w);
+    // Sichthilfe [A]: Das Auge löst rund fünfmal feiner auf als ein Bildschirm (≈ 0,3 gegen 1,5 Tausendstel) und findet einen Schirm in 3 km. Damit das
+    // hier auch geht, bleibt die Kappe mindestens 7 Bildpunkte breit, höchstens aber auf das 2,2-Fache vergrößert (am Laptop erst ab gut 1 km).
+    const gross = Math.min(2.2, Math.max(1, 7 * px * d / 11)); this.gruppe.scale.setScalar(gross); d /= gross;
+    // Aus 2 km ist die Kappe 11 m breit, aber nur 0,45 m dick – ein Bruchteil eines Bildpunkts. Sie wird auf gut einen Bildpunkt verdickt und
+    // dafür durchscheinend: So bleibt sie ein feiner Strich und flimmert nicht.
+    const dick = Math.min(9, Math.max(1, 1.25 * px * d / 0.45));
+    if (formNeu || Math.abs(dick - this.dick) > 0.15 * this.dick) { this.dick = dick; this.forme(z); }
+    this.kappe.material.uniforms.deckkraft.value = Math.min(1, Math.max(0.45, 1.7 / dick));
+    this.leinen.visible = d < 420; if (this.leinen.visible) { this.leinen.material.uniforms.pixelWinkel.value = px; if (formNeu) this.aktualisiereLeinen(); }
+    const punkte = 0.7 / (px * d); this.nahFigur.visible = punkte > 5; this.fernFigur.visible = !this.nahFigur.visible && punkte > 0.3; this.fernFigur.scale.setScalar(Math.min(2, Math.max(1, 1.3 / punkte)));
+    this.figur.rotation.set(z.pilot?.nick || 0, z.pilot?.gier || 0, -0.9 * (z.ws || 0), "YXZ");
+  }
+
   // aus der Szene nehmen und Grafikspeicher freigeben (Schirmwechsel)
   entferne() {
     this.gruppe.removeFromParent();
-    this.gruppe.traverse((o) => { o.geometry?.dispose(); if (o.material) { if (o.material.map !== gewebeTex) o.material.map?.dispose(); o.material.dispose(); } });
+    this.gruppe.traverse((o) => { if (!this.nahFigur || o === this.kappe || o === this.leinen) o.geometry?.dispose();      /* die Figur gehört allen Mitfliegern */ if (o.material) { if (o.material.map !== gewebeTex) o.material.map?.dispose(); o.material.dispose(); } });
   }
 
   // Punkt eines Schnitts (Körperachsen) für Profilpunkt q, mit Bremse b und Füllung f
   punkt(sn, q, b, f, aus) {
-    let x = q.x, y = q.y;
+    let x = q.x, y = q.y * this.dick;      // dick > 1: ferne Kappe, damit sie nicht zwischen den Bildpunkten verschwindet
     // Bremse: Hinterkante nach unten
     if (x > 0.55) y -= b * sn.bg * 0.22 * ((x - 0.55) / 0.45) ** 2;
     // Klapper: vorderer Teil um ein Gelenk bei 55 % der Sehne unter die Fläche gefaltet, dazu etwas abgesackt
@@ -453,9 +512,18 @@ export class Schirm3D {
 
   // kam/hoehePx: für die Deckung der Leinen (Winkel eines Bildpunkts)
   aktualisiere(z, ego, kam, hoehePx) {
-    const S = this.S, pos = this.kappe.geometry.attributes.position.array, v = this._v;
     this.gruppe.position.set(z.p.x, z.p.y, z.p.z);
     this.gruppe.quaternion.set(z.qq.x, z.qq.y, z.qq.z, z.qq.w);
+    this.forme(z);
+    this.aktualisierePilot(z);
+    this.aktualisiereLeinen();
+    if (kam && hoehePx) this.leinen.material.uniforms.pixelWinkel.value = 2 * Math.tan(kam.fov * Math.PI / 360) / hoehePx;
+    this.helm.visible = this.gesicht.visible = !ego;
+  }
+
+  // Kappe nach Bremse und Füllung formen
+  forme(z) {
+    const pos = this.kappe.geometry.attributes.position.array, v = this._v;
     for (let s = 0; s < this.schnitte.length; s++) {
       const sn = this.schnitte[s];
       const f = Math.min(z.f[sn.iL], z.f[sn.iR]);
@@ -465,10 +533,6 @@ export class Schirm3D {
     }
     this.kappe.geometry.attributes.position.needsUpdate = true;
     this.kappe.geometry.computeVertexNormals();
-    this.aktualisierePilot(z);
-    this.aktualisiereLeinen();
-    if (kam && hoehePx) this.leinen.material.uniforms.pixelWinkel.value = 2 * Math.tan(kam.fov * Math.PI / 360) / hoehePx;
-    this.helm.visible = this.gesicht.visible = !ego;
   }
 
   aktualisierePilot(z) {

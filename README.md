@@ -4,11 +4,14 @@ Fliegen über echtem Gelände, im Browser, am Handy wie am Laptop. Kein Arcade-S
 Flügelstücken gerechnet, jedes mit eigener Anströmung. Klapper, Strömungsabriss und Kurvenlage ergeben sich daraus und sind
 nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
-- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, Tannheimer Tal und eine Region von der Seiser Alm bis ins Drautal
-- **Von Fluggebiet zu Fluggebiet.** Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen
+- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, das Tannheimer Tal, die Dolomiten bis ins Drautal und der Alpensüdrand
+  von Bassano (Semonzo, Monte Grappa) über Feltre und Belluno bis Meduno und Gemona
+- **Von Fluggebiet zu Fluggebiet.** Alle Gebiete liegen in derselben Welt. Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen
+- **Andere Piloten.** Sie fliegen mit demselben Modell in derselben Luft. Steigt einer, dann geht es dort wirklich hoch
 - **21 Schirme von EN A bis CCC.** Je heißer, desto schneller, und desto mehr passiert, wenn es klappt
 - **Luft, die sich selbst erklärt.** Sonne und Boden heizen, Hangwind und Bärte saugen Luft an, der Talwind strömt nach. Dazu Lee,
   Turbulenz und Wolken mit der passenden Basis
+- **Jahreszeiten.** Schneegrenze, braune Wiesen, gelbe Lärchen, kahle Laubbäume, und die Thermik passt dazu
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
 - **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt, kein Dienst auf dem Server
@@ -41,7 +44,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
 ## 🎯 Fliegen
 
-Im Menü wählt man Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind und Thermik; ein Wetterbericht zeigt, was daraus
+Im Menü wählt man Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind, Thermik und wie viele andere Piloten unterwegs sind; ein Wetterbericht zeigt, was daraus
 wird. Der Wind kommt von selbst passend zum Startplatz, also
 von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem Startplatz.
 
@@ -62,7 +65,7 @@ Vario und Umgebungsgeräusche haben getrennte Regler im Menü und in der Pause.
 | Ordner | Inhalt |
 |---|---|
 | `spiel/` | die Webseite: `index.html`, `css/`, `js/`, three.js unter `vendor/` |
-| `spiel/js/kern/` | Rechenkern ohne Zeichnung: Flugmodell, Schirmdaten, Atmosphäre, Sonne, Höhen. Läuft auch in Node |
+| `spiel/js/kern/` | Rechenkern ohne Zeichnung: Flugmodell, Schirmdaten, Atmosphäre, Regel-Pilot, Mitflieger, Sonne, Höhen. Läuft auch in Node |
 | `spiel/js/kern/luft/` | Schichtung über den Tag, Windfeld, Thermik, Turbulenz |
 | `spiel/js/welt/` | Zeichnung: Gelände, Wald, Häuser, Himmel, Wasser, Schirm |
 | `werkzeug/` | Datenkette von den Rohdaten bis zu den Kacheln, dazu ein kleiner Webserver |
@@ -98,7 +101,8 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    ```
 
    Die Region `pustertal` braucht vor `hoehen.mjs` noch `suedtirol_dgm.mjs`, `trentino_dgm.mjs` und einmal
-   `grenze.py trentino 45756`. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`
+   `grenze.py trentino 45756`, die Regionen `pustertal` und `grappa` außerdem
+   `tinitaly_dgm.mjs` für das übrige Italien. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`
    (`spiel/js/haupt.js`).
 3. Starten: `node werkzeug/dienst.mjs`, dann <http://127.0.0.1:8765/>.
 
@@ -114,6 +118,7 @@ node test/eichen.mjs fest    # Trimm, Polare, Beschleuniger, Kurven, Abriss in r
 node test/manoever.mjs       # Fullstall, Klapper mit und ohne Gegensteuern
 node test/klassen.mjs        # alle Schirme: Leistung, Klapper, Spirale, Trudeln (mit --schreiben neu eichen)
 node test/luft.mjs           # Massenerhalt des Windfelds und Testflüge mit einem Regel-Piloten
+node test/mitflieger.mjs     # Schwarm: Abstände, Hang, Klapper, Landungen, Rechenzeit
 npm install playwright && npx playwright install chromium
 node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, wald, wasser, haeuser, orte, pilot
 ```
@@ -125,9 +130,10 @@ Die Browser-Prüfungen erwarten den Webserver aus `werkzeug/dienst.mjs`.
 Der Code steht unter der [MIT-Lizenz](LICENSE). Die Daten gehören ihren Herausgebern; alle Quellen, Lizenzen und nötigen
 Nennungen stehen in [QUELLEN.md](QUELLEN.md) und im Spiel unter „Quellen“.
 
-- Gelände: geoland.at / Land Kärnten, Provincia Autonoma di Trento (CC BY 4.0), Autonome Provinz Bozen – Südtirol (CC0), Copernicus DEM
+- Gelände: geoland.at / Land Kärnten, Provincia Autonoma di Trento (CC BY 4.0), Autonome Provinz Bozen – Südtirol (CC0),
+  TINITALY 1.1 (INGV, CC BY 4.0), Copernicus DEM
 - Luftbilder (auch in den Bildern oben): [basemap.at](https://basemap.at), [Bayerische Vermessungsverwaltung](https://www.geodaten.bayern.de),
-  Autonome Provinz Bozen – Südtirol, Provincia Autonoma di Trento (alle CC BY 4.0, Farbe angeglichen),
+  Autonome Provinz Bozen – Südtirol, Provincia Autonoma di Trento, AgEA Ortofoto 2023/2024 (alle CC BY 4.0, Farbe angeglichen),
   [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)
 - Wald und Bodenbedeckung: © ESA WorldCover project 2021 (CC BY 4.0)
 - Gebäude, Gewässer, Start- und Landeplätze: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)

@@ -13,6 +13,8 @@ import { abruf, setzeWeiche } from "./welt/abruf.js";
 import { Gelaende } from "./welt/gelaende.js";
 import { Himmel } from "./welt/himmel.js";
 import { Schirm3D } from "./welt/schirm3d.js";
+import { baueMitflieger } from "./kern/mitflieger.js";
+import { Mitflieger3D } from "./welt/mitflieger3d.js";
 import { Wald } from "./welt/wald.js";
 import { vonVorn } from "./welt/tiefe.js";
 import { Haeuser } from "./welt/haeuser.js";
@@ -99,10 +101,11 @@ function nimmSchirm(id, gewicht) {
 }
 const wolken = new Wolken(szene, himmel.licht, { hoehen: H, fern: istTouch ? 24000 : 32000, max: istTouch ? 3600 : 6000 });
 const windsaecke = new Windsaecke(szene, H, verbund.landeplaetze);
+const mitflieger3d = new Mitflieger3D(szene, himmel.licht);
 // Spiegelbild für Seen und Flüsse (zweiter Durchgang; Handy kleiner und nur jedes zweite Bild)
 const spiegel = new Spiegel(renderer, gelaende.wasserU, { anteil: parameter.has("ohneSpiegel") ? 0 : istTouch ? 0.35 : 0.5, jedesZweite: true });
 spiegel.vorher = (h) => gelaende.unterWasser(h);
-spiegel.ausblenden = [wald.fern];   // Bäume in der Fernform fehlen im Spiegelbild (das Luftbild zeigt den Wald dort ohnehin dunkel)
+spiegel.ausblenden = [wald.fern, mitflieger3d.gruppe];   // Bäume in der Fernform fehlen im Spiegelbild (das Luftbild zeigt den Wald dort ohnehin dunkel)
 
 // Startplätze mit Höhe und Startrichtung: bergab nach dem Gelände; nennt die Quelle eine Himmelsrichtung (gebiet.json „richtung“), bleibt
 // die Startrichtung höchstens 35° neben ihr – auf Kuppen und schmalen Rücken zeigt das örtliche Gefälle sonst leicht zur falschen Seite
@@ -111,7 +114,7 @@ const startplaetze = gebiet.startplaetze.map((s) => ({ ...s, sektor: SEKTOR[s.ri
 
 // ------------------------------------------------------------------ Menü
 const einst = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}");
-for (const [id, k] of [["wMonat", "monat"], ["wZeit", "zeit"], ["wRichtung", "windaus"], ["wWind", "wind"], ["wThermik", "thermik"], ["wSicht", "sicht"]])
+for (const [id, k] of [["wMonat", "monat"], ["wZeit", "zeit"], ["wRichtung", "windaus"], ["wWind", "wind"], ["wThermik", "thermik"], ["wSicht", "sicht"], ["wPiloten", "piloten"]])
   if (einst[k] != null) $(id).value = einst[k];
 startplaetze.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = s.name; $("wStart").append(o); });
 const startFrueher = FRUEHER[GEBIET_ROH] ? startplaetze.findIndex((s) => s.name.includes(FRUEHER[GEBIET_ROH][1])) : -1;
@@ -173,7 +176,7 @@ function leseMenue() {
   begrenzeZeit(+$("wMonat").value);
   const e = {
     start: +$("wStart").value, monat: +$("wMonat").value, zeit: +$("wZeit").value, richtung: windAus(+$("wStart").value), windaus: $("wRichtung").value,
-    wind: +$("wWind").value, thermik: +$("wThermik").value, sicht: $("wSicht").value,
+    wind: +$("wWind").value, thermik: +$("wThermik").value, sicht: $("wSicht").value, piloten: +$("wPiloten").value,
     schirm: $("wSchirm").value, gewicht: meinGewicht,
   };
   const alt = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}");
@@ -308,6 +311,12 @@ async function starteFlug() {
   spiegel.aufwaermen(szene, kamera.kam);
   $("laden").hidden = true;
   flug = { z, atmo, e, start: { x: sx, z: sz }, hMax: z.p.y, vario: 0, akku: 0, nachladen: 0, gelandet: false, wind: { x: 0, z: 0 }, sonneZeit: 0, anzeigeNr: 0, landeplatz: naechsterLandeplatz(sp) };
+  mitflieger3d.leeren();
+  if (e.piloten) {
+    flug.schwarm = baueMitflieger({ H, A: atmo, start: { x: sp.welt.x, z: sp.welt.z, bergab: sp.bergab, kurs: sp.richtung }, anzahl: e.piloten, seed: 1 + Math.floor(Math.random() * 1e6),
+      landeplaetze: verbund.landeplaetze.map((l) => { const w = H.geoZuWelt(l.lat, l.lon); return { x: w.x, z: w.z, h: l.hoehe ?? H.hoehe(w.x, w.z) }; }).filter((l) => l.h > -400), lade: (x, zz) => H.ladeUm(x, zz, 900, Math.min(14, H.feinsteStufe(x, zz))) });
+    flug.schwarm.besetze();
+  }
   bord.leeren();
   steuerung.loslassen();
   schirm3d.gruppe.visible = true;
@@ -336,7 +345,7 @@ $("kKamera").addEventListener("click", () => kamera.wechsle());
 $("pWeiter").addEventListener("click", () => { ton.wecke(); pause(false); });
 $("pNeu").addEventListener("click", () => { ton.wecke(); $("pausemenue").hidden = true; starteFlug(); });
 $("pMenue").addEventListener("click", () => {
-  laeuft = false; flug?.atmo.ende(); flug = null; if (schirm3d) schirm3d.gruppe.visible = false; wolken.leeren();
+  laeuft = false; flug?.atmo.ende(); flug = null; if (schirm3d) schirm3d.gruppe.visible = false; wolken.leeren(); mitflieger3d.leeren();
   $("pausemenue").hidden = true; $("anzeige").hidden = true; $("menue").hidden = false; ton.pause(true); briefing();
 });
 steuerung.beiTaste = (code) => {
@@ -380,6 +389,7 @@ function bild(jetzt) {
       schritt(S, z, ein, luft, DT);
       flug.akku -= DT;
     }
+    flug.schwarm?.schritt(z, flug.m, dt);
     // Boden: Füße des Piloten
     const fuss = dreh(z.qq, v(S.rPilot.x, S.rPilot.y - 0.35, S.rPilot.z));
     const hb = H.hoehe(z.p.x + fuss.x, z.p.z + fuss.z);
@@ -409,6 +419,7 @@ function bild(jetzt) {
   if (flug) {
     kamera.aktualisiere(dt, flug.z, S, schirm3d, steuerung.blick, (x, z) => H.hoehe(x, z));
     schirm3d.aktualisiere(flug.z, kamera.modus === "ego", kamera.kam, renderer.domElement.height);
+    if (flug.schwarm) mitflieger3d.aktualisiere(flug.schwarm, kamera.kam, renderer.domElement.height);
     wolken.aktualisiere(flug.atmo, flug.z.t, kamera.kam.position);
     windsaecke.aktualisiere(dt, flug.atmo, flug.z.t, kamera.kam.position);
     if (laeuft && !pausiert && !flug.gelandet && flug.m) {

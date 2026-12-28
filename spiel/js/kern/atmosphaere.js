@@ -58,7 +58,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   const W = { thermik: 1, wind: 3, windRichtung: 315, bezugHoehe: 1500, turbulenz: 1, schneePlus: 0, monat: 6, ...wahl };
   const zz = zufall(seed), werk = rechenwerk(); WUERFEL_DATEN ??= turbulenzWuerfel(5);
   const T = WUERFEL_DATEN;
-  let jetzt = null, alt = null, wechselAb = 0, laeuft = null, tag = null, naechsteId = 1, zeit = 0;
+  let jetzt = null, alt = null, wechselAb = 0, laeuft = null, tag = null, naechsteId = 1, zeit = 0, feldNr = 0;
   const uhrBei = (t) => uhr + t / 3600;
 
   // ------------------------------------------------------------------ Feld holen und einwechseln
@@ -84,13 +84,13 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     b.wMax = 0; b.rMax = 0; for (let k = 0; k < b.n; k++) { if (b.wk[k] > b.wMax) b.wMax = b.wk[k]; if (b.R[k] > b.rMax) b.rMax = b.R[k]; }
   }
   /** vor dem Flug: erstes Feld um den Startplatz */
-  async function bereite(p) { jetzt = await neuesFeld(p.x, p.z, 0); tag = jetzt.tag; wechselAb = -BLENDE; ctxT = NaN; return api; }
+  async function bereite(p) { jetzt = await neuesFeld(p.x, p.z, 0); tag = jetzt.tag; wechselAb = -BLENDE; feldNr++; return api; }
   function verwalten(p, t) {
     zeit = t;
     if (alt && t - wechselAb > BLENDE) alt = null;
     if (laeuft || !jetzt || alt) return;
     if (t - jetzt.t < ALTER && Math.hypot(p.x - jetzt.mx, p.z - jetzt.mz) < WEG) return;
-    laeuft = neuesFeld(p.x, p.z, t).then((f) => { alt = jetzt; jetzt = f; tag = f.tag; wechselAb = zeit; ctxT = NaN; }, (e) => { console.warn("Strömungsfeld:", e.message); jetzt.t = zeit; }).finally(() => { laeuft = null; });
+    laeuft = neuesFeld(p.x, p.z, t).then((f) => { alt = jetzt; jetzt = f; tag = f.tag; wechselAb = zeit; feldNr++; }, (e) => { console.warn("Strömungsfeld:", e.message); jetzt.t = zeit; }).finally(() => { laeuft = null; });
     return laeuft;
   }
 
@@ -145,12 +145,12 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   }
   // Schläuche, die um den Piloten infrage kommen: zweimal je Sekunde aus den ≈ 300 des Felds vorgewählt
   function vorwahl(f, p, t, merken) {
-    if (merken && f._nah && t - f._t < 0.5 && t >= f._t && Math.abs(p.x - f._x) + Math.abs(p.z - f._z) + Math.abs(p.y - f._y) < 40) return f._nah;
+    let m = merken?.get(f); if (m && t - m.t < 0.5 && t >= m.t && Math.abs(p.x - m.x) + Math.abs(p.z - m.z) + Math.abs(p.y - m.y) < 40) return m.L;
     const L = f.baerte.filter((b) => { if (p.y < b.h - 60) return false; const i = klemme(((p.y - b.h) / DZB) | 0, 0, b.n - 1); return Math.hypot(p.x - b.cx[i], p.z - b.cz[i]) < 6.5 * b.rMax + 220; });
-    if (merken) { f._nah = L; f._t = t; f._x = p.x; f._y = p.y; f._z = p.z; }
+    if (merken) { if (!m) merken.set(f, m = {}); m.L = L; m.t = t; m.x = p.x; m.y = p.y; m.z = p.z; }
     return L;
   }
-  function kontext(c, p, t, merken = false) {
+  function kontext(c, p, t, merken = null) {
     const hg = hoehen.hoehe(p.x, p.z); c.hg = hg > -400 ? hg : p.y - 500; c.hag = Math.max(0.5, p.y - c.hg);
     c.u.x = c.u.y = c.u.z = c.lee = c.hx = c.hz = c.hd = 0; c.nah.length = 0;
     if (!jetzt) { const o = { x: 0, z: 0 }; c.sf = c.sg = c.schief = 0; c.amBoden = c.randF = 1; c.frei = o; return c; }
@@ -181,11 +181,10 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     return c;
   }
 
-  const ctx = kontextNeu(), ctxB = kontextNeu(), W1 = { x: 0, y: 0, z: 0 }, W2 = { x: 0, y: 0, z: 0 }; let ctxT = NaN;
+  const ctxB = kontextNeu(), W1 = { x: 0, y: 0, z: 0 }, W2 = { x: 0, y: 0, z: 0 };
   // Turbulenz: Zwei Würfel (fein, grob) voller Wirbel, die mit der Luft ziehen – auch hinauf im Bart und am Hang; die feinen Wirbel tragen dabei
   // die großen mit („random sweeping“, Tennekes 1975). Und sie altern: Das Muster geht nach LEBEN_… Sekunden stufenlos in ein anderes über
   // (cos/sin-Gewichte halten die Stärke gleich). So trifft man beim nächsten Kreis nicht wieder dieselben Böen.
-  const trage = { x: 0, y: 0, z: 0 }, trageF = { x: 0, y: 0, z: 0 };     // Weg, um den die Luft die Würfel schon getragen hat
   const wandel = (T0) => ({ T0, a: 1, b: 0, o: [0, 0, 0, 0, 0, 0] }), wF = wandel(LEBEN_FEIN), wG = wandel(LEBEN_GROB);
   function altern(w, t) { const u = t / w.T0, n = Math.floor(u), s = (u - n) * Math.PI / 2; w.a = Math.cos(s); w.b = Math.sin(s); for (let k = 0; k < 6; k++) w.o[k] = WUERFEL * streu(n + (k > 2 ? 1 : 0), k % 3, w.T0); }
   const X1 = { x: 0, y: 0, z: 0 };
@@ -194,8 +193,12 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     X1.x = X1.y = X1.z = 0; lesTurbulenz(T, u + o[0], v + o[1], q + o[2], w.a, X1); lesTurbulenz(T, u + o[3], v + o[4], q + o[5], w.b, X1);
     aus.x = M[0] * X1.x + M[3] * X1.y + M[6] * X1.z; aus.y = M[1] * X1.x + M[4] * X1.y + M[7] * X1.z; aus.z = M[2] * X1.x + M[5] * X1.y + M[8] * X1.z;
   }
-  function luft(p, t) {
-    const dt = t - ctxT, neu = t !== ctxT; if (neu) { kontext(ctx, p, t, true); ctxT = t; altern(wF, t); altern(wG, t); }
+  /** Fühler: liefert luft(p, t) für EINEN Piloten. Jeder merkt sich seine Umgebung und den Weg, um den die Luft die Würfel für ihn schon getragen hat. */
+  function fuehler() {
+    const ctx = kontextNeu(), merk = new WeakMap(), trage = { x: 0, y: 0, z: 0 }, trageF = { x: 0, y: 0, z: 0 }; let ctxT = NaN, nr = -1;
+  return function luft(p, t) {
+    if (nr !== feldNr) { nr = feldNr; ctxT = NaN; }          // neues Feld: Umgebung frisch lesen
+    const dt = t - ctxT, neu = t !== ctxT; if (neu) { kontext(ctx, p, t, merk); ctxT = t; } if (t !== wF.t) { wF.t = t; altern(wF, t); altern(wG, t); }
     schlaeuche(ctx.nah, p, S);
     // große Wirbel: in der Konvektionsschicht schief verteilt – schmale Heber, dazwischen breites, schwächeres Sinken (Mittel bleibt null)
     wirbel(wG, D_GROB, ZELLE_GROB, p.x - trage.x, p.y - trage.y, p.z - trage.z, W2);
@@ -209,7 +212,9 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const sf = Math.sqrt(ctx.sf ** 2 + (W.turbulenz * ctx.randF * (0.13 * S.rand + 0.05 * S.kern)) ** 2) * Math.exp(ctx.paket * klemme(W2.x, -2.5, 2.5) - ctx.paket * ctx.paket);
     wirbel(wF, D_FEIN, ZELLE_FEIN, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W1);
     return { x: ctx.u.x + ctx.hang.x + S.x + sf * W1.x + gx, y: ctx.u.y + ctx.hang.y + S.y + (sf * W1.y + gy) * ctx.amBoden, z: ctx.u.z + ctx.hang.z + S.z + sf * W1.z + gz };
+  };
   }
+  const luft = fuehler();
 
   // ------------------------------------------------------------------ zur Anzeige und Prüfung (stört luft() nicht)
   const SB = { x: 0, y: 0, z: 0, rand: 0, kern: 0 };
@@ -244,7 +249,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   }
 
   const api = {
-    luft, verwalten, teile, wolken, wolkenlage, bereite, wetter: W, uhrBei, schnee: schneeGrenze(W.monat, W.schneePlus),
+    luft, fuehler, verwalten, teile, wolken, wolkenlage, bereite, wetter: W, uhrBei, schnee: schneeGrenze(W.monat, W.schneePlus),
     get feld() { return jetzt; }, get stand() { return jetzt?.stand; }, get tag() { return tag; }, get baerte() { return jetzt ? jetzt.baerte : []; }, get arbeitet() { return laeuft; },
     puls: (b, t, k = 0) => { puls(b, uhr * 3600 + t - b.lauf[k]); return P.e; }, ende: () => werk.ende(),
   };

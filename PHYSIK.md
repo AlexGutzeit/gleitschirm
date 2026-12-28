@@ -110,6 +110,16 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
   Bodenreibung, Thermik, Lee und Windsprung. Die Wirbel ziehen mit der Luft und altern, beim nächsten Kreis trifft man also nicht wieder
   dieselben.
 
+### Andere Piloten (`mitflieger.js`, `autopilot.js`)
+
+- Jeder Mitflieger rechnet dasselbe Flugmodell in derselben Luft, nur gröber: 10 statt 24 Flügelstücke, 50 statt 150 Schritte je Sekunde.
+  In ruhiger Luft weicht die Fahrt höchstens 0,1 km/h ab, das Sinken höchstens 0,03 m/s.
+- Am Steuer sitzen Regeln. Die Hände merken nur, was ein Pilot merkt: Vario, Kurs, Lage, Hangabstand. Der Kopf wählt das nächste Ziel und
+  kennt dafür die Bärte; das steht für das Lesen von Wolken und Auslösern [A].
+- Wer dazukommt, kreist in der Richtung dessen, der schon drin ist. Droht eine Annäherung unter 28 m, wird ausgewichen, bei
+  Gegenverkehr nach rechts. Geht nichts mehr, suchen sie den Landeplatz und landen gegen den Wind.
+- Ferne Schirme sind bis 2,2-fach vergrößert gezeichnet, weil ein Bildschirm gröber auflöst als das Auge [A].
+
 ### Annahmen und Grenzen
 
 - Monatswerte für Temperatur und Feuchte gelten für fliegbare Schönwettertage der Ostalpen. Fronten, Gewitter und Föhn gibt es nicht.
