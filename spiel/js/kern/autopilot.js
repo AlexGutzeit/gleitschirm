@@ -13,7 +13,9 @@
 import { lageWinkel, klemme, dreh, v } from "./mathe.js";
 import { messwerte } from "./flugmodell.js";
 import { steigwert } from "./luft/schichtung.js";
+import { kronenhoehe } from "./umfeld.js";
 
+const KN = 88, KC = 8, KARTEN = new WeakMap();      // Platzkarten: Felder je Seite, Feldgröße (m); gemeinsam für alle, die denselben Platz anfliegen
 const FAHRT = 10.8;       // m/s, Trimmgeschwindigkeit eines üblichen Schirms, für Abschätzungen
 const wink = (a) => ((a + 540) % 360 + 360) % 360 - 180, RAD = Math.PI / 180;
 
@@ -119,13 +121,16 @@ export function baueAutopilot({ S, H, hand = {}, ...rest }) {
  * Der Kopf dazu. H: Höhen, A: Atmosphäre, P: Pilot (bauePilot), kurs: Startkurs (°)
  * verkehr(): andere Schirme { p, v: Geschwindigkeit in der Welt, kurbelt, steigen }; naeheZu(): Ort, in dessen Umkreis er bleiben möchte (oder null)
  * hindernis(x, z, r) → höchster Punkt von Leitungen und Seilbahnen im Umkreis r (kern/leitungen.js), sonst −1e9.
+ * steht(x, z, r) → höchster Punkt der Bäume und Häuser im Umkreis r, soweit geladen (kern/umfeld.js), sonst −1e9. Unterwegs rechnet er überall mit der
+ *   Kronenhöhe, die Bodenkarte und Meereshöhe erwarten lassen; rund um den Landeplatz und tief unten zählen nur die einzelnen Bäume, die er sieht.
  * landeplaetze: [{ x, z, h }] in Weltachsen. Ohne Landeplatz in Reichweite geht es talwärts.
  * strecke: { weg: verfolge(route), ende: Flugzeit (s), zu der die Thermik aufhört, heim(x, z, t) → Heimweg oder null } oder null (bleibt in der Gegend);
  *   im Flug wechseln mit setzeStrecke() oder weg.setze(neue Route)
  */
-export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => null, landeplaetze = [], gleiten = 7, strecke = null, hindernis = null }) {
+export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => null, landeplaetze = [], gleiten = 7, strecke = null, hindernis = null, steht = null }) {
   const L = { kurs, wunsch: kurs, eilig: false, aufwind: false, ausweichen: 0, landen: null, ziel: null, soart: 0, bremse: 0, gas: 0, reise: null, bart: null, herum: 0 }, meiden = new Map(), versuche = new Map(), besucht = new Map(); let nZiel = 0, nAbstand = 0, ausAb = -9, hangBis = -9, soartAb = 0, wendeAb = -99, vorBis = -9, talBis = -9, leeNah = false, an = null, zeitJetzt = 0, eng = false, durch = null, kreist = null, zuflucht = null;
-  const grund = (x, z) => H.hoehe(x, z), decke = hindernis ? (x, z, r) => Math.max(grund(x, z), hindernis(x, z, r)) : grund, wind = () => (sack.anteil > 0 ? { x: sack.wx, z: sack.wz } : P.zustand.wind || { x: 0, z: 0 });
+  const grund = (x, z) => H.hoehe(x, z), krone = (x, z) => { const b = A.bodenBei?.(x, z); return b === undefined ? 0 : kronenhoehe(b, grund(x, z)); }, decke = hindernis || steht ? (x, z, r) => Math.max(grund(x, z), hindernis ? hindernis(x, z, r) : -1e9, steht ? steht(x, z, Math.min(r ?? 8, 12)) : -1e9) : grund,
+    oben = (x, z) => Math.max(decke(x, z), grund(x, z) + krone(x, z)), imWeg = (x, z) => Math.max(hindernis ? hindernis(x, z, 9) : -1e9, steht ? steht(x, z, 7) : -1e9), wind = () => (sack.anteil > 0 ? { x: sack.wx, z: sack.wz } : P.zustand.wind || { x: 0, z: 0 });
   // Windsack: Die eigene Abdrift verrät nur den Wind in Flughöhe, am Boden zieht nachmittags oft der Talwind ganz anders. Wie ein Pilot schaut
   // er deshalb beim Anflug auf den Windsack (Bodenwind am Platz, über gut 20 s gemittelt); bei einer Außenlandung auf Gras, Bäume und Rauch
   // [Annahme: erkennt er unter 200 m genauso]. Ab 250 m über dem Platz zählt der Bodenwind immer mehr, unter 100 m nur noch er.
@@ -140,8 +145,8 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
   // Gleitzahl über Grund in Richtung (ex, ez): gegen den Wind schrumpft sie, mit ihm wächst sie
   function gleitGrund(ex, ez) { const w = wind(), l = w.x * ex + w.z * ez, q = w.z * ex - w.x * ez; return gleiten * klemme((l + Math.sqrt(Math.max(0, FAHRT * FAHRT - q * q))) / FAHRT, 0.15, 1.8); }
   const gleitZu = (p, x, z, d) => gleitGrund((x - p.x) / (d || 1), (z - p.z) / (d || 1));
-  // freie Sicht: bleibt der Gleitpfad mit 40 m Luft über dem Gelände?
-  const frei = (p, x, z, d, gz) => { for (let s = 0.2; s < 1; s += 0.2) if (grund(p.x + (x - p.x) * s, p.z + (z - p.z) * s) > p.y - d * s / gz - 40) return false; return true; };
+  // freie Sicht: bleibt der Gleitpfad mit 40 m Luft über dem Gelände, über Wald 20 m über den Kronen?
+  const frei = (p, x, z, d, gz) => { for (let s = 0.2; s < 1; s += 0.2) { const a = p.x + (x - p.x) * s, b = p.z + (z - p.z) * s; if (grund(a, b) + Math.max(40, krone(a, b) + 20) > p.y - d * s / gz) return false; } return true; };
   // Steuerkurs, mit dem er bei diesem Wind über Grund Richtung (ex, ez) fliegt
   function vorhalten(ex, ez) { const w = wind(), l = w.x * ex + w.z * ez, qx = w.x - l * ex, qz = w.z - l * ez, r = Math.sqrt(Math.max(4, FAHRT * FAHRT - qx * qx - qz * qz)); return Math.atan2(r * ex - qx, -(r * ez - qz)) / RAD; }
   // Hangaufwind an einem Ort, geschätzt wie draußen: Wind mal Steigung, mit der Höhe über dem Hang weniger
@@ -151,12 +156,12 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
     const p = z.p, w = wind(), ww = Math.hypot(w.x, w.z); if (ww < 1.8) return null;
     const ux = w.x / ww, uz = w.z / ww; let b = null, wert = L.soart ? 0.55 : 0.9;
     for (const o of [-150, -75, 0, 75, 150, 250, 350]) {            // Band quer zum Hang suchen, > 0 = weiter vorn
-      const x = p.x - ux * o, zz = p.z - uz * o; if (p.y - grund(x, zz) < 50) continue;
+      const x = p.x - ux * o, zz = p.z - uz * o; if (p.y - grund(x, zz) < Math.max(50, krone(x, zz) + 25)) continue;
       const h = hangaufwind(x, zz, p.y), v = h.auf - Math.abs(o) * 0.0012; if (v > wert) { wert = v; b = { x, z: zz, g: h.g }; }
     }
     if (!b) return null;
     // Wie weit trägt der Hang nach links und rechts? Der Höhenlinie 500 m folgen
-    const bahn = (seite) => { let x = b.x, zz = b.z, g = b.g, s = 0, erst = null; for (let k = 0; k < 4; k++) { const l = Math.hypot(g.x, g.z) || 1; x += -g.z / l * seite * 125; zz += g.x / l * seite * 125; erst ??= { x, z: zz }; const h = hangaufwind(x, zz, p.y); g = h.g; if (p.y - grund(x, zz) < 35) break; s += Math.max(0, h.auf) * (k < 2 ? 1.5 : 1); } return { s, erst }; };
+    const bahn = (seite) => { let x = b.x, zz = b.z, g = b.g, s = 0, erst = null; for (let k = 0; k < 4; k++) { const l = Math.hypot(g.x, g.z) || 1; x += -g.z / l * seite * 125; zz += g.x / l * seite * 125; erst ??= { x, z: zz }; const h = hangaufwind(x, zz, p.y); g = h.g; if (p.y - grund(x, zz) < Math.max(35, krone(x, zz) + 15)) break; s += Math.max(0, h.auf) * (k < 2 ? 1.5 : 1); } return { s, erst }; };
     const li = bahn(-1), re = bahn(1);
     if (!L.soart) { L.soart = re.s > li.s ? 1 : -1; soartAb = z.t; wendeAb = z.t; }
     else { const jetztS = L.soart > 0 ? re.s : li.s, andersS = L.soart > 0 ? li.s : re.s; if (z.t - wendeAb > 14 && (jetztS < 0.45 * andersS || jetztS < wert * 1.4 && andersS > jetztS)) { L.soart = -L.soart; wendeAb = z.t; } }
@@ -183,11 +188,11 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
   }
   // Die nächsten 10 s im Voraus: kleinster Abstand zum Gelände, wenn er auf kursSoll eindreht (oder mit kreisen weiter so kreist). Der Wind trägt
   // ihn dabei mit – am Hang mit Wind von hinten wird es sonst zu spät bemerkt.
-  function voraus(z, kursJetzt, kursSoll, kreisen = null) {
+  function voraus(z, kursJetzt, kursSoll, kreisen = null, D = z.t < 35 || nahPlatz(z.p) ? decke : oben) {      // beim Start und am Platz steht kein Wald im Weg, den man nicht sähe
     const w = wind(); let x = z.p.x, y = z.p.y, zz = z.p.z, k = kursJetzt, min = 1e9, r = P.zustand.dreht || 0;
     for (let t = 1; t <= 10; t++) {
       r += ((kreisen ?? klemme(wink(kursSoll - k) * 0.6, -18, 18)) - r) * 0.5; k += r; const sx = Math.sin(k * RAD), sz = -Math.cos(k * RAD); x += sx * FAHRT + w.x; zz += sz * FAHRT + w.z; y -= kreisen === null ? 1.3 : 0.5;
-      let c = y - decke(x, zz); if (c < 260 && t > 1) c = Math.min(c, y - decke(x + sx * 45, zz + sz * 45) + 22, y - decke(x - sz * 45, zz + sx * 45) + 22, y - decke(x + sz * 45, zz - sx * 45) + 22);      // eine Wand daneben oder davor zählt auch, wenn unter ihm noch Luft ist
+      let c = y - D(x, zz); if (c < 260 && t > 1) c = Math.min(c, y - D(x + sx * 45, zz + sz * 45) + 22, y - D(x - sz * 45, zz + sx * 45) + 22, y - D(x + sz * 45, zz - sx * 45) + 22);      // eine Wand daneben oder davor zählt auch, wenn unter ihm noch Luft ist
       if (c < min) min = c;
     }
     return min;
@@ -334,21 +339,22 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
     let wert = -1e9, best = null;
     for (const d of agl > 130 ? [240, 400, 600, 900, 1200, 1600, 2000, 2500] : [90, 160, 240, 340, 460, 600, 800, 1000]) for (let k = 0; k < 16; k++) {
       const x = p.x + Math.sin(k * 22.5 * RAD) * d, zz = p.z - Math.cos(k * 22.5 * RAD) * d, h = grund(x, zz), gz = gleitZu(p, x, zz, d); if (!(h > -400) || p.y - d / (gz * 0.9) < h + 25) continue;
-      let knapp = false; for (let s = 0.2; s < 0.9 && !knapp; s += 0.2) knapp = p.y - d * s / gz - decke(p.x + (x - p.x) * s, p.z + (zz - p.z) * s) < 12; if (knapp) continue;
+      let knapp = false; for (let s = 0.2; s < 0.9 && !knapp; s += 0.2) knapp = p.y - d * s / gz - oben(p.x + (x - p.x) * s, p.z + (zz - p.z) * s) < 12; if (knapp) continue;
       const g = H.gefaelle(x, zz, 90), n = Math.hypot(g.x, g.z); let o = offen(x, zz); for (const [a, b] of [[60, 0], [-60, 0], [0, 60], [0, -60]]) o = Math.min(o, offen(x + a, zz + b) + 0.2);
       let wand = 0; for (let q = 0; q < 8; q++) wand = Math.max(wand, grund(x + Math.sin(q * 45 * RAD) * 170, zz + Math.cos(q * 45 * RAD) * 170) - h - 20);      // Platz zum Höhe abbauen?
-      const seil = hindernis && hindernis(x, zz, 90) > h ? 45 : 0;                             // Leitung oder Lift über der Wiese
+      const seil = (hindernis && hindernis(x, zz, 90) > h ? 45 : 0) + (steht && steht(x, zz, 30) > h + 2 ? 20 : 0);      // Leitung oder Lift über der Wiese, Baum oder Haus darauf
       const v = o * 60 - Math.max(0, n - 0.04) * 260 - wand * 0.9 - seil - d * 0.02; if (v > wert) { wert = v; best = { x, z: zz, h, wiese: true, wert: v + d * 0.02 }; }
     }
     // von weiter oben nur echte Wiesen (sonst weiter talwärts); eine Notlösung (Wald, Hang) darf er jederzeit gegen etwas Besseres tauschen
     return best && best.wert > (alt ? alt.wert + 10 : agl > 130 ? 35 : agl > 60 ? -15 : -1e9) ? best : alt;
   }
-  /** Wie weit (m) kommt er, wenn er von Kurs jetzt auf Kurs soll eindreht, bis ein Seil oder Mast im Weg ist? Bis 150 m oder zum Boden; 1e9: frei */
+  /** Wie weit (m) kommt er, wenn er von Kurs jetzt auf Kurs soll eindreht, bis ein Seil, Mast, Baum oder Haus im Weg ist? Bis 150 m oder zum Boden; 1e9: frei */
   function seilVoraus(p, jetzt, soll) {
-    if (!hindernis) return 1e9; const w = wind(), dt = 0.8; let { x, y, z: zz } = p, k = jetzt, r = klemme(P.zustand.dreht || 0, -20, 20), weg = 0;
+    if (!hindernis && !steht) return 1e9; const w = wind(), dt = 0.8; let { x, y, z: zz } = p, k = jetzt, r = klemme(P.zustand.dreht || 0, -20, 20), weg = 0, unten = 0;
     while (weg < 150) {
       r += (klemme(wink(soll - k) * 0.6, -18, 18) - r) * 0.45; k += r * dt; const ux = Math.sin(k * RAD) * FAHRT + w.x, uz = -Math.cos(k * RAD) * FAHRT + w.z; x += ux * dt; zz += uz * dt; y -= (1.2 + 0.03 * Math.abs(r)) * dt; weg += Math.max(2, Math.hypot(ux, uz)) * dt;
-      if (y < grund(x, zz)) return 1e9; if (hindernis(x, zz, 9) > y - 5) return weg;                 // 5 m: Beine und Pendeln; unter Seilen hindurch fliegt er nicht
+      const g = grund(x, zz); if (y < g + 1) { if (++unten > 3) return 1e9; y = g + 1; }      // beim Ausflaren schwebt er noch gut 20 m weiter
+      if (imWeg(x, zz) > Math.max(y - 5, g + 1)) return weg;                 // 5 m: Beine und Pendeln; unter Seilen hindurch fliegt er nicht
     }
     return 1e9;
   }
@@ -363,26 +369,60 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
    * Gegenwind, flachem Boden (leicht bergauf ist gut, quer zum Hang geht), ohne Wald und Seile. Jede Richtung wird samt Kurve bis zum Boden vorausgeflogen.
    */
   function heileRichtung(p, jetzt, agl, bisher) {
-    const w = wind(), l = L.landen; let wert = -1e9, neu = jetzt;
+    const w = wind(), l = L.landen, sink = klemme(FAHRT * 0.76 / gleiten, 0.8, 1.35); let wert = -1e9, neu = jetzt;
     const spiel = klemme((agl - 5) * 6, 0, 150), wahl = [0]; for (let k = 15; k <= spiel; k += 15) wahl.push(k, -k); if (bisher !== null && Math.abs(wink(bisher - jetzt)) <= spiel + 20) wahl.push(wink(bisher - jetzt));
     for (const dk of wahl) {
       const soll = jetzt + dk, dt = 0.6; let { x, y, z: zz } = p, k = jetzt, r = klemme(P.zustand.dreht || 0, -20, 20), s = 0, n = 0;
       for (; n < 90 && y > grund(x, zz) + 0.5; n++) {
-        r += (klemme(wink(soll - k) * 0.6, -18, 18) - r) * 0.4; k += r * dt; x += (Math.sin(k * RAD) * FAHRT + w.x) * dt; zz += (-Math.cos(k * RAD) * FAHRT + w.z) * dt; y -= (1.25 + 0.03 * Math.abs(r)) * dt;
-        if (hindernis && hindernis(x, zz, 9) > y - 5) { s -= 200; break; }
+        r += (klemme(wink(soll - k) * 0.6, -18, 18) - r) * 0.4; k += r * dt; x += (Math.sin(k * RAD) * FAHRT + w.x) * dt; zz += (-Math.cos(k * RAD) * FAHRT + w.z) * dt; y -= (sink + 0.03 * Math.abs(r)) * dt;
+        if (imWeg(x, zz) > y - 5) { s -= 200 - 2 * n; break; }
       }
+      if (steht) for (const d of [10, 20]) if (steht(x + Math.sin(k * RAD) * d, zz - Math.cos(k * RAD) * d, 7) > grund(x, zz) + 1) { s -= d === 10 ? 120 : 60; break; }      // Ausschweben
       const fx = Math.sin(k * RAD), fz = -Math.cos(k * RAD), rueck = w.x * fx + w.z * fz, lg = (grund(x + fx * 25, zz + fz * 25) - grund(x - fx * 25, zz - fz * 25)) / 50, qu = (grund(x - fz * 20, zz + fx * 20) - grund(x + fz * 20, zz - fx * 20)) / 40;
       s += -rueck * 6 - 3 * Math.max(0, rueck - 1) ** 2 - 250 * Math.max(0, lg - 0.1) - 400 * Math.max(0, -0.04 - lg) - 150 * Math.max(0, Math.abs(qu) - 0.08) - 2 * Math.max(0, Math.abs(wink(soll - k)) - 10)
-        - 0.05 * Math.abs(dk) - 0.04 * Math.hypot(x - l.x, zz - l.z) - (A.bodenBei && (A.bodenBei(x, zz) & 15) > 6 ? 60 : 0) + (bisher !== null && Math.abs(wink(soll - bisher)) < 12 ? 6 : 0);
+        - 0.05 * Math.abs(dk) - (steht ? 0.09 : 0.04) * Math.hypot(x - l.x, zz - l.z) - (A.bodenBei && (A.bodenBei(x, zz) & 15) > 6 ? 60 : 0) + (bisher !== null && Math.abs(wink(soll - bisher)) < 12 ? 6 : 0);
       if (s > wert) { wert = s; neu = soll; }
     }
     return neu;
+  }
+  /** Karte des Platzes (704 m, 8-m-Felder): Boden und höchstes Hindernis im Umkreis von 9 m. Wird beim Heranfliegen in Häppchen gefüllt, alle zwei Minuten neu (Bäume laden nach) */
+  function platzkarte(l, t) {
+    let K = KARTEN.get(l); if (!K || t - K.t > 120 || t < K.t) KARTEN.set(l, K = { alt: K?.da === KN * KN ? K : null, t, da: 0, x0: l.x - KN * KC / 2, z0: l.z - KN * KC / 2, boden: new Float32Array(KN * KN), oben: new Float32Array(KN * KN) });
+    for (let n = 0; K.da < KN * KN && n < 250; n++, K.da++) { const x = K.x0 + (K.da % KN + 0.5) * KC, z = K.z0 + (Math.floor(K.da / KN) + 0.5) * KC; K.boden[K.da] = grund(x, z); K.oben[K.da] = Math.max(hindernis ? hindernis(x, z, 11) : -1e9, steht(x, z, 9)); }
+    return K.da === KN * KN ? K : K.alt;
+  }
+  /**
+   * Die letzten 50 m Höhe: Jeder Plan ist „Kurs k1 für T1 Sekunden, dann Kurs k2 bis zum Boden“. Alle werden samt Kurven auf der Platzkarte vorausgeflogen; es gewinnt,
+   * wer frei über alles hinwegkommt und gegen den Wind, auf flachem Boden und nah am Platz aufsetzt. Fünfmal je Sekunde wird der Plan nachgerechnet, einmal je
+   * Sekunde (oder wenn er schlechter wird) ganz neu gesucht (rund 1 ms am Laptop); der bisherige Plan hat einen Bonus.
+   * null: Karte fehlt noch oder er ist außerhalb
+   */
+  function plane(p, jetzt, t) {
+    const l = L.landen, K = platzkarte(l, t); if (!K) return null; const feld = (x, z) => { const i = Math.floor((x - K.x0) / KC), j = Math.floor((z - K.z0) / KC); return i < 0 || j < 0 || i >= KN || j >= KN ? -1 : j * KN + i; }; if (feld(p.x, p.z) < 0) return null;
+    const w = wind(), dt = 0.8, sink = klemme(FAHRT * 0.76 / gleiten, 0.8, 1.35), r0 = klemme(P.zustand.dreht || 0, -20, 20), hoehe = (x, z) => { const q = feld(x, z); return q < 0 ? 1e4 : K.boden[q]; };
+    const wert = (k1, T1, k2) => {
+      let { x, y, z } = p, k = jetzt, r = r0, eng = 12, gerade = 0, T = 0, q = 0;
+      for (; T < 110; T += dt) {
+        r += (klemme(wink((T < T1 ? k1 : k2) - k) * 0.6, -18, 18) - r) * 0.4; k += r * dt; x += (Math.sin(k * RAD) * FAHRT + w.x) * dt; z += (-Math.cos(k * RAD) * FAHRT + w.z) * dt; y -= (sink + 0.03 * Math.abs(r)) * dt; gerade = Math.abs(r) < 4 ? gerade + dt : 0;
+        q = feld(x, z); if (q < 0) return -500 + 4 * T; const m = y - K.oben[q]; if (m < 5) return -400 + 4 * T; if (m < eng) eng = m; if (y < K.boden[q] + 0.7) break;
+      }
+      const fx = Math.sin(k * RAD), fz = -Math.cos(k * RAD), rueck = w.x * fx + w.z * fz, lg = (hoehe(x + fx * 24, z + fz * 24) - hoehe(x - fx * 24, z - fz * 24)) / 48, qu = (hoehe(x - fz * 20, z + fx * 20) - hoehe(x + fz * 20, z - fx * 20)) / 40;
+      let s = -0.35 * Math.max(0, Math.hypot(x - l.x, z - l.z) - 12) - 6 * rueck - 3 * Math.max(0, rueck - 1) ** 2 - 250 * Math.max(0, lg - 0.1) - 400 * Math.max(0, -0.04 - lg) - 150 * Math.max(0, Math.abs(qu) - 0.08) - 15 * Math.max(0, 3 - gerade) - 5 * Math.max(0, 11 - eng) - 0.15 * Math.min(T1, T);
+      for (const d of [8, 16, 24]) { const f = feld(x + fx * d, z + fz * d); if (f < 0 || K.oben[f] > K.boden[f] + 1) { s -= 160 - 5 * d; break; } }      // ausschweben
+      return s;
+    };
+    const alt = an.plan, T0 = alt ? Math.max(0, alt.bis - t) : 0; let best = alt ? { k1: alt.k1, T1: T0, k2: alt.k2 } : { k1: jetzt, T1: 0, k2: jetzt }, w0 = wert(best.k1, best.T1, best.k2) + (alt ? 8 : 0);
+    const nimm = (k1, T1, k2) => { const s = wert(k1, T1, k2); if (s > w0) { w0 = s; best = { k1, T1, k2 }; } };
+    const hoch = p.y - K.boden[feld(p.x, p.z)], voll = !alt || t - alt.voll > 0.9 || w0 < alt.wert - 25;
+    if (voll) for (let a = 0; a < 16; a++) { nimm(jetzt + a * 22.5, 0, jetzt + a * 22.5); if (hoch > 9) for (const T1 of hoch > 32 ? [5, 10, 16, 23, 31] : [4, 8, 13, 19]) for (let b = 0; b < 16; b++) if (b !== a) nimm(jetzt + a * 22.5, T1, jetzt + b * 22.5); }
+    for (const d of [11, -11, 5, -5]) { nimm(best.k1, best.T1, best.k2 + d); if (best.T1) nimm(best.k1 + d, best.T1, best.k2); }
+    an.plan = { k1: best.k1, k2: best.k2, bis: t + best.T1, wert: w0, voll: voll ? t : alt.voll }; return best.T1 > 0.1 ? best.k1 : best.k2;
   }
   /**
    * Landeanflug: Kurs in der Nähe des Platzes. Endteilrichtung möglichst gegen den Wind und mit freiem Anflug; vor dem Platz (leeseitig) Höhe in
    * Achten abbauen, dann auf dem Gleitpfad hinein, zuletzt geradeaus in Endteilrichtung ausflaren.
    */
-  function anflug(z, jetzt) { const p = z.p, soll = anflugKurs(z, jetzt), agl = p.y - grund(p.x, p.z); return agl > 7 && !(an.tief !== undefined && agl < 30) ? freiHerum(p, jetzt, soll) : soll; }
+  function anflug(z, jetzt) { const p = z.p, soll = anflugKurs(z, jetzt), agl = p.y - grund(p.x, p.z); return agl > 7 && !an.geplant && !(an.tief !== undefined && agl < 30) ? freiHerum(p, jetzt, soll) : soll; }
   // Größere Kurven im Anflug: Führt der kurze Weg herum in den Hang oder in ein Seil, der lange aber nicht, dann den langen
   function freiHerum(p, jetzt, soll) {
     const d = wink(soll - jetzt); if (Math.abs(d) < 50) return soll; const w = wind();
@@ -403,7 +443,7 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
         const steigt = (grund(l.x + fx * 60, l.z + fz * 60) - grund(l.x - fx * 80, l.z - fz * 80)) / 1.4;      // %, am Hang wird bergauf gelandet
         const rueck = w.x * fx + w.z * fz, auslauf = Math.max(0, grund(l.x + fx * 120, l.z + fz * 120) - hl - 14, grund(l.x + fx * 220, l.z + fz * 220) - hl - 28);      // steigt es hinter dem Platz an? Dort endet, wer zu weit kommt
         const v = -auslauf * 0.7 - rueck * 6 - 3 * Math.max(0, rueck - 1) ** 2 + (Math.min(luft, 6) - 6) * 5 + klemme(steigt, -20, 8) * 2.5 + (an?.k === k ? 4 : 0);     // lieber Seitenwind als über Hindernisse
-        if (v > wert) { wert = v; neu = { l, k, fx, fz, seite: an?.l === l ? an.seite : grund(l.x - fx * 150 + fz * 70, l.z - fz * 150 - fx * 70) > grund(l.x - fx * 150 - fz * 70, l.z - fz * 150 + fx * 70) ? 1 : -1, ende: an?.l === l && an.ende, t: z.t }; }
+        if (v > wert) { wert = v; neu = { l, k, fx, fz, luft, seite: an?.l === l ? an.seite : grund(l.x - fx * 150 + fz * 70, l.z - fz * 150 - fx * 70) > grund(l.x - fx * 150 - fz * 70, l.z - fz * 150 + fx * 70) ? 1 : -1, ende: an?.l === l && an.ende, t: z.t }; }
       }
       an = neu;
     }
@@ -412,13 +452,18 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
     // zu hoch im Endteil: anbremsen, dann sinkt er steiler. Ab 18 m langsam lösen und Fahrt holen, sonst fehlt sie beim Ausflaren
     L.bremse += klemme((an.ende && agl > 18 ? klemme((a < 30 ? h * 6 - 20 : rest) / 60, 0, 0.4) : 0) - L.bremse, -0.02, 0.04);
     if (an.ende && a < -50 && agl > 25 && !(agl < 50 && geradeausFrei(p, kf))) { an.ende = false; if (l.wiese) l.wert = -1e9; }      // darüber hinausgeschwebt: neu ansetzen bzw. eine andere Wiese
+    if (steht && agl < 220) platzkarte(l, z.t); an.geplant = false;
+    // Am Hang zählt auch die Höhe über dem Platz: Fällt das Gelände davor ab, hat er dort noch viel Luft unter sich, zurück zum Platz reicht sie aber nicht mehr
+    if (steht && (agl < 50 || h < 55 && d < 330) && agl > 6) { const k = plane(p, jetzt, z.t); if (k !== null) { an.geplant = true; an.ende = false; L.bremse = 0; return an.tief = k; } } else if (agl > 60 && h > 65) an.plan = null;
     if (agl < 7) return an.tief ?? kf;
     if (agl < 30 && !an.ende || an.ende && a < 20 || an.tief !== undefined && agl < 35) { L.bremse = Math.min(L.bremse, 0.2); return an.tief = heileRichtung(p, jetzt, agl, an.tief ?? (an.ende ? kf : null)); }
     an.tief = undefined; if (agl < 12) return kf;
+    // Steht vor dem Platz etwas, muss er hinein, solange der Gleitpfad noch darüber hinwegführt – nicht erst, wenn die Höhe gerade für den Platz reicht
+    if (steht && d > 50 && !an.ende) { const gz = gleitGrund(dx / d, dz / d); let ueber = 1e9; for (let s = 15; s < d; s += 15) ueber = Math.min(ueber, p.y - s / gz - imWeg(p.x + dx / d * s, p.z + dz / d * s)); if (ueber < 16) return vorhalten(dx / d, dz / d); }
     if (an.ende ? rest < 110 : a > 0.6 * d && rest < 60 || rest < 20) { an.ende = a > 20; return vorhalten(dx / d, dz / d); }
     if (agl < 48 && a < 60 && Math.abs(wink(kf - jetzt)) < 35 && geradeausFrei(p, kf)) { an.ende = true; return kf; }      // zu hoch, aber vorn ist es frei: lang landen statt tief kreisen
     an.ende = false; const vw = dreh(z.qq, z.vb); if ((q + 3 * (vw.z * fx - vw.x * fz)) * an.seite > 45) an.seite = -an.seite;      // vorausschauend wenden
-    const vor = klemme(0.6 * h * gleitGrund(fx, fz), 60, 210), tx = l.x - fx * vor - fz * 60 * an.seite - p.x, tz = l.z - fz * vor + fx * 60 * an.seite - p.z, td = Math.hypot(tx, tz) || 1, k = vorhalten(tx / td, tz / td);
+    const vor = klemme(0.6 * h * gleitGrund(fx, fz), 60, an.luft < 5 ? 140 : 210), tx = l.x - fx * vor - fz * 60 * an.seite - p.x, tz = l.z - fz * vor + fx * 60 * an.seite - p.z, td = Math.hypot(tx, tz) || 1, k = vorhalten(tx / td, tz / td);
     return td < klemme(2.2 * h, 45, 150) && Math.abs(wink(k - jetzt)) > 100 ? kf : k;                 // gewendet wird gegen den Wind
   }
   /** vor jedem Rechenschritt; dt in s */
@@ -462,10 +507,10 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
       if (P.zustand.modus === "kurbeln" && agl < 400 && voraus(z, jetzt, 0, P.zustand.dreht) < 40) { hangBis = z.t + 6; L.hang = "Kreis in den Hang"; if (kreist?.b) hakeAb(p, kreist.b, z.t + 45); }      // der nächste Kreis ginge in den Hang
       if (platz) L.wunsch = anflug(z, jetzt); else { L.bremse = 0; if (!L.landen) an = null; }
       const vor = (w, d) => p.y - decke(p.x + Math.sin(w * RAD) * d, p.z - Math.cos(w * RAD) * d);
-      if (platz && (agl < 35 && p.y - platzHoehe(L.landen) < agl + 6 || an?.ende) || agl > 900) { L.kurs = L.wunsch; L.eilig = false; }
+      if (platz && (an?.geplant || agl < 35 && p.y - platzHoehe(L.landen) < agl + 6 || an?.ende) || agl > 900) { L.kurs = L.wunsch; L.eilig = false; }
       else { const [k, luft] = freierKurs(z, jetzt, L.wunsch, platz ? klemme(0.5 * agl, 16, 40) : soll); L.kurs = k; L.eilig = Math.min(luft, agl) < 75; }
       // Tief und kurz vor dem Aufsetzen: nie auf eine Leitung zu – der nächste freie Kurs, notfalls der mit dem längsten Weg davor
-      if (hindernis && agl < 70 && agl > 5 && seilVoraus(p, jetzt, L.kurs) < 1e9) {
+      if ((hindernis || steht) && agl < 70 && agl > 2.5 && !(platz && an?.geplant) && seilVoraus(p, jetzt, L.kurs) < 1e9) {
         let best = L.kurs, wert = -1e9; for (let o = 0; o <= 150; o += 15) for (const s of o ? [1, -1] : [1]) { const k = L.kurs + s * o, d = Math.min(220, seilVoraus(p, jetzt, k)) - 0.4 * o - 0.1 * Math.abs(wink(k - jetzt)) - (vor(k, 40) < 6 ? 80 : 0); if (d > wert) { wert = d; best = k; } }
         L.kurs = best;
       }
@@ -501,5 +546,5 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
     L.aufwind = will && z.t > 35 && z.t > hangBis && !amHang && !leeNah && !(L.landen && p.y - platzHoehe(L.landen) < 90) && p.y < A.stand.lcl - 120 - 25 * Math.max(0, P.zustand.lang);
     return L;
   }
-  return { denke, zustand: L, reise, setzeStrecke(s) { strecke = s; if (!s) { L.reise = null; L.gas = 0; } } };
+  return { denke, zustand: L, reise, get anflug() { return an; }, setzeStrecke(s) { strecke = s; if (!s) { L.reise = null; L.gas = 0; } } };
 }

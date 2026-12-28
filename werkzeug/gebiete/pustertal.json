@@ -51,11 +51,11 @@
     { "name": "Canazei", "lat": 46.47252, "lon": 11.77223, "quelle": "OSM, Landeplatz ohne Namen am Ortsrand (ANNAHME: Name)" },
     { "name": "Kastelruth (Seiser Alm)", "lat": 46.55266, "lon": 11.56270, "quelle": "OSM, Landeplatz ohne Namen südlich von Kastelruth (ANNAHME: Name)" },
     { "name": "Lüsen", "lat": 46.74767, "lon": 11.74878, "quelle": "OSM, Paragleiter Landeplatz Lüsen" },
-    { "name": "Reischach (Kronplatz)", "lat": 46.77070, "lon": 11.93917, "quelle": "OSM, sport=free_flying ohne Namen im Tal (ANNAHME: Landeplatz)" },
+    { "name": "Reischach (Kronplatz)", "lat": 46.77025, "lon": 11.93917, "quelle": "OSM, sport=free_flying ohne Namen im Tal (ANNAHME: Landeplatz); Aufsetzpunkt 50 m daneben auf der freien Wiese [A]" },
     { "name": "Sexten", "lat": 46.69471, "lon": 12.35909, "quelle": "OSM, sport=free_flying ohne Namen bei der Talstation Helmjet (ANNAHME: Landeplatz)" },
     { "name": "Sillian Landeplatz", "lat": 46.74998, "lon": 12.43072, "quelle": "OSM, Landeplatz Flugschule Blue Sky" },
     { "name": "Obertilliach Landeplatz", "lat": 46.70606, "lon": 12.61682, "quelle": "OSM" },
-    { "name": "Lienz Postleite", "lat": 46.83774, "lon": 12.7844, "quelle": "OSM, Landeplatz Postleite" },
+    { "name": "Lienz Postleite", "lat": 46.83738, "lon": 12.78374, "quelle": "OSM, Landeplatz Postleite; Aufsetzpunkt 64 m daneben auf der freien Wiese [A]" },
     { "name": "Greifenburg Landeplatz", "lat": 46.74648, "lon": 13.19194, "quelle": "OSM, HG-GS Landeplatz" }
   ]
 }

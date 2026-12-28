@@ -19,6 +19,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Karte im Flug.** Eigene Position, Flugspur und Flugplanung auf der 3D-Karte. Der Schirm fliegt weiter, eine Pausentaste gibt es draußen auch nicht
 - **Flugbuch.** Jeder Flug lässt sich als IGC-Datei speichern und noch einmal ansehen, bis zu sechs nebeneinander, auch echte Flüge vom eigenen Vario
 - **Leitungen und Seilbahnen.** Freileitungen, Lifte, Gondeln und Materialseilbahnen stehen, wo sie hingehören, und wer hineinfliegt, hat Pech
+- **Bäume und Häuser sind Hindernisse.** Jeder gezeichnete Baum und jedes Dach zählt, auch für Autopilot und Mitflieger: Sie suchen sich eine freie
+  Landewiese und fliegen den Anflug voraus
 - **3D-Karte.** Alle Gebiete als schwebende Insel zum Drehen, Schieben und Zoomen. Fähnchen zeigen die Plätze, Antippen wählt den Start
 - **Grafik nach Gerät.** Fünf Stufen oder Automatik: vom sparsamen Flug am alten Laptop bis zu Schlagschatten, weitem Wald und Sonnenstrahlen
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
@@ -166,6 +168,7 @@ node test/landen.mjs         # Landeanflüge des Autopiloten: Abstand zum Platz,
 node test/aussen.mjs         # Außenlandungen: findet er eine ebene Wiese statt Wald und Hang?
 node test/strecke.mjs        # Der Autopilot fliegt eine Strecke, Stunden in wenigen Minuten
 node test/kurbeln.mjs        # Wie gut nutzt er einen Bart?
+node test/umfeld.mjs         # Bäume und Häuser als Hindernisse, freie Start- und Landeplätze
 node test/leitungen.mjs      # Leitungen und Seilbahnen: Bodenfreiheit, Hineinfliegen wird bemerkt
 node test/gemeinsam.mjs      # Mehrspieler: Fliegen zwei Rechner in derselben Luft?
 node test/netz.mjs           # … und wie ruhig sieht man die anderen über eine schlechte Leitung?

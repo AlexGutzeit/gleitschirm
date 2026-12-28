@@ -451,8 +451,8 @@ function grundform(F) {
 }
 
 export class Wald {
-  constructor(szene, H, licht, { basis, radius = 1700, voll = 1000, nah = 140, mittel = 420, haeuser = null, leitungen = null, wasserU = {} } = {}) {
-    this.H = H; this.basis = basis; this.haeuser = haeuser; this.leitungen = leitungen;
+  constructor(szene, H, licht, { basis, radius = 1700, voll = 1000, nah = 140, mittel = 420, haeuser = null, leitungen = null, umfeld = null, frei = null, wasserU = {} } = {}) {
+    this.H = H; this.basis = basis; this.haeuser = haeuser; this.leitungen = leitungen; this.umfeld = umfeld; this.frei = frei;      // frei: Schneisen und Landeplätze ohne Bäume; umfeld: die gebauten Bäume als Hindernisse (kern/umfeld.js)
     // gewünschte Entfernungen; die gezeichneten (ist) laufen langsam nach, damit eine neue Qualitätsstufe nichts springen lässt
     this.radius = radius; this.voll = voll; this.nah = nah; this.mittel = mittel;
     this.ist = { radius, voll, nah, mittel };
@@ -593,7 +593,7 @@ export class Wald {
       const istLaub = r2 < laubAnteil;
       const h = basis * (0.78 + 0.42 * r3) * (istLaub ? 0.9 : 1);
       const kr = h * (istLaub ? 0.27 + 0.08 * r4 : 0.15 + 0.045 * r4);
-      if (LT && LT.schneise(ecke.x + X, ecke.z + Zl, hb + h, kr)) continue;
+      if (LT && LT.schneise(ecke.x + X, ecke.z + Zl, hb + h, kr) || this.frei?.(ecke.x + X, ecke.z + Zl, hb, hb + h)) continue;
       // Farbe: Luftbild; Fichten mit einem Drittel Fichtengrün (Einzelbäume nehmen sonst Wiese oder Straße mit) [A]
       const [fr, fg, fb] = istLaub ? [R, G, B] : [0.67 * R + 0.33 * 38, 0.67 * G + 0.33 * 58, 0.67 * B + 0.33 * 44];
       (istLaub ? laub : nadel).push(X, hb - 0.3, Zl, h, kr, rnd() * 6.283, Math.min(255, fr * hell), Math.min(255, fg * hell), Math.min(255, fb * hell), blk);
@@ -605,6 +605,7 @@ export class Wald {
   async setze(k, daten) {
     const bloecke = [];
     const g = daten.g, gb = g / 2, jetzt = (performance.now() - this.t0) / 1000;
+    this.umfeld?.setzeBaeume(k.key, daten.ecke, g, daten.nadel, daten.laub);
     for (let b = 0; b < 4; b++) {
       if (b) await new Promise((r) => setTimeout(r));   // in Häppchen: kein Ruckeln
       const bx = b & 1, bz = b >> 1, block = { meshes: [], ecke: { x: daten.ecke.x + bx * gb, z: daten.ecke.z + bz * gb }, g: gb, hmin: 1e9, hmax: -1e9 };
@@ -704,7 +705,7 @@ export class Wald {
 
   entsorgen(k) {
     for (const b of k.bloecke || []) for (const m of b.meshes) { this.fern.remove(m); m.geometry.dispose(); }
-    this.kacheln.delete(k.key);
+    this.kacheln.delete(k.key); this.umfeld?.vergissBaeume(k.key);
     this.allesAlt();
   }
 

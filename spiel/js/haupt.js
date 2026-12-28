@@ -21,7 +21,7 @@ import { Wald } from "./welt/wald.js";
 import { vonVorn } from "./welt/tiefe.js";
 import { Haeuser } from "./welt/haeuser.js";
 import { Bauwerke } from "./welt/bauwerke.js";
-import { Werke, schirmPunkte } from "./kern/bauwerke.js";
+import { Werke, schirmPunkte } from "./kern/bauwerke.js"; import { Umfeld, freihalten } from "./kern/umfeld.js";
 import { Leitungen, schirmMass, ARTEN } from "./kern/leitungen.js";
 import { Leitungsbild } from "./welt/leitungen.js";
 import { Wolken } from "./welt/wolken.js";
@@ -105,7 +105,8 @@ const H = new Hoehen({ ...gebiet, stufen: verbund.stufen }, holen);
 const luftdaten = new Luftdaten(H, holen, verbund.gebiete.map((g) => (pfad) => abruf(g.ordner + pfad)));     // Bodenwärme und Talachsen für die Luft
 const figurBereit = ladeFigur();                                    // Pilotenfigur (0,4 MB) läuft nebenher; gebraucht wird sie erst beim Losfliegen
 const gelaende = new Gelaende(szene, H, renderer, himmel.licht, { basis: BASIS, wasser });
-const haeuser = new Haeuser(szene, H, himmel.licht, { basis: BASIS });
+const umfeld = new Umfeld(H), steht = (x, z, r) => umfeld.obenBei(x, z, r);      // Bäume und Häuser, wie sie im Bild stehen, als Hindernisse
+const haeuser = new Haeuser(szene, H, himmel.licht, { basis: BASIS, umfeld });
 const bauwerke = new Bauwerke(haeuser.gruppe, H, himmel.licht), werke = new Werke(H);      // Neuschwanstein und andere: weithin sichtbar und fest
 for (const g of verbund.gebiete) if (g.gebiet.bauwerke?.length) abruf(`${g.ordner}bauwerke.json`, "json").then((d) => { bauwerke.dazu(d); werke.dazu(d); }).catch((e) => console.warn("Bauwerke", g.ordner, e));
 renderer.domElement.addEventListener("webglcontextrestored", () => gelaende.neuLaden());
@@ -113,7 +114,7 @@ renderer.domElement.addEventListener("webglcontextrestored", () => gelaende.neuL
 const leitungsKacheln = verbund.leitungsIndex((url) => abruf(url, "json"));
 const leitungen = new Leitungen(H, async (pfad) => ((await leitungsKacheln).has(pfad.slice(11, -5)) ? abruf(BASIS + pfad, "json") : null));
 const leitungsbild = new Leitungsbild(szene, H, himmel.licht, leitungen), hindernis = (x, z, r) => Math.max(leitungen.obenBei(x, z, r), werke.obenBei(x, z, r));
-const wald = new Wald(szene, H, himmel.licht, { basis: BASIS, haeuser, leitungen, wasserU: gelaende.wasserU });
+const wald = new Wald(szene, H, himmel.licht, { basis: BASIS, haeuser, leitungen, umfeld, frei: freihalten(H, verbund.gebiete.flatMap((g) => g.gebiet.startplaetze || []), verbund.landeplaetze), wasserU: gelaende.wasserU });
 const steuerung = new Steuerung(flaeche);
 const bord = new Bordcomputer();
 const ton = new Ton(new Klangorte(H, BASIS, wasser), H);
@@ -380,7 +381,7 @@ async function starteFlug(auto = false) {
   flug.schrieb = new Flugschreiber({ pilot: "", schirm: S.d.name, ort: sp.name, tag: Date.UTC(JAHR, e.monat, 15), sim: true, versatz: utcVersatz(JAHR, e.monat, 15, e.zeit) }, e.zeit, (x, zz) => H.weltZuGeo(x, zz));
   flug.kurs = kurs; flug.landeplaetze = verbund.landeplaetze.map((l) => { const w = H.geoZuWelt(l.lat, l.lon); return { x: w.x, z: w.z, h: l.hoehe ?? null }; });      // Höhe liest der Lotse aus dem Gelände, sobald es dort geladen ist
   if (e.piloten || e.runde) {
-    flug.schwarm = baueMitflieger({ H, A: atmo, hindernis, start: { x: sp.welt.x, z: sp.welt.z, bergab: sp.bergab, kurs: sp.richtung }, anzahl: e.piloten, seed: 1 + Math.floor(Math.random() * 1e6),
+    flug.schwarm = baueMitflieger({ H, A: atmo, hindernis, steht, start: { x: sp.welt.x, z: sp.welt.z, bergab: sp.bergab, kurs: sp.richtung }, anzahl: e.piloten, seed: 1 + Math.floor(Math.random() * 1e6),
       fremde: () => runde?.mit.alle ?? [], landeplaetze: flug.landeplaetze, lade: (x, zz) => H.ladeUm(x, zz, 900, Math.min(14, H.feinsteStufe(x, zz))) });
     flug.schwarm.besetze();
   }
@@ -408,7 +409,7 @@ const fangeMaus = () => { if (!istTouch && !TEST && !flug?.auto) flaeche.request
 // Autopilot an oder aus: mitten im Flug, ohne Ruck (die Hände bewegen sich nur begrenzt schnell)
 function setzeAuto(an) {
   if (!flug) return;
-  flug.auto = an ? baueAutopilot({ S, H, A: flug.atmo, hindernis, kurs: flug.kurs, landeplaetze: flug.landeplaetze, verkehr: () => [...(flug?.schwarm?.alle ?? []), ...(runde?.mit.alle ?? [])].filter((a) => !a.gelandet), strecke: flug.plan.strecke(flug.z.p.y) }) : null;
+  flug.auto = an ? baueAutopilot({ S, H, A: flug.atmo, hindernis, steht, kurs: flug.kurs, landeplaetze: flug.landeplaetze, verkehr: () => [...(flug?.schwarm?.alle ?? []), ...(runde?.mit.alle ?? [])].filter((a) => !a.gelandet), strecke: flug.plan.strecke(flug.z.p.y) }) : null;
   steuerung.freigeben(); steuerung.zuschauen = !!an; steuerung.blickRuhe = 9;
   $("kSelbst").hidden = !an; $("kRaffer").hidden = !an || !!flug.e.runde; $("pAuto").textContent = an ? "Selbst fliegen" : "Autopilot"; stelleRaffer(1);
   if (an && !flug.plan.da && !flug.gelandet && flug.e.strecke !== "hausberg") planeFuerAuto(flug);
@@ -509,7 +510,7 @@ function fliege(dt) {
     flug.atmo.verwalten(z.p, z.t);
     while (flug.akku >= DT) {
       schritt(S, z, flug.auto ? flug.auto.steuere(z, luft, DT) : ein, luft, DT);
-      flug.akku -= DT; if (++flug.seilNr % 8 === 0 && (seil = leitungen.beruehrt(z.p, (q) => drehZurueck(z.qq, q), S.mass) || werke.beruehrt(z.p, (q) => dreh(z.qq, q), S.punkte))) { flug.akku = 0; break; }      // Seile, Masten und Schlösser, alle 5 Hundertstel
+      flug.akku -= DT; if (++flug.seilNr % 8 === 0 && (seil = leitungen.beruehrt(z.p, (q) => drehZurueck(z.qq, q), S.mass) || werke.beruehrt(z.p, (q) => dreh(z.qq, q), S.punkte) || umfeld.beruehrt(z.p, (q) => dreh(z.qq, q), S.punkte))) { flug.akku = 0; break; }      // Seile, Masten, Schlösser, Häuser und Bäume, alle 5 Hundertstel
       if (raffer > 1 && ++nr % 50 === 0 && performance.now() > spaet) { flug.akku = 0; break; }      // Zeitraffer nur so schnell, wie das Gerät rechnen kann
     }
     if (flug.auto) rundblick(dt);
@@ -672,4 +673,4 @@ runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz,
 setInterval(() => { if (runde.drin && !flug && bereit) briefing(); }, 60000);
 
 // für Prüfskripte
-window.__sim = { runde, bauwerke, werke, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };
+window.__sim = { runde, bauwerke, werke, umfeld, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };

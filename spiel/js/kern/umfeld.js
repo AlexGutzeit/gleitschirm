@@ -1,0 +1,99 @@
+// umfeld.js – Bäume und Häuser als Hindernisse, ohne three.js. wald.js und haeuser.js melden hier jede Kachel, die sie bauen: Der Zusammenstoß gilt genau für
+// den Baum und das Haus, die man sieht. Baumorte sind aus Waldkarte und Luftbild gestreut, nicht vermessen; Haushöhen geschätzt [A] → im Zweifel zugunsten des
+// Piloten (Kronen etwas schlanker als im Bild). Latschen (1–3 m) sind keine Hindernisse, dort setzt man auf dem Boden auf.
+// Bäume: je z15-Kachel ein Zahlenfeld, nach Fächern (≈ 13 m) sortiert (20 Byte je Baum). Häuser: Körper mit Dachfläche in einem Netz aus 32-m-Fächern.
+import { innen } from "./umriss.js";
+const Z = 15, N = 64, KMAX = 10, G = 32, FELD = 5;      // Fächer je Kachel, größter Kronenradius (m), Hausnetz (m), Zahlen je Baum (x, Fuß, z, Höhe, ±Kronenradius: − = Laubbaum)
+const klemme = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/** Steckt der Punkt (dx, dy über dem Fuß, dz) in Stamm oder Krone? Nadelbaum: Kegel ab 11 % der Höhe, Laubbaum: Ellipsoid (wie die Formen in wald.js) */
+export function inBaum(h, kr, dx, dy, dz) {
+  const t = dy / h; if (t < 0 || t > 1) return false; const d = Math.hypot(dx, dz), stamm = Math.max(0.12, h * 0.011); if (d < stamm && t < 0.9) return true;
+  if (kr > 0) return t > 0.11 && d < 0.8 * kr * (1 - 0.95 * (t - 0.11) / 0.89);
+  return d ** 2 / (0.8 * kr) ** 2 + ((t - 0.6) / 0.36) ** 2 < 1;
+}
+/** Oberkante des Hauses an der Stelle (dx, dz) ab Hausmitte, oder −1e9 daneben; vor den Wänden zählt nur das überstehende Dach (unten: Unterkante) */
+function dachBei(o, dx, dz) {
+  if (o.P) return innen(o.P, o.cx + dx, o.cz + dz) ? { oben: o.e + 0.35, unten: o.u } : null;
+  const s = Math.abs(dx * o.ax + dz * o.az), t = Math.abs(dz * o.ax - dx * o.az); if (s > o.a + o.ug || t > o.b + o.ut) return null;
+  let y = o.e + 0.35; if (o.form === "sattel") y = o.e + 0.22 + (o.b - t) * o.tan; else if (o.form === "walm") y = o.e + 0.22 + o.tan * Math.min(o.b - t, o.a + o.ut - o.ug - s);
+  else if (o.form === "zelt") { const yT = o.e - o.ut * o.tan; y = yT + (o.e + Math.max(o.a, o.b) * o.tan - yT) * Math.min(1 - s / (o.a + o.ug), 1 - t / (o.b + o.ut)); }
+  return { oben: y, unten: s <= o.a && t <= o.b ? o.u : y - 0.5 };
+}
+const first = (o) => (o.form === "sattel" || o.form === "walm" ? o.e + 0.22 + o.b * o.tan : o.form === "zelt" ? o.e + Math.max(o.a, o.b) * o.tan : o.e + 0.35);
+
+export class Umfeld {
+  constructor(H) { this.H = H; this.wald = new Map(); this.haeuser = new Map(); this.netz = new Map(); this.zahl = { baeume: 0, haeuser: 0 }; }
+  /** Bäume einer Kachel: nadel und laub als Zahlenreihen [x, Fuß, z, Höhe, Kronenradius, …] mit `schritt` Zahlen je Baum, x und z ab der Kachelecke */
+  setzeBaeume(key, ecke, g, nadel, laub, schritt = 10) {
+    this.vergissBaeume(key); const n = (nadel.length + laub.length) / schritt; if (!n) return; const c = g / N, fach = new Uint16Array(n), start = new Uint32Array(N * N + 1), d = new Float32Array(n * FELD);
+    let m = 0; for (const l of [nadel, laub]) for (let o = 0; o < l.length; o += schritt) { const f = klemme(Math.floor(l[o + 2] / c), 0, N - 1) * N + klemme(Math.floor(l[o] / c), 0, N - 1); fach[m++] = f; start[f + 1]++; }
+    for (let f = 0; f < N * N; f++) start[f + 1] += start[f]; const frei = start.slice(); m = 0;
+    for (const l of [nadel, laub]) for (let o = 0; o < l.length; o += schritt) { const q = frei[fach[m++]]++ * FELD; d[q] = ecke.x + l[o]; d[q + 1] = l[o + 1]; d[q + 2] = ecke.z + l[o + 2]; d[q + 3] = l[o + 3]; d[q + 4] = l === laub ? -l[o + 4] : l[o + 4]; }
+    this.wald.set(key, { x: ecke.x, z: ecke.z, c, start, d, n }); this.zahl.baeume += n;
+  }
+  vergissBaeume(key) { const k = this.wald.get(key); if (k) { this.zahl.baeume -= k.n; this.wald.delete(key); } }
+  /** Häuser einer Kachel: { cx, cz (Welt), ax, az Firstrichtung, a, b halbe Maße, u Unterkante, e Traufe, tan, ut, ug Dachüberstand, form } oder { P Umriss (Welt), u, e } */
+  setzeHaeuser(key, liste) {
+    this.vergissHaeuser(key); if (!liste?.length) return; const faecher = [];
+    for (const o of liste) {
+      let x0, x1, z0, z1; if (o.P) { x0 = z0 = 1e9; x1 = z1 = -1e9; for (const [x, z] of o.P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } o.cx = (x0 + x1) / 2; o.cz = (z0 + z1) / 2; }
+      else { const a = o.a + o.ug, b = o.b + o.ut, ex = Math.abs(o.ax) * a + Math.abs(o.az) * b, ez = Math.abs(o.az) * a + Math.abs(o.ax) * b; x0 = o.cx - ex; x1 = o.cx + ex; z0 = o.cz - ez; z1 = o.cz + ez; }
+      o.kasten = [x0, z0, x1, z1]; o.first = first(o); o.key = key;
+      for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) { const s = i * 100003 + j; let f = this.netz.get(s); if (!f) this.netz.set(s, f = []); f.push(o); faecher.push(s); }
+    }
+    this.haeuser.set(key, { faecher, n: liste.length }); this.zahl.haeuser += liste.length;
+  }
+  vergissHaeuser(key) {
+    const k = this.haeuser.get(key); if (!k) return; for (const s of k.faecher) { const f = this.netz.get(s)?.filter((o) => o.key !== key); if (f?.length) this.netz.set(s, f); else this.netz.delete(s); }
+    this.zahl.haeuser -= k.n; this.haeuser.delete(key);
+  }
+  /** alle Bäume, deren Stamm höchstens r entfernt ist: tu(Zahlenfeld, Anfang) → true bricht ab */
+  jederBaum(x, z, r, tu) {
+    if (!this.wald.size) return false; const a = this.H.weltZuKachel(x - r, z - r, Z), b = this.H.weltZuKachel(x + r, z + r, Z);
+    for (let ty = Math.floor(a.fy); ty <= Math.floor(b.fy); ty++) for (let tx = Math.floor(a.fx); tx <= Math.floor(b.fx); tx++) {
+      const k = this.wald.get(tx * 100000 + ty); if (!k) continue; const i0 = klemme(Math.floor((x - r - k.x) / k.c), 0, N - 1), i1 = klemme(Math.floor((x + r - k.x) / k.c), 0, N - 1), j0 = klemme(Math.floor((z - r - k.z) / k.c), 0, N - 1), j1 = klemme(Math.floor((z + r - k.z) / k.c), 0, N - 1);
+      for (let j = j0; j <= j1; j++) for (let q = k.start[j * N + i0] * FELD, e = k.start[j * N + i1 + 1] * FELD; q < e; q += FELD) if (tu(k.d, q)) return true;
+    }
+    return false;
+  }
+  /** Höchster Punkt (m ü. M.) von Bäumen und Häusern im Umkreis r, oder −1e9 */
+  obenBei(x, z, r = 6) {
+    let o = -1e9; this.jederBaum(x, z, r + KMAX, (d, q) => { const y = d[q + 1] + d[q + 3]; if (y > o && Math.hypot(d[q] - x, d[q + 2] - z) < r + Math.abs(d[q + 4])) o = y; return false; });
+    if (this.netz.size) for (let i = Math.floor((x - r) / G); i <= Math.floor((x + r) / G); i++) for (let j = Math.floor((z - r) / G); j <= Math.floor((z + r) / G); j++) for (const h of this.netz.get(i * 100003 + j) || []) { const [x0, z0, x1, z1] = h.kasten; if (h.first > o && Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < r) o = h.first; }
+    return o;
+  }
+  /** Steckt ein Punkt des Schirms (schirmPunkte aus bauwerke.js: die ersten drei sind der Pilot) in Baum oder Haus? D(v) dreht in die Welt. Rückgabe: { name, womit } oder null */
+  beruehrt(p, D, punkte) {
+    const baeume = [], unten = p.y - 3; this.jederBaum(p.x, p.z, 9 + KMAX, (d, q) => { if (d[q + 1] + d[q + 3] > unten) baeume.push(d[q], d[q + 1], d[q + 2], d[q + 3], d[q + 4]); return false; });
+    let haeuser = null; if (this.netz.size) for (let i = Math.floor((p.x - 9) / G); i <= Math.floor((p.x + 9) / G); i++) for (let j = Math.floor((p.z - 9) / G); j <= Math.floor((p.z + 9) / G); j++) for (const h of this.netz.get(i * 100003 + j) || []) if (h.first > unten && !haeuser?.includes(h)) (haeuser ||= []).push(h);
+    if (!baeume.length && !haeuser) return null;
+    for (let n = 0; n < punkte.length; n++) {
+      const v = D(punkte[n]), x = p.x + v.x, y = p.y + v.y, z = p.z + v.z, pilot = n < 3;
+      for (let q = 0; q < baeume.length; q += FELD) if (inBaum(baeume[q + 3], baeume[q + 4], x - baeume[q], y - baeume[q + 1], z - baeume[q + 2])) return { art: "baum", name: baeume[q + 4] < 0 ? "Laubbaum" : "Nadelbaum", womit: pilot ? "im Baum gelandet" : "mit dem Schirm in einen Baum geraten" };
+      if (haeuser) for (const h of haeuser) { const d = dachBei(h, x - h.cx, z - h.cz); if (d && y < d.oben && y > d.unten) return { art: "haus", name: "Haus", womit: !pilot ? "mit dem Schirm an ein Haus geraten" : d.oben - y < 1 ? "auf einem Dach gelandet" : "gegen ein Haus geflogen" }; }
+    }
+    return null;
+  }
+}
+
+/** Freigehaltene Flächen für den Wald: 30 m um jeden Landeplatz, 15 m um jeden Startplatz und davor eine Schneise, damit man über die Wipfel hinauskommt (die Waldkarte
+ *  kennt sie nicht, sie misst 10-m-Felder). Rückgabe: (x, z, Fuß, Spitze) → true, wenn dort kein Baum stehen darf */
+export function freihalten(H, startplaetze, landeplaetze) {
+  const S = startplaetze.map((q) => H.geoZuWelt(q.lat, q.lon)), L = landeplaetze.map((q) => H.geoZuWelt(q.lat, q.lon));
+  return (x, z, fuss, spitze) => {
+    for (const l of L) if (Math.hypot(x - l.x, z - l.z) < 30) return true;
+    for (const s of S) {
+      const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz); if (d > 180) continue; if (d < 15) return true;
+      const g = H.gefaelle(s.x, s.z, 40), n = Math.hypot(g.x, g.z), h = H.hoehe(s.x, s.z, Z); if (fuss < h && -(dx * g.x + dz * g.z) > 0.7 * n * d && spitze > h + 35 - 40 * n - 12 - Math.max(0, d - 40) / 8) return true;
+    }
+    return false;
+  };
+}
+
+/** Kronenhöhe über dem Boden (m), geschätzt aus dem Waldanteil der Bodenkarte (104-m-Felder, 0…15) und der Meereshöhe, für Orte, deren Bäume nicht geladen sind.
+ *  Höhen wie in wald.js: bis 1200 m ≈ 28 m, Latschen ab ≈ 1640 m [A] */
+export function kronenhoehe(boden, h) {
+  const f = klemme(((boden & 15) - 4) / 3, 0, 1); if (!f || !(h > -400)) return 0;      // unter einem Drittel Wald: einzelne Bäume, man fliegt daneben
+  return (h < 1200 ? 28 : h < 1640 ? 28 - 16 * (h - 1200) / 440 : h < 1800 ? 12 - 9 * (h - 1640) / 160 : 3) * f;
+}

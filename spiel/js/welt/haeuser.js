@@ -410,8 +410,8 @@ function umrissHalle(pf, P, yB, yE, wand, dach, zuf, boden) {
 }
 
 export class Haeuser {
-  constructor(szene, H, licht, { basis, radius = 2600 } = {}) {
-    this.H = H; this.basis = basis; this.radius = radius;
+  constructor(szene, H, licht, { basis, radius = 2600, umfeld = null } = {}) {
+    this.H = H; this.basis = basis; this.radius = radius; this.umfeld = umfeld;      // umfeld: die gebauten Häuser als Hindernisse (kern/umfeld.js)
     this.gruppe = new THREE.Group(); szene.add(this.gruppe);
     this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG,
       uniforms: { ...licht, kamPos: { value: new THREE.Vector3() }, radius: { value: radius } } });
@@ -445,7 +445,8 @@ export class Haeuser {
     const H = this.H, { x, y } = k;
     const [liste] = await Promise.all([this.daten(x, y), H.laden(Z, x, y).catch(() => null)]);
     if (!liste.length) return null;
-    const g = H.kachelGroesse(Z), ecke = H.kachelEcke(Z, x, y), pf = new Puffer();
+    const g = H.kachelGroesse(Z), ecke = H.kachelEcke(Z, x, y), pf = new Puffer(), koerper = [];
+    const merke = (T, bau, u, e, form) => koerper.push({ cx: ecke.x + T.cx, cz: ecke.z + T.cz, ax: T.ax, az: T.az, a: T.a, b: T.b, u, e, tan: bau.tanP, ut: form === "zelt" ? 0.35 : form === "flach" ? 0.25 : bau.ueT, ug: form === "zelt" ? 0.35 : form === "flach" ? 0.25 : form === "walm" ? bau.ueT : bau.ueG, form });
     const boden = (X, Zl) => H.hoehe(ecke.x + X, ecke.z + Zl, Z);
     let anzahl = 0, t0 = performance.now();
     for (const geb of liste) {
@@ -483,7 +484,7 @@ export class Haeuser {
           for (const [px, pz] of P) { const h = boden(px, pz); gmin = Math.min(gmin, h); gs += h; }
           const gm = gs / P.length;
           if (!Number.isFinite(gm)) continue;
-          umrissHalle(pf, P, gmin - 2.5, gm + bau.He, wand, dachF, zuf, gm);
+          umrissHalle(pf, P, gmin - 2.5, gm + bau.He, wand, dachF, zuf, gm); koerper.push({ P: P.map(([px, pz]) => [ecke.x + px, ecke.z + pz]), u: gmin - 2.5, e: gm + bau.He });
           anzahl++;
           continue;
         }
@@ -505,10 +506,11 @@ export class Haeuser {
       teile.forEach((T, i) => {
         if (i === turm) {
           const tb = { ...bau, tanP: 3.2 };
-          kiste(pf, T, gmin - 2.5, gm + 24 + 6 * zuf, 24 + 6 * zuf, tb, wand, dachF, zuf, gm, true);
+          kiste(pf, T, gmin - 2.5, gm + 24 + 6 * zuf, 24 + 6 * zuf, tb, wand, dachF, zuf, gm, true); merke(T, tb, gmin - 2.5, gm + 24 + 6 * zuf, "zelt");
         } else {
           const b2 = { ...bau, tanP: Math.min(bau.tanP, Math.max(0.12, (bau.art === 7 ? 14 : 6.5) / Math.max(T.b, 1))), walm: bau.walm && teile.length === 1 };
-          kiste(pf, T, gmin - 2.5, gm + bau.He, bau.He, b2, wand, dachF, zuf, gm, geb.dach === "pyramidal" || geb.typ === "tower" || geb.typ === "campanile");
+          const zelt = geb.dach === "pyramidal" || geb.typ === "tower" || geb.typ === "campanile";
+          kiste(pf, T, gmin - 2.5, gm + bau.He, bau.He, b2, wand, dachF, zuf, gm, zelt); merke(T, b2, gmin - 2.5, gm + bau.He, zelt ? "zelt" : b2.walm ? "walm" : b2.tanP > 0 ? "sattel" : "flach");
         }
       });
       anzahl++;
@@ -523,12 +525,12 @@ export class Haeuser {
     geo.setAttribute("aStil", new THREE.Float32BufferAttribute(pf.s, 3));
     geo.setAttribute("aBoden", new THREE.Float32BufferAttribute(pf.b, 1));
     geo.computeBoundingSphere();
-    return { geo, ecke, anzahl, dreiecke: pf.dreiecke };
+    return { geo, ecke, anzahl, koerper, dreiecke: pf.dreiecke };
   }
 
   entsorgen(k) {
     if (k.mesh) { this.gruppe.remove(k.mesh); k.mesh.geometry.dispose(); }
-    this.kacheln.delete(k.key);
+    this.kacheln.delete(k.key); this.umfeld?.vergissHaeuser(k.key);
   }
 
   abstand(kam, x, y) {
@@ -573,7 +575,7 @@ export class Haeuser {
           mesh.matrixAutoUpdate = false; mesh.updateMatrix();
           mesh.visible = false;
           this.gruppe.add(mesh);
-          k.mesh = mesh; k.anzahl = e.anzahl; k.dreiecke = e.dreiecke;
+          k.mesh = mesh; k.anzahl = e.anzahl; k.dreiecke = e.dreiecke; this.umfeld?.setzeHaeuser(k.key, e.koerper);
         }
         k.fertig = true;
       }).catch((e) => { console.warn("Häuser", k.x, k.y, e); setTimeout(() => { if (this.kacheln.get(k.key) === k) this.kacheln.delete(k.key); }, PAUSE_NACH_FEHLER); })

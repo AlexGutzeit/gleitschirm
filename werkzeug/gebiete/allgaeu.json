@@ -396,9 +396,9 @@
   },
   {
    "name": "Höfen Landeplatz",
-   "lat": 47.47519,
-   "lon": 10.67966,
-   "quelle": "OSM"
+   "lat": 47.47411,
+   "lon": 10.67979,
+   "quelle": "OSM; Aufsetzpunkt 120 m daneben auf der freien Wiese [A]"
   },
   {
    "name": "Oberstdorf Oybele",
@@ -426,9 +426,9 @@
   },
   {
    "name": "Bolsterlang Oase",
-   "lat": 47.45123,
-   "lon": 10.24104,
-   "quelle": "OSM"
+   "lat": 47.45042,
+   "lon": 10.24064,
+   "quelle": "OSM; Aufsetzpunkt 95 m daneben auf der freien Wiese [A]"
   },
   {
    "name": "Immenstadt Kleiner Alpsee",
@@ -456,15 +456,15 @@
   },
   {
    "name": "Oberammergau Im Himmelreich",
-   "lat": 47.59968,
-   "lon": 11.08003,
-   "quelle": "Ammergauer Flieger"
+   "lat": 47.59986,
+   "lon": 11.07910,
+   "quelle": "Ammergauer Flieger; Aufsetzpunkt 73 m daneben auf der freien Wiese [A]"
   },
   {
    "name": "Garmisch-Partenkirchen",
-   "lat": 47.4744,
-   "lon": 11.06058,
-   "quelle": "OSM"
+   "lat": 47.47404,
+   "lon": 11.05978,
+   "quelle": "OSM; Aufsetzpunkt 72 m daneben auf der freien Wiese [A]"
   },
   {
    "name": "Gschwandtnerbauer (Wank)",

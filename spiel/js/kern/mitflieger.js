@@ -26,7 +26,7 @@ export function schirmFuer(id) { if (!SCHIRM_LAGER.has(id)) { const d = SCHIRME[
  * H: Höhen, A: Atmosphäre, start: { x, z, bergab: {x, z}, kurs } Startplatz in Weltachsen, landeplaetze: [{ x, z, h }], anzahl, seed
  * lade(x, z): sorgt für feinere Höhen an diesem Ort (darf fehlen); fremde(): Schirme, die andere Rechner einer Runde fliegen – ihnen wird ausgewichen, und sie zeigen Bärte an
  */
-export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, seed = 1, lade = null, hindernis = null, fremde = null }) {
+export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, seed = 1, lade = null, hindernis = null, steht = null, fremde = null }) {
   const zz = zufall(seed), alle = [], kap = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, kurbelt: false, steigen: 0, da: false };
   let akku = 0, naechsterStart = 45 + 50 * zz(), zeit = 0, nr = 0, drehSpieler = 0;
   const fuss = (m) => dreh(m.z.qq, v(m.S.rPilot.x, m.S.rPilot.y - 0.35, m.S.rPilot.z));
@@ -38,7 +38,7 @@ export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, see
     z.t = ort.imFlug ? 100 : 0;                             // Flugzeit dieses Piloten: Der Lotse fliegt die erste halbe Minute nur hinaus
     const m = { nr: nr++, id, S, z, luft, farben: { a: f[0], b: f[1], c: f[2], muster: Math.floor(zz() * 4) }, helm: zz(), v: { x: 0, y: 0, z: 0 }, p: z.p, kurbelt: false, steigen: 0, gelandet: 0, vomStart: !ort.imFlug, klapper: 0 };
     const drehsinn = () => { let best = 0, d0 = 170; for (const a of andere(m)) { if (!a.kurbelt || Math.abs(a.p.y - z.p.y) > 220) continue; const d = Math.hypot(a.p.x - z.p.x, a.p.z - z.p.z); if (d < d0) { d0 = d; best = Math.sign(a.dreht); } } return best; };
-    m.auto = baueAutopilot({ S, H, hindernis, hand: { radius: 32 + 14 * zz(), einstieg: 0.3 + 0.4 * zz(), drehsinn }, A: { teile: A.teile, get baerte() { return A.baerte; }, get stand() { return A.stand; }, bodenBei: (x, z) => A.bodenBei?.(x, z), puls: (b, t, k) => A.puls(b, t - z.t + zeit, k) }, kurs: ort.kurs, landeplaetze, verkehr: () => andere(m), naeheZu: () => (kap.da ? kap.p : null) });
+    m.auto = baueAutopilot({ S, H, hindernis, steht, hand: { radius: 32 + 14 * zz(), einstieg: 0.3 + 0.4 * zz(), drehsinn }, A: { teile: A.teile, get baerte() { return A.baerte; }, get stand() { return A.stand; }, bodenBei: (x, z) => A.bodenBei?.(x, z), puls: (b, t, k) => A.puls(b, t - z.t + zeit, k) }, kurs: ort.kurs, landeplaetze, verkehr: () => andere(m), naeheZu: () => (kap.da ? kap.p : null) });
     lade?.(ort.x, ort.z);
     return m;
   }
