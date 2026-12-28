@@ -28,6 +28,17 @@ Schatten entblauen (Claude 27.12.2026): Im Südtiroler Orthofoto (Rohbild, ohne 
 Schatten kräftig kobaltblau (Himmelslicht; Gadertal, Seceda-Nordwand). Bildpunkte mit Blauüberschuss (B − max(R, G)) / Y über
 0,10 … 0,45 verlieren bis zu 80 % ihrer Farbe Richtung Grau gleicher Helligkeit; ein leichter kühler Stich bleibt. Wasser (WorldCover 80)
 ist ausgenommen. Wald und Wiese haben keinen Blauüberschuss und bleiben unberührt.
+
+Sommergrün (Claude 28.12.2026): Viele Orthofotos sind im Spätsommer oder Herbst geflogen. In der Dolomitenregion waren zwischen 2100 und
+2400 m 77 % der Grasflächen rötlicher als grün (Emberger Alm: ganze Almen braun). Die Textur soll Hochsommer zeigen, das Vergilben nach
+Monat und Höhe rechnet das Spiel (spiel/js/welt/jahresfarbe.js). Wo WorldCover Gras, Zwergstrauch oder lichten Wald meldet und ein Bildpunkt
+rötlicher ist als Sommergras dieser Höhe, rückt sein Rot/Grün-Verhältnis dorthin; ein Drittel des Unterschieds bleibt, damit die Zeichnung
+(Heide, Trittspuren, Mahdgrenzen) bestehen bleibt. Helligkeit unverändert. Graue und sehr helle Bildpunkte (Wege, Fels, Kies) und Äcker
+(reifes Getreide ist im Juli gelb) bleiben unberührt. ANNAHME: Zielwerte SOMMER geschätzt, nicht gemessen.
+
+Grün entblauen (Claude 28.12.2026): Auch nach Abzug des Dunstsockels lag Blau/Grün der Talwiesen bei 0,74 (linear), Wiesen wirkten türkis.
+Gras und Laub werfen im Blauen nur etwa 40–50 % des Grüns zurück. Klar grüne Bildpunkte rücken deshalb zu drei Vierteln auf BLAU_GRUEN,
+Helligkeit unverändert; Wasser ist ausgenommen (Bedeckung, in der Fernsicht über das geringe Rot türkiser Seen).
 """
 import importlib.util, json, math, os, struct, sys, time
 from PIL import Image, ImageFilter, ImageMath
@@ -79,6 +90,68 @@ VEG = {10: 1.0, 20: 1.0, 30: 1.0, 40: 0.8, 90: 1.0, 100: 0.6}     # WorldCover-K
 def glatt(e, a, b, x):
     t = e["min"](e["max"]((x - a) / (b - a), 0.0), 1.0)
     return t * t * (3.0 - 2.0 * t)
+
+
+BLAU_GRUEN = 0.5
+BLATT = {10: 0.6, 20: 0.7, 30: 1.0, 40: 0.8, 50: 0.25, 90: 0.8, 100: 0.6}     # WorldCover-Klasse → Anteil beim Grün entblauen
+
+
+def gruen_entblauen(aus, blatt):
+    """aus: drei L-Bilder (sRGB); blatt: L-Maske 0–255 oder None (Fernsicht: überall, nur nicht über türkisem Wasser)"""
+    r, g, b = [ImageMath.lambda_eval(lambda e: (e["a"] / 255.0) ** 2.2, a=c.convert("F")) for c in aus]
+    helligkeit = lambda e: e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722
+    Y = ImageMath.lambda_eval(helligkeit, r=r, g=g, b=b)
+    w = ImageMath.lambda_eval(lambda e: glatt(e, 1.02, 1.20, e["g"] / e["max"](e["max"](e["r"], e["b"]), 0.002)) * 0.75, r=r, g=g, b=b)
+    if blatt is None:
+        w = ImageMath.lambda_eval(lambda e: e["w"] * 0.75 * glatt(e, 0.36, 0.50, e["r"] / e["max"](e["g"], 0.002)), w=w, r=r, g=g)
+    else:
+        w = ImageMath.lambda_eval(lambda e: e["w"] * e["m"] / 255.0, w=w, m=blatt.convert("F"))
+    b2 = ImageMath.lambda_eval(lambda e: e["b"] + (e["min"](e["b"], e["g"] * BLAU_GRUEN) - e["b"]) * e["w"], b=b, g=g, w=w)
+    Y2 = ImageMath.lambda_eval(helligkeit, r=r, g=g, b=b2)
+    return [ImageMath.lambda_eval(lambda e: e["min"](e["c"] * e["y"] / e["max"](e["n"], 0.0005), 1.0) ** (1 / 2.2) * 255.0 + 0.5, c=c, y=Y, n=Y2).convert("L")
+            for c in (r, g, b2)]
+
+
+GRUENBAR = {10: 0.75, 20: 1.0, 30: 1.0, 60: 0.35, 90: 0.8, 100: 0.7}     # WorldCover-Klasse → Anteil des Sommergrüns
+SOMMER = ((1500, 0.72), (2000, 0.77), (2400, 0.87), (2800, 1.05))          # Höhe (m) → Rot/Grün (linear) einer Bergwiese im Juli
+SOMMER_REST = 0.3
+
+
+def hoehenbild(z, x, y, f):
+    """512²-Bild (F) aus den 65×65 Höhen der Kachel, umgerechnet mit f(Meter)"""
+    h = struct.unpack("<4225H", open(f"{K}/h/{z}/{x}/{y}.u16", "rb").read())
+    b = Image.new("F", (65, 65)); b.putdata([f(v / 10 - 500) for v in h])
+    return b.resize((512, 512), Image.BILINEAR)
+
+
+def sommerziel(z, x, y):
+    """512²-Bild (F): Rot/Grün-Ziel nach Höhe"""
+    def ziel(m):
+        if m <= SOMMER[0][0]:
+            return SOMMER[0][1]
+        for (h0, a), (h1, b) in zip(SOMMER, SOMMER[1:]):
+            if m < h1:
+                return a + (b - a) * (m - h0) / (h1 - h0)
+        return SOMMER[-1][1]
+    return hoehenbild(z, x, y, ziel)
+
+
+def sommergruen(aus, gruenbar, ziel):
+    """aus: drei L-Bilder (sRGB); gruenbar: L-Maske 0–255; ziel: F Rot/Grün. Verbräuntes Gras auf den Farbton des Hochsommers."""
+    if gruenbar.getbbox() is None:
+        return aus
+    r, g, b = [ImageMath.lambda_eval(lambda e: (e["a"] / 255.0) ** 2.2, a=c.convert("F")) for c in aus]
+    helligkeit = lambda e: e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722
+    Y = ImageMath.lambda_eval(helligkeit, r=r, g=g, b=b)
+    q = ImageMath.lambda_eval(lambda e: e["r"] / e["max"](e["g"], 0.002), r=r, g=g)
+    w = ImageMath.lambda_eval(lambda e: e["m"] / 255.0 * glatt(e, 0.0, 0.12, e["q"] - e["t"])
+                              * (1.0 - glatt(e, 0.66, 0.84, e["b"] / e["max"](e["g"], 0.002)))
+                              * (1.0 - glatt(e, 0.34, 0.50, e["y"])), m=gruenbar.convert("F"), q=q, t=ziel, b=b, g=g, y=Y)
+    r2 = ImageMath.lambda_eval(lambda e: e["r"] + (e["g"] * (e["t"] + (e["q"] - e["t"]) * SOMMER_REST) - e["r"]) * e["w"], r=r, g=g, t=ziel, q=q, w=w)
+    b2 = ImageMath.lambda_eval(lambda e: e["b"] + (e["min"](e["b"], e["g"] * 0.52) - e["b"]) * e["w"] * 0.6, b=b, g=g, w=w)      # dürres Gras ist auch blasser
+    Y2 = ImageMath.lambda_eval(helligkeit, r=r2, g=g, b=b2)
+    return [ImageMath.lambda_eval(lambda e: e["min"](e["c"] * e["y"] / e["max"](e["n"], 0.0005), 1.0) ** (1 / 2.2) * 255.0 + 0.5, c=c, y=Y, n=Y2).convert("L")
+            for c in (r2, g, b2)]
 
 
 def hangfaktor(z, x, y):
@@ -136,6 +209,21 @@ def schatten_entblauen(aus, wasser):
                                   c=l[k], w=w, y=Y).convert("L") for k in range(3)]
 
 
+def kuehl_ausgleichen(aus, veg, baum, offen, hang):
+    """Türkisgraue Bildpunkte (wenig Rot, Blau ≈ Grün: Schatten bei tiefer Sonne, Dunst; AGEA 2024 bei Belluno, Auwald am Tagliamento).
+    Vegetation bekommt den Farbton sonniger Vegetation, Orte und Felder werden neutral. Fels bleibt (Rot ≈ Grün), Wasser und Kies sind ausgenommen."""
+    r, g, b = [ImageMath.lambda_eval(lambda e: (e["a"] / 255.0) ** 2.2, a=c.convert("F")) for c in aus]
+    Y = ImageMath.lambda_eval(lambda e: e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722, r=r, g=g, b=b)
+    kuehl = ImageMath.lambda_eval(lambda e: (1.0 - glatt(e, 0.78, 0.92, e["r"] / e["max"](e["g"], 0.002))) * glatt(e, 0.78, 0.98, e["b"] / e["max"](e["g"], 0.002)), r=r, g=g, b=b)
+    wv = ImageMath.lambda_eval(lambda e: e["k"] * e["v"] / 255.0 * e["h"] * (1.0 - glatt(e, 0.14, 0.26, e["y"])) * 0.8, k=kuehl, v=veg.convert("F"), h=hang, y=Y)
+    wo = ImageMath.lambda_eval(lambda e: e["k"] * e["o"] / 255.0 * (1.0 - e["w"]) * 0.75, k=kuehl, o=offen.convert("F"), w=wv)
+    neu = []
+    for c, k, grau in ((r, 0, 0.97), (g, 1, 1.01), (b, 2, 0.98)):
+        neu.append(ImageMath.lambda_eval(lambda e: e["min"](e["c"] * (1.0 - e["v"] - e["o"]) + e["y"] * (e["v"] * (ZIEL_GRAS[k] + (ZIEL_BAUM[k] - ZIEL_GRAS[k]) * e["t"] / 255.0) + e["o"] * grau), 1.0) ** (1 / 2.2) * 255.0 + 0.5,
+                                         c=c, v=wv, o=wo, y=Y, t=baum.convert("F")).convert("L"))
+    return neu
+
+
 def main():
     t0 = time.time()
     # Gesamtbild über die Hülle der z13-Rechtecke (Lücken der Hülle bleiben schwarz, dort gibt es keine Kacheln)
@@ -180,7 +268,10 @@ def main():
     bed = Image.open(f"{K}/bedeckung.png")
     bed_veg = bed.point([round(255 * VEG.get(v, 0.0)) for v in range(256)])
     bed_baum = bed.point([255 if v in (10, 20) else 0 for v in range(256)])
+    bed_offen = bed.point([{50: 255, 40: 180, 30: 120}.get(v, 0) for v in range(256)])
     bed_wasser = bed.point([255 if v == 80 else 0 for v in range(256)])
+    bed_blatt = bed.point([round(255 * BLATT.get(v, 0.0)) for v in range(256)])
+    bed_gruen = bed.point([round(255 * GRUENBAR.get(v, 0.0)) for v in range(256)])
     n = 0
     # grobe Stufen (Sentinel-2 wie in luftbild.py, hier zusätzlich ohne Dunst)
     for z in (11, 12):
@@ -188,7 +279,11 @@ def main():
             b = lb.mosaik("s2", z, x, y)
             if lut:
                 b = b.point(lut)
-            b.point(dunst_s).save(f"{K}/bild/{z}/{x}/{y}.jpg", "JPEG", quality=84, optimize=True)
+            # Sommergrün auch in der Fernsicht, sonst springt die Alm beim Näherkommen von braun auf grün. Die Bedeckungskarte reicht nur über
+            # die feinen Rechtecke; hier zählt deshalb überall die Höhe (ab ≈ 1500 m wächst in den Alpen kein Acker mehr)
+            hoch = hoehenbild(z, x, y, lambda m: 230.0 * min(1.0, max(0.0, (m - 1300.0) / 400.0)) + 0.5).convert("L")
+            b = Image.merge("RGB", sommergruen(gruen_entblauen(b.point(dunst_s).split(), None), hoch, sommerziel(z, x, y)))
+            b.save(f"{K}/bild/{z}/{x}/{y}.jpg", "JPEG", quality=84, optimize=True)
             n += 1
         print(f"  z{z} fertig, {n} Kacheln  ({time.time() - t0:.0f} s)", flush=True)
     for z in (13, 14, 15):
@@ -203,9 +298,15 @@ def main():
             bx, by, bw = (x / teil - x0) * 256, (y / teil - y0) * 256, 256 / teil
             veg = bed_veg.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
             baum = bed_baum.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-            aus = vegetation_retten(aus, veg, baum, hangfaktor(z, x, y))
+            hang = hangfaktor(z, x, y)
+            aus = vegetation_retten(aus, veg, baum, hang)
+            offen = bed_offen.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
+            aus = kuehl_ausgleichen(aus, veg, baum, offen, hang)
             wasser = bed_wasser.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
             aus = schatten_entblauen(aus, wasser)
+            gruen = bed_gruen.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
+            blatt = bed_blatt.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
+            aus = sommergruen(gruen_entblauen(aus, blatt), gruen, sommerziel(z, x, y))
             ziel = f"{K}/bild/{z}/{x}/{y}.jpg"
             os.makedirs(os.path.dirname(ziel), exist_ok=True)
             Image.merge("RGB", aus).save(ziel, "JPEG", quality=84, optimize=True)

@@ -314,7 +314,7 @@ async function starteFlug(auto = false) {
   $("laden").hidden = true;
   flug = { z, atmo, e, start: { x: sx, z: sz }, hMax: z.p.y, vario: 0, akku: 0, nachladen: 0, gelandet: false, wind: { x: 0, z: 0 }, sonneZeit: 0, anzeigeNr: 0, landeplatz: naechsterLandeplatz(sp) };
   mitflieger3d.leeren();
-  flug.kurs = sp.richtung; flug.landeplaetze = verbund.landeplaetze.map((l) => { const w = H.geoZuWelt(l.lat, l.lon); return { x: w.x, z: w.z, h: l.hoehe ?? H.hoehe(w.x, w.z) }; }).filter((l) => l.h > -400);
+  flug.kurs = sp.richtung; flug.landeplaetze = verbund.landeplaetze.map((l) => { const w = H.geoZuWelt(l.lat, l.lon); return { x: w.x, z: w.z, h: l.hoehe ?? null }; });      // Höhe liest der Lotse aus dem Gelände, sobald es dort geladen ist
   if (e.piloten) {
     flug.schwarm = baueMitflieger({ H, A: atmo, start: { x: sp.welt.x, z: sp.welt.z, bergab: sp.bergab, kurs: sp.richtung }, anzahl: e.piloten, seed: 1 + Math.floor(Math.random() * 1e6),
       landeplaetze: flug.landeplaetze, lade: (x, zz) => H.ladeUm(x, zz, 900, Math.min(14, H.feinsteStufe(x, zz))) });

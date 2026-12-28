@@ -19,7 +19,7 @@ for (const handy of [false, true]) {
   await (handy ? s.tap("#pAuto") : s.click("#pAuto")); await s.waitForTimeout(1500); const c = await stand(); pruefe("in der Pause abgegeben", c.auto && c.t > a.t);
   if (!handy) { await s.keyboard.press("KeyT"); pruefe("Taste T: aus", !(await stand()).auto); await s.keyboard.press("KeyT"); pruefe("Taste T: an", (await stand()).auto);
     // Landung: kurz über einen Landeplatz versetzen
-    await s.evaluate(() => { const S = window.__sim, l = S.flug.landeplaetze[0], z = S.flug.z; z.p.x = l.x + 250; z.p.z = l.z; z.p.y = l.h + 60; S.flug.atmo.baerte.length = 0; });
+    await s.evaluate(() => { const S = window.__sim, l = S.flug.landeplaetze[0], z = S.flug.z; z.p.x = l.x + 250; z.p.z = l.z; z.p.y = S.H.hoehe(l.x, l.z) + 60; S.flug.atmo.baerte.length = 0; });
     const da = await s.waitForFunction(() => window.__sim.flug.gelandet, null, { timeout: 150000 }).then(() => true, () => false); await s.waitForTimeout(1500); pruefe("Autopilot landet", da, (await s.evaluate(() => document.getElementById("pauseTitel").textContent + ": " + document.getElementById("pauseText").innerText.replace("\n", " ")))); await s.screenshot({ path: `${aus}/gelandet.png` }); }
   await s.close();
 }

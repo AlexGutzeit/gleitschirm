@@ -81,7 +81,7 @@ export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, see
         // die Luft gilt für die gemeinsame Zeit, der Pilot zählt seine eigene Flugzeit
         a.z.t = t0 + k * DT; schritt(a.S, a.z, ein, a.luft, DT); a.z.t = tEigen + DT;
         a.p = a.z.p;
-        if (agl < 0.3) { a.gelandet = 0.001; a.p.y = boden - fuss(a).y; a.v = { x: 0, y: 0, z: 0 }; break; }
+        if (agl < 0.3) { a.gelandet = 0.001; a.boden = boden; a.p.y = boden - fuss(a).y; a.v = { x: 0, y: 0, z: 0 }; break; }
       }
       if (a.gelandet) continue;
       a.v = dreh(a.z.qq, a.z.vb); const P = a.auto.pilot.zustand; a.kurbelt = P.modus === "kurbeln"; a.steigen = P.lang; a.dreht = P.dreht || 0;

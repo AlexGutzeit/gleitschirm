@@ -90,7 +90,8 @@ def holen(url, pfad):
             zaehler["geladen"] += 1
             return daten
         except urllib.error.HTTPError as e:
-            if e.code == 404:
+            # AGEA meldet außerhalb seines Kachelgebiets 400 „Invalid URL“ statt 404 (28.12.2026): dort gibt es kein Bild
+            if e.code == 404 or e.code == 400 and b"Invalid URL" in e.read(2000):
                 os.makedirs(os.path.dirname(pfad), exist_ok=True)
                 open(pfad, "wb").close()
                 return None
@@ -186,15 +187,14 @@ def beruehrt(quelle, z, x, y):
 
 
 def verdeckt(quelle, z, x, y):
-    """Deckt ein Kacheldienst mit Vorrang die ganze Fläche?"""
-    vor = [q for q in QUELLEN[:QUELLEN.index(quelle)] if q in KACHELDIENST]
-    for q in vor:
-        k = ("voll", q, z, x, y)
-        if k not in _beruehrt:
-            _beruehrt[k] = wms(q, z, x, y).getchannel("A").getextrema()[0] == 255
-        if _beruehrt[k]:
-            return True
-    return False
+    """Decken die Quellen mit Vorrang zusammen schon die ganze Fläche? (dann braucht diese niemand)"""
+    k = ("voll", quelle, z, x, y)
+    if k not in _beruehrt:
+        a = Image.new("L", (512, 512), 0)
+        for q in QUELLEN[:QUELLEN.index(quelle)]:
+            a = ImageChops.lighter(a, wms(q, z, x, y).getchannel("A"))
+        _beruehrt[k] = a.getextrema()[0] == 255
+    return _beruehrt[k]
 
 
 def vorab(fein):

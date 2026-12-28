@@ -121,6 +121,7 @@ node test/manoever.mjs       # Fullstall, Klapper mit und ohne Gegensteuern
 node test/klassen.mjs        # alle Schirme: Leistung, Klapper, Spirale, Trudeln (mit --schreiben neu eichen)
 node test/luft.mjs           # Massenerhalt des Windfelds und Testflüge mit einem Regel-Piloten
 node test/mitflieger.mjs     # Schwarm: Abstände, Hang, Klapper, Landungen, Rechenzeit
+node test/landen.mjs         # Landeanflüge des Autopiloten: Abstand zum Platz, Fahrt, Sinken
 npm install playwright && npx playwright install chromium
 node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, zuschauen, wald, wasser, haeuser, orte, pilot
 ```

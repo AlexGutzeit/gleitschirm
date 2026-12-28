@@ -483,9 +483,21 @@ export class Schirm3D {
     this.figur.rotation.set(z.pilot?.nick || 0, z.pilot?.gier || 0, -0.9 * (z.ws || 0), "YXZ");
   }
 
+  /** Gelandeter Mitflieger: t Sekunden nach dem Aufsetzen. Der Pilot steht, die Kappe fällt hinter ihm um, liegt eine Weile und wird eingepackt */
+  stehe(t, boden, figur) {
+    const g = this.gruppe, w = this._v.set(0, 0, -1).applyQuaternion(g.quaternion), kurs = Math.atan2(-w.x, -w.z), s = THREE.MathUtils.smoothstep;
+    if (!this.steher) { this.steher = new THREE.Group(); const teil = this.nahFigur.children; this.steher.add(new THREE.Mesh(figur.rest, teil[0].material), new THREE.Mesh(figur.jacke, teil[1].material), new THREE.Mesh(figur.helm, teil[2].material)); g.parent.add(this.steher); }
+    this.steher.position.set(g.position.x, boden, g.position.z); this.steher.rotation.y = kurs; this.steher.visible = this.nahFigur.visible; this.nahFigur.visible = false;
+    if (t > 40) { this.kappe.visible = this.leinen.visible = false; return; }
+    // um die Karabiner nach hinten kippen (Kappe +y → +z), dabei verliert sie ihre Füllung und sackt zu einem flachen Bündel zusammen
+    const k = s(t, 0.5, 3.2), flach = 1 - 0.8 * s(t, 1.6, 4.5), x = this._a ??= new THREE.Vector3(), kipp = this._q ??= new THREE.Quaternion();
+    g.quaternion.setFromAxisAngle(x.set(0, 1, 0), kurs).multiply(kipp.setFromAxisAngle(x.set(1, 0, 0), 1.64 * k)); g.scale.set(1 - 0.25 * s(t, 2, 5), 1, flach);
+    x.copy(this.K0).multiply(g.scale).applyQuaternion(g.quaternion); g.position.set(g.position.x - x.x, boden + 1.05 - x.y, g.position.z - x.z);
+  }
+
   // aus der Szene nehmen und Grafikspeicher freigeben (Schirmwechsel)
   entferne() {
-    this.gruppe.removeFromParent();
+    this.gruppe.removeFromParent(); this.steher?.removeFromParent();
     this.gruppe.traverse((o) => { if (!this.nahFigur || o === this.kappe || o === this.leinen) o.geometry?.dispose();      /* die Figur gehört allen Mitfliegern */ if (o.material) { if (o.material.map !== gewebeTex) o.material.map?.dispose(); o.material.dispose(); } });
   }
 
