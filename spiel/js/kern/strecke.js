@@ -17,6 +17,11 @@ const R = 1000, FAHRT = 10.5, SINKEN = 1.2, RICHT = 8, NEIG = 0.62;      // Feld
 const NACHBARN = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]];
 const luftholen = typeof window === "undefined" ? async () => {} : () => new Promise((r) => setTimeout(r));
 
+/** Wie viele Stunden darf eine Runde haben? rest: Stunden bis zum Ende der Thermik, zuegig: geplante durch wirkliche Zeit der letzten Runde (≤ 1).
+ *  Reserve [A]: die letzte halbe Stunde trägt schlecht, und unterwegs geht rund ein Achtel der Zeit für Umwege und tiefe Stellen drauf. Bleibt am Ende
+ *  Tag übrig, hängt der Autopilot lieber noch eine Runde an, als eine zu große nicht heimzubringen. */
+export const planDauer = (rest, zuegig = 1) => Math.min(8, (rest - 0.6) * 0.88 * Math.min(1, Math.max(0.6, zuegig)));
+
 /**
  * Karte der Tragwerte rund um einen Ort. tag: aus tagUm(); weite: halbe Kantenlänge in m
  * rueck: { basis(h), feld(x, z), trag(i, h), … }
@@ -123,12 +128,13 @@ function reiseFeld(TK, p, uhr, w = null) {
  * Eine Runde für den Tag. start: { x, z, name }, namen: [{ x, z, name, h, rang }] mögliche Wendepunkte, dauer: Stunden, die der Flug füllen darf
  * Rückgabe: { punkte: alle 400 m { x, z, s, f, hoch, wende? }, wenden, km, stunden, art, TK, heim(x, z, uhr) } oder null
  */
-export async function planeStrecke({ H, tag, start, namen, uhr, dauer, seed = 1, weite = null }) {
+export async function planeStrecke({ H, tag, start, namen, uhr, dauer, seed = 1, weite = null, meiden = null }) {
   const zz = zufall(seed), TK = await baueTragkarte({ H, tag, x: start.x, z: start.z, weite: weite ?? klemme(dauer * 10500 + 3000, 12000, 62000) });
   const S = reiseFeld(TK, start, uhr); if (S < 0) return null; const Tmax = dauer * 3600, hin = wege(TK, S, uhr, { bis: Tmax * 0.75 }), heim = wege(TK, S, uhr + dauer * 0.75, { rueck: true, bis: Tmax });
   // Wendepunkte: je 6-km-Block der beste (guter Tragwert, eigenständiger Gipfel)
   const blocks = new Map(), F = TK.stunde(uhr + dauer * 0.45);
   for (const g of namen) {
+    if (meiden?.has(g.name)) continue;      // in einer weiteren Runde geht es zu anderen Gipfeln
     const k = TK.feld(g.x, g.z); if (k < 0 || !TK.fein[k] || km(start, g) < 4 || (g.h ?? 0) > F.basis + 350) continue; const m = reiseFeld(TK, g, uhr, hin); if (m < 0 || hin.t[m] + heim.t[m] > Tmax) continue;
     const w = F.F[m] + 0.12 * Math.min(4, Math.sqrt(g.rang ?? 1)) + 0.1 * zz(), b = `${Math.floor(g.x / 6000)}/${Math.floor(g.z / 6000)}`; if (!(blocks.get(b)?.w > w)) blocks.set(b, { ...g, k: m, w });
   }

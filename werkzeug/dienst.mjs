@@ -8,7 +8,7 @@ const port = +(process.argv[2] || 8765), adresse = process.argv[3] || "127.0.0.1
 const SPIEL = new URL("../spiel/", import.meta.url).pathname;
 const KACHELN = process.env.HOME + "/.local/share/gleitschirm-daten/kacheln/";
 const ARTEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
-  ".jpg": "image/jpeg", ".png": "image/png", ".u16": "application/octet-stream", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
+  ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".u16": "application/octet-stream", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 
 createServer((req, res) => {
   let pfad = decodeURIComponent(new URL(req.url, "http://x").pathname);

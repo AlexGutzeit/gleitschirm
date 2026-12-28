@@ -5,6 +5,8 @@
 // Automatik: beginnt mit „Mittel“ (oder der zuletzt gefundenen Stufe). Unter 40 Bildern je Sekunde über 4 s → eine Stufe tiefer. Brachte das nichts
 // und liegt die Rate bei 30, deckelt das Gerät (Energiesparen) → zurück und nicht weiter senken. Über 55 über 25 s → eine Stufe höher (Rechner bis
 // „Sehr hoch“, Handy bis „Hoch“); fällt sie danach unter 40, zurück und diese Stufe nicht noch einmal versuchen. „Extrem“ gibt es nur von Hand.
+import { stelleBilder } from "./welt/pilotfigur.js";
+
 export const STUFEN = ["niedrig", "mittel", "hoch", "ultra", "extrem"];
 export const NAMEN = { auto: "Automatisch", niedrig: "Niedrig", mittel: "Mittel", hoch: "Hoch", ultra: "Sehr hoch", extrem: "Extrem" };
 const INFO = {
@@ -49,6 +51,7 @@ export class Grafik {
     t.gelaende.faktor = w.faktor; t.gelaende.vorrat = w.vorrat; t.gelaende.setzeAniso(w.aniso);
     t.wald.setzeWeiten(w.wald, sofort); t.haeuser.radius = w.haeuser; [t.wolken.fern, t.wolken.max] = w.wolken;
     t.spiegel.anteil = t.ohneSpiegel ? 0 : w.spiegel; t.spiegel.jedesZweite = !w.jedes;
+    stelleBilder(w.dpr > 1.2 && w.schatten ? 2048 : 1024);
     const an = w.schatten > 0; t.schlag.setze(w.schatten, Math.min(2600, w.wald.radius * 1.1)); t.gelaende.setzeSchlag(an); t.wald.setzeSchlag(an); t.haeuser.setzeSchlag(an);
     t.nachbild.setze(w.bild || "leicht", { strahlen: w.strahlen || 0, kontakt: w.kontakt || 0, teiler: w.teiler || 2 });
     t.groesse();

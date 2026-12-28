@@ -1,6 +1,6 @@
 // planung.js – der Flugplan des laufenden Flugs: Vorschlag vom Rechner (kern/strecke.js) oder eigene Wendepunkte von der Karte im Pausenmenü.
 // Der Autopilot fliegt ihn, die Anzeige zeigt die nächste Wende mit Entfernung und Ankunftshöhe.
-import { baueTragkarte, planeStrecke, verbinde, verfolge } from "./kern/strecke.js";
+import { baueTragkarte, planDauer, planeStrecke, verbinde, verfolge } from "./kern/strecke.js";
 import { kennzeiten } from "./kern/luft/schichtung.js";
 import { abruf } from "./welt/abruf.js";
 
@@ -13,7 +13,7 @@ export const zielText = (n) => `${kom(n.dist / 1000, 1)} km` + (n.ankunft > -400
 
 export class Flugplan {
   /** H: Höhen, A: Atmosphäre, uhr0: Ortszeit beim Start, start: { x, z, name }, orte: weitere mögliche Wendepunkte [{ name, x, z, h }] */
-  constructor({ H, A, uhr0, start, orte = [] }) { Object.assign(this, { H, A, uhr0, start, orte }); this.weg = null; this.punkte = []; this.arbeitet = false; this.eigen = false; this.auftrag = 0; }
+  constructor({ H, A, uhr0, start, orte = [] }) { Object.assign(this, { H, A, uhr0, start, orte }); this.weg = null; this.punkte = []; this.arbeitet = false; this.eigen = false; this.auftrag = 0; this.besucht = new Set(); }
   get da() { return !!this.weg && !this.weg.fertig; }
   uhr(t) { return this.uhr0 + t / 3600; }
   /** Ende der Thermik als Flugzeit (s) */
@@ -29,11 +29,13 @@ export class Flugplan {
   async vorschlag(z, art, y = z.p.y) {
     const nr = ++this.auftrag; this.arbeitet = true;
     try {
-      const uhr = this.uhr(z.t), dauer = Math.min((this.ende(y) - z.t) / 3600 - 0.6, art === "klein" ? 1.5 : 6), nahStart = Math.hypot(this.start.x - z.p.x, this.start.z - z.p.z) < 6000, von = nahStart ? this.start : { x: z.p.x, z: z.p.z, name: "Ausgangspunkt" }; if (dauer < 0.4) return false;
-      const r = await planeStrecke({ H: this.H, tag: this.A.tag, start: von, namen: await this.namen(), uhr, dauer, seed: 1 + Math.floor(Math.random() * 1e6) }); if (nr !== this.auftrag) return false; if (!r) return false;
-      this.TK = r.TK; this.TK.am = uhr; this.heim = r.heim; this.eigen = false; this.nimm(r); return true;
+      const uhr = this.uhr(z.t), dauer = Math.min(planDauer((this.ende(y) - z.t) / 3600, this.zuegig), art === "klein" ? 1.5 : 9), nahStart = Math.hypot(this.start.x - z.p.x, this.start.z - z.p.z) < 6000, von = nahStart ? this.start : { x: z.p.x, z: z.p.z, name: "Ausgangspunkt" }; if (dauer < 0.4) return false;
+      const r = await planeStrecke({ H: this.H, tag: this.A.tag, start: von, namen: await this.namen(), uhr, dauer, seed: 1 + Math.floor(Math.random() * 1e6), meiden: this.besucht }); if (nr !== this.auftrag) return false; if (!r) return false;
+      this.TK = r.TK; this.TK.am = uhr; this.heim = r.heim; this.eigen = false; this.runde = { ab: uhr, stunden: r.stunden }; this.nimm(r); return true;
     } finally { if (nr === this.auftrag) this.arbeitet = false; }
   }
+  /** Runde geschafft, und es trägt noch mindestens anderthalb Stunden: eine weitere anhängen, über andere Gipfel. false: genug für heute */
+  async weiter(z) { if (this.eigen || (this.ende(z.p.y) - z.t) / 3600 < 1.5) return false; if (this.runde) this.zuegig = this.runde.stunden / Math.max(0.1, this.uhr(z.t) - this.runde.ab); for (const p of this.punkte) if (p.name && p.name !== this.start.name) this.besucht.add(p.name); return this.vorschlag(z, "gross"); }
   /** Eigene Wendepunkte [{ x, z, name, h }] ab hier. false: ein Punkt ist so nicht zu erreichen */
   async setze(z, punkte) {
     const nr = ++this.auftrag; if (!punkte.length) { this.loesche(); return true; } this.arbeitet = true;

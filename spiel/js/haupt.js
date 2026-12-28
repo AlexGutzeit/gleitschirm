@@ -13,6 +13,7 @@ import { abruf, setzeWeiche } from "./welt/abruf.js";
 import { Gelaende } from "./welt/gelaende.js";
 import { Himmel } from "./welt/himmel.js";
 import { Schirm3D } from "./welt/schirm3d.js";
+import { ladeFigur } from "./welt/pilotfigur.js";
 import { baueMitflieger } from "./kern/mitflieger.js";
 import { baueAutopilot } from "./kern/autopilot.js";
 import { Mitflieger3D } from "./welt/mitflieger3d.js";
@@ -99,6 +100,7 @@ const wasser = verbund.wasserIndex((url) => abruf(url, "json"));
 const holen = (pfad) => abruf(BASIS + pfad).then((b) => { if (!b) throw Object.assign(new Error(`${pfad} gibt es nicht`), { gibtEsNicht: true }); return b; });
 const H = new Hoehen({ ...gebiet, stufen: verbund.stufen }, holen);
 const luftdaten = new Luftdaten(H, holen, verbund.gebiete.map((g) => (pfad) => abruf(g.ordner + pfad)));     // Bodenwärme und Talachsen für die Luft
+const figurBereit = ladeFigur();                                    // Pilotenfigur (0,4 MB) läuft nebenher; gebraucht wird sie erst beim Losfliegen
 const gelaende = new Gelaende(szene, H, renderer, himmel.licht, { basis: BASIS, wasser });
 const haeuser = new Haeuser(szene, H, himmel.licht, { basis: BASIS });
 renderer.domElement.addEventListener("webglcontextrestored", () => gelaende.neuLaden());
@@ -331,7 +333,7 @@ async function starteFlug(auto = false) {
   setzeJahreszeit(e.monat, schnee);
   const sp = startplaetze[e.start];
   beendeFlug(); karte.entferne();
-  nimmSchirm(e.schirm, e.gewicht);
+  await figurBereit; nimmSchirm(e.schirm, e.gewicht);
   // Start: 40 m vor dem Startplatz (bergab) und 35 m über Grund, Blick bergab
   const sx = sp.welt.x + sp.bergab.x * 40, sz = sp.welt.z + sp.bergab.z * 40;
   $("laden").hidden = false; $("ladeText").textContent = "Rechne Wind und Thermik …";
@@ -401,6 +403,11 @@ async function planeFuerAuto(f) {
   notiz("Autopilot plant die Strecke …", 20); const ok = await f.plan.vorschlag(f.z, f.e.strecke).catch((e) => (console.warn("Strecke", e), false)); if (flug !== f) return;
   if (f.auto && ok) f.auto.lotse.setzeStrecke(f.plan.strecke(f.z.p.y));
   const r = f.plan.weg?.route; notiz(ok ? `${r.art}, ${Math.round(r.km)} km: ${r.wenden.map((w) => w.name).join(" → ")}` : "Heute lohnt sich keine Strecke – geflogen wird am Hausberg.", 12);
+}
+// Runde geschafft und es trägt noch: weiterfliegen statt landen
+async function haengeRundeAn(f) {
+  const ok = await f.plan.weiter(f.z).catch((e) => (console.warn("Strecke", e), false)); if (!ok || flug !== f || !f.auto) return;
+  f.auto.lotse.setzeStrecke(f.plan.strecke(f.z.p.y)); const r = f.plan.weg.route; notiz(`Es trägt noch! Noch eine Runde, ${Math.round(r.km)} km: ${r.wenden.map((q) => q.name).join(" → ")}`, 12);
 }
 function planGewechselt() { flug?.auto?.lotse.setzeStrecke(flug.plan.strecke(flug.z.p.y)); }
 function notiz(text, dauer = 6) { $("notiz").textContent = text; $("notiz").hidden = false; clearTimeout(notiz.uhr); notiz.uhr = setTimeout(() => { $("notiz").hidden = true; }, dauer * 1000); }
@@ -606,10 +613,11 @@ function anzeige(m, hb) {
     if (kamera.modus === "ego") { bord.zeichne(schirm3d.varioBild); schirm3d.varioTex.needsUpdate = true; }
     $("thermikkreis").hidden = !bord.kreist; if (bord.kreist) bord.zeichneRund($("thermikkreis"));
   }
-  const P = flug.plan; let n = null;
-  if (P.da) {
-    const w = flug.auto ? flug.auto.lotse.zustand.wendeNeu : P.weg.nimm(z.p); if (flug.auto) flug.auto.lotse.zustand.wendeNeu = null;
-    if (w) notiz(w === "Heimweg" ? "Es wird spät: Der Autopilot kürzt ab und fliegt heim." : w === "Abend" ? "Die Thermik ist zu Ende, jetzt wird gelandet." : P.weg.fertig ? `${w} erreicht – Strecke geschafft!` : `${w} erreicht · noch ${zahl(P.weg.rest / 1000)} km`, 8);
+  const P = flug.plan; let n = null, wende = flug.auto?.lotse.zustand.wendeNeu ?? null;
+  if (P.da || wende) {
+    if (flug.auto) flug.auto.lotse.zustand.wendeNeu = null; else wende = P.weg.nimm(z.p);
+    if (wende) notiz(wende === "Heimweg" ? "Es wird spät: Der Autopilot kürzt ab und fliegt heim." : wende === "Abend" ? "Die Thermik ist zu Ende, jetzt wird gelandet." : P.weg.fertig ? `${wende} erreicht – Strecke geschafft!` : `${wende} erreicht · noch ${zahl(P.weg.rest / 1000)} km`, 8);
+    if (wende && wende !== "Heimweg" && wende !== "Abend" && P.weg.fertig && flug.auto && flug.e.strecke === "gross") haengeRundeAn(flug);
     n = P.naechste(z.p, flug.wind, S.d.ziel.trimm / 3.6, S.d.ziel.gleiten);
   }
   $("streckenzeile").hidden = !n; if (n) { $("zielpfeil").style.transform = `rotate(${n.kurs - m.kurs}deg)`; $("zieltext").textContent = `${n.name} · ${zielText(n)}`; }

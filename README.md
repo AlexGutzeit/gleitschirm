@@ -85,6 +85,7 @@ dem Gerät und werden nirgendwohin geschickt.
 | `spiel/js/kern/luft/` | Schichtung über den Tag, Windfeld, Thermik, Turbulenz |
 | `spiel/js/welt/` | Zeichnung: Gelände, Wald, Häuser, Leitungen, Himmel, Wasser, Schirm |
 | `werkzeug/` | Datenkette von den Rohdaten bis zu den Kacheln, dazu ein kleiner Webserver |
+| `werkzeug/figur/` | Pilotenfigur: Skripte für Blender 5.2 vom Körpermodell (CC0) bis zu den gebackenen Bildern in `spiel/modelle/` |
 | `test/` | Prüfungen des Flugmodells in Node und Rundgänge im Testbrowser |
 | `dienst/` | Beispiel zum Kopieren auf einen Webserver |
 
