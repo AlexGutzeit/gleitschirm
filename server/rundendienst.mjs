@@ -31,6 +31,7 @@ function pruefeWetter(w) {
   const r = { monat: zahl(o.monat, 0, 11), zeit: zahl(o.zeit, 6, 20), wind: zahl(o.wind, 0, 60), thermik: zahl(o.thermik, 0.3, 1.6), windaus, windgrad: zahl(o.windgrad, 0, 360, 315), hoehe: zahl(o.hoehe, 0, 4000, 1500) };
   return Object.values(r).some((x) => x === null) ? null : r;
 }
+const zeigeFlieger = (p, f) => ({ k: f.k, schirm: f.schirm, bot: f.bot, farben: f.farben, helm: f.helm, jacke: f.jacke, name: f.name, nr: p.nr * 32 + f.k, spur: f.k ? undefined : p.spur });
 const pruefeFlieger = (f) => (f && typeof f === "object" && Number.isInteger(f.k) && f.k >= 0 && f.k < 32 && kennung(f.schirm)
   ? { k: f.k, schirm: f.schirm, bot: !!f.bot, farben: { a: farbe(f.farben?.a), b: farbe(f.farben?.b), c: farbe(f.farben?.c), muster: zahl(f.farben?.muster, 0, 7, 0) | 0 }, helm: zahl(f.helm, 0, 1, 0.5), jacke: zahl(f.jacke, 0, 99, 0) | 0 } : null);
 
@@ -50,13 +51,13 @@ function verteile(R) {
 }
 function tritt(R, ws, L, name) {
   let nr = 0; while (R.piloten.has(nr)) nr++; const namen = new Set([...R.piloten.values()].map((p) => p.name)); let eigen = name; for (let i = 2; namen.has(eigen); i++) eigen = `${name} ${i}`;
-  const p = { nr, name: eigen, ws, schluessel: neueId(18), flieger: new Map(), fliegt: false, kraft: L.kraft, anteil: 0, weg: 0, funk: 0, takt: 0 };
+  const p = { nr, name: eigen, ws, schluessel: neueId(18), flieger: new Map(), fliegt: false, kraft: L.kraft, anteil: 0, weg: 0, funk: 0, takt: 0, spur: [], spurAb: 0, spurTakt: 10000 };
   R.piloten.set(nr, p); schluessel.set(p.schluessel, { R, nr }); if (R.leiter === null) R.leiter = nr; R.leerAb = 0; begruesse(R, p, L); return p;
 }
 function begruesse(R, p, L) {
   L.runde = R; L.pilot = p; L.schaut = false; L.anfrage = null; p.takt = 0;
   sende(p.ws, { t: "drin", runde: { id: R.id, name: R.name, gebiet: R.gebiet, ort: R.ort, wetter: R.wetter, seed: R.seed, bots: R.bots, offen: R.offen }, du: p.nr, name: p.name, schluessel: p.schluessel, uhr: uhr(R),
-    flieger: [...R.piloten.values()].filter((q) => q !== p).flatMap((q) => [...q.flieger.values()].map((f) => ({ ...f, nr: q.nr * 32 + f.k }))), baerte: [...R.baerte.values()], ...pilotenListe(R), t: "drin" });
+    flieger: [...R.piloten.values()].filter((q) => q !== p).flatMap((q) => [...q.flieger.values()].map((f) => zeigeFlieger(q, f))), baerte: [...R.baerte.values()], ...pilotenListe(R), t: "drin" });
   if (R.leiter === p.nr) for (const a of R.anfragen.values()) sende(p.ws, { t: "anfrage", id: a.id, name: a.name });
   anAlle(R, pilotenListe(R)); p.anteil = -1; verteile(R); meldeListe();
 }
@@ -97,7 +98,7 @@ const TUN = {
   },
   flieger(ws, L, n) {                                                       // Schirme anmelden: k = 0 der eigene, 1–31 von diesem Browser gerechnete Piloten
     const R = L.runde, p = L.pilot; if (!R || !Array.isArray(n.neu)) return;
-    for (const roh of n.neu.slice(0, 32)) { const f = pruefeFlieger(roh); if (!f || (f.k === 0) === f.bot) continue; f.name = f.k === 0 ? p.name : ""; p.flieger.set(f.k, f); if (f.k === 0) p.fliegt = true; anAlle(R, { t: "flieger", neu: [{ ...f, nr: p.nr * 32 + f.k }] }, p); }
+    for (const roh of n.neu.slice(0, 32)) { const f = pruefeFlieger(roh); if (!f || (f.k === 0) === f.bot) continue; f.name = f.k === 0 ? p.name : ""; p.flieger.set(f.k, f); if (f.k === 0) { p.fliegt = true; if (roh.ab) { p.spur = []; p.spurTakt = 10000; p.spurAb = 0; } } anAlle(R, { t: "flieger", neu: [zeigeFlieger(p, f)] }, p); }
     anAlle(R, pilotenListe(R)); verteile(R);
   },
   fort(ws, L, n) { const R = L.runde, p = L.pilot; if (!R || !Array.isArray(n.k)) return; for (const k of n.k.slice(0, 32)) if (p.flieger.delete(k)) { anAlle(R, { t: "fort", nr: p.nr * 32 + k }, p); if (k === 0) { p.fliegt = false; p.anteil = 0; verteile(R); anAlle(R, pilotenListe(R)); } } },
@@ -121,7 +122,12 @@ function nimmAnfrageWeg(L) { const a = L.anfrage; if (!a) return; L.anfrage = nu
 /** Lagen: 0x01, Anzahl, dann je 40 Byte (Nummer, Zeit, Ort, Fahrt, Lage, Bremsen …). Der Dienst prüft Nummer und Ort und hält je Schirm die letzte Meldung */
 function nimmLagen(L, d) {
   const R = L.runde, p = L.pilot; if (!R || d.length < 2 || d[0] !== 1 || d.length !== 2 + d[1] * EINTRAG) return;
-  for (let o = 2; o < d.length; o += EINTRAG) { const nr = d.readUInt16LE(o); if (nr >> 5 !== p.nr) continue; const f = p.flieger.get(nr & 31); if (!f) continue; const x = d.readInt32LE(o + 4), z = d.readInt32LE(o + 12); if (Math.abs(x) > 1.5e8 || Math.abs(z) > 1.5e8) continue; f.lage = Buffer.from(d.subarray(o, o + EINTRAG)); f.x = x / 100; f.z = z / 100; f.stand = (f.stand || 0) + 1; }
+  for (let o = 2; o < d.length; o += EINTRAG) { const nr = d.readUInt16LE(o); if (nr >> 5 !== p.nr) continue; const f = p.flieger.get(nr & 31); if (!f) continue; const x = d.readInt32LE(o + 4), z = d.readInt32LE(o + 12); if (Math.abs(x) > 1.5e8 || Math.abs(z) > 1.5e8) continue; f.lage = Buffer.from(d.subarray(o, o + EINTRAG)); f.x = x / 100; f.z = z / 100; f.stand = (f.stand || 0) + 1; if (!f.k) merkeSpur(p, x, d.readInt32LE(o + 8), z); }
+}
+/** Flugspur (m) für die Karte der anderen: alle 10 s ein Punkt, bei langen Flügen nur noch jeder zweite */
+function merkeSpur(p, x, y, z) {
+  const j = Date.now(); if (j - p.spurAb < p.spurTakt) return; p.spurAb = j; p.spur.push([Math.round(x / 100), Math.round(y / 100), Math.round(z / 100)]);
+  if (p.spur.length > 720) { p.spur = p.spur.filter((_, i) => i % 2 === 0); p.spurTakt *= 2; }
 }
 Object.defineProperty(TUN, "lagen", { value: nimmLagen, enumerable: false });
 // alle 100 ms: Nahes jedes Mal, bis 4 km dreimal je Sekunde, Fernes einmal je Sekunde

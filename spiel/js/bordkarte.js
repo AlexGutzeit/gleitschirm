@@ -23,7 +23,7 @@ export class Bordkarte {
   ort(p) { const g = this.w.H.weltZuGeo(p.x, p.z), o = this.w.karte.insel.geoZuOrt(g.lat, g.lon); return { x: o.x, z: o.z, y: p.y }; }
 
   beiOeffnen() {
-    const K = this.w.karte, f = this.flug; this.tSpur = this.tEnde = this.tWerte = 0; this.nSpur = 0; this.stand = null; K.geschoben = false; this.pins = [];
+    const K = this.w.karte, f = this.flug; this.tSpur = this.tEnde = this.tWerte = this.tFreunde = 0; this.nSpur = 0; this.stand = null; K.geschoben = false; this.pins = [];
     const o = this.ort(f.z.p), s = K.soll; if (f.gelandet) { this.ganzerFlug(); } else Object.assign(s, { x: o.x, z: o.z, a: 15000, n: 0.72 });
     s.g = Math.round(K.ist.g / (2 * Math.PI)) * 2 * Math.PI; Object.assign(K.ist, s, { a: s.a * 2.6, n: 0.95 });
     this.hinweis(f.gelandet ? "" : "Karte antippen = Wendepunkt setzen, Wendepunkt antippen = entfernen");
@@ -55,10 +55,14 @@ export class Bordkarte {
   }
   zeigeAndere(K) {
     const f = this.flug, da = new Set(); for (const a of [...(f.freunde ?? []), ...(f.schwarm?.alle ?? [])]) {
-      if (a.gelandet) continue; const id = a.name ? `f${a.id}` : `m${a.nr}`; da.add(id); let m = K.marken.get(id)?.e; if (!m) { m = el("div", a.name ? "marke freund" : "marke bot"); m.innerHTML = SCHIRM; if (a.name) m.append(el("span", null, a.name)); }
+      if (a.gelandet) continue; const id = a.name ? `f${a.id}` : `m${a.nr}`; da.add(id); let m = K.marken.get(id)?.e; if (!m) { m = el("div", a.name ? "marke freund" : "marke bot"); m.innerHTML = SCHIRM; if (a.name) { m.append(el("span", null, a.name)); m.style.color = a.kennfarbe; } }
       const o = this.ort(a.p); K.setzeMarke(id, m, o.x, o.z, o.y, { kurs: Math.atan2(a.v.x, -a.v.z) * 180 / Math.PI });
     }
     for (const id of [...K.marken.keys()]) if (/^[fm]\d/.test(id) && !da.has(id)) K.nimmMarke(id);
+    // Flugspuren der Freunde, alle 4 s; auch die eines schon Gelandeten bleibt stehen
+    const jetzt = performance.now(); if (jetzt < (this.tFreunde || 0)) return; this.tFreunde = jetzt + 4000; const spuren = new Set();
+    for (const a of f.freunde ?? []) { if (!a.spur?.length) continue; const id = `freund${a.id}`; spuren.add(id); K.linien.setze(id, [...a.spur, a.p].map((p) => this.ort(p)), { farbe: a.kennfarbe, breite: K.w.touch ? 4 : 3, deck: 0.85 }); }
+    for (const id of [...K.linien.linien.keys()]) if (id.startsWith("freund") && !spuren.has(id)) K.linien.weg(id);
   }
   zeigePlan(K, jetzt, o) {
     const P = this.flug.plan, W = P?.da ? P.weg : null, stand = `${P?.stand}/${W?.naechste ?? -1}/${W?.punkte.length ?? 0}`; if (stand === this.stand && !(W && jetzt > this.tPlan)) return; this.tPlan = jetzt + 3000; const neu = stand !== this.stand; this.stand = stand;

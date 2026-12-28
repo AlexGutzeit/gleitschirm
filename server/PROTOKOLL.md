@@ -24,7 +24,7 @@ Prüfung: `test/gemeinsam.mjs` (zwei Rechner, einer kommt später dazu) und `tes
 | `anfragen {runde, name, kraft}` / `zuruecknehmen` | mitfliegen; ist die Runde `offen`, sofort |
 | `antwort {id, ja}`, `offen {an}` | nur wer die Runde leitet |
 | `zurueck {schluessel}` | nach einem Abriss auf den alten Platz (120 s lang) |
-| `flieger {neu: [{k, schirm, bot, farben, helm, jacke}]}`, `fort {k: […]}` | Schirme an- und abmelden; `k` 0 ist der eigene, 1–31 sind Bots |
+| `flieger {neu: [{k, schirm, bot, farben, helm, jacke, ab}]}`, `fort {k: […]}` | Schirme an- und abmelden; `k` 0 ist der eigene, 1–31 sind Bots; `ab`: neuer Flug, die Spur beginnt von vorn |
 | `rechnet {an}` | gelandet: übernimmt keine Bots mehr |
 | `baerte {neu: [[id, x, z, h, umkehr, stufe, takt], …]}` | neue Ablösestellen |
 | `funk {text}`, `uhr {c}`, `verlasse` | |

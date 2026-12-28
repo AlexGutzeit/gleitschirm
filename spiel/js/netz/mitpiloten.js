@@ -8,6 +8,8 @@ import { schirmFuer } from "../kern/mitflieger.js";
 import { SCHIRME, STANDARD_SCHIRM } from "../kern/schirm-daten.js";
 import { klemme } from "../kern/mathe.js";
 
+// Kennfarben der Freunde auf Karte, Liste und Namensschild (Gelb ist der eigene Schirm, Rosa die geplante Strecke)
+const KENNFARBEN = ["#57d1ff", "#ffb066", "#c9a2ff", "#8ff0d0", "#ff9fb5", "#d6e86b", "#9fb8ff", "#f0e0c0"];
 export const EINTRAG = 40; const STUMM = 7000;      // ms ohne Nachricht, dann verschwindet er
 const byte = (x) => Math.round(klemme(x, 0, 1) * 255), i8 = (x) => Math.round(klemme(x, -1, 1) * 127), i16 = (x) => Math.round(klemme(x, -32767, 32767));
 /** Füllung einer Flügelhälfte: seite −1 links, 1 rechts */
@@ -31,10 +33,10 @@ export function lies(d, o, jetzt) {
 export class Mitpiloten {
   /** alle: Einträge wie bei kern/mitflieger.js (für Bild, Karte und Autopilot), aber nur Schirme, von denen eine Lage da ist */
   constructor() { this.alle = []; this.rest = 0; this.nach = new Map(); }
-  /** f: { nr, schirm, bot, name, farben, helm, jacke } */
+  /** f: { nr, schirm, bot, name, farben, helm, jacke, spur: [[x, y, z], …] bisheriger Weg in m } */
   melde(f) {
     const id = SCHIRME[f.schirm] ? f.schirm : STANDARD_SCHIRM, S = schirmFuer(id), z = startZustand(S, { x: 0, y: -1e4, z: 0 }, 0), alt = this.nach.get(f.nr); if (alt) this.fort(f.nr);
-    this.nach.set(f.nr, { nr: 10000 + f.nr + 1024 * (this.zahl = (this.zahl || 0) + 1), id: f.nr, art: id, bot: f.bot, name: f.bot ? "" : f.name, S, z, p: z.p, v: { x: 0, y: 0, z: 0 }, farben: f.farben, helm: Math.min(0.999, f.helm), jacke: f.jacke, kurbelt: false, steigen: 0, dreht: 0, gelandet: 0, lagen: [], abstand: 100, verzug: 250, zuletzt: 0, da: false });
+    this.nach.set(f.nr, { nr: 10000 + f.nr + 1024 * (this.zahl = (this.zahl || 0) + 1), id: f.nr, art: id, bot: f.bot, name: f.bot ? "" : f.name, kennfarbe: KENNFARBEN[(f.nr >> 5) % KENNFARBEN.length], spur: f.bot ? null : (f.spur || []).map(([x, y, z]) => ({ x, y, z })), S, z, p: z.p, v: { x: 0, y: 0, z: 0 }, farben: f.farben, helm: Math.min(0.999, f.helm), jacke: f.jacke, kurbelt: false, steigen: 0, dreht: 0, gelandet: 0, lagen: [], abstand: 100, verzug: 250, zuletzt: 0, da: false });
   }
   fort(nr) { const a = this.nach.get(nr); if (!a) return; this.nach.delete(nr); const i = this.alle.indexOf(a); if (i >= 0) this.alle.splice(i, 1); }
   leeren() { this.nach.clear(); this.alle.length = 0; }
@@ -71,6 +73,7 @@ export class Mitpiloten {
       // Kam nach einer Lücke wieder eine Lage, wird die Abweichung in einer halben Sekunde aufgeholt statt gesprungen
       const sanft = Math.exp(-dt / 0.4); for (const c of ["x", "y", "z"]) { if (a.riet && !geraten) ab0[c] = klemme(wo[c] + a.v[c] * dt - z.p[c], -40, 40); else ab0[c] *= sanft; z.p[c] += ab0[c]; wo[c] = z.p[c]; } a.riet = geraten;
       const n = w && a.zeit >= w.t ? w : u; a.kurbelt = n.kurbelt; a.steigen = n.steigen; a.auto = n.auto; a.p = z.p;
+      if (a.spur && !n.gelandet && jetzt - (a.tSpur ?? -1e9) > (a.spur.length > 1500 ? 30000 : 10000)) { a.tSpur = jetzt; a.spur.push({ x: z.p.x, y: z.p.y, z: z.p.z }); }
       if (n.gelandet) { a.gelandet = (a.gelandet || 0) + Math.max(1e-3, dt); a.boden = boden?.(a) ?? z.p.y - 7; a.v.x = a.v.y = a.v.z = 0; } else a.gelandet = 0;
     }
   }

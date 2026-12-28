@@ -47,8 +47,8 @@ export class Runde {
 
   // ---------------------------------------------------------------- Eigener Flug
   /** Flug beginnt: f wie in haupt.js, S Schirm, art: Kennung des Schirms */
-  beginne(f, S, art) { this.flug = f; this.S = S; this.art = art; this.bots.clear(); this.meldeFlug(); }
-  meldeFlug() { const F = this.S.d.farben; this.funk.sende({ t: "flieger", neu: [{ k: 0, bot: false, schirm: this.art, farben: F, helm: 0.1, jacke: this.du }] }); if (this.flug.gelandet) this.funk.sende({ t: "rechnet", an: false }); }
+  beginne(f, S, art) { this.flug = f; this.S = S; this.art = art; this.bots.clear(); this.meldeFlug(true); }
+  meldeFlug(ab = false) { const F = this.S.d.farben; this.funk.sende({ t: "flieger", neu: [{ k: 0, ab, bot: false, schirm: this.art, farben: F, helm: 0.1, jacke: this.du }] }); if (this.flug.gelandet) this.funk.sende({ t: "rechnet", an: false }); }
   gelandet() { this.zeige(); this.funk.sende({ t: "rechnet", an: false }); this.funk.sende({ t: "fort", k: [...this.bots.values()] }); this.bots.clear(); this.anteil = 0; }
   beende() { if (!this.flug) return; this.flug = null; this.funk.sende({ t: "fort", k: [0, ...this.bots.values()] }); this.bots.clear(); this.anteil = 0; }
   stelleBots() { const s = this.flug?.schwarm; if (!s || this.flug.gelandet) return; s.anzahl = this.anteil; if (!s.alle.length && this.anteil) s.besetze(); }
@@ -71,14 +71,14 @@ export class Runde {
   hud(jetzt, kam, z, kurs, sichtbar) {
     const L = sichtbar && this.fassung ? this.mit.piloten() : [], P = this.q("#mitNamen"); const da = new Set();
     for (const a of L) {
-      const p = this._v.set(a.p.x, a.p.y + (a.gelandet ? 2 : 5), a.p.z), d = p.distanceTo(kam.position); p.project(kam); da.add(a); let s = this.schilder.get(a); if (!s) { s = el("span"); P.append(s); this.schilder.set(a, s); }
+      const p = this._v.set(a.p.x, a.p.y + (a.gelandet ? 2 : 5), a.p.z), d = p.distanceTo(kam.position); p.project(kam); da.add(a); let s = this.schilder.get(a); if (!s) { s = el("span"); s.style.color = a.kennfarbe; P.append(s); this.schilder.set(a, s); }
       const an = p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && d < 12000 && d > 6; s.hidden = !an; if (an) { s.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight - 8).toFixed(1)}px) translate(-50%, -100%)`; const t = d < 250 ? a.name : `${a.name} · ${weit(d)}`; if (s.textContent !== t) s.textContent = t; s.style.opacity = d < 3000 ? 1 : 0.7; }
     }
     for (const [a, s] of this.schilder) if (!da.has(a)) { s.remove(); this.schilder.delete(a); }
     if (jetzt < this.tHud) return; this.tHud = jetzt + 250; const M = this.q("#mitListe"); M.hidden = !L.length; if (!L.length) return;
     const R = L.map((a) => ({ a, d: Math.hypot(a.p.x - z.p.x, a.p.z - z.p.z) })).sort((a, b) => a.d - b.d).slice(0, this.w.touch ? 4 : 7); while (M.children.length < R.length) { const e = el("div"); e.append(el("i"), el("b"), el("span"), el("em")); M.append(e); } while (M.children.length > R.length) M.lastChild.remove();
     R.forEach(({ a, d }, i) => {
-      const [pf, n, t, s] = M.children[i].children, h = a.p.y - z.p.y; pf.style.transform = `rotate(${(Math.atan2(a.p.x - z.p.x, -(a.p.z - z.p.z)) * 57.2958 - kurs).toFixed(0)}deg)`; n.textContent = a.name;
+      const [pf, n, t, s] = M.children[i].children, h = a.p.y - z.p.y; pf.style.transform = `rotate(${(Math.atan2(a.p.x - z.p.x, -(a.p.z - z.p.z)) * 57.2958 - kurs).toFixed(0)}deg)`; n.textContent = a.name; pf.style.borderBottomColor = a.kennfarbe;
       t.textContent = `${weit(d)} · ${h >= 0 ? "↑" : "↓"} ${Math.round(Math.abs(h) / 10) * 10} m`; const st = `${a.steigen >= 0.05 ? "+" : ""}${zahl(a.steigen, 1)}`; s.textContent = a.gelandet ? "gelandet" : a.kurbelt ? `kreist ${st}` : st; s.className = !a.gelandet && a.steigen > 0.3 ? "steigt" : "";
     });
   }
@@ -104,7 +104,7 @@ export class Runde {
     for (const id of ["#rJederDarf", "#pJederDarf"]) q(id).addEventListener("change", (e) => { this.funk.sende({ t: "offen", an: e.target.checked }); this.fassung.offen = e.target.checked; this.zeige(); });
     const S = q("#pSprueche"); SPRUECHE.forEach((t, i) => { const b = el("button", null, t); b.title = `Taste ${i + 1}`; b.onclick = () => this.sprich(t); S.append(b); }); const F = q("#pFunkText"); F.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); if (this.sprich(F.value)) F.value = ""; } }); q("#pFunkAb").onclick = () => { if (this.sprich(F.value)) F.value = ""; };
     q("#anfrageJa").onclick = () => this.anfragen[0] && this.antworte(this.anfragen[0], true); q("#anfrageNein").onclick = () => this.anfragen[0] && this.antworte(this.anfragen[0], false);
-    setInterval(() => { if (this.drin && !q("#menue").hidden) this.zeige(); }, 10000);
+    setInterval(() => { if (this.drin && (!q("#menue").hidden || !q("#pausemenue").hidden)) this.zeige(); }, 3000);
   }
   eigen() { return this.q("#rName").value.trim(); }
   brauchtName() { if (this.eigen()) return false; this.sage("Wie heißt du? Bitte zuerst einen Namen eintragen."); this.q("#rName").focus(); return true; }
@@ -140,7 +140,7 @@ export class Runde {
     q("#rundenband").hidden = !drin; if (drin) {
       const text = `${uhr(this.zeit())} Uhr · ${da.length === 1 ? "nur du" : `${da.length} dabei`}`; q("#rbText").textContent = drin.name; q("#rbZahl").textContent = `${text}${F.stand === "weg" ? " · Verbindung weg …" : ""}`; q("#rDrinName").textContent = drin.name; q("#rDrinText").textContent = `${drin.ort} · ${text}${drin.bots ? ` · ${drin.bots} andere Schirme` : ""}`;
       for (const id of ["#rPiloten", "#pPiloten"]) { const P = q(id); P.textContent = ""; for (const p of this.piloten) { const a = this.mit.piloten().find((b) => b.id >> 5 === p.nr); P.append(el("li", p.da ? "" : "grau", `${p.name}${p.nr === this.du ? " (du)" : ""}${p.nr === this.leiter ? " · leitet" : ""}${!p.da ? " · Verbindung weg" : (p.nr === this.du ? this.flug : a)?.gelandet ? " · gelandet" : a || (p.nr === this.du && this.flug) ? " · fliegt" : ""}`)); } }
-      const N = q("#rNeben"), alt = N.value; N.textContent = ""; N.append(new Option("am gewählten Startplatz", "")); for (const a of this.mit.piloten()) if (!a.gelandet) N.append(new Option(`in der Luft neben ${a.name} (${Math.round(a.p.y / 10) * 10} m)`, a.id)); N.value = [...N.options].some((o) => o.value === alt) ? alt : ""; q("#rNebenFeld").hidden = N.options.length < 2;
+      const N = q("#rNeben"), alt = N.value; if (document.activeElement !== N) { N.textContent = ""; N.append(new Option("am gewählten Startplatz", "")); for (const a of this.mit.piloten()) if (!a.gelandet) N.append(new Option(`in der Luft neben ${a.name} (${Math.round(a.p.y / 10) * 10} m)`, a.id)); N.value = [...N.options].some((o) => o.value === alt) ? alt : ""; q("#rNebenFeld").hidden = N.options.length < 2; }
       for (const id of ["#rJederDarf", "#pJederDarf"]) { q(id).checked = drin.offen; q(id).parentElement.hidden = !leiter; }
     }
     q("#pRunde").hidden = !drin; const a = leiter ? this.anfragen[0] : null; q("#anfrage").hidden = !a; if (a) q("#anfrageText").textContent = `${a.name} möchte mitfliegen`;
