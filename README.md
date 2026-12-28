@@ -4,8 +4,9 @@ Fliegen über echtem Gelände, im Browser, am Handy wie am Laptop. Kein Arcade-S
 Flügelstücken gerechnet, jedes mit eigener Anströmung. Klapper, Strömungsabriss und Kurvenlage ergeben sich daraus und sind
 nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
-- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, das Tannheimer Tal, die Dolomiten bis ins Drautal und der Alpensüdrand
+- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, das Allgäu von Oberstdorf bis Garmisch, die Dolomiten bis ins Drautal und der Alpensüdrand
   von Bassano (Semonzo, Monte Grappa) über Feltre und Belluno bis Meduno und Gemona
+- **Neuschwanstein.** Das Schloss steht Bauteil für Bauteil unter dem Tegelberg, dazu Hohenschwangau und die Marienbrücke. Durchfliegen geht nicht
 - **Von Fluggebiet zu Fluggebiet.** Alle Gebiete liegen in derselben Welt. Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen
 - **Andere Piloten.** Sie fliegen mit demselben Modell in derselben Luft. Steigt einer, dann geht es dort wirklich hoch
 - **Mit Freunden.** Bis zu 16 Leute in einer Runde, dazu auf Wunsch andere Schirme. Alle fliegen in derselben Luft: Kreist jemand und steigt, dann steigt es
@@ -29,16 +30,18 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 > Zum Fliegenlernen ist das nichts. Das Modell ist aus veröffentlichten Kennwerten nachgebildet und an einem echten Flug
 > geeicht, kein Hersteller hat es geprüft.
 
-![Über dem Wald am Walchsee, der Schirm vor dem Zahmen Kaiser](bilder/walchsee.jpg)
+![Schloss Neuschwanstein, dahinter Forggensee und Bannwaldsee](bilder/neuschwanstein.jpg)
 
 | | |
 |---|---|
+| ![Neuschwanstein von Westen, dahinter der Tegelberg](bilder/neuschwanstein-west.jpg) | ![Blick vom Nebelhorn über die Allgäuer Alpen](bilder/nebelhorn.jpg) |
+| Neuschwanstein und Tegelberg | Blick vom Nebelhorn nach Süden |
+| ![Über dem Wald am Walchsee, der Schirm vor dem Zahmen Kaiser](bilder/walchsee.jpg) | ![Anflug auf Kössen](bilder/koessen.jpg) |
+| Walchsee und Zahmer Kaiser | Kössen |
 | ![Mit eigenen Augen über dem Col Rodella, vorn die Sella](bilder/rodella-ego.jpg) | ![Col Rodella von hinten gesehen](bilder/rodella.jpg) |
 | Mit eigenen Augen am Col Rodella | Dieselbe Stelle, Sicht von hinten |
-| ![Anflug auf Kössen](bilder/koessen.jpg) | ![Emberger Alm im Drautal](bilder/emberger-alm.jpg) |
-| Kössen | Emberger Alm |
-| ![Über Semonzo am Monte Grappa, Blick in die Ebene](bilder/semonzo-ego.jpg) | ![Vor den Hängen des Monte Grappa](bilder/semonzo.jpg) |
-| Semonzo, Blick in die venetische Ebene | Vor den Hängen des Monte Grappa |
+| ![Emberger Alm im Drautal](bilder/emberger-alm.jpg) | ![Über Semonzo am Monte Grappa, Blick in die Ebene](bilder/semonzo-ego.jpg) |
+| Emberger Alm | Semonzo, Blick in die venetische Ebene |
 | ![Alle Fluggebiete als schwebende Insel](bilder/karte.jpg) | ![Die 3D-Karte nah an der Sella](bilder/karte-sella.jpg) |
 | 3D-Karte: alle Gebiete | Nah heran, hier an der Sella |
 
@@ -101,7 +104,7 @@ Wie Schirm und Luft gerechnet werden, welche Werte belegt und welche geschätzt 
 
 ## 🚀 Selbst betreiben
 
-Das Spiel besteht nur aus statischen Dateien. Die **Geländekacheln liegen nicht im Repository** (zusammen rund 1,25 GB), man
+Das Spiel besteht nur aus statischen Dateien. Die **Geländekacheln liegen nicht im Repository** (zusammen rund 1,6 GB), man
 erzeugt sie einmal selbst aus den frei verfügbaren Quellen. Nötig sind Node ab Version 20 und Python 3 mit Pillow.
 
 Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, fertige Kacheln in `kacheln/<gebiet>/`.
@@ -118,6 +121,7 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    python3 -I werkzeug/wasser.py koessen                        # Seen und Flüsse (vor farbe.py)
    python3 -I werkzeug/farbe.py koessen                         # Farben angleichen
    node werkzeug/wald.mjs koessen                               # Baumanteil
+   node werkzeug/bauwerke.mjs allgaeu                           # nur wo die Gebietsdatei Schlösser oder Brücken nennt (vor haeuser.mjs)
    node werkzeug/haeuser.mjs koessen                            # Gebäude aus OpenStreetMap
    python3 -I werkzeug/haeuser_bild.py koessen                  # Dachfarben, Häuser aus dem Luftbild nehmen
    python3 -I werkzeug/naht.py pustertal                        # nur wo naehte.json Kanten im Luftbild nennt
@@ -135,6 +139,7 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/gipfel.mjs                                     # Gipfelnamen für Karte und Streckenplanung
    ```
 
+   Die Region `allgaeu` braucht vor `hoehen.mjs` das bayerische Geländemodell: `bayern_dgm.mjs holen allgaeu`, danach `bayern_dgm.mjs gitter allgaeu`.
    Die Region `pustertal` braucht vor `hoehen.mjs` noch `suedtirol_dgm.mjs`, `trentino_dgm.mjs` und einmal
    `grenze.py trentino 45756`, die Regionen `pustertal` und `grappa` außerdem
    `tinitaly_dgm.mjs` für das übrige Italien. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`

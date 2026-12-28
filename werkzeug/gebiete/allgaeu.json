@@ -1,0 +1,513 @@
+{
+ "name": "Allgäu und Ammergau",
+ "untertitel": "Oberstdorf · Neunerköpfle · Tegelberg · Neuschwanstein · Garmisch",
+ "ursprung": {
+  "lat": 47.5,
+  "lon": 10.68,
+  "hinweis": "Mitte der Region (bei Reutte): Maßstabsfehler der festen Breite an den Rändern ±0,4 %"
+ },
+ "wolkenbasisPlus": 200,
+ "wolkenbasisHinweis": "ANNAHME: Mittel aus Tannheimer Tal (+300, Talboden ≈ 1100 m) und dem Alpenrand bei Füssen und Sonthofen (Talboden ≈ 750–800 m)",
+ "luftbildAusland": [
+  "bayern"
+ ],
+ "hoehenAusland": [
+  "bayern"
+ ],
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    46.85,
+    48.18
+   ],
+   "lon": [
+    9.4,
+    11.95
+   ],
+   "hinweis": "Fernsicht: Bodensee, Vorarlberg, Lechtaler Alpen, Wetterstein, Alpenvorland bis Kempten und Weilheim"
+  },
+  {
+   "z": 12,
+   "lat": [
+    47.08,
+    47.92
+   ],
+   "lon": [
+    9.8,
+    11.62
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.28,
+    47.72
+   ],
+   "lon": [
+    10.02,
+    11.33
+   ],
+   "hinweis": "ganze Flugstrecke Oberstdorf – Tannheim – Füssen – Ammergau – Garmisch, im Norden bis ins Vorland"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.37,
+    47.645
+   ],
+   "lon": [
+    10.13,
+    10.93
+   ],
+   "hinweis": "West: Hörnergruppe, Oberstdorf, Immenstadt, Hindelang, Tannheimer Tal, Reutte, Füssen, Tegelberg, Lermoos"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.42,
+    47.68
+   ],
+   "lon": [
+    10.9,
+    11.22
+   ],
+   "hinweis": "Ost: Graswangtal, Oberammergau, Laber, Garmisch, Wank"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.39,
+    47.44
+   ],
+   "lon": [
+    10.265,
+    10.365
+   ],
+   "hinweis": "Oberstdorf, Nebelhorn"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.44,
+    47.482
+   ],
+   "lon": [
+    10.185,
+    10.315
+   ],
+   "hinweis": "Bolsterlang, Weiherkopf, Fischen, Hinang"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.482,
+    47.53
+   ],
+   "lon": [
+    10.245,
+    10.315
+   ],
+   "hinweis": "Talfurche Iller: Sonthofen"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.53,
+    47.578
+   ],
+   "lon": [
+    10.19,
+    10.32
+   ],
+   "hinweis": "Immenstadt, Mittag, Kleiner Alpsee, Grünten"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.482,
+    47.535
+   ],
+   "lon": [
+    10.315,
+    10.445
+   ],
+   "hinweis": "Bad Hindelang, Imberger Horn, Oberjoch, Iseler"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.445,
+    47.585
+   ],
+   "lon": [
+    10.4,
+    10.72
+   ],
+   "hinweis": "Tannheimer Tal von Schattwald bis Nesselwängle, Vilsalpsee, Haldensee, Breitenberg (Pfronten), Hahnenkamm (Höfen)"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.54,
+    47.625
+   ],
+   "lon": [
+    10.715,
+    10.835
+   ],
+   "hinweis": "Füssen, Schwangau mit Neuschwanstein und Hohenschwangau, Tegelberg, Bannwaldsee, Buchenberg"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.475,
+    47.545
+   ],
+   "lon": [
+    10.69,
+    10.765
+   ],
+   "hinweis": "Talfurche Lech: Reutte, Pinswang"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.378,
+    47.412
+   ],
+   "lon": [
+    10.83,
+    10.91
+   ],
+   "hinweis": "Lermoos, Grubigstein"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.555,
+    47.592
+   ],
+   "lon": [
+    10.93,
+    11.05
+   ],
+   "hinweis": "Talfurche Graswangtal: Linderhof"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.575,
+    47.618
+   ],
+   "lon": [
+    11.035,
+    11.12
+   ],
+   "hinweis": "Oberammergau, Laber"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.43,
+    47.522
+   ],
+   "lon": [
+    11.035,
+    11.18
+   ],
+   "hinweis": "Garmisch-Partenkirchen, Wank, Osterfelderkopf"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Tegelberg Nordwest (Schwangau)",
+   "lat": 47.55974,
+   "lon": 10.77986,
+   "quelle": "OSM; Richtung: Flugbetriebsordnung Tegelbergbahn 2025",
+   "richtung": "NW"
+  },
+  {
+   "name": "Buchenberg (Buching)",
+   "lat": 47.60649,
+   "lon": 10.81042,
+   "quelle": "OSM",
+   "richtung": "NW"
+  },
+  {
+   "name": "Neunerköpfle (Tannheim)",
+   "lat": 47.48256,
+   "lon": 10.54192,
+   "quelle": "OSM, Paragliding Startpoint Tannheim/Neunerköpfle"
+  },
+  {
+   "name": "Krinnenspitze (zu Fuß)",
+   "lat": 47.47418,
+   "lon": 10.58434,
+   "quelle": "OSM, Hike & Fly Takeoff Krinnenspitze"
+  },
+  {
+   "name": "Breitenberg – Engerle (Pfronten)",
+   "lat": 47.54782,
+   "lon": 10.55663,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Breitenberg – Kesselmoos (Pfronten)",
+   "lat": 47.54692,
+   "lon": 10.55897,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Hahnenkamm West (Höfen)",
+   "lat": 47.47636,
+   "lon": 10.64069,
+   "quelle": "OSM, Takeoff Hahnenkamm West"
+  },
+  {
+   "name": "Iseler (Oberjoch)",
+   "lat": 47.50242,
+   "lon": 10.4122,
+   "quelle": "OSM, Takeoff Iseler (Richtung NW)",
+   "richtung": "NW"
+  },
+  {
+   "name": "Imberger Horn (Bad Hindelang)",
+   "lat": 47.48895,
+   "lon": 10.36339,
+   "quelle": "OSM, Takeoff Imberger Horn (Richtung N; Wetterstation Holfuy: N bis O)",
+   "richtung": "N"
+  },
+  {
+   "name": "Nebelhorn Gipfel (Oberstdorf)",
+   "lat": 47.42144,
+   "lon": 10.34225,
+   "quelle": "OSM, Startplatz Nebelhorngipfel; ODV Allgäu: Südwest",
+   "richtung": "SW"
+  },
+  {
+   "name": "Nebelhorn Zeigersattel (Oberstdorf)",
+   "lat": 47.41219,
+   "lon": 10.35017,
+   "quelle": "OSM, Startplatz Zeigersattel"
+  },
+  {
+   "name": "Nebelhorn Probsthaus (Oberstdorf)",
+   "lat": 47.41374,
+   "lon": 10.34647,
+   "quelle": "OSM, Startplatz Probsthaus"
+  },
+  {
+   "name": "Hinang (Sonthofen)",
+   "lat": 47.47026,
+   "lon": 10.30279,
+   "quelle": "OSM, Startplatz Hinang"
+  },
+  {
+   "name": "Weiherkopf (Bolsterlang)",
+   "lat": 47.46447,
+   "lon": 10.20123,
+   "quelle": "OSM, Startplatz Weiherkopf"
+  },
+  {
+   "name": "Ornach (Bolsterlang)",
+   "lat": 47.46154,
+   "lon": 10.21476,
+   "quelle": "OSM, Startplatz Ornach"
+  },
+  {
+   "name": "Mittag Nordost (Immenstadt)",
+   "lat": 47.53737,
+   "lon": 10.2179,
+   "quelle": "OSM",
+   "richtung": "NO"
+  },
+  {
+   "name": "Mittag Nordwest (Immenstadt)",
+   "lat": 47.53773,
+   "lon": 10.21702,
+   "quelle": "OSM",
+   "richtung": "NW"
+  },
+  {
+   "name": "Grünten (Rettenberg)",
+   "lat": 47.56554,
+   "lon": 10.30891,
+   "quelle": "OSM, Gleitschirm Startplatz Grünten"
+  },
+  {
+   "name": "Grubigstein – Gamsbödele (Lermoos)",
+   "lat": 47.38192,
+   "lon": 10.84691,
+   "quelle": "OSM, Takeoff Gamsbödele"
+  },
+  {
+   "name": "Laber Nordhang (Oberammergau)",
+   "lat": 47.58616,
+   "lon": 11.10388,
+   "quelle": "Ammergauer Flieger",
+   "richtung": "N"
+  },
+  {
+   "name": "Wank Süd (Garmisch-Partenkirchen)",
+   "lat": 47.50673,
+   "lon": 11.14779,
+   "quelle": "OSM, Startplatz Wank Süd",
+   "richtung": "S"
+  },
+  {
+   "name": "Roßwank (Garmisch-Partenkirchen)",
+   "lat": 47.50395,
+   "lon": 11.1556,
+   "quelle": "OSM, Startplatz Roßwank"
+  },
+  {
+   "name": "Osterfelderkopf (Garmisch-Partenkirchen)",
+   "lat": 47.43875,
+   "lon": 11.05053,
+   "quelle": "OSM",
+   "richtung": "O"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Tegelberg Talstation (Schwangau)",
+   "lat": 47.5712,
+   "lon": 10.75564,
+   "quelle": "OSM; Lage: Flugbetriebsordnung Tegelbergbahn 2025"
+  },
+  {
+   "name": "Buching",
+   "lat": 47.61281,
+   "lon": 10.79887,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Tannheim Landeplatz",
+   "lat": 47.50011,
+   "lon": 10.52505,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Pfronten Landeplatz Breitenberg",
+   "lat": 47.56337,
+   "lon": 10.57051,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Höfen Landeplatz",
+   "lat": 47.47519,
+   "lon": 10.67966,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Oberstdorf Oybele",
+   "lat": 47.40166,
+   "lon": 10.28813,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Seealpe (Nebelhorn)",
+   "lat": 47.4077,
+   "lon": 10.31876,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Hinang",
+   "lat": 47.47245,
+   "lon": 10.29405,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Bad Hindelang Busbahnhof",
+   "lat": 47.5002,
+   "lon": 10.36723,
+   "quelle": "OSM (sport=free_flying); Name nach DHV-Bescheid 2021"
+  },
+  {
+   "name": "Bolsterlang Oase",
+   "lat": 47.45123,
+   "lon": 10.24104,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Immenstadt Kleiner Alpsee",
+   "lat": 47.56426,
+   "lon": 10.20825,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Blaichach",
+   "lat": 47.54749,
+   "lon": 10.24633,
+   "quelle": "OSM, Gleitschirm Landeplatz"
+  },
+  {
+   "name": "Wiese bei Wagneritz (Grünten)",
+   "lat": 47.5592,
+   "lon": 10.2865,
+   "quelle": "[A] ebene Wiese nach Gelände und Luftbild, kein amtlicher Platz bekannt"
+  },
+  {
+   "name": "Lermoos",
+   "lat": 47.39994,
+   "lon": 10.88025,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Oberammergau Im Himmelreich",
+   "lat": 47.59968,
+   "lon": 11.08003,
+   "quelle": "Ammergauer Flieger"
+  },
+  {
+   "name": "Garmisch-Partenkirchen",
+   "lat": 47.4744,
+   "lon": 11.06058,
+   "quelle": "OSM"
+  },
+  {
+   "name": "Gschwandtnerbauer (Wank)",
+   "lat": 47.49416,
+   "lon": 11.16484,
+   "quelle": "OSM"
+  }
+ ],
+ "bauwerke": [
+  {
+   "name": "Schloss Neuschwanstein",
+   "kasten": [
+    47.557,
+    10.7483,
+    47.5581,
+    10.7508
+   ],
+   "bezug": 962.5,
+   "tore": [
+    {
+     "teil": 223110823,
+     "breite": 4,
+     "hoehe": 6
+    }
+   ],
+   "hinweis": "unterer Schlosshof nach DGM1; die OSM-Höhen der Bauteile zählen ab dort (oberer Hof: OSM 6 m, DGM1 +6,5 m)"
+  },
+  {
+   "name": "Schloss Hohenschwangau",
+   "kasten": [
+    47.55525,
+    10.7356,
+    47.5559,
+    10.7366
+   ],
+   "hinweis": "Bezug = Median des Geländes unter den Bauteilen"
+  },
+  {
+   "name": "Marienbrücke",
+   "bruecke": 41720896,
+   "breite": 2.4,
+   "hoehe": 984,
+   "hinweis": "Deckhöhe nach DGM1 an beiden Widerlagern (981 und 983 m)"
+  }
+ ]
+}

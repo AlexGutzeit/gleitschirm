@@ -16,7 +16,7 @@ const wind = (w) => `${(Math.hypot(w.x, w.z) * 3.6).toFixed(0)} km/h aus ${((Mat
 //          Name            Gebiet          Startplatz    Monat Uhr  Wind km/h aus (null = von vorn)  Minuten  Thermik
 const FAELLE = [
   ["ukh-mittag", "koessen", "Unterberghorn 1", 6, 13, 6, null, 40, 1], ["ukh-april", "koessen", "Unterberghorn 1", 3, 14, 8, null, 40, 1.3], ["ukh-abend", "koessen", "Unterberghorn 1", 6, 19.5, 5, null, 25, 1], ["ukh-morgen", "koessen", "Unterberghorn 1", 6, 8.5, 4, null, 20, 1],
-  ["ukh-suedwind", "koessen", "Unterberghorn 1", 4, 13, 32, 180, 20, 1], ["neuner", "neunerkoepfle", "Neunerköpfle", 5, 13.5, 6, null, 40, 1], ["emberger", "pustertal", "Emberger", 6, 13.5, 6, null, 40, 1], ["rodella", "pustertal", "Rodella", 7, 13, 6, null, 40, 1], ["oktober", "koessen", "Unterberghorn 1", 9, 13.5, 6, null, 30, 1],
+  ["ukh-suedwind", "koessen", "Unterberghorn 1", 4, 13, 32, 180, 20, 1], ["neuner", "allgaeu", "Neunerköpfle", 5, 13.5, 6, null, 40, 1], ["emberger", "pustertal", "Emberger", 6, 13.5, 6, null, 40, 1], ["rodella", "pustertal", "Rodella", 7, 13, 6, null, 40, 1], ["oktober", "koessen", "Unterberghorn 1", 9, 13.5, 6, null, 30, 1],
   ["semonzo", "grappa", "Tappeti", 6, 13, 5, null, 40, 1], ["semonzo-maerz", "grappa", "Tappeti", 2, 13.5, 5, null, 40, 1], ["semonzo-okt", "grappa", "Tappeti", 9, 13.5, 5, null, 30, 1], ["avena", "grappa", "Avena", 5, 13, 6, null, 40, 1], ["meduno", "grappa", "Meduno – Monte", 6, 12.5, 6, null, 40, 1], ["gemona", "grappa", "Cuarnan", 4, 13, 6, null, 40, 1],
 ];
 async function fliege([name, geb, start, monat, uhr, kmh, aus, minuten, thermik], laut) {

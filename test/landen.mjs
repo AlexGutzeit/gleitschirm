@@ -5,7 +5,7 @@
 import fs from "node:fs"; import { seilWache } from "./seile.mjs"; const W = new URL("../spiel/js/kern/", import.meta.url).href;
 const { Hoehen } = await import(W + "gelaende-daten.js"), { Luftdaten } = await import(W + "luft/umgebung.js"), { baueAtmosphaere } = await import(W + "atmosphaere.js"), { baueAutopilot } = await import(W + "autopilot.js"), { SCHIRME, pilotFuer } = await import(W + "schirm-daten.js"), { baueSchirm, startZustand, schritt } = await import(W + "flugmodell.js"), { dreh } = await import(W + "mathe.js");
 const RAD = Math.PI / 180, d = SCHIRME[process.env.SCHIRM || "epsilon"], S = baueSchirm(d, pilotFuer(d, (d.startgewicht[0] + d.startgewicht[1]) / 2), { stuecke: 10 }); let ein0 = { bremseL: 0, bremseR: 0 }, schlecht = 0, seile = 0; const fahrt = [], weit = [];
-for (const geb of ["koessen", "neunerkoepfle", "pustertal", "grappa"]) {
+for (const geb of ["koessen", "allgaeu", "pustertal", "grappa"]) {
   const B = `${process.env.GLEITSCHIRM_DATEN || process.env.HOME + '/.local/share/gleitschirm-daten'}/kacheln/${geb}/`, G = JSON.parse(fs.readFileSync(B + "gebiet.json")), holen = async (p) => { try { const b = fs.readFileSync(B + p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } catch { throw Object.assign(new Error(p), { gibtEsNicht: true }); } }, H = new Hoehen(G, holen), D = new Luftdaten(H, holen);
   const lp = G.landeplaetze.map((q) => { const p = H.geoZuWelt(q.lat, q.lon); return { name: q.name, x: p.x, z: p.z, h: q.hoehe ?? null }; });
   for (const l of lp.slice(0, 4)) { await H.ladeUm(l.x, l.z, 6000, 13); await H.ladeUm(l.x, l.z, 2500, 14); l.h ??= H.hoehe(l.x, l.z);

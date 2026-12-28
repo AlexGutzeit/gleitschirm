@@ -52,7 +52,7 @@ export class Grafik {
     t.wald.setzeWeiten(w.wald, sofort); t.haeuser.radius = w.haeuser; [t.wolken.fern, t.wolken.max] = w.wolken;
     t.spiegel.anteil = t.ohneSpiegel ? 0 : w.spiegel; t.spiegel.jedesZweite = !w.jedes;
     stelleBilder(w.dpr > 1.2 && w.schatten ? 2048 : 1024);
-    const an = w.schatten > 0; t.schlag.setze(w.schatten, Math.min(2600, w.wald.radius * 1.1)); t.gelaende.setzeSchlag(an); t.wald.setzeSchlag(an); t.haeuser.setzeSchlag(an);
+    const an = w.schatten > 0; t.schlag.setze(w.schatten, Math.min(2600, w.wald.radius * 1.1)); t.gelaende.setzeSchlag(an); t.wald.setzeSchlag(an); t.haeuser.setzeSchlag(an); t.bauwerke.setzeSchlag(an);
     t.nachbild.setze(w.bild || "leicht", { strahlen: w.strahlen || 0, kontakt: w.kontakt || 0, teiler: w.teiler || 2 });
     t.groesse();
   }

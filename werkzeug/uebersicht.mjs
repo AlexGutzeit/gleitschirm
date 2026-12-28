@@ -11,7 +11,7 @@ import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
 import { Verbund } from "../spiel/js/kern/verbund.js";
 
 const DATEN = process.env.HOME + "/.local/share/gleitschirm-daten", K = DATEN + "/kacheln/", ZIEL = K + "uebersicht/";
-const GEBIETE = ["koessen", "neunerkoepfle", "pustertal", "grappa"], Z = 11, N = 64;
+const GEBIETE = ["koessen", "allgaeu", "pustertal", "grappa"], Z = 11, N = 64;
 mkdirSync(ZIEL, { recursive: true });
 const alle = GEBIETE.map((id) => ({ id, ordner: K + id + "/", gebiet: JSON.parse(readFileSync(K + id + "/gebiet.json")) }));
 const verbund = new Verbund(alle);

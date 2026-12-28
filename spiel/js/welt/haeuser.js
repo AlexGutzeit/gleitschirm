@@ -14,10 +14,11 @@ import { bergLichtGLSL } from "./bergschatten.js";
 import { schlagGLSL, schalteSchlag } from "./schlagschatten.js";
 import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
 import { zufall } from "../kern/mathe.js";
+import { flaeche, innen, rechteck, alsTeil } from "../kern/umriss.js";
 
 const Z = 15, TEIL = 8192;
 
-const VERT = /* glsl */`
+export const VERT = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_vertex>
 attribute vec3 farbe;      // Grundfarbe (sRGB): Dach aus dem Luftbild, Wand Putzfarbe
@@ -41,7 +42,11 @@ void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   float d = distance(w.xz, kamPos.xz);
   float wuchs = 1.0 - smoothstep(radius * 0.8, radius, d);
+#ifdef SCHLOSS
+  float fuss = modelMatrix[3].y - 30.0; w.y = fuss + (w.y - fuss) * wuchs;
+#else
   w.y = aBoden - 3.0 + (w.y - aBoden + 3.0) * wuchs;
+#endif
   vFarbe = pow(farbe, vec3(2.2));
   vN = normal;
   vWand = aWand; vStil = aStil;
@@ -57,8 +62,8 @@ void main() {
   #include <logdepthbuf_vertex>
 #endif
 }`;
-const FRAG_SCHATTEN = "void main() { gl_FragColor = vec4(1.0); }";
-const FRAG = /* glsl */`
+export const FRAG_SCHATTEN = "void main() { gl_FragColor = vec4(1.0); }";
+export const FRAG = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
 uniform vec3 sonneRichtung;
@@ -101,6 +106,22 @@ void main() {
     vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) * vHimmel + sonneFarbe * (0.25 + 0.75 * l) * frei;
     c = alb * licht;
   } else {
+#ifdef SCHLOSS
+    // Naturstein mit Lagerfugen, darunter gröberes Fundament; Rundbogenfenster als Paar, an Türmen einzelne schmale (nur jedes zweite Geschoss)
+    float punkt = max(fwidth(u), fwidth(v)), fein = 1.0 - smoothstep(0.03, 0.12, punkt), grob = 1.0 - smoothstep(0.25, 0.9, punkt);
+    float zeile = floor(v / 0.45), stein = hash12(vec2(floor(u / 0.9 + 0.5 * mod(zeile, 2.0)), zeile));
+    alb *= 1.0 + fein * (0.10 * (stein - 0.5) - 0.10 * smoothstep(0.42, 0.5, abs(fract(v / 0.45) - 0.5)));
+    if (art < 9.5) {
+      alb *= mix(1.0, 0.80 + 0.12 * stein * fein, smoothstep(0.3, -0.3, v)) * (0.93 + 0.07 * smoothstep(-1.0, 14.0, v));
+      bool turm = art > 8.5; float sp = turm ? L / max(3.0, floor(L / 4.2 + 0.5)) : 3.5, nw = turm ? 99.0 : floor((L - 0.9) / sp);
+      float x = turm ? u / sp : (u - L * 0.5) / sp + nw * 0.5, i = floor(x), xm = (fract(x) - 0.5) * sp, fl = floor(v / tanP), y = v - fl * tanP;
+      float r = turm ? 0.24 : 0.30, y0 = 1.15, y1 = turm ? 2.35 : 2.75, px = turm ? xm : abs(xm) - 0.38; bool da = nw >= 1.0 && i >= 0.0 && i < nw && v > 0.4 && v < vWand.w - 1.7 && (!turm || mod(fl + i, 2.0) < 0.5);
+      float ab = y > y1 ? length(vec2(px, y - y1)) : abs(px), b2 = y > y1 ? length(vec2(xm, y - y1)) : abs(xm);
+      if (da && y > y0 && ab < r) glas = true; else if (da && y > y0 - 0.22 && b2 < (turm ? 0.42 : 0.92)) alb *= 1.0 + 0.10 * grob;
+      if (!glas) alb *= mix(turm ? 0.97 : 0.90, 1.0, grob);
+      nah = grob;
+    }
+#else
     if (art < 1.5) alb = holz * 0.85;                                  // Dachuntersicht, Ortgang
     else if (art > 3.5 && art < 4.5) {                                   // Stadel: senkrechte Bretter
       alb = holz * (1.0 + 0.18 * nah * (step(0.5, fract(u * 4.0)) - 0.5) + 0.12 * (hash12(vec2(floor(u * 4.0), 3.0)) - 0.5));
@@ -137,8 +158,13 @@ void main() {
         if (!glas) alb *= mix(0.88, 1.0, nah);                          // ferne Wände: Fenster im Mittel
       }
     }
+#endif
+#ifdef SCHLOSS
+    float ao = 1.0, trauf = 1.0 - 0.25 * smoothstep(He - 0.5, He, v) * step(art, 9.5);
+#else
     float ao = 0.72 + 0.28 * smoothstep(-0.3, 1.5, v);                  // Bodennähe
     float trauf = vWand.w > 0.0 ? 1.0 - 0.35 * smoothstep(He - 1.4, He, v) : 1.0;   // Schatten des Dachvorsprungs
+#endif
     vec3 licht = himmelFarbe * (0.6 + 0.15 * n.y) * ao * vHimmel + sonneFarbe * l * trauf * frei;
     c = alb * licht;
     if (glas) {
@@ -161,23 +187,6 @@ void main() {
 }`;
 
 // ---- Geometrie-Hilfen (2D: x, z in Kachelmetern)
-const flaeche = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
-function huelle(P) {
-  const S = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const kr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lo = [], hi = [];
-  for (const p of S) { while (lo.length >= 2 && kr(lo.at(-2), lo.at(-1), p) <= 0) lo.pop(); lo.push(p); }
-  for (let i = S.length - 1; i >= 0; i--) { const p = S[i]; while (hi.length >= 2 && kr(hi.at(-2), hi.at(-1), p) <= 0) hi.pop(); hi.push(p); }
-  return lo.slice(0, -1).concat(hi.slice(0, -1));
-}
-const innen = (P, x, z) => {
-  let ja = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const [xi, zi] = P[i], [xj, zj] = P[j];
-    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ja = !ja;
-  }
-  return ja;
-};
 const randAbstand = (P, x, z) => {
   let best = 1e9;
   for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
@@ -187,11 +196,12 @@ const randAbstand = (P, x, z) => {
   }
   return best;
 };
-// Belegung einer Kachel durch Häuser (für den Wald): Zellen von `zelle` m, belegt innen und bis `rand` m um jeden Umriss
-export async function hausMaske(liste, g, zelle = 2, rand = 3) {
+// Belegung einer Kachel durch Häuser (für den Wald): Zellen von `zelle` m, belegt innen und bis `abstand` m um jeden Umriss, um Schlösser 11 m
+export async function hausMaske(liste, g, zelle = 2, abstand = 3) {
   const n = Math.ceil(g / zelle), m = new Uint8Array(n * n);
   let t0 = performance.now();
-  for (const { P } of liste) {
+  for (const { P, typ } of liste) {
+    const rand = typ === "bauwerk" ? 11 : abstand;
     if (performance.now() - t0 > 4) { await pause(); t0 = performance.now(); }   // in Häppchen: ein Ort hat ≈ 600 Häuser
     if (P.length < 3) continue;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -203,27 +213,6 @@ export async function hausMaske(liste, g, zelle = 2, rand = 3) {
       }
   }
   return { m, n, zelle };
-}
-// kleinstes umschließendes Rechteck: Mitte, Einheitsachse (lange Seite), halbe Längen a ≥ b
-function rechteck(P) {
-  const H = huelle(P);
-  let best = null;
-  for (let i = 0; i < H.length; i++) {
-    const [x0, z0] = H[i], [x1, z1] = H[(i + 1) % H.length], l = Math.hypot(x1 - x0, z1 - z0);
-    if (l < 1e-6) continue;
-    const ux = (x1 - x0) / l, uz = (z1 - z0) / l;
-    let s0 = 1e9, s1 = -1e9, t0 = 1e9, t1 = -1e9;
-    for (const [x, z] of H) { const s = x * ux + z * uz, t = -x * uz + z * ux; s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, t); t1 = Math.max(t1, t); }
-    const A = (s1 - s0) * (t1 - t0);
-    if (!best || A < best.A) best = { A, ux, uz, s0, s1, t0, t1 };
-  }
-  return best;
-}
-// Rechteck aus dem Achsensystem (ux, uz) und Grenzen s0..s1, t0..t1 → { cx, cz, ax, az, a, b } mit a längs (ax, az) ≥ b
-function alsTeil(ux, uz, s0, s1, t0, t1) {
-  const sm = (s0 + s1) / 2, tm = (t0 + t1) / 2, cx = ux * sm - uz * tm, cz = uz * sm + ux * tm;
-  const hs = (s1 - s0) / 2, ht = (t1 - t0) / 2;
-  return hs >= ht ? { cx, cz, ax: ux, az: uz, a: hs, b: ht } : { cx, cz, ax: -uz, az: ux, a: ht, b: hs };
 }
 // Umriss in Rechtecke zerlegen (rechtwinklige L-, T-, U-Formen); null = nicht sinnvoll zerlegbar
 function zerlege(P, R) {
@@ -316,7 +305,7 @@ function bauart(typ, stock, hoehe, dach, A, b, r, sued) {
 }
 
 // ---- Geometriepuffer
-class Puffer {
+export class Puffer {
   constructor() { this.p = []; this.n = []; this.f = []; this.w = []; this.s = []; this.b = []; }
   ecke(P, N, F, W, S, B) { this.p.push(P[0], P[1], P[2]); this.n.push(N[0], N[1], N[2]); this.f.push(F[0], F[1], F[2]); this.w.push(W[0], W[1], W[2], W[3]); this.s.push(S[0], S[1], S[2]); this.b.push(B); }
   // Dreieck mit gewünschter Außenseite N (Reihenfolge wird passend gedreht)
@@ -462,7 +451,7 @@ export class Haeuser {
     for (const geb of liste) {
       if (performance.now() - t0 > 5) { await pause(); t0 = performance.now(); }   // in Häppchen: kein Ruckeln
       const P = geb.P;
-      if (P.length < 3) continue;
+      if (P.length < 3 || geb.typ === "bauwerk") continue;               // Schlösser zeichnet bauwerke.js
       const A = Math.abs(flaeche(P));
       if (A < 4) continue;
       const R = rechteck(P);

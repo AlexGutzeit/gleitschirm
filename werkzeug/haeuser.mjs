@@ -17,6 +17,7 @@ const QUELLE = `${DATEN}/quellen/osm`;
 const stufen = JSON.parse(readFileSync(`${AUS}/stufen.json`, "utf8")), rechtecke = stufen.filter((s) => s.z === 15);
 const Z = 15, N = 2 ** Z, TEIL = 8192;
 const liste = stufenKacheln(stufen, Z), imGebiet = new Set(liste.map(([x, y]) => `${x}/${y}`));
+const BAUWERKE = (JSON.parse(readFileSync(`${AUS}/gebiet.json`, "utf8")).bauwerke || []).filter((b) => b.kasten);
 const lonZuFx = (lon) => (lon + 180) / 360 * N;
 const latZuFy = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * N; };
 
@@ -83,7 +84,8 @@ for (const el of roh.elements) {
   for (const [x, y] of pts) flach.push(Math.round((x - kx) * TEIL), Math.round((y - ky) * TEIL));
   const hoehe = zahl(t.height) || 0, stock = zahl(t["building:levels"]) || 0;
   const dach = t["roof:shape"] || "", dachStock = zahl(t["roof:levels"]) || 0;
-  const typ = (t.amenity === "place_of_worship" && art === "yes") ? "church" : t["tower:type"] === "bell_tower" ? "campanile" : (t["man_made"] === "tower" && art === "yes") ? "tower" : art;
+  const lat = kachelZuLat(cy, Z), lon = kachelZuLon(cx, Z), eigen = BAUWERKE.some((b) => lat > b.kasten[0] && lat < b.kasten[2] && lon > b.kasten[1] && lon < b.kasten[3]);      // zeichnet bauwerke.js; hier nur noch für Waldlücke und Retusche
+  const typ = eigen ? "bauwerk" : (t.amenity === "place_of_worship" && art === "yes") ? "church" : t["tower:type"] === "bell_tower" ? "campanile" : (t["man_made"] === "tower" && art === "yes") ? "tower" : art;
   kacheln.get(key).push([typ, stock, Math.round(hoehe * 10) / 10, dach, dachStock, flach]);
   arten[typ] = (arten[typ] || 0) + 1;
   anzahl++;

@@ -20,6 +20,8 @@ import { Mitflieger3D } from "./welt/mitflieger3d.js";
 import { Wald } from "./welt/wald.js";
 import { vonVorn } from "./welt/tiefe.js";
 import { Haeuser } from "./welt/haeuser.js";
+import { Bauwerke } from "./welt/bauwerke.js";
+import { Werke, schirmPunkte } from "./kern/bauwerke.js";
 import { Leitungen, schirmMass, ARTEN } from "./kern/leitungen.js";
 import { Leitungsbild } from "./welt/leitungen.js";
 import { Wolken } from "./welt/wolken.js";
@@ -49,11 +51,11 @@ const $ = (id) => document.getElementById(id);
 const DT = 1 / 150;
 const parameter = new URLSearchParams(location.search);
 // Gebiet: ?gebiet=… oder zuletzt gewählt (Menü lädt die Seite mit dem neuen Gebiet neu)
-const GEBIETE = { koessen: "Kössen (Unterberghorn)", neunerkoepfle: "Tannheimer Tal (Neunerköpfle)",
+const GEBIETE = { koessen: "Kössen (Unterberghorn)", allgaeu: "Allgäu und Ammergau (Oberstdorf, Neunerköpfle, Tegelberg, Garmisch)",
   pustertal: "Dolomiten bis Drautal (Gröden, Sella, Kronplatz, Sillian, Lienz, Emberger Alm)",
   grappa: "Bassano bis Meduno (Semonzo, Monte Grappa, Feltre, Belluno, Aviano, Gemona)" };
 // frühere Einzelgebiete gehören jetzt zur durchfliegbaren Region: alte Links und die gemerkte Wahl führen dorthin, zum passenden Startplatz
-const FRUEHER = { sillian: ["pustertal", "Thurntaler"], embergeralm: ["pustertal", "Emberger"] };
+const FRUEHER = { neunerkoepfle: ["allgaeu", "Neunerköpfle"], sillian: ["pustertal", "Thurntaler"], embergeralm: ["pustertal", "Emberger"] };
 const GEBIET_ROH = [parameter.get("gebiet"), localStorage.getItem("gleitschirm.gebiet"), "koessen"].find((g) => g && (g in GEBIETE || g in FRUEHER));
 const GEBIET = FRUEHER[GEBIET_ROH]?.[0] ?? GEBIET_ROH;
 if (FRUEHER[GEBIET_ROH] && localStorage.getItem("gleitschirm.gebiet") === GEBIET_ROH) localStorage.setItem("gleitschirm.gebiet", GEBIET);
@@ -104,11 +106,13 @@ const luftdaten = new Luftdaten(H, holen, verbund.gebiete.map((g) => (pfad) => a
 const figurBereit = ladeFigur();                                    // Pilotenfigur (0,4 MB) läuft nebenher; gebraucht wird sie erst beim Losfliegen
 const gelaende = new Gelaende(szene, H, renderer, himmel.licht, { basis: BASIS, wasser });
 const haeuser = new Haeuser(szene, H, himmel.licht, { basis: BASIS });
+const bauwerke = new Bauwerke(haeuser.gruppe, H, himmel.licht), werke = new Werke(H);      // Neuschwanstein und andere: weithin sichtbar und fest
+for (const g of verbund.gebiete) if (g.gebiet.bauwerke?.length) abruf(`${g.ordner}bauwerke.json`, "json").then((d) => { bauwerke.dazu(d); werke.dazu(d); }).catch((e) => console.warn("Bauwerke", g.ordner, e));
 renderer.domElement.addEventListener("webglcontextrestored", () => gelaende.neuLaden());
 // Freileitungen, Seilbahnen, Zäune: Hindernisse für alle, die fliegen, und ihr Bild
 const leitungsKacheln = verbund.leitungsIndex((url) => abruf(url, "json"));
 const leitungen = new Leitungen(H, async (pfad) => ((await leitungsKacheln).has(pfad.slice(11, -5)) ? abruf(BASIS + pfad, "json") : null));
-const leitungsbild = new Leitungsbild(szene, H, himmel.licht, leitungen), hindernis = (x, z, r) => leitungen.obenBei(x, z, r);
+const leitungsbild = new Leitungsbild(szene, H, himmel.licht, leitungen), hindernis = (x, z, r) => Math.max(leitungen.obenBei(x, z, r), werke.obenBei(x, z, r));
 const wald = new Wald(szene, H, himmel.licht, { basis: BASIS, haeuser, leitungen, wasserU: gelaende.wasserU });
 const steuerung = new Steuerung(flaeche);
 const bord = new Bordcomputer();
@@ -119,7 +123,7 @@ function nimmSchirm(id, gewicht) {
   const d = SCHIRME[id] || SCHIRME[STANDARD_SCHIRM], pilot = pilotFuer(d, gewicht), key = `${d.name}|${pilot.startgewicht}`;
   if (key === schirmWahl) return;
   schirm3d?.entferne();
-  schirmWahl = key; S = baueSchirm(d, pilot); S.mass = schirmMass(S); schirm3d = new Schirm3D(szene, S, himmel.licht); schirm3d.gruppe.visible = false;
+  schirmWahl = key; S = baueSchirm(d, pilot); S.mass = schirmMass(S); S.punkte = schirmPunkte(S); schirm3d = new Schirm3D(szene, S, himmel.licht); schirm3d.gruppe.visible = false;
 }
 const wolken = new Wolken(szene, himmel.licht, { hoehen: H, max: 14000 });
 const windsaecke = new Windsaecke(szene, H, verbund.landeplaetze);
@@ -205,7 +209,7 @@ const tonregler = new Tonregler(ton, tonstand(einst.tonstand, einst.ton), { orte
   merke: (s) => { const e = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}"); delete e.ton; e.tonstand = s; localStorage.setItem("gleitschirm.einst", JSON.stringify(e)); } });
 
 // Grafikstufe: Auswahl im Startmenü und in der Pause, sonst Automatik
-const grafik = new Grafik({ renderer, gelaende, wald, haeuser, wolken, spiegel, schlag, nachbild, groesse, ohneSpiegel: parameter.has("ohneSpiegel") }, grafikWahl, { touch: istTouch, zwang: grafikZwang, fest: parameter.has("festQ"),
+const grafik = new Grafik({ renderer, gelaende, wald, haeuser, bauwerke, wolken, spiegel, schlag, nachbild, groesse, ohneSpiegel: parameter.has("ohneSpiegel") }, grafikWahl, { touch: istTouch, zwang: grafikZwang, fest: parameter.has("festQ"),
   orte: [$("grafikMenue"), $("grafikPause")], merke: (s) => { const e = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}"); e.grafik = s; localStorage.setItem("gleitschirm.einst", JSON.stringify(e)); } });
 
 // Windrichtung (woher): „passend zum Startplatz“ = genau von vorn auf den Starthang (Startrichtung aus dem Gelände), sonst die gewählte
@@ -505,7 +509,7 @@ function fliege(dt) {
     flug.atmo.verwalten(z.p, z.t);
     while (flug.akku >= DT) {
       schritt(S, z, flug.auto ? flug.auto.steuere(z, luft, DT) : ein, luft, DT);
-      flug.akku -= DT; if (++flug.seilNr % 8 === 0 && (seil = leitungen.beruehrt(z.p, (q) => drehZurueck(z.qq, q), S.mass))) { flug.akku = 0; break; }      // Seile und Masten, alle 5 Hundertstel
+      flug.akku -= DT; if (++flug.seilNr % 8 === 0 && (seil = leitungen.beruehrt(z.p, (q) => drehZurueck(z.qq, q), S.mass) || werke.beruehrt(z.p, (q) => dreh(z.qq, q), S.punkte))) { flug.akku = 0; break; }      // Seile, Masten und Schlösser, alle 5 Hundertstel
       if (raffer > 1 && ++nr % 50 === 0 && performance.now() > spaet) { flug.akku = 0; break; }      // Zeitraffer nur so schnell, wie das Gerät rechnen kann
     }
     if (flug.auto) rundblick(dt);
@@ -581,7 +585,7 @@ function bild(jetzt) {
   kamPos.copy(kamera.kam.position);
   gelaende.aktualisiere(kamPos, jetzt);
   wald.aktualisiere(kamPos, { kamera: kamera.kam, voraus: flug ? null : startplaetze[+$("wStart").value || 0].welt });   // im Menü schon den Wald am Startplatz bauen
-  haeuser.aktualisiere(kamPos);
+  haeuser.aktualisiere(kamPos); bauwerke.aktualisiere(kamPos);
   leitungsbild.aktualisiere(kamPos, flug ? flug.z.t : jetzt / 1000, flug ? flug.e.zeit + flug.z.t / 3600 : +$("wZeit").value, { b: renderer.domElement.width, h: renderer.domElement.height });
   const sonne = himmel.licht.sonneRichtung.value;
   bergschatten.aktualisiere(kamPos, sonne, flug ? Math.max(1.5, dt * 80) : 4);       // höchstens 8 % der Bildzeit
@@ -599,7 +603,7 @@ function bild(jetzt) {
 }
 requestAnimationFrame(bild);
 
-// Boden berührt – oder seil: das Feld einer Leitung oder Seilbahn, in das der Schirm geflogen ist
+// Boden berührt – oder seil: das Feld einer Leitung oder Seilbahn, in das der Schirm geflogen ist, oder ein Bauwerk
 function landung(m, seil = null) {
   const z = flug.z;
   flug.gelandet = true; if (flug.e.runde) runde.gelandet();
@@ -609,7 +613,7 @@ function landung(m, seil = null) {
   const zeilen = [["Flugzeit", `${std ? `${std}:${String(Math.floor(sek / 60) % 60).padStart(2, "0")} h` : `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, "0")} min`}`], ["größte Höhe", `${Math.round(flug.hMax)} m`], ["Höhengewinn", `${Math.round(w.gewinn)} m`], ["bestes Steigen", `${k(w.bestes)} m/s`], ["geflogen", `${k(w.weg / 1000)} km`],
     W.fai.km > 5 ? ["FAI-Dreieck", `${k(W.fai.km)} km`] : W.dreieck.km > 5 ? ["Dreieck", `${k(W.dreieck.km)} km`] : ["freie Strecke", `${k(W.frei.km)} km`], seil ? ["Hindernis", seil.name || ARTEN[seil.art].name] : ["Aufsetzen", `${k(Math.max(0, -m.vario))} m/s Sinken, ${(m.grund * 3.6).toFixed(0)} km/h`]];
   const text = `<dl>${zeilen.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>`;
-  f.tafel = [seil ? ARTEN[seil.art].womit.replace(/^in/, "In") : hart ? "Harte Landung" : "Gelandet", text]; $("kSelbst").hidden = $("kRaffer").hidden = true; sichereFlug(); setTimeout(() => { if (flug === f) pause(true, ...f.tafel); }, 600);
+  f.tafel = [seil ? (seil.womit || ARTEN[seil.art].womit).replace(/^./, (c) => c.toUpperCase()) : hart ? "Harte Landung" : "Gelandet", text]; $("kSelbst").hidden = $("kRaffer").hidden = true; sichereFlug(); setTimeout(() => { if (flug === f) pause(true, ...f.tafel); }, 600);
 }
 
 const zahl = (x, n = 0) => x.toFixed(n).replace(".", ",").replace("-", "−");
@@ -668,4 +672,4 @@ runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz,
 setInterval(() => { if (runde.drin && !flug && bereit) briefing(); }, 60000);
 
 // für Prüfskripte
-window.__sim = { runde, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };
+window.__sim = { runde, bauwerke, werke, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };

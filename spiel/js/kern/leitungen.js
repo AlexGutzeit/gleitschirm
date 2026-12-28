@@ -64,7 +64,7 @@ export class Leitungen {
   }
   /** Höchster Punkt (m ü. M.) von Seilen und Masten im Umkreis r, oder −1e9 */
   obenBei(x, z, r = 25) {
-    const l = this.um(x, z, r); if (!l) return -1e9; let o = -1e9;
+    const l = this.um(x, z, Math.max(r, 21)); if (!l) return -1e9; let o = -1e9;      // ≥ 20 m: Felder sind alle 40 m in die Fächer eingetragen, eine geschnittene Ecke fehlt dort
     for (const F of l) { const t = klemme(((x - F.ax) * (F.bx - F.ax) + (z - F.az) * (F.bz - F.az)) / (F.l * F.l), 0, 1), d = Math.hypot(F.ax + (F.bx - F.ax) * t - x, F.az + (F.bz - F.az) * t - z); if (d > r + F.breit) continue; o = Math.max(o, F.ay + (F.by - F.ay) * t - 4 * F.sack * t * (1 - t) + F.oben); }
     return o;
   }

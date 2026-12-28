@@ -3,6 +3,7 @@
 
 Aufruf:  python3 -I werkzeug/farbe.py koessen      (nach luftbild.py; liest bild-roh/, schreibt bild/)
          python3 -I werkzeug/farbe.py grappa --nur-wasser     (nur Kacheln mit Wasser)
+         python3 -I werkzeug/farbe.py grappa --nur-grob       (nur Fernsicht z11/z12)
          python3 -I werkzeug/farbe.py pustertal --nur-dunst   (schreibt nur dunst.json, Bezug für Nachbarregionen)
 
 Problem: Orthofotos stammen aus verschiedenen Flugjahren und Jahreszeiten (Bayern fleckig, Tirol heller als Salzburg,
@@ -243,8 +244,44 @@ def kuehl_ausgleichen(aus, veg, baum, offen, hang, bett=None, flach=None):
     return neu
 
 
+FELS_GRAU = (1.0, 1.0, 0.90)      # Farbton von Kalk- und Dolomitfels in den feinen Orthofotos (gemessen: Rot/Grün 0,92–1,03, Blau/Grün 0,78–0,96)
+
+
+def fels_neutral(aus, hoch):
+    """Fernsicht (Sentinel-2): Fels und Schutt über der Waldgrenze sind dort rötlich braun (Rot/Grün 1,03–1,06, Blau/Grün 0,75); mit dem blauen Dunst
+    des Spiels wirkten ferne Berge lila. Rötliche, farbarme Bildpunkte rücken zu vier Fünfteln auf den Farbton FELS_GRAU, Helligkeit unverändert."""
+    r, g, b = [ImageMath.lambda_eval(lambda e: (e["a"] / 255.0) ** 2.2, a=c.convert("F")) for c in aus]
+    Y = ImageMath.lambda_eval(lambda e: e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722, r=r, g=g, b=b)
+    w = ImageMath.lambda_eval(lambda e: glatt(e, 0.88, 1.0, e["r"] / e["max"](e["g"], 0.002)) * (1.0 - glatt(e, 2.0, 2.8, e["r"] / e["max"](e["g"], 0.002)))      # im Schatten bis 1,9
+                              * glatt(e, 0.45, 0.65, e["b"] / e["max"](e["g"], 0.002)) * e["h"] / 255.0 * 0.9, r=r, g=g, b=b, h=hoch.convert("F"))
+    n = FELS_GRAU[0] * 0.2126 + FELS_GRAU[1] * 0.7152 + FELS_GRAU[2] * 0.0722
+    return [ImageMath.lambda_eval(lambda e: e["min"](e["c"] * (1.0 - e["w"]) + e["y"] * e["w"] * (FELS_GRAU[k] / n), 1.0) ** (1 / 2.2) * 255.0 + 0.5, c=c, w=w, y=Y).convert("L") for k, c in enumerate((r, g, b))]
+
+
+def grobe_stufen(dunst_s, lut, t0):
+    """z11/z12: Sentinel-2 wie in luftbild.py, hier zusätzlich ohne Dunst"""
+    n = 0
+    for z in (11, 12):
+        for x, y in kacheln(z):
+            b = lb.mosaik("s2", z, x, y)
+            if lut:
+                b = b.point(lut)
+            # Sommergrün auch in der Fernsicht, sonst springt die Alm beim Näherkommen von braun auf grün. Die Bedeckungskarte reicht nur über
+            # die feinen Rechtecke; hier zählt deshalb überall die Höhe (ab ≈ 1500 m wächst in den Alpen kein Acker mehr)
+            hoch = hoehenbild(z, x, y, lambda m: 230.0 * min(1.0, max(0.0, (m - 1300.0) / 400.0)) + 0.5).convert("L")
+            b = Image.merge("RGB", fels_neutral(sommergruen(gruen_entblauen(b.point(dunst_s).split(), None), hoch, sommerziel(z, x, y)), hoch))
+            b.save(f"{K}/bild/{z}/{x}/{y}.jpg", "JPEG", quality=84, optimize=True)
+            n += 1
+        print(f"  z{z} fertig, {n} Kacheln  ({time.time() - t0:.0f} s)", flush=True)
+    return n
+
+
 def main():
     t0 = time.time()
+    if "--nur-grob" in sys.argv:                     # nur die Fernsicht z11/z12 neu, mit dem Dunstsockel des letzten vollen Laufs
+        d = json.load(open(f"{lb.DATEN}/kacheln/{lb.gebiet.get('farbBezug') or GEBIET}/dunst.json"))
+        grobe_stufen(d["sentinel2"], json.load(open(f"{K}/farbangleich.json")).get("sentinel2"), t0)
+        return
     # Gesamtbild über die Hülle der z13-Rechtecke (Lücken der Hülle bleiben schwarz, dort gibt es keine Kacheln)
     k13 = kacheln(13)
     x0, x1, y0, y1 = min(k[0] for k in k13), max(k[0] for k in k13), min(k[1] for k in k13), max(k[1] for k in k13)
@@ -292,21 +329,8 @@ def main():
     bed_wasser = bed.point([255 if v == 80 else 0 for v in range(256)])
     bed_blatt = bed.point([round(255 * BLATT.get(v, 0.0)) for v in range(256)])
     bed_gruen = bed.point([round(255 * GRUENBAR.get(v, 0.0)) for v in range(256)])
-    n = 0
-    # grobe Stufen (Sentinel-2 wie in luftbild.py, hier zusätzlich ohne Dunst)
     nur_wasser = "--nur-wasser" in sys.argv           # nur feine Kacheln mit Wasserflächen neu (nach Änderungen an Flussbetten)
-    for z in () if nur_wasser else (11, 12):
-        for x, y in kacheln(z):
-            b = lb.mosaik("s2", z, x, y)
-            if lut:
-                b = b.point(lut)
-            # Sommergrün auch in der Fernsicht, sonst springt die Alm beim Näherkommen von braun auf grün. Die Bedeckungskarte reicht nur über
-            # die feinen Rechtecke; hier zählt deshalb überall die Höhe (ab ≈ 1500 m wächst in den Alpen kein Acker mehr)
-            hoch = hoehenbild(z, x, y, lambda m: 230.0 * min(1.0, max(0.0, (m - 1300.0) / 400.0)) + 0.5).convert("L")
-            b = Image.merge("RGB", sommergruen(gruen_entblauen(b.point(dunst_s).split(), None), hoch, sommerziel(z, x, y)))
-            b.save(f"{K}/bild/{z}/{x}/{y}.jpg", "JPEG", quality=84, optimize=True)
-            n += 1
-        print(f"  z{z} fertig, {n} Kacheln  ({time.time() - t0:.0f} s)", flush=True)
+    n = 0 if nur_wasser else grobe_stufen(dunst_s, lut, t0)
     for z in (13, 14, 15):
         teil = 2 ** (z - 13)
         for x, y in kacheln(z):

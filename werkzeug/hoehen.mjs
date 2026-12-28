@@ -2,7 +2,7 @@
 // Aufruf: node werkzeug/hoehen.mjs koessen
 // Je Web-Mercator-Kachel 65×65 Höhen (Kachelecken eingeschlossen, Nachbarn teilen den Rand), Uint16 = (h + 500)·10.
 // Quelle: Österreich-DGM 10 m (EPSG:31287); wo es fehlt, die amtlichen Geländemodelle aus „hoehenAusland“: "suedtirol" (DTM 2,5 m,
-// vorab mit werkzeug/suedtirol_dgm.mjs geholt) und "trentino" (LiDAR-DTM 5 m, werkzeug/trentino_dgm.mjs), zellgenau zu einem Gitter
+// vorab mit werkzeug/suedtirol_dgm.mjs geholt), "trentino" (LiDAR-DTM 5 m, werkzeug/trentino_dgm.mjs) und "bayern" (DGM1, werkzeug/bayern_dgm.mjs), zellgenau zu einem Gitter
 // vereint; darunter, wo verlangt ("tinitaly"), TINITALY 1.1 (INGV, 10 m, ganz Italien, werkzeug/tinitaly_dgm.mjs); sonst Copernicus GLO-30 (Oberflächenmodell, 1″). Copernicus ist an steilen Felstürmen grob falsch (Große Zinne 2595
 // statt 2999 m), deshalb lohnt jedes amtliche Geländemodell.
 // Grobe Stufen werden vor dem Abtasten blockweise gemittelt (sonst flimmern Grate und Täler fallen durch).
@@ -133,10 +133,10 @@ function vereine(liste) {
   return { e0, n1, res, breite: B, hoehe: H, g, w: randGewicht(g, B, H, Math.max(2, Math.round(RAND / res))) };
 }
 const AUSLAND_H = G.hoehenAusland || [];
-const ST = AUSLAND_H.some((q) => q === "suedtirol" || q === "trentino") ? {
-  fein: vereine([AUSLAND_H.includes("suedtirol") && ladeGitter("suedtirol", `${gebiet}-10m`), AUSLAND_H.includes("trentino") && ladeGitter("trentino", `${gebiet}-10m`)]),
-  grob: vereine([AUSLAND_H.includes("suedtirol") && ladeGitter("suedtirol", "provinz-40m"), AUSLAND_H.includes("trentino") && ladeGitter("trentino", `${gebiet}-40m`)]),
-} : null;
+// Amtliche Gitter je Quelle: Datei fein, Datei grob (Südtirol: grob einmal für die ganze Provinz)
+const GITTER = { suedtirol: [`${gebiet}-10m`, "provinz-40m"], trentino: [`${gebiet}-10m`, `${gebiet}-40m`], bayern: [`${gebiet}-10m`, `${gebiet}-40m`] };
+const gitterQuellen = AUSLAND_H.filter((q) => GITTER[q]);
+const ST = gitterQuellen.length ? { fein: vereine(gitterQuellen.map((q) => ladeGitter(q, GITTER[q][0]))), grob: vereine(gitterQuellen.map((q) => ladeGitter(q, GITTER[q][1]))) } : null;
 /** Höhe aus Südtirol/Trentino [h, Gewicht 0…1] am Punkt; gemittelt über einen Block passend zum Punktabstand (wie beim DGM). */
 function stHoehe(lat, lon, abstand, z) {
   if (z >= 13 && ST.fein) { const r = stGitter(ST.fein, lat, lon, abstand); if (r[0] === r[0]) return r; }   // außerhalb: grob
@@ -261,10 +261,10 @@ for (const z of [...new Set(G.stufen.map((s) => s.z))].sort((a, b) => a - b)) {
     if (karte) for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) karte[((ky - hu.y[0]) * 64 + j) * KW + (kx - hu.x[0]) * 64 + i] = [0, 128, 255, 64, 32][r.quelle[j * N + i]];
   }
   if (karte) writeFileSync(`${ZIEL}/../quelle-z${z}.pgm`, Buffer.concat([Buffer.from(`P5 ${KW} ${KH} 255\n`), Buffer.from(karte)]));
-  console.log(`z${z}: ${n} Kacheln${rechtecke > 1 ? ` in ${rechtecke} Rechtecken` : ""}, Höhe ${hmin.toFixed(0)}…${hmax.toFixed(0)} m, Copernicus ${(nc / n / N / N * 100).toFixed(1)} %, Südtirol/Trentino ${(ns / n / N / N * 100).toFixed(1)} %, leer ${leer}, Mittelung ${f}×${f}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  console.log(`z${z}: ${n} Kacheln${rechtecke > 1 ? ` in ${rechtecke} Rechtecken` : ""}, Höhe ${hmin.toFixed(0)}…${hmax.toFixed(0)} m, Copernicus ${(nc / n / N / N * 100).toFixed(1)} %, amtlich Ausland ${(ns / n / N / N * 100).toFixed(1)} %, leer ${leer}, Mittelung ${f}×${f}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 if (diff.n) { const m = diff.s / diff.n; console.log(`DGM − Copernicus (z13–15): Mittel ${m.toFixed(1)} m, Streuung ${Math.sqrt(diff.ss / diff.n - m * m).toFixed(1)} m, ${diff.n} Punkte`); }
-if (diffSt.n) { const m = diffSt.s / diffSt.n; console.log(`Südtirol/Trentino − Copernicus (z13–15, abseits vom Rand): Mittel ${m.toFixed(1)} m, Streuung ${Math.sqrt(diffSt.ss / diffSt.n - m * m).toFixed(1)} m, ${diffSt.n} Punkte`); }
+if (diffSt.n) { const m = diffSt.s / diffSt.n; console.log(`amtlich Ausland − Copernicus (z13–15, abseits vom Rand): Mittel ${m.toFixed(1)} m, Streuung ${Math.sqrt(diffSt.ss / diffSt.n - m * m).toFixed(1)} m, ${diffSt.n} Punkte`); }
 if (TINI) console.log(`TINITALY: ${tiniTreffer} Punkte; Felder nicht geholt (dort Copernicus): ${tiniFehl.size}`);
 writeFileSync(`${ZIEL}/../masken.json`, JSON.stringify(masken));
 writeFileSync(`${ZIEL}/../stufen.json`, JSON.stringify(G.stufen.map(({ z, x, y }) => ({ z, x, y }))));

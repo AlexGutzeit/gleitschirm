@@ -6,7 +6,7 @@ const [aus = "/tmp/gs-leitungen", geb = "koessen", stufe = "hoch", nur = "9"] = 
 const ORTE = {
   koessen: [["gondel", 8, 47.6436, 12.4255], ["hochspannung", 0, 47.5087, 12.4604], ["schlepp", 5, 47.6472, 12.5805], ["sessel", 2, 47.6156, 12.5769], ["pendel", 3, 47.4749, 12.4287]],
   pustertal: [["gondel", 8, 46.5733, 11.7403], ["sessel", 2, 46.4539, 11.8999], ["pendel", 3, 46.4592, 11.5737], ["hochspannung", 0, 46.7582, 12.9418], ["holzmast", 1, 46.724, 12.2395], ["material", 4, 46.9553, 13.0391]],
-  neunerkoepfle: [["mittel", 7, 47.4415, 10.6574], ["pendel", 3, 47.4237, 10.9657], ["gondel", 8, 47.5567, 10.5727]],
+  allgaeu: [["mittel", 7, 47.4415, 10.6574], ["pendel", 3, 47.4237, 10.9657], ["gondel", 8, 47.5567, 10.5727]],
   grappa: [["hochspannung", 0, 45.8136, 12.0002], ["mittel", 7, 45.8747, 11.364]],
 }[geb].slice(0, +nur);
 const browser = await chromium.launch({ args: ["--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-gpu"] }), seite = await browser.newPage({ viewport: { width: 1280, height: 720 } }), meldungen = [];

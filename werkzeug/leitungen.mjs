@@ -9,7 +9,7 @@
 // Aufruf: node werkzeug/leitungen.mjs [gebiet …]
 import fs from "node:fs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
-const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`, Z = 13, TEIL = 16384, gebiete = process.argv.slice(2); if (!gebiete.length) gebiete.push("koessen", "neunerkoepfle", "pustertal", "grappa");
+const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`, Z = 13, TEIL = 16384, gebiete = process.argv.slice(2); if (!gebiete.length) gebiete.push("koessen", "allgaeu", "pustertal", "grappa");
 const HOCH = 0, HOLZ = 1, SESSEL = 2, PENDEL = 3, MATERIAL = 4, SCHLEPP = 5, RUTSCHE = 6, MITTEL = 7, GONDEL = 8;
 const SEILBAHN = { chair_lift: SESSEL, gondola: GONDEL, mixed_lift: SESSEL, cable_car: PENDEL, goods: MATERIAL, service: MATERIAL, "t-bar": SCHLEPP, "j-bar": SCHLEPP, platter: SCHLEPP, drag_lift: SCHLEPP, rope_tow: null, magic_carpet: null, zip_line: RUTSCHE };
 const DURCHHANG = [28, 18, 16, 32, 26, 14, 30, 24, 20], FREI = [7, 5, 4.5, 6, 3, 2.6, 4, 6, 5], KNAPP = [25, 12, 12, 40, 12, 10, 10, 14, 12];      // Durchhang in ‰ der Feldlänge, Mindesthöhe über Boden (m), Punkte näher als … m zusammenfassen
