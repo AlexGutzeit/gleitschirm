@@ -102,7 +102,7 @@ export class Bordkarte {
     set("#btHoehe", zahl(Math.round(f.z.p.y))); set("#btAgl", agl === null ? "–" : zahl(Math.round(agl))); set("#btVario", zahl(f.vario, 1, f.vario > 0.05)); set("#btFahrt", zahl(Math.round(m.grund * 3.6))); set("#btUhr", uhrText);
     this.q("#btVario").parentElement.className = f.vario > 0.2 ? "steigt" : f.vario < -1.8 ? "sinkt" : "";
     const warn = agl !== null && agl < 120 && !f.auto; this.q("#btWarnung").hidden = !warn; if (warn) set("#btWarnung", `Nur noch ${zahl(Math.round(agl))} m über Grund – zurück an die Leinen!`);
-    set("#btStand", f.auto ? "Der Autopilot fliegt weiter." : "Du fliegst weiter, Hände oben, geradeaus.");
+    set("#btStand", f.drache ? "Der Drache fliegt ruhig geradeaus weiter." : f.auto ? "Der Autopilot fliegt weiter." : "Du fliegst weiter, Hände oben, geradeaus.");
     const P = f.plan; if (P?.da) { const n = P.naechste(f.z.p, f.wind, this.w.trimm(), this.w.gleiten()), e = this.q("#btPunkte").children[P.weg.naechste]?.lastElementChild; if (e && n) { const t = zielText(n); if (e.textContent !== t) e.textContent = t; }
       const v = P.weg.route; set("#btPlanText", `${P.eigen ? "Eigene Strecke" : v.art}: noch ${zahl(P.weg.rest / 1000)} km, etwa ${zahl(P.weg.rest / 1000 / 18, 1)} h`); }
   }

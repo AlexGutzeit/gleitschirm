@@ -7,6 +7,8 @@ import * as THREE from "../../vendor/three.module.js";
 import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
 import { bergLichtGLSL } from "./bergschatten.js";
 import { Pilotfigur, figurMasse, fernNetze, verbinde, bilder, farbton, beuge, feste, griffschlaufe, KNOTEN, STEH_KARABINER } from "./pilotfigur.js";
+import { Rettung3D } from "./rettung3d.js";
+import { glatt } from "../kern/mathe.js";
 
 const P_OBEN = 11, P_UNTEN = 9;          // Profilpunkte oben (Hinterkante → Nase) und unten (Nase → Hinterkante)
 const P = P_OBEN + P_UNTEN;
@@ -222,7 +224,7 @@ export class Schirm3D {
         else { c = (a.c + b.c) / 2; zLE = ((a.r.z - a.c / 4) + (b.r.z - b.c / 4)) / 2; phi = (a.phi + b.phi) / 2; bg = (a.bremsGewicht + b.bremsGewicht) / 2; }
         iL = Math.max(0, k - 1); iR = Math.min(N - 1, k);
       }
-      this.schnitte.push({ x, y, c, zLE, phi, bg, iL, iR, seite: x < 0 ? -1 : 1 });
+      this.schnitte.push({ x, y, c, zLE, phi, bg, iL, iR, seite: x < 0 ? -1 : 1, nr: s, u: x / S.grenze[N].x, _sack: 0 });
     }
     this.prof = profil();
     const NS = this.schnitte.length;
@@ -408,11 +410,12 @@ export class Schirm3D {
     if (formNeu || Math.abs(dick - this.dick) > 0.15 * this.dick) { this.dick = dick; this.forme(z); }
     this.kappe.material.uniforms.deckkraft.value = Math.min(1, Math.max(0.45, 1.7 / dick));
     this.leinen.visible = d < 420; if (this.leinen.visible) { this.leinen.material.uniforms.pixelWinkel.value = px; if (formNeu) this.aktualisiereLeinen(); }
-    const punkte = 0.7 / (px * d); this.nahFigur.visible = punkte > 5; this.fernFigur.visible = !this.nahFigur.visible && punkte > 0.3; this.fernFigur.scale.setScalar(Math.min(2, Math.max(1, 1.3 / punkte)));
+    this.zeigeRetter(z); const punkte = 0.7 / (px * d); this.nahFigur.visible = punkte > 5; this.fernFigur.visible = !this.nahFigur.visible && punkte > 0.3; this.fernFigur.scale.setScalar(Math.min(2, Math.max(1, 1.3 / punkte)));
   }
 
   /** Gelandeter Mitflieger: t Sekunden nach dem Aufsetzen. Der Pilot steht, die Kappe fällt hinter ihm um, liegt eine Weile und wird eingepackt */
   stehe(t, boden, figur) {
+    if (this.retter) this.retter.liege(t, boden, this.gruppe.position.x, this.gruppe.position.z, this.retterRadius ??= this.retter.gruppe.scale.x);
     const g = this.gruppe, w = this._v.set(0, 0, -1).applyQuaternion(g.quaternion), kurs = Math.atan2(-w.x, -w.z), s = THREE.MathUtils.smoothstep;
     if (!this.steher) { this.steher = new THREE.Group(); const teil = this.nahFigur.children; this.steher.add(new THREE.Mesh(figur.rest, teil[0].material), new THREE.Mesh(figur.jacke, teil[1].material), new THREE.Mesh(figur.helm, teil[2].material)); g.parent.add(this.steher); }
     this.steher.position.set(g.position.x, boden, g.position.z); this.steher.rotation.y = kurs; this.steher.visible = this.nahFigur.visible; this.nahFigur.visible = false;
@@ -437,7 +440,7 @@ export class Schirm3D {
 
   // aus der Szene nehmen und Grafikspeicher freigeben (Schirmwechsel)
   entferne() {
-    this.gruppe.removeFromParent(); this.steher?.removeFromParent();
+    this.gruppe.removeFromParent(); this.steher?.removeFromParent(); this.retter?.entferne(); this.retter = null;
     this.gruppe.traverse((o) => { if (!o.userData.geteilt && (!this.nahFigur || o === this.kappe || o === this.leinen)) o.geometry?.dispose();      /* die Figuren gehören allen */ if (o.material) { if (o.material.map !== gewebeTex && o.material.map !== bilder.farbe) o.material.map?.dispose(); o.material.dispose(); } });
   }
 
@@ -456,13 +459,30 @@ export class Schirm3D {
       }
       y -= zu * 0.25;
     }
+    // Strömungsabriss: Der Innendruck ist weg, das Profil fällt zusammen und schlägt; die Flügelenden kommen nach vorn (Hufeisen)
+    const sack = sn._sack; if (sack > 0) y = y * (1 - 0.5 * sack) - 0.09 * sack * Math.sin(Math.PI * Math.min(1, Math.max(0, x))) + sack * 0.028 * Math.sin(9 * x + 1.9 * sn.nr - 15 * this.flatter);
     // B-Stall: Knick quer durch die ganze Kappe, wo die B-Leinen ziehen; Nase und Hinterteil stehen höher
     if (this.knickB > 0) y -= this.knickB * (0.13 * Math.exp(-(((x - 0.30) / 0.14) ** 2)) - 0.02);
     // in die Schnittebene: x → nach hinten (Körper +z), y → Flächennormale (sin φ, cos φ, 0)
     const o = sn._ohr, phi = o ? o.phi : sn.phi, sp = Math.sin(phi), cp = Math.cos(phi), c = sn.c;
-    if (o) { y *= 1 - 0.55 * o.zu; x += 0.10 * o.zu * o.weit; }          // Ohr: Luft weitgehend heraus, vom Fahrtwind nach hinten gezogen
-    aus.set((o ? o.x : sn.x) + y * c * sp, (o ? o.y : sn.y) + y * c * cp, sn.zLE + x * c);
-    return aus;
+    if (o) {
+      y *= 1 - 0.55 * o.zu; x += 0.10 * o.zu * o.weit;                  // Ohr: Luft weitgehend heraus, vom Fahrtwind nach hinten gezogen
+      if (o.knuell > 0) x = 0.5 + (x - 0.5) * (1 - 0.45 * o.knuell);     // Verhänger: zwischen den Leinen zusammengerafft
+      if (o.lose > 0) y += o.lose * 0.035 * Math.sin(8 * x + 2.3 * sn.nr + 12 * this.flatter);
+    }
+    aus.set((o ? o.x : sn.x) + y * c * sp, (o ? o.y : sn.y) + y * c * cp, sn.zLE + x * c - (sack > 0 ? sack * 1.1 * sn.u * sn.u : 0));
+    if (sack > 0) aus.y += sack * 0.12 * Math.sin(0.8 * sn.nr + 8 * this.flatter);
+    return this.geholt > 0 ? this.buendel(aus) : aus;
+  }
+  // Am Rettungsschirm: Der eingeholte Gleitschirm hängt als schmales, flatterndes Bündel schräg hinter dem Piloten
+  buendel(p) {
+    const e = this.geholt, t = this.flatter, K = this.K0, w = 1.25 * e + 0.09 * e * Math.sin(t * 1.7), c = Math.cos(w), s = Math.sin(w), x = p.x - K.x, y = (p.y - K.y) * (1 - 0.42 * e), z = (p.z - K.z) * (1 - 0.35 * e) + e * (0.42 * Math.sin(0.9 * x + 2.1 * t) + 0.15 * Math.sin(2.1 * x - 1.3 * y - 3.7 * t));
+    return p.set(K.x + x * (1 - 0.74 * e) + 0.4 * e * Math.sin(0.5 * y + 1.3 * t), K.y + y * c - z * s + e * (0.35 * Math.cos(0.7 * x) + 0.12 * Math.sin(1.7 * x + 2.9 * t)), K.z + y * s + z * c);
+  }
+  /** Rettungsschirm zeichnen oder wegräumen; dx, dy, dz: Versatz des Bildes gegenüber dem gerechneten Ort */
+  zeigeRetter(z) {
+    if (!z.rettung) { if (this.retter) { this.retter.entferne(); this.retter = null; } return; } const g = this.gruppe, R = this.retter ??= new Rettung3D(g.parent), P = this.S.rPilot; g.updateMatrix();
+    const [l, r, d] = this._schultern ??= [0, 0, 0].map(() => new THREE.Vector3()); l.set(P.x - 0.19, P.y + 0.5, P.z + 0.1).applyMatrix4(g.matrix); r.set(P.x + 0.19, P.y + 0.5, P.z + 0.1).applyMatrix4(g.matrix); d.set(g.position.x - z.p.x, g.position.y - z.p.y, g.position.z - z.p.z); R.zeige(z.rettung, d, l, r, performance.now() / 1000);
   }
 
   // kam/hoehePx: für die Deckung der Leinen (Winkel eines Bildpunkts)
@@ -471,7 +491,7 @@ export class Schirm3D {
     this.gruppe.quaternion.set(z.qq.x, z.qq.y, z.qq.z, z.qq.w);
     this.forme(z);
     this.aktualisierePilot(z);
-    this.aktualisiereLeinen();
+    this.aktualisiereLeinen(); this.zeigeRetter(z);
     if (kam && hoehePx) this.leinen.material.uniforms.pixelWinkel.value = 2 * Math.tan(kam.fov * Math.PI / 360) / hoehePx;
     this.figur.ego(ego);
   }
@@ -496,15 +516,39 @@ export class Schirm3D {
     return 1;
   }
 
+  /**
+   * Klapper und Verhänger: Von der offenen Fläche aus nach beiden Seiten. An der Faltlinie knickt das leere Tuch nach unten, hängt durch und läuft weiter
+   * draußen wieder an seinen Leinen entlang; der Fahrtwind drückt es nach hinten, es schlägt. Ein verhängtes Ohr (z.krawatte) zieht sich nach innen
+   * zwischen die Leinen und bleibt dort als Knäuel.
+   */
+  falteKlapper(z) {
+    const N = this.schnitte, n = N.length, W = z.krawatte, t = this.flatter, fuell = (s) => Math.min(z.f[s.iL], z.f[s.iR]); let sf = 0, si = 0;
+    for (let k = 0; k < n; k++) { const f = fuell(N[k]) ** 2 * N[k].c; sf += f; si += f * k; }
+    const a = Math.max(0, Math.min(n - 1, Math.round(si / Math.max(1e-6, sf)))); const m = N[a], mitte = m._klappPlatz ??= {}; Object.assign(mitte, { x: m.x, y: m.y, phi: m.phi, zu: 1 - fuell(m), weit: 0, lose: 1 - fuell(m), knuell: 0 }); m._ohr = mitte;
+    for (const r of [-1, 1]) {
+      let x = N[a].x, y = N[a].y, w = 0, lauf = 0, offen = fuell(N[a]), alt = N[a], fAlt = offen;
+      for (let k = a + r; k >= 0 && k < n; k += r) {
+        const sn = N[k], f = fuell(sn), dx = sn.x - alt.x, dy = sn.y - alt.y, ds = Math.hypot(dx, dy), zu = 1 - (f + fAlt) / 2, kr = W && sn.seite === W.seite && r === W.seite && z._krawatte ? (z._krawatte[sn.iL] + z._krawatte[sn.iR]) / 2 : 0;
+        offen = Math.max(offen, f); lauf = zu < 0.3 ? 0 : lauf + ds;
+        const schlag = zu * (0.10 * Math.sin(13 * t + 1.7 * k) + 0.06 * Math.sin(21 * t + 0.6 * k)) * Math.min(1, lauf / 1.2);
+        const soll = r * (zu * offen * (1.3 * Math.exp(-lauf / 1.7) + 0.12) * (1 - kr) + kr * 2.3 * Math.exp(-lauf / 3)); w += (soll - w) * Math.min(1, ds / 0.45);
+        const wS = w + r * schlag, c = Math.cos(wS), s = Math.sin(wS); x += dx * c + dy * s; y += -dx * s + dy * c; alt = sn; fAlt = f;
+        const o = sn._klappPlatz ??= {}; o.x = x; o.y = y; o.phi = sn.phi + wS; o.zu = Math.max(0, Math.min(1, zu)); o.weit = Math.min(3, lauf * 1.1 * (1 - 0.6 * kr)); o.lose = o.zu; o.knuell = kr; sn._ohr = o;
+      }
+    }
+  }
+
   // Kappe nach Bremse und Füllung formen
   forme(z) {
-    this.knickB = z.bStall || 0;
+    this.knickB = z.bStall || 0; this.geholt = z.geholt || 0; this.flatter = performance.now() / 1000;
     const pos = this.kappe.geometry.attributes.position.array, v = this._v;
+    const faellt = !z.ohrNach && !this.geholt && (z.krawatte || z.f.some((f) => f < 0.93)); if (faellt) this.falteKlapper(z);
     for (let s = 0; s < this.schnitte.length; s++) {
       const sn = this.schnitte[s];
       let f = Math.min(z.f[sn.iL], z.f[sn.iR]);
-      if (z.ohrNach) f = this.falteOhr(sn, f, z); else sn._ohr = null;
-      const b = sn.seite < 0 ? z.bL : z.bR;
+      if (z.ohrNach) f = this.falteOhr(sn, f, z); else if (!faellt) sn._ohr = null;
+      const b = sn.seite < 0 ? z.bL : z.bR, weg = z.abriss ? (z.abriss[sn.iL] + z.abriss[sn.iR]) / 2 * f * (1 - this.knickB) : 0;
+      sn._sack = weg > 0.5 && !this.geholt && !z.ohrNach ? glatt(0.5, 0.95, weg) * (0.25 + 0.75 * glatt(0.45, 0.85, b)) : 0;      // Sackflug: Form bleibt halbwegs, bei tiefer Bremse nicht
       for (let p = 0; p < P; p++) { this.punkt(sn, this.prof[p], b, f, v); pos.set([v.x, v.y, v.z], (s * P + p) * 3); }
       sn._f = f; sn._b = b;
     }

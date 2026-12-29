@@ -34,7 +34,12 @@ Zurück kommen `runden`, `drin` (alles zum Einsteigen), `piloten`, `flieger`, `f
 ## Lagen (Bytes)
 
 `1`, Anzahl, dann je Schirm 40 Byte (`spiel/js/netz/mitpiloten.js`): Nummer (`Platz·32 + k`), Zeitstempel (10 ms), Ort (cm), Fahrt (cm/s), Lage (Quaternion), Bremsen, Gas,
-Gewicht, Füllung links und rechts, Pendeln des Piloten, Merkmale, Steigen. Weitergabe: unter 1 km zehnmal, bis 4 km dreimal, weiter weg einmal je Sekunde.
+Gewicht, Füllung links und rechts, Pendeln des Piloten, Merkmale (1 kreist, 2 gelandet, 4 Autopilot, 8 Ohren, 16 B-Stall, 32 verhängt, 64 Rettungsschirm offen), Steigen. Weitergabe: unter 1 km zehnmal, bis 4 km dreimal, weiter weg einmal je Sekunde.
+
+## Zusammenstöße
+
+Jeder Rechner rechnet die Wirkung auf seine eigenen Schirme und behandelt die der anderen als gegeben (`spiel/js/kern/zusammenstoss.js`). Damit beide Seiten dasselbe
+erleben, meldet jeder „verhängt“ in den Merkmalen; wer den anderen dann auch nur leicht berührt, verhängt sich ebenfalls. Der Dienst reicht das nur weiter.
 
 ## Grenzen
 

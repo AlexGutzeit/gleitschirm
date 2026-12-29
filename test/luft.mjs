@@ -4,7 +4,7 @@ import { readFileSync, promises as fsp } from "node:fs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
 import { Luftdaten } from "../spiel/js/kern/luft/umgebung.js";
 import { baueAtmosphaere } from "../spiel/js/kern/atmosphaere.js";
-import { bauePilot, baueLotse } from "../spiel/js/kern/autopilot.js";
+import { baueAutopilot } from "../spiel/js/kern/autopilot.js";
 import { SCHIRME, PILOT } from "../spiel/js/kern/schirm-daten.js";
 import { baueSchirm, startZustand, schritt } from "../spiel/js/kern/flugmodell.js";
 
@@ -22,21 +22,21 @@ const FAELLE = [
 async function fliege([name, geb, start, monat, uhr, kmh, aus, minuten, thermik], laut) {
   const { G, H, D } = gebiet(geb), sp = G.startplaetze.find((s) => s.name.includes(start)) || G.startplaetze[0], p = H.geoZuWelt(sp.lat, sp.lon); await H.ladeUm(p.x, p.z, 9000, 14); await H.ladeUm(p.x, p.z, 1500, 15);
   const g = H.gefaelle(p.x, p.z, 40), kurs = (Math.atan2(-g.x, g.z) / RAD + 360) % 360, hb = H.hoehe(p.x, p.z), A = baueAtmosphaere({ hoehen: H, daten: D, uhr, seed: 3, wahl: { monat, wind: kmh / 3.6, windRichtung: aus ?? kurs, bezugHoehe: hb, thermik } }); await A.bereite(p);
-  const t0 = A.teile({ x: p.x, y: hb + 25, z: p.z }, 0), S = baueSchirm(SCHIRME.codexL, PILOT), z = startZustand(S, { x: p.x - g.x / Math.hypot(g.x, g.z) * 40, y: H.hoehe(p.x - g.x / Math.hypot(g.x, g.z) * 40, p.z - g.z / Math.hypot(g.x, g.z) * 40) + 35, z: p.z - g.z / Math.hypot(g.x, g.z) * 40 }, kurs, 10.8), P = bauePilot(S, { hoehe: (x, y) => H.hoehe(x, y) }), lotse = baueLotse({ H, A, P, kurs, landeplaetze: (G.landeplaetze || []).map((l) => { const w = H.geoZuWelt(l.lat, l.lon); return { x: w.x, z: w.z, h: l.hoehe ?? H.hoehe(w.x, w.z) }; }) });
+  const t0 = A.teile({ x: p.x, y: hb + 25, z: p.z }, 0), S = baueSchirm(SCHIRME.codexL, PILOT), z = startZustand(S, { x: p.x - g.x / Math.hypot(g.x, g.z) * 40, y: H.hoehe(p.x - g.x / Math.hypot(g.x, g.z) * 40, p.z - g.z / Math.hypot(g.x, g.z) * 40) + 35, z: p.z - g.z / Math.hypot(g.x, g.z) * 40 }, kurs, 10.8), auto = baueAutopilot({ S, H, A, kurs, landeplaetze: (G.landeplaetze || []).map((l) => { const w = H.geoZuWelt(l.lat, l.lon); return { x: w.x, z: w.z, h: l.hoehe ?? H.hoehe(w.x, w.z) }; }) }), P = auto.pilot, lotse = auto.lotse;
   console.log(`\n${name}: ${sp.name} (${hb | 0} m) Monat ${monat + 1}, ${uhr} Uhr, Höhenwind ${kmh} km/h aus ${(aus ?? kurs).toFixed(0)}° → am Start ${wind(t0.wind)}, Aufwind ${t0.w.toFixed(1)} m/s, Lee ${t0.lee.toFixed(2)}; Schicht ${A.stand.zi | 0} m, Basis ${A.stand.lcl | 0} m, ${A.baerte.length} Bärte`);
-  let zu = false, klapp = 0, klappT = 0, hMax = 0, n = 0, weg = 0, sinkS = 0, sinkN = 0, x0 = z.p.x, z0 = z.p.z, wMin = 9, wMax = -9, gelandet = 0; const steig = [], hist = [], T0 = Date.now();
+  let zu = false, retter = 0, verhaengt = false, nVer = 0, verT = 0, klapp = 0, klappT = 0, hMax = 0, n = 0, weg = 0, sinkS = 0, sinkN = 0, x0 = z.p.x, z0 = z.p.z, wMin = 9, wMax = -9, gelandet = 0; const steig = [], hist = [], T0 = Date.now();
   for (let t = 0; t < minuten * 60; t += DT) {
     if (n % 75 === 0) { const w = A.verwalten(z.p, z.t); if (w) await w; if (n % 9000 === 0) { await H.ladeUm(z.p.x, z.p.z, 4000, 14); } }
-    const L = lotse.denke(z, DT);
+    const ein = auto.steuere(z, A.luft, DT), L = lotse.zustand; if (ein.retter) { retter = t; break; }
     if (n % 150 === 0) { hist.push(z.p.y); const hg = H.hoehe(z.p.x, z.p.z);
         if (hist.length > 60 && P.zustand.modus === "kurbeln") steig.push((z.p.y - hist[hist.length - 61]) / 60);
         if (laut && n % (150 * 60) === 0) { const q = A.teile(z.p, z.t); console.log(`  ${String(Math.round(t / 60)).padStart(3)}′ ${z.p.y | 0} m (+${z.p.y - hg | 0}) ${L.landen ? "landen" : P.zustand.modus} Vario ${P.zustand.lang.toFixed(1)} · Luft ${q.w.toFixed(1)} (Feld ${q.umgebung.toFixed(1)}, Hang ${q.hang.toFixed(1)}, Bart ${q.thermik.toFixed(1)}), σ ${q.sigma.toFixed(2)}, Wind ${wind(q.wind)}, Lee ${q.lee.toFixed(2)}`); } }
-    schritt(S, z, P.steuere(z, A.luft, DT, L.kurs, L.aufwind, L.ausweichen), A.luft, DT); n++;
+    schritt(S, z, ein, A.luft, DT); n++; if (z.krawatte && !verhaengt) nVer++; verhaengt = !!z.krawatte; if (verhaengt) verT += DT;
     const k = z.geklappt > 0.12; if (k && !zu) klapp++; zu = k; if (k) klappT += DT; hMax = Math.max(hMax, z.p.y); if (P.zustand.modus === "gleiten") { sinkS += P.zustand.steigen; sinkN++; } wMin = Math.min(wMin, P.zustand.steigen); wMax = Math.max(wMax, P.zustand.steigen);
     if (z.p.y < H.hoehe(z.p.x, z.p.z) + 3) { gelandet = t; break; }
   }
   steig.sort((a, b) => a - b); const q = (f) => (steig.length ? steig[Math.floor(f * (steig.length - 1))].toFixed(1) : "–");
-  console.log(`  → ${gelandet ? `gelandet nach ${(gelandet / 60).toFixed(0)} min` : `noch in der Luft nach ${minuten} min in ${z.p.y | 0} m`}, höchste ${hMax | 0} m (Start ${hMax - hb > 0 ? "+" : ""}${hMax - hb | 0}); Minutensteigen beim Kreisen Median ${q(.5)}, beste 10 % ${q(.9)}, größtes ${q(1)}; Gleiten im Mittel ${(sinkS / Math.max(1, sinkN)).toFixed(2)} m/s; Vario ${wMin.toFixed(1)} … ${wMax.toFixed(1)}; Klapper ${klapp} (${klappT.toFixed(1)} s); ${((Date.now() - T0) / n * 1000).toFixed(0)} µs je Schritt`);
+  console.log(`  → ${retter ? `RETTER nach ${(retter / 60).toFixed(0)} min` : gelandet ? `gelandet nach ${(gelandet / 60).toFixed(0)} min` : `noch in der Luft nach ${minuten} min in ${z.p.y | 0} m`}, höchste ${hMax | 0} m (Start ${hMax - hb > 0 ? "+" : ""}${hMax - hb | 0}); Minutensteigen beim Kreisen Median ${q(.5)}, beste 10 % ${q(.9)}, größtes ${q(1)}; Gleiten im Mittel ${(sinkS / Math.max(1, sinkN)).toFixed(2)} m/s; Vario ${wMin.toFixed(1)} … ${wMax.toFixed(1)}; Klapper ${klapp} (${klappT.toFixed(1)} s), verhängt ${nVer} (${verT.toFixed(1)} s); ${((Date.now() - T0) / n * 1000).toFixed(0)} µs je Schritt`);
 }
 async function feldpruefung() {
   for (const [geb, lat, lon] of [["koessen", 47.645, 12.425], ["pustertal", 46.765, 13.15]]) for (const uhr of [7, 10, 14, 18, 21]) {

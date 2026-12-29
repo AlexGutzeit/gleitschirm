@@ -256,7 +256,7 @@ export function rechneFeld(E) {
     // Manche Stellen gehen besser als andere (Bewuchs, Trockenheit, Geländekanten, die das 125-m-Gitter nicht kennt): ortsfest gestreut
     const Qm = p.Q * 0.50 * Math.exp(0.75 * ortsgunst(p.x, p.z)) * (1 - 0.55 * nm) * (1 - 0.65 * schatten(p.x, p.z, p.h));      // abends weich und schwach
     const anteil = klemme(0.50 + 0.32 * glatt(8e6, 7e7, Qm), 0.5, 0.82);     // Anteil der Zeit mit Ablösung: große Flächen fast ständig
-    const Q = Qm / anteil, b = steige(Q, p.h, 105, stand, zerren);
+    const Q = Qm / anteil, b = steige(Q, p.h, 105, stand, zerren, 0.8, Math.max(3.5, 2.5 * wStern));
     if (b.top - p.h < 120) continue;
     baerte.push({ x: p.x, z: p.z, h: p.h, Q, anteil: anteil * (0.6 + 0.4 * ruhig), bart: b, id: p.id });
   }

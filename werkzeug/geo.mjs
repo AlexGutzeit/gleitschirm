@@ -81,6 +81,28 @@ export function wgsZuUtm(latG, lonG, zone = 32) {
   return [500000 + k0 * A * E, k0 * A * N];
 }
 
+// Schweizer Landesvermessung LV95 (EPSG:2056): strenge schiefachsige Zylinderprojektion über die Kugel (swisstopo „Formeln und Konstanten“), Bezug CH1903+ (Bessel),
+// gegen WGS84 nur verschoben (674,374 / 15,056 / 405,346 m)
+const CH = (() => {
+  const e2 = BES.f * (2 - BES.f), e = Math.sqrt(e2), p0 = (46 + 57 / 60 + 8.66 / 3600) * RAD, l0 = (7 + 26 / 60 + 22.5 / 3600) * RAD, s = Math.sin(p0);
+  const R = BES.a * Math.sqrt(1 - e2) / (1 - e2 * s * s), al = Math.sqrt(1 + e2 / (1 - e2) * Math.cos(p0) ** 4), b0 = Math.asin(s / al);
+  const K = Math.log(Math.tan(Math.PI / 4 + b0 / 2)) - al * Math.log(Math.tan(Math.PI / 4 + p0 / 2)) + al * e / 2 * Math.log((1 + e * s) / (1 - e * s));
+  return { e, l0, R, al, b0, K };
+})();
+/** WGS84 Grad → LV95 [Ost, Nord] in Meter */
+export function wgsZuLv95(latG, lonG) {
+  const [x, y, z] = geoZuXyz(latG * RAD, lonG * RAD, 0, WGS), [p, la] = xyzZuGeo([x - 674.374, y - 15.056, z - 405.346], BES), { e, l0, R, al, b0, K } = CH, s = Math.sin(p);
+  const b = 2 * (Math.atan(Math.exp(al * Math.log(Math.tan(Math.PI / 4 + p / 2)) - al * e / 2 * Math.log((1 + e * s) / (1 - e * s)) + K)) - Math.PI / 4), l = al * (la - l0);
+  const q = Math.atan2(Math.sin(l), Math.sin(b0) * Math.tan(b) + Math.cos(b0) * Math.cos(l)), c = Math.asin(Math.cos(b0) * Math.sin(b) - Math.sin(b0) * Math.cos(b) * Math.cos(l));
+  return [2600000 + R * q, 1200000 + R / 2 * Math.log((1 + Math.sin(c)) / (1 - Math.sin(c)))];
+}
+/** UTM [Ost, Nord] → WGS84 Grad [lat, lon] (Näherungsumkehr von wgsZuUtm, Fehler < 1 mm) */
+export function utmZuWgs(E, N, zone = 32) {
+  let lat = N / 111200, lon = zone * 6 - 183 + (E - 500000) / (111320 * Math.cos(lat * RAD));
+  for (let i = 0; i < 6; i++) { const [e, n] = wgsZuUtm(lat, lon, zone); lat += (N - n) / 111180; lon += (E - e) / (111320 * Math.cos(lat * RAD)); }
+  return [lat, lon];
+}
+
 // Mehrere Rechtecke je Zoomstufe (zusammenhängende Region): stufen = [{ z, x: [x0, x1], y: [y0, y1] }, …] aus stufen.json
 /** alle Kacheln der Stufe z ohne Doppelte, als [x, y], zeilenweise sortiert */
 export function stufenKacheln(stufen, z) {

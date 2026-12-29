@@ -12,7 +12,7 @@ const RUHE = { x: 0, y: 0, z: 0 }, ruhig = () => RUHE, DT = 1 / 100;
 const args = process.argv.slice(2), eichen = args.includes("--eichen"), kurz = args.includes("--kurz");
 const wahl = args.filter((a) => !a.startsWith("--"));
 
-const start = (S, ein = {}, sek = 15) => { const z = startZustand(S, { x: 0, y: 1200, z: 0 }, 0, 10.8); for (let t = 0; t < sek; t += DT) schritt(S, z, ein, ruhig, DT); return z; };
+const start = (S, ein = {}, sek = 15) => { const z = startZustand(S, { x: 0, y: 1200, z: 0 }, 0, 10.8); z.wuerfel = () => 1; for (let t = 0; t < sek; t += DT) schritt(S, z, ein, ruhig, DT); return z; };
 function mittel(S, ein, sek = 30, mess = 10) {
   const z = start(S, ein, sek); let f = 0, w = 0, n = 0;
   for (let t = 0; t < mess; t += DT) { schritt(S, z, ein, ruhig, DT); const m = messwerte(S, z, ruhig); f += m.fahrt; w -= m.vario; n++; }

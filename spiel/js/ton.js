@@ -385,6 +385,11 @@ export class Ton {
     if (!this.donnerPuffer) this.donnerPuffer = [donner(this.ctx, this.rnd, true), donner(this.ctx, this.rnd, false), donner(this.ctx, this.rnd, false)];
     this.spiele(this.donnerPuffer[d < 2500 ? 0 : 1 + Math.floor(this.rnd() * 2)], this.ctx.currentTime + d / SCHALL, Math.min(0.85, 0.75 * (2000 / Math.max(700, d)) ** 0.9), { d, seite: seite * 0.6 }, 0.85 + 0.3 * this.rnd());
   }
+  /** Tuch und Leinen eines anderen Schirms (wucht: m/s gegeneinander) oder der aufgehende Rettungsschirm */
+  stoss(wucht) {
+    if (!this.ctx || !this.fertig || this.still) return; const t = this.ctx.currentTime, l = Math.min(0.8, 0.25 + 0.03 * wucht);
+    this.spiele(this.knall, t, l, null, 0.75 + 0.2 * this.rnd(), this.schirmBus); this.spiele(this.raschel, t + 0.05, 0.6 * l, null, 1.1, this.schirmBus); if (wucht > 6) this.spiele(this.dumpf, t, 0.6 * l, null, 1.2, this.schirmBus);
+  }
   landung(hart) {
     if (!this.ctx || !this.fertig || this.still) return;
     const t = this.ctx.currentTime;

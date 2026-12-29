@@ -28,6 +28,13 @@
   <div id="gas"><button id="kOhren" title="Ohren anlegen und wieder öffnen (O)" hidden>Ohren</button><span>Gas</span><div id="gasRahmen"><div id="gasWert"></div></div><button id="kBStall" title="B-Stall ziehen und loslassen (X)" hidden>B-Stall</button></div>
   <div id="knoepfe"><button id="kKamera" title="Sicht wechseln (C)">Sicht</button><button id="kPause" title="Karte, Strecke, Einstellungen (P)">Karte</button></div>
   <div id="meldung" hidden></div>
+  <div id="drachenfeld">
+    <div id="dKraftfeld"><span>Ausdauer</span><div><i id="dKraft"></i></div></div>
+    <div id="dKnueppel"><i id="dGriff"></i></div>
+    <button id="dRolleL" class="dKnopf">Rolle links</button><button id="dRolleR" class="dKnopf">Rolle rechts</button><button id="dSalto" class="dKnopf">Salto</button><button id="dFeuer" class="dKnopf">Feuer</button>
+    <div id="dSchub" title="Schubhebel: Umschalt und Strg oder Mausrad"><i class="boost"></i><i class="schweben"></i><i class="kerbe"></i><span>Boost</span><span>Schweben</span><b id="dSchubGriff"></b></div>
+  </div>
+  <button id="kRetter" title="Rettungsschirm ziehen (F)" hidden>Rettung ziehen</button>
   <div id="mitListe" hidden></div>
   <div id="mitNamen"></div>
   <div id="mitFunk"></div>
@@ -46,6 +53,7 @@
       <button id="karteAuf" class="breit" title="Alle Gebiete von oben ansehen und den Startplatz dort wählen"><span id="karteAufPunkt" hidden></span><b>3D-Karte</b><small>Alle Gebiete von oben, Startplatz antippen</small></button>
       <button id="buchAuf" class="breit" title="Gespeicherte Flüge und IGC-Dateien ansehen und vergleichen"><b>Flugbuch</b><small id="buchZahl">Flüge ansehen und vergleichen, IGC-Dateien laden</small></button>
       <button id="rundeAuf" class="breit" title="Eine Runde eröffnen oder bei einer mitfliegen"><b>Mit Freunden fliegen</b><small>Zusammen in derselben Luft, dazu auf Wunsch andere Schirme</small></button>
+      <div id="dracheAuf" class="breit" title="Ein Spaß neben der Simulation"><b>Als Drache fliegen</b><small>Ohne Thermik quer durch die Alpen</small><div><button id="dracheFeuer" disabled>Feuerdrache</button><button id="dracheWasser" disabled>Wasserdrache</button></div></div>
       <label class="breit">Gebiet <select id="wGebiet"></select></label>
       <label class="breit">Startplatz <select id="wStart"></select></label>
       <label>Monat <select id="wMonat">
@@ -83,11 +91,14 @@
     <summary>Steuerung</summary>
     <p><b>Maus:</b> ins Bild klicken (fängt die Maus ein). Maus nach hinten = beide Bremsen, nach links oder rechts = diese Leine dazu.
       Mausrad = Beschleuniger. Rechte Taste halten = umschauen. A/D oder ←/→ = Gewicht verlagern. Leertaste = Hände hoch.
-      O = Ohren anlegen, X = B-Stall (nur Schirme mit drei Leinenebenen); noch einmal drücken = loslassen.
-      C = Sicht wechseln, B = Blick nach vorn, T = Autopilot an oder aus, P, M oder Esc = Karte und Einstellungen (dort auch die Lautstärke).</p>
+      O = Ohren anlegen, X = B-Stall (nur Schirme mit drei Leinenebenen); noch einmal drücken = loslassen. Hängt nach einem Klapper ein Ohr in den Leinen, zieht O dort die Stabiloleine.
+      F = Rettungsschirm ziehen (ohne Not zweimal drücken), C = Sicht wechseln, B = Blick nach vorn, T = Autopilot an oder aus, P, M oder Esc = Karte und Einstellungen (dort auch die Lautstärke).</p>
     <p><b>Handy:</b> quer halten. Linker und rechter Daumen sind die beiden Bremsen: nach unten ziehen = bremsen, loslassen = Hände hoch (Trimmflug).
       Gas: den Regler unten in der Mitte antippen oder schieben – er bleibt stehen, ganz nach links = aus (oder beide Daumen nach oben schieben und halten).
-      Daumen seitlich = Gewicht verlagern. Neben dem Gas liegen Ohren und B-Stall: antippen = ziehen, noch einmal = loslassen. Im oberen Bildstreifen wischen = umschauen.</p>
+      Daumen seitlich = Gewicht verlagern. Neben dem Gas liegen Ohren und B-Stall: antippen = ziehen, noch einmal = loslassen (bei einem Verhänger heißt der linke Knopf „Stabilo“). In Not erscheint in der Mitte der rote Knopf für den Rettungsschirm. Im oberen Bildstreifen wischen = umschauen.</p>
+    <p><b>Als Drache:</b> Maus oder W/S und A/D = Nase und Kurve, Q/E = Rolle, R oder rechte Maustaste = Salto, Leertaste oder linke Maustaste = Feuer oder Wasser speien, Umschalt/Strg oder
+      Mausrad = Schubhebel (ganz vorn Boost, ganz hinten Schweben, beides kostet Ausdauer), V = mit eigenen Augen, P = Karte. Mit Boost die Nase ganz nach unten: Sturzflug.
+      Handy: links der Knüppel, rechts Schubhebel und Knöpfe. Wind und Thermik spürt er nicht, der Flug kommt nicht ins Flugbuch.</p>
     <p><b>Karte im Flug:</b> Eine Pause gibt es nicht, der Schirm fliegt weiter (Hände oben, geradeaus). Die Karte zeigt deinen Ort, deine Spur und die
       anderen. Antippen setzt Wendepunkte; der Rechner sucht dazwischen den Weg, der am besten trägt.</p>
     <p><b>Zuschauen:</b> Der Autopilot plant eine Strecke, sucht sich Bärte und landet auch. Ziehen mit Maus oder Finger dreht den Blick, 1× schaltet den
@@ -123,7 +134,10 @@
       Gebäude, Seen, Flüsse, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze, Namen in der Kartensuche: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>
       (ODbL); Höhe, Dach und Fassade der Häuser geschätzt, Schlösser nach den Bauteilen in OpenStreetMap. Bodentextur: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).
       Pilotenfigur: eigenes Modell auf der Grundlage der „Human Base Meshes“ (Dan Ulrich / Blender Studio, CC0).
-      Grafik: three.js (MIT). Alle Klänge werden im Spiel selbst erzeugt (keine Aufnahmen).</p>
+      Grafik: three.js (MIT). Alle Klänge des Gleitschirmflugs werden im Spiel selbst erzeugt (keine Aufnahmen).
+      Drache: This work is based on <a href="https://sketchfab.com/3d-models/dragon-flying-cycle-ae0831702eac462a9969ff4f8bd57710" target="_blank" rel="noopener">„Dragon Flying Cycle“</a> by
+      <a href="https://sketchfab.com/RedCoreTimber" target="_blank" rel="noopener">RedCoreTimber</a> licensed under <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY-4.0</a> (umgefärbt, eigene Bewegung);
+      seine Rufe und Strahlen: Aufnahmen von freesound.org, opengameart.org und Wikimedia Commons (CC0 und gemeinfrei).</p>
   </details>
 </div>
 

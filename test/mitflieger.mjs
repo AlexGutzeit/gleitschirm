@@ -32,7 +32,7 @@ for (let t = 0; t < minuten * 60; t += DT, n++) {
       if (d < 140 && L[i].kurbelt && L[j].kurbelt) { zusammen += 0.2; if (L[i].dreht * L[j].dreht > 0) gleicheRichtung += 0.2; } } }
   }
 }
-for (const [nr, m] of gesehen) console.log(`  ${String(nr).padStart(2)} ${m.a.id.padEnd(9)} ${m.a.vomStart ? "Start" : "Luft "} ${(m.t / 60).toFixed(1).padStart(5)} min, ${m.min | 0}–${m.max | 0} m, tiefster Hangabstand ${m.agl | 0} m, Klapper ${m.a.klapper}${m.land ? `, gelandet (Hangneigung ${(Math.hypot(...Object.values(H.gefaelle(...m.ende, 20))) * 100 | 0)} %, nächster Platz ${Math.min(...lp.map((q) => Math.hypot(q.x - m.ende[0], q.z - m.ende[1]))) | 0} m)` : ""}${m.nan ? " UNGÜLTIGE ZAHLEN" : ""}`);
+for (const [nr, m] of gesehen) console.log(`  ${String(nr).padStart(2)} ${m.a.id.padEnd(9)} ${m.a.vomStart ? "Start" : "Luft "} ${(m.t / 60).toFixed(1).padStart(5)} min, ${m.min | 0}–${m.max | 0} m, tiefster Hangabstand ${m.agl | 0} m, Klapper ${m.a.klapper}${m.a.z.rettung ? ", AM RETTER" : ""}${m.a.z.krawatte ? ", verhängt" : ""}${m.land ? `, gelandet (Hangneigung ${(Math.hypot(...Object.values(H.gefaelle(...m.ende, 20))) * 100 | 0)} %, nächster Platz ${Math.min(...lp.map((q) => Math.hypot(q.x - m.ende[0], q.z - m.ende[1]))) | 0} m)` : ""}${m.nan ? " UNGÜLTIGE ZAHLEN" : ""}`);
 console.log(`  engster Abstand untereinander ${nah.toFixed(0)} m (unter 15 m: ${engZeit.toFixed(1)} s), zum Spieler ${nahSpieler.toFixed(0)} m; gemeinsam gekreist ${zusammen.toFixed(0)} s, davon gleichsinnig ${(100 * gleicheRichtung / Math.max(1, zusammen)).toFixed(0)} %`);
 console.log(`  Rechenzeit Schwarm ${(rechnen / (n * DT)).toFixed(1)} ms je Flugsekunde; Lauf ${((Date.now() - T0) / 1000).toFixed(0)} s; Spieler in ${z.p.y | 0} m`);
 A.ende();

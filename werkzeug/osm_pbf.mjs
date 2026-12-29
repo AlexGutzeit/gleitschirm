@@ -128,3 +128,37 @@ export function punkte(datei, kasten, schluessel, ruf) {
   }
   closeSync(fd); return { zahl };
 }
+
+/**
+ * Eine Relation mit ihren Wegen (z. B. eine Landesgrenze): { tags, wege: [{ rolle, punkte: [[lon, lat], …] | null }] }.
+ * Drei Durchgänge (Relation, Wege, Knoten), weil die Datei Knoten vor Wegen und Wege vor Relationen führt. null = Weg nicht im Auszug.
+ */
+export function relation(datei, kennung) {
+  const fd = openSync(datei, "r"), B = bloecke(fd); let fund = null;
+  for (const b of B) {
+    const z = zerlege(lade(fd, b)); b.art = 0;
+    for (const g of z.gruppen) new Leser(g.b, g.p, g.e).felder((k, l) => {
+      if (k === 1 || k === 2) b.art |= 1; else if (k === 3) b.art |= 2; else if (k === 4) {
+        b.art |= 4; const r = l.teil(), key = [], val = [], rolle = [], mem = [], typ = []; let id = 0, m = 0;
+        r.felder((q, x) => { if (q === 1) id = x.u(); else if (q === 2) gepackt(x, (t) => key.push(t.u())); else if (q === 3) gepackt(x, (t) => val.push(t.u()));
+          else if (q === 8) gepackt(x, (t) => rolle.push(t.u())); else if (q === 9) gepackt(x, (t) => mem.push((m += t.s()))); else if (q === 10) gepackt(x, (t) => typ.push(t.u())); else return false; return true; });
+        if (id === kennung) fund = { tags: Object.fromEntries(key.map((q, i) => [z.text(q), z.text(val[i])])), w: mem.map((w, i) => ({ id: w, rolle: z.text(rolle[i]), typ: typ[i] })).filter((w) => w.typ === 1) };
+        return true;
+      }
+      return false;
+    });
+  }
+  if (!fund) { closeSync(fd); return null; }
+  const weg = new Map(fund.w.map((w) => [w.id, null])), ort = new Map();
+  for (const b of B) if (b.art & 2) for (const g of zerlege(lade(fd, b)).gruppen) new Leser(g.b, g.p, g.e).felder((k, l) => {
+    if (k !== 3) return false; const w = l.teil(); let id = 0, refs = null; w.felder((q, x) => { if (q === 1) id = x.u(); else if (q === 8) refs = x.teil(); else return false; return true; });
+    if (refs && weg.has(id)) { const n = []; let r = 0; while (refs.p < refs.e) { r += refs.s(); n.push(r); ort.set(r, null); } weg.set(id, n); } return true;
+  });
+  for (const b of B) if (b.art & 1) { const z = zerlege(lade(fd, b)); for (const g of z.gruppen) new Leser(g.b, g.p, g.e).felder((k, l) => {
+    if (k === 1) { let i = 0, la = 0, lo = 0; l.teil().felder((q, x) => { if (q === 1) i = x.s(); else if (q === 8) la = x.s(); else if (q === 9) lo = x.s(); else return false; return true; }); if (ort.has(i)) ort.set(i, [(z.lo + lo * z.g) * 1e-9, (z.la + la * z.g) * 1e-9]); return true; }
+    if (k !== 2) return false; const t = l.teil(); let I = null, A = null, L = null; t.felder((q, x) => { if (q === 1) I = x.teil(); else if (q === 8) A = x.teil(); else if (q === 9) L = x.teil(); else return false; return true; });
+    let i = 0, la = 0, lo = 0; while (I.p < I.e) { i += I.s(); la += A.s(); lo += L.s(); if (ort.has(i)) ort.set(i, [(z.lo + lo * z.g) * 1e-9, (z.la + la * z.g) * 1e-9]); } return true;
+  }); }
+  closeSync(fd);
+  return { tags: fund.tags, wege: fund.w.map((w) => { const n = weg.get(w.id), p = n?.map((q) => ort.get(q)); return { rolle: w.rolle, punkte: p && p.every(Boolean) ? p : null }; }) };
+}

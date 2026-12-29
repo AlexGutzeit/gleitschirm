@@ -11,6 +11,7 @@ Quellen (Lizenzen in daten/QUELLEN.md):
              (20 cm, laut Datenkatalog CC0, laut Beschreibung CC BY 4.0 → mit Nennung), Trentino Ortofoto PAT 2015 (20 cm, CC BY 4.0;
              außerhalb der Provinz nicht durchsichtig, sondern weißes Rauschen → Maske aus der OSM-Grenze, werkzeug/grenze.py);
              Venetien und Friaul AGEA-Orthofoto 2024 bzw. 2023 (20 cm, CC BY 4.0, Kacheldienst WMTS);
+             Schweiz und Liechtenstein SWISSIMAGE 10 cm (swisstopo, frei mit Quellenangabe, Download-Dienst, werkzeug/swissimage.py);
              wo keine etwas hat, Sentinel-2
 
 Farbangleich: basemap.at ist die Bezugsfarbe. Auslandsquellen und Sentinel-2 werden per Histogrammangleich je Farbkanal daran
@@ -24,7 +25,7 @@ Große Flächen (28.12.2026, feinste Stufe überall):  python3 -I werkzeug/luftb
   Kachel). Abbrechen und neu starten geht jederzeit. --hoechstens=300 begrenzt die Zahl der Blöcke.
 Die feinen Stufen landen in bild-roh/; danach werkzeug/farbe.py laufen lassen (vereinheitlicht die Farbe, schreibt bild/).
 """
-import io, json, math, os, sys, threading, time, urllib.parse, urllib.request
+import importlib.util, io, json, math, os, sys, threading, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -45,7 +46,7 @@ R = 6378137.0
 # den Farbton: Südtiroler Nordwände wurden kobaltblau, Schattenwald fast schwarzblau; "hell" dunkelt die Schatten bei gleichem
 # Farbanteil ab → violett (beides 27.12.2026 verglichen). Das Südtiroler Rohbild ist farbtreu, die großräumige Helligkeit
 # vereinheitlicht farbe.py ohnehin aus Sentinel-2 → "roh".
-ANGLEICH = {"bayern": "kanal", "suedtirol": "roh", "trentino": "roh", "agea2024": "roh", "agea2023": "roh"}
+ANGLEICH = {"bayern": "kanal", "suedtirol": "roh", "trentino": "roh", "agea2024": "roh", "agea2023": "roh", "schweiz": "roh"}
 AUSLAND = {
     "bayern": ("by", "https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
                      "&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=TRUE"),
@@ -69,6 +70,21 @@ gebiet = json.load(open(f"{KACHELN}/gebiet.json"))
 QUELLEN = gebiet.get("luftbildAusland", ["bayern"])     # Reihenfolge = Vorrang
 stufen = json.load(open(f"{KACHELN}/stufen.json"))
 masken = json.load(open(f"{KACHELN}/masken.json"))
+_schweiz = []
+
+
+def schweiz():
+    """(Modul swissimage, Verzeichnis der Quadrate dieses Gebiets), erst bei Bedarf geladen"""
+    with _schweiz_sperre:
+        if not _schweiz:
+            s = importlib.util.spec_from_file_location("swissimage", os.path.join(os.path.dirname(os.path.abspath(__file__)), "swissimage.py")); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+            r = [q for q in stufen if q["z"] >= 13]; g = lambda y, z: math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / 2 ** z))))
+            rahmen = [min(q["x"][0] / 2 ** q["z"] * 360 - 180 for q in r), min(g(q["y"][1] + 1, q["z"]) for q in r), max((q["x"][1] + 1) / 2 ** q["z"] * 360 - 180 for q in r), max(g(q["y"][0], q["z"]) for q in r)]
+            _schweiz.extend((m, m.Verzeichnis(f"{ROH}/ch/verzeichnis-{GEBIET}.json", rahmen)))
+    return _schweiz
+
+
+_schweiz_sperre = threading.Lock()
 _takte = {}             # je Rechner ein eigener Takt: [Sperre, letzte Anfrage]
 _takte_sperre = threading.Lock()
 GLEICHZEITIG = 5        # Vorab-Abruf: so viele Anfragen gleichzeitig (der Südtiroler WMS braucht ≈ 1,3 s je Bild); Takt bleibt ≤ 4/s
@@ -89,7 +105,8 @@ def holen(url, pfad):
                 time.sleep(warte)
             takt[1] = time.time()
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30) as r:
+            adresse, _, teil = url.partition("#")      # „…#bytes=0-999“: nur dieser Teil der Datei
+            with urllib.request.urlopen(urllib.request.Request(adresse, headers={"User-Agent": UA, **({"Range": teil} if teil else {})}), timeout=60 if teil else 30) as r:
                 daten = r.read()
             os.makedirs(os.path.dirname(pfad), exist_ok=True)
             with open(pfad + ".teil", "wb") as f:      # erst fertig schreiben, dann umbenennen: ein Abbruch hinterlässt keine halben Bilder
@@ -135,6 +152,9 @@ def mosaik(dienst, z, x, y):
 
 def ausland_ziele(quelle, z, x, y):
     """alle (url, pfad), die eine Auslandsquelle für die Kachelfläche braucht"""
+    if quelle == "schweiz":
+        m, v = schweiz()
+        return [a for km in m.km_liste(z, x, y) if (a := v.ziel(km, f"{ROH}/ch/km"))]
     if quelle in KACHELDIENST:
         ordner, basis = KACHELDIENST[quelle]
         return [(f"{basis}{z + 1}/{2 * y + j}/{2 * x + i}", f"{ROH}/{ordner}/{z + 1}/{2 * x + i}/{2 * y + j}.bild") for j in range(2) for i in range(2)]
@@ -184,6 +204,8 @@ def beruehrt(quelle, z, x, y):
         if k not in _beruehrt:
             _beruehrt[k] = beruehrt(*k) and wms(*k).getchannel("A").getbbox() is not None
         return _beruehrt[k] and not verdeckt(quelle, *k[1:])
+    if quelle == "schweiz":
+        return bool(ausland_ziele(quelle, z, x, y))
     if quelle in KACHELDIENST:
         return not verdeckt(quelle, z, x, y)
     if quelle not in GRENZMASKE:
@@ -230,6 +252,9 @@ def wms(quelle, z, x, y):
     """512²-RGBA einer Auslandsquelle für die Kachelfläche (EPSG:3857); durchsichtig, wo die Quelle nichts hat."""
     if not beruehrt(quelle, z, x, y):
         return Image.new("RGBA", (512, 512))
+    if quelle == "schweiz":
+        m, v = schweiz()
+        return m.kachel(holen, v, f"{ROH}/ch/km", z, x, y)
     if quelle in KACHELDIENST:
         bild = Image.new("RGBA", (512, 512))
         for n, (url, pfad) in enumerate(ausland_ziele(quelle, z, x, y)):
@@ -379,7 +404,7 @@ def ergaenzen():
         for z, x, y, art in liste:
             ziele = [(u, p) for u, p, _, _ in mosaik_ziele("bm", z, x, y)] if art != "x" else []
             if art != "a":
-                ziele += [a for q in QUELLEN if beruehrt(q, z, x, y) for a in ausland_ziele(q, z, x, y)]
+                ziele += [a for q in QUELLEN if q != "schweiz" and beruehrt(q, z, x, y) for a in ausland_ziele(q, z, x, y)]      # Schweizer Quadrate teilen sich mehrere Blöcke: bleiben liegen
             if z > 13:                                  # z13 bleibt liegen: die Quellen mit Vorrang werden dort nachgeschlagen
                 weg.update(p for _, p in ziele)
         # acht Blöcke nebeneinander; der Takt je Dienst (≤ 4 Anfragen/s) gilt für alle zusammen

@@ -6,7 +6,8 @@
 import { startZustand } from "../kern/flugmodell.js";
 import { schirmFuer } from "../kern/mitflieger.js";
 import { SCHIRME, STANDARD_SCHIRM } from "../kern/schirm-daten.js";
-import { klemme } from "../kern/mathe.js";
+import { retterRadius } from "../kern/rettung.js";
+import { glatt, klemme } from "../kern/mathe.js";
 
 // Kennfarben der Freunde auf Karte, Liste und Namensschild (Gelb ist der eigene Schirm, Rosa die geplante Strecke)
 const KENNFARBEN = ["#57d1ff", "#ffb066", "#c9a2ff", "#8ff0d0", "#ff9fb5", "#d6e86b", "#9fb8ff", "#f0e0c0"];
@@ -22,13 +23,13 @@ export function schreibe(d, o, nr, ms, S, z, e) {
   d.setInt16(o + 16, i16(e.v.x * 100), true); d.setInt16(o + 18, i16(e.v.y * 100), true); d.setInt16(o + 20, i16(e.v.z * 100), true); const q = z.qq, s = 32767 / Math.max(1e-6, Math.hypot(q.x, q.y, q.z, q.w));
   d.setInt16(o + 22, i16(q.x * s), true); d.setInt16(o + 24, i16(q.y * s), true); d.setInt16(o + 26, i16(q.z * s), true); d.setInt16(o + 28, i16(q.w * s), true);
   d.setUint8(o + 30, byte(z.bL)); d.setUint8(o + 31, byte(z.bR)); d.setUint8(o + 32, byte(z.bar || 0)); d.setInt8(o + 33, i8(z.ws || 0)); d.setUint8(o + 34, byte(fuellung(S, z, -1))); d.setUint8(o + 35, byte(fuellung(S, z, 1)));
-  d.setInt8(o + 36, i8((z.pilot?.nick || 0) / Math.PI)); const g = (z.pilot?.gier || 0) / Math.PI; d.setInt8(o + 37, i8(g - 2 * Math.round(g / 2))); d.setUint8(o + 38, (e.kurbelt ? 1 : 0) | (e.gelandet ? 2 : 0) | (e.auto ? 4 : 0) | (z.ohrNach ? 8 : 0) | (z.bStall > 0.5 ? 16 : 0)); d.setInt8(o + 39, Math.round(klemme(e.steigen || 0, -12.7, 12.7) * 10));
+  d.setInt8(o + 36, i8((z.pilot?.nick || 0) / Math.PI)); const g = (z.pilot?.gier || 0) / Math.PI; d.setInt8(o + 37, i8(g - 2 * Math.round(g / 2))); d.setUint8(o + 38, (e.kurbelt ? 1 : 0) | (e.gelandet ? 2 : 0) | (e.auto ? 4 : 0) | (z.ohrNach ? 8 : 0) | (z.bStall > 0.5 ? 16 : 0) | (z.verhaengt ? 32 : 0) | (z.rettung?.offen > 0.15 ? 64 : 0)); d.setInt8(o + 39, Math.round(klemme(e.steigen || 0, -12.7, 12.7) * 10));
 }
 /** jetzt: Rundenzeit (ms), aus ihr folgt, in welcher der 655-s-Runden des Zeitstempels die Lage liegt */
 export function lies(d, o, jetzt) {
   let dt = (Math.floor(jetzt / 10) & 65535) - d.getUint16(o + 2, true); if (dt > 32768) dt -= 65536; if (dt < -32768) dt += 65536; const k = d.getUint8(o + 38), i = (n) => d.getInt16(o + n, true);
   return { nr: d.getUint16(o, true), t: jetzt - dt * 10, x: d.getInt32(o + 4, true) / 100, y: d.getInt32(o + 8, true) / 100, z: d.getInt32(o + 12, true) / 100, vx: i(16) / 100, vy: i(18) / 100, vz: i(20) / 100, q: [i(22) / 32767, i(24) / 32767, i(26) / 32767, i(28) / 32767],
-    bL: d.getUint8(o + 30) / 255, bR: d.getUint8(o + 31) / 255, bar: d.getUint8(o + 32) / 255, ws: d.getInt8(o + 33) / 127, fL: d.getUint8(o + 34) / 255, fR: d.getUint8(o + 35) / 255, nick: d.getInt8(o + 36) / 127 * Math.PI, gier: d.getInt8(o + 37) / 127 * Math.PI, ohren: k & 8 ? 1 : 0, bStall: k & 16 ? 1 : 0, kurbelt: !!(k & 1), gelandet: !!(k & 2), auto: !!(k & 4), steigen: d.getInt8(o + 39) / 10 };
+    bL: d.getUint8(o + 30) / 255, bR: d.getUint8(o + 31) / 255, bar: d.getUint8(o + 32) / 255, ws: d.getInt8(o + 33) / 127, fL: d.getUint8(o + 34) / 255, fR: d.getUint8(o + 35) / 255, nick: d.getInt8(o + 36) / 127 * Math.PI, gier: d.getInt8(o + 37) / 127 * Math.PI, ohren: k & 8 ? 1 : 0, bStall: k & 16 ? 1 : 0, verhaengt: !!(k & 32), rettung: !!(k & 64), kurbelt: !!(k & 1), gelandet: !!(k & 2), auto: !!(k & 4), steigen: d.getInt8(o + 39) / 10 };
 }
 
 export class Mitpiloten {
@@ -73,10 +74,15 @@ export class Mitpiloten {
       } else { for (const c of ["x", "y", "z"]) { z.p[c] = u[c]; a.v[c] = u[`v${c}`]; } this.lage(z, u, u, 0); }
       // Kam nach einer Lücke wieder eine Lage, wird die Abweichung in einer halben Sekunde aufgeholt statt gesprungen
       const sanft = Math.exp(-dt / 0.4); for (const c of ["x", "y", "z"]) { if (a.riet && !geraten) ab0[c] = klemme(wo[c] + a.v[c] * dt - z.p[c], -40, 40); else ab0[c] *= sanft; z.p[c] += ab0[c]; wo[c] = z.p[c]; } a.riet = geraten;
-      const n = w && a.zeit >= w.t ? w : u; a.kurbelt = n.kurbelt; a.steigen = n.steigen; a.auto = n.auto; a.p = z.p;
+      const n = w && a.zeit >= w.t ? w : u; a.kurbelt = n.kurbelt; a.steigen = n.steigen; a.auto = n.auto; a.p = z.p; z.verhaengt = n.verhaengt; this.retter(a, n.rettung, dt);
       if (a.spur && !n.gelandet && jetzt - (a.tSpur ?? -1e9) > (a.spur.length > 1500 ? 30000 : 10000)) { a.tSpur = jetzt; a.spur.push({ x: z.p.x, y: z.p.y, z: z.p.z }); }
       if (n.gelandet) { a.gelandet = (a.gelandet || 0) + Math.max(1e-3, dt); a.boden = boden?.(a) ?? z.p.y - 7; a.v.x = a.v.y = a.v.z = 0; } else a.gelandet = 0;
     }
+  }
+  /** Rettungsschirm eines anderen: Übertragen wird nur, dass er offen ist; hier steht er sieben Meter über den Schultern */
+  retter(a, an, dt) {
+    const z = a.z; if (!an) { if (z.rettung) { z.rettung = null; z.geholt = 0; } return; } const R = z.rettung ??= { p: { x: 0, y: 0, z: 0 }, offen: 0.2, geholt: 0, radius: retterRadius(a.S) };
+    R.offen = Math.min(1, R.offen + dt / 1.5); R.geholt = Math.min(1, R.geholt + dt / 5); z.geholt = glatt(0, 1, R.geholt); R.p.x = z.p.x; R.p.y = z.p.y + 7.1; R.p.z = z.p.z;
   }
   lage(z, u, w, s) {
     let [x, y, q, c] = u.q; const e = w.q, m = x * e[0] + y * e[1] + q * e[2] + c * e[3] < 0 ? -s : s; x = x * (1 - s) + e[0] * m; y = y * (1 - s) + e[1] * m; q = q * (1 - s) + e[2] * m; c = c * (1 - s) + e[3] * m; const l = Math.hypot(x, y, q, c) || 1;

@@ -2,15 +2,25 @@
 //   node werkzeug/wiesen.mjs wiesen <auszug> "Name;lat;lon;Umkreis m;Start-lat;Start-lon" …     ebene, freie Landewiesen im Umkreis, beste zuerst
 //   node werkzeug/wiesen.mjs start "Name;lat;lon" …                                              Höhe, Gefälle und Richtung an einem Startplatz
 //   node werkzeug/wiesen.mjs hang "Name;lat;lon;Umkreis m;Höhe von;Höhe bis;Richtung von;bis" …  geeignete Startstellen (14–32° steil, gleichmäßig) in Höhe und Richtung
-// Karte: OSM-Auszug (ODbL), Höhen: Österreich-DGM 10 m, in Bayern DGM1 (5-m-Mittel aus bayern_dgm.mjs). Ausgesuchte Plätze in der Gebietsdatei als ANNAHME kennzeichnen.
+// Karte: OSM-Auszug (ODbL), Höhen: Österreich-DGM 10 m, in Bayern DGM1 (5-m-Mittel aus bayern_dgm.mjs), in der Schweiz und Liechtenstein swissALTIRegio 10 m
+// (Gitter aus schweiz_dgm.mjs). Ausgesuchte Plätze in der Gebietsdatei als ANNAHME kennzeichnen.
 import "./rohdaten.mjs";
 import { fromFile } from "geotiff";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { flaechen } from "./osm_pbf.mjs";
 import { wgsZuLambert, lambertZuWgs, wgsZuUtm } from "./geo.mjs";
 const Q = `${process.env.HOME}/.local/share/gleitschirm-daten/quellen/`, OSM = process.env.OSM_ORDNER || Q + "osm/";
 const im = await (await fromFile(Q + "dhm_at_lamb_10m_2018.tif")).getImage(), [OX, OY] = im.getOrigin(), W = im.getWidth(), H = im.getHeight();
 
+/** Schweizer Gitter, erst bei Bedarf geladen: Höhe an UTM-Lage (e, n) oder NaN */
+let CH = null; function schweiz(e, n) {
+  CH ??= (existsSync(Q + "schweiz-dgm") ? readdirSync(Q + "schweiz-dgm") : []).filter((f) => f.endsWith("-10m.json")).map((f) => { const b = readFileSync(`${Q}schweiz-dgm/${f.replace(".json", ".bin")}`); return { ...JSON.parse(readFileSync(`${Q}schweiz-dgm/${f}`)), g: new Float32Array(b.buffer, b.byteOffset, b.length / 4) }; });
+  for (const k of CH) {
+    const x = (e - k.e0) / k.res - 0.5, y = (k.n1 - n) / k.res - 0.5, i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j; if (i < 0 || j < 0 || i >= k.breite - 1 || j >= k.hoehe - 1) continue;
+    const o = j * k.breite + i, h = (k.g[o] * (1 - u) + k.g[o + 1] * u) * (1 - v) + (k.g[o + k.breite] * (1 - u) + k.g[o + k.breite + 1] * u) * v; if (h === h) return h;
+  }
+  return NaN;
+}
 /** Höhenfeld in Lambert um einen Punkt: h(x, y), NaN ohne Daten */
 async function feld(cx, cy, R) {
   const c0 = Math.max(0, Math.floor((cx - R - OX) / 10)), c1 = Math.min(W, Math.ceil((cx + R - OX) / 10)), r0 = Math.max(0, Math.floor((OY - cy - R) / 10)), r1 = Math.min(H, Math.ceil((OY - cy + R) / 10));
@@ -19,7 +29,7 @@ async function feld(cx, cy, R) {
   const bayern = (x, y) => {
     const [la, lo] = lambertZuWgs(x, y), [e, n] = wgsZuUtm(la, lo), E = Math.floor(e / 1000), N = Math.floor(n / 1000), k = `${E}_${N}`;
     if (!by.has(k)) { const p = `${Q}bayern-dgm/5m/${k}.u16`; let b = null; if (existsSync(p)) { b = readFileSync(p); b = new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + 80000)); } by.set(k, b); }
-    const g = by.get(k); if (!g) return NaN; const v = g[Math.min(199, Math.floor((1000 - (n - N * 1000)) / 5)) * 200 + Math.floor((e - E * 1000) / 5)]; return v ? v / 10 - 500 : NaN;
+    const g = by.get(k); if (!g) return schweiz(e, n); const v = g[Math.min(199, Math.floor((1000 - (n - N * 1000)) / 5)) * 200 + Math.floor((e - E * 1000) / 5)]; return v ? v / 10 - 500 : schweiz(e, n);
   };
   return (x, y) => {
     const fx = (x - OX) / 10 - c0 - 0.5, fy = (OY - y) / 10 - r0 - 0.5, c = Math.floor(fx), r = Math.floor(fy), u = fx - c, v = fy - r;

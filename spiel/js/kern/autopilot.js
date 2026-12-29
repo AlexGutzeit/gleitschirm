@@ -16,6 +16,7 @@ import { lageWinkel, klemme, dreh, v } from "./mathe.js";
 import { messwerte } from "./flugmodell.js";
 import { steigwert } from "./luft/schichtung.js";
 import { kronenhoehe } from "./umfeld.js";
+import { fange } from "./stoerung.js";
 
 const KN = 88, KC = 8, KARTEN = new WeakMap();      // Platzkarten: Felder je Seite, Feldgröße (m); gemeinsam für alle, die denselben Platz anfliegen
 const FAHRT = 10.8;       // m/s, Trimmgeschwindigkeit eines üblichen Schirms, für Abschätzungen
@@ -103,8 +104,8 @@ export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsi
  * Hände und Kopf zusammen: steuere(z, luft, dt) → Steuerung für schritt(). S: Schirm, übrige Angaben wie bei baueLotse und bauePilot.
  * zustand.agl: Höhe der Füße über Grund (m), zustand.boden: Geländehöhe (m, unter −400: unbekannt)
  */
-export function baueAutopilot({ S, H, hand = {}, ...rest }) {
-  const pilot = bauePilot(S, { hoehe: (x, z) => H.hoehe(x, z), ...hand }), lotse = baueLotse({ H, P: pilot, gleiten: S.d.ziel.gleiten * 0.72, ...rest }), M = { agl: 999, boden: 0 }; let naht = 1, flare = 1, schwebt = 0;
+export function baueAutopilot({ S, H, hand = {}, verzug = 0.6, ...rest }) {
+  const pilot = bauePilot(S, { hoehe: (x, z) => H.hoehe(x, z), ...hand }), lotse = baueLotse({ H, P: pilot, gleiten: S.d.ziel.gleiten * 0.72, ...rest }), M = { agl: 999, boden: 0, not: null }, F = { verzug }; let naht = 1, flare = 1, schwebt = 0;
   const fuss = v(S.rPilot.x, S.rPilot.y - 0.35, S.rPilot.z);
   return { pilot, lotse, zustand: M, steuere(z, luft, dt) {
     const L = lotse.denke(z, dt), ein = pilot.steuere(z, luft, dt, L.kurs, L.aufwind, L.ausweichen, L.eilig, L.gas, L.bart, L.herum);
@@ -121,7 +122,9 @@ export function baueAutopilot({ S, H, hand = {}, ...rest }) {
     if (zug > 0) { if (M.agl < 3.5) ein.bremseL = ein.bremseR = Math.max(zug, 0.2); else { ein.bremseL = Math.max(ein.bremseL, zug); ein.bremseR = Math.max(ein.bremseR, zug); } ein.beschleuniger = 0; }
     // Trägt ihn kurz vor dem Aufsetzen noch eine Blase weiter und voraus steht ein Baum oder Haus: Fahrt wegbremsen und vorher hinstellen
     if (M.agl < 6 && L.davor < 1e9) { const zeit = (L.davor - 5) / Math.max(3, Math.hypot(z.vb.x, z.vb.z)), b = klemme((5 - zeit) / 2.5, 0, M.agl < 1.2 ? 1 : M.agl < 3.5 ? 0.75 : 0.5); ein.bremseL = Math.max(ein.bremseL, b); ein.bremseR = Math.max(ein.bremseR, b); }
-    return ein;
+    // Klapper, Abriss, Verhänger: Das geht allem anderen vor (stoerung.js), außer kurz vor dem Aufsetzen
+    M.not = M.agl > 3.5 ? fange(S, z, ein, F, dt, M.agl) : null;
+    return M.not || ein;
   } };
 }
 

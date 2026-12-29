@@ -8,7 +8,7 @@
 set -eu -o pipefail
 cd "$(dirname "$0")/.."; g=$1; shift
 D=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}; P=$D/arbeit/protokoll; mkdir -p "$P"
-declare -A AUSZUG=([koessen]=oberbayern,austria [allgaeu]=schwaben,oberbayern,austria [tegernsee]=oberbayern,austria [salzburg]=oberbayern,austria [pustertal]=austria,nord-est [grappa]=nord-est)
+declare -A AUSZUG=([koessen]=oberbayern,austria [allgaeu]=schwaben,oberbayern,austria [tegernsee]=oberbayern,austria [salzburg]=oberbayern,austria [vorarlberg]=austria,switzerland,liechtenstein,schwaben [pustertal]=austria,nord-est [grappa]=nord-est)
 alle=(gebiet hoehen bedeckung wald haus wasser bilder schnee bloecke schatten farbe haus_bild naht fernsicht)
 (($#)) || set -- "${alle[@]}"
 # Liegen die Rohdaten (quellen/, bild-roh/) auf einem anderen Rechner, bindet ./rohdaten.sh sie ein. Ausgehängt wird am Ende nur, was diese Kette

@@ -21,9 +21,12 @@ export const DZB = 25;
  * Q: Wärmestrom des Schlauchs in der aktiven Phase (W), z0: Fußhöhe, b0: Anfangsradius (m), stand: aus schichtung.js,
  * scherung(z): Windunterschied, der am Schlauch zerrt (m/s) – er reißt am Rand Luft ab: Volumen und Auftrieb gehen verloren, der Bart wird
  *   mit dem Wind schwächer und niedriger, nicht breiter
+ * grenze: ab diesem Kernsteigen (m/s) wird der Bart vor allem breiter statt schneller, bei gleichem Volumenstrom: Läuft die Wärme eines großen Hangs
+ *   zusammen, steigt nicht eine immer dünnere, immer schnellere Fahne, sondern mehrere dicht beieinander, die sich gegenseitig bremsen. Die stärksten
+ *   Kerne liegen im Mittel bei etwa 2½ · w* [A]; der Rest darüber zählt noch zu 30 %
  * Rückgabe: Tabellen je DZB Höhe über dem Fuß: V (m³/s), R (m), wk (m/s Kern), dazu top, basis (LCL) und Wolkenwerte
  */
-export function steige(Q, z0, b0, stand, scherung = null, w0 = 0.8) {
+export function steige(Q, z0, b0, stand, scherung = null, w0 = 0.8, grenze = 0) {
   const N = 220, V = [], R = [], wk = [];
   const T = 288, F = G * Q / (RHO * CP * T) / Math.PI;             // b²·w·g' am Fuß
   let b = b0, w = w0, B = 0.3 * F, z = z0, k = 0, wolkeAb = -1, wMaxWolke = 0;
@@ -49,6 +52,7 @@ export function steige(Q, z0, b0, stand, scherung = null, w0 = 0.8) {
     }
     if (ende) { k++; break; }
   }
+  if (grenze > 0) for (let i = 0; i < wk.length; i++) if (wk[i] > grenze) { const w1 = grenze + 0.3 * (wk[i] - grenze); R[i] *= Math.sqrt(wk[i] / w1); wk[i] = w1; }
   // Wolkensog: Unter einer mächtigen Wolke zieht es auf den letzten 400 m kräftiger (Kondensationswärme saugt von oben; bis +35 % [A])
   const satt = wolkeAb >= 0 ? 0.35 * Math.min(1, Math.max(0, (V.length - 1 - wolkeAb) * DZB - 400) / 1100) : 0;
   if (satt > 0) for (let i = 0; i < V.length; i++) { const t = Math.min(1, Math.max(0, (z0 + i * DZB - lcl + 400) / 350)), f = 1 + satt * t * t * (3 - 2 * t); V[i] *= f; wk[i] *= f; }

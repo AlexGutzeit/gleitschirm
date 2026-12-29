@@ -21,6 +21,13 @@ Dateien: `spiel/js/kern/flugmodell.js`, `schirm-daten.js`, `schirm-eichung.js`, 
   wie ein Reißverschluss: Ein Stück füllt sich, wenn das nächste schon steht.
 - **Pilot:** hängt beweglich an den Karabinern. Er pendelt nach und kann sich gegen die Kappe verdrehen. Dreht sie nach einem Klapper
   schnell weg, bleibt er zurück und twistet ein; dann klemmen die Bremsleinen.
+- **Verhänger (Krawatte):** Nach einem großen Klapper kann das Ohr zwischen die Leinen schlagen, je sportlicher der Schirm, desto eher [A]. Das Tuch bremst
+  außen. Schmal hält man es mit Gewicht, ab etwa einem Viertel der Halbspannweite dreht der Schirm ohne Eingreifen in die Spirale (der Kurvenradius
+  fällt unter V²/g), bei der Hälfte trudelt er mit 10 bis 12 m/s. Lösen: Drehung stoppen, Stabiloleine ziehen, pumpen, notfalls Fullstall.
+- **Rettungsschirm (`rettung.js`):** hängt als eigener Massenpunkt am 7-m-Seil, füllt sich über drei Durchmesser Weg und sinkt mit gut 5 m/s. Danach holt
+  der Pilot den Gleitschirm ein. Aus dem Trimmflug kostet das Öffnen rund 6 m, aus der Spirale gut 20 m; dazu kommen zwei bis drei Sekunden.
+- **Zusammenstöße (`zusammenstoss.js`):** Kappen, Leinen und Piloten berühren sich wirklich. Ein Streifschuss an den Flügelenden geht meist gut, wer in die
+  Leinen des anderen fliegt, hängt fest. Dann bleibt nur die Rettung.
 
 ### Schirmklassen
 
@@ -58,7 +65,7 @@ Beiwert je Klasse das Vornicken. Er ist an den Prüfberichten ausgerichtet, nich
 
 ### Bekannte Schwächen
 
-- Leinen sind immer gespannt; Verhänger und Kappenverformung außer Bremse und Klapper gibt es nicht.
+- Leinen sind immer gespannt. Die Kappe verformt sich nur durch Bremse, Klapper, Verhänger und Abriss.
 - Nick-, Roll- und Gierdämpfung und die Wirkung der Gewichtsverlagerung enthalten Ersatzterme.
 
 ### Quellen
@@ -110,6 +117,8 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
   stabil wird. Daraus folgen Steigen, Durchmesser und Obergrenze.
 - Die warme Luft löst sich in Schüben. Unter dem Ende eines Schubs ist der Bart aus, weiter oben zieht er noch.
 - Er neigt sich mit dem Wind. Starker Wind reißt am Rand Luft ab; der Bart wird schwächer, nicht breiter.
+- Läuft an einem großen Hang sehr viel Wärme zusammen, wird der Bart vor allem breiter statt immer schneller: Ab etwa 2½ · w* (an einem guten
+  Julitag rund 6 m/s im Kern) zählt zusätzliches Steigen nur noch zu 30 %, der Volumenstrom bleibt gleich (Annahme).
 - Aufwind, Zustrom und Abwindring stammen aus einer Stromfunktion und passen deshalb zusammen.
 - Unter mächtigen Wolken zieht es auf den letzten 400 m kräftiger. Wolken werfen Schatten auf ihren eigenen Auslöser.
 - Abends fließt Kaltluft von den Hängen und hebt die warme Talluft: großflächige, ruhige Umkehrthermik.
@@ -117,6 +126,9 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
 ### Lee und Turbulenz (`turbulenz.js`)
 
 - Hinter steilen Graten löst sich die Strömung ab. In der Ablösezone weht es schwach zurück, am schlimmsten ist die Scherschicht am Rand.
+- In der Scherschicht und am Rand starker Bärte sitzen dazu scharfe Wirbel von 2 bis 70 m Größe. Geeicht an der Erfahrung [A]: Bei 20 km/h Wind ist das Lee
+  unangenehm, bei 28 km/h klappt binnen 45 s etwa jeder fünfte Schirm, bei 35 km/h jeder zweite.
+- Jeder Schirm zieht eine Wirbelschleppe hinter sich her (`wirbel.js`): gut 0,6 m/s abwärts in der Mitte, nach 20 s fast weg.
 - Turbulenz kommt aus vorgerechneten Wirbeln aller Größen (Energie nach Kolmogorow, ohne Quellen und Senken). Die Stärke folgt
   Bodenreibung, Thermik, Lee und Windsprung. Die Wirbel ziehen mit der Luft und altern, beim nächsten Kreis trifft man also nicht wieder
   dieselben.
@@ -144,6 +156,8 @@ Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht 
   kennt dafür die Bärte; das steht für das Lesen von Wolken und Auslösern [A].
 - Wer dazukommt, kreist in der Richtung dessen, der schon drin ist. Droht eine Annäherung unter 28 m, wird ausgewichen, bei
   Gegenverkehr nach rechts. Geht nichts mehr, suchen sie den Landeplatz und landen gegen den Wind.
+- Klappt es, reagieren sie wie im Sicherheitstraining (`stoerung.js`): Kurs halten, pumpen, Hände hoch beim Abriss. Bleibt der Schirm außer Kontrolle
+  oder ist der Boden nah, ziehen sie den Rettungsschirm.
 - Ferne Schirme sind bis 2,2-fach vergrößert gezeichnet, weil ein Bildschirm gröber auflöst als das Auge [A].
 
 ### Annahmen und Grenzen
@@ -151,7 +165,7 @@ Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht 
 - Monatswerte für Temperatur und Feuchte gelten für fliegbare Schönwettertage der Ostalpen. Wetterfronten und Föhn gibt es nicht; Schauer haben keine Windscherung, keinen Hagel.
 - Das Gitter hat 125 m Maschenweite. Kleinere Kanten kennt die Thermik nicht; eine ortsfeste Streuung steht dafür.
 - Wie viel Wärme im geordneten Kern eines Barts aufsteigt, ist geschätzt und an üblichen Steigwerten der Ostalpen geeicht.
-- Rotoren sind Turbulenz und Gegenströmung, keine einzelne stehende Walze. Wolkenstraßen fehlen.
+- Rotoren sind scharfe Wirbel und Gegenströmung, keine einzelne stehende Walze. Wolkenstraßen fehlen.
 
 ### Quellen
 

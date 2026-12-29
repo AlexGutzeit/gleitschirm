@@ -24,11 +24,17 @@
 //   Karabinerachse nach (≈ 1,6 s) und kann sich gegen die Kappe verdrehen – die Tragegurte halten ihn nur wie eine
 //   Zweifadenaufhängung. Dreht die Kappe nach einem Klapper schnell weg, bleibt er zurück und twistet ein; dann klemmen die
 //   Bremsleinen. Das Drehmoment wirkt auf die Kappe zurück, das Nachpendeln (Hebel 0,3 m) nicht (vernachlässigt).
-// Annahmen: keine Verformung der Kappe außer Bremse/Klapper, kein Verhänger, Leinen immer gespannt, Scheinmasse ohne
+// • Verhänger: z.halt (Füllung, die je Stück höchstens möglich ist) setzt zusammenstoss.js nach einer Berührung mit einem anderen Schirm.
+// • Krawatte: Nach einem großen Klapper kann das Ohr zwischen die eigenen Leinen geraten und öffnet dann nicht mehr (z.krawatte: seite, breite als Anteil der
+//   Halbspannweite, fest 1 … 0). Sein Tuch bremst außen, der Schirm dreht dorthin in die Spirale. Lösen: Drehung stoppen, Stabiloleine ziehen (Hände „an den Ohren“),
+//   tief pumpen, notfalls Fullstall. Bei schneller Drehung sitzt sie fest.
+//   z.rettung: gezogener Rettungsschirm (rettung.js); z.geholt: wie weit der Gleitschirm danach eingeholt ist (0 … 1).
+// Annahmen: keine Verformung der Kappe außer Bremse/Klapper, Leinen immer gespannt, Scheinmasse ohne
 // Wind-Beschleunigung, Nachlauf körperfest nach hinten.
 // Ersatzterme (als ERSATZTERM markiert): Nick-, Roll- und Gierdämpfung, Verformung der Kappe beim Gewichtverlagern.
 
 import { v, add, sub, mul, addS, dot, cross, len, norm, klemme, glatt, q, dreh, drehZurueck, qSchritt, qAchse, qMul, invertiere6, matVec6 } from "./mathe.js";
+import { retterSchritt, fuellgrenze } from "./rettung.js";
 
 export const G = 9.81;
 const RAD = Math.PI / 180;
@@ -197,6 +203,7 @@ export function startZustand(S, pos, kursGrad, fahrt = 10.8) {
     beschl: v(), kraftG: 1, geklappt: 0, abrissAnteil: 0, schlaff: 0, leer: 0, ohren: 0, bStall: 0, bNach: 0, ohrFlaeche: 0, ohrNach: 0,
     // Pilot gegenüber der Kappe: Winkel (rad) und eigene Drehraten um Quer- und Hochachse
     pilot: { nick: 0, gier: 0, wx: 0, wy: 0, moment: 0 },
+    krawatte: null, wuerfel: Math.random,       // wuerfel: Zufall für das Verhängen (0 … 1); () => 1 schaltet es für Messungen ab
   };
 }
 
@@ -230,6 +237,26 @@ function bStallProfil(pol, alpha, k) {
   pol.ruhe = Math.max(pol.ruhe, k);
 }
 
+// Verhängtes Ohr [A]: Tuch zwischen den Leinen, halb gefüllt und quer im Wind – mehr Widerstand als frei wehendes. Ein breites liegt mehrfach gefaltet, seine
+// Stirnfläche wächst kaum mit der Breite (falt). Der Sack füllt sich in auf Sekunden. Geeicht: ⅙ der Halbspannweite hält man mit Gewicht, ab ¼ geht es ohne
+// Eingreifen in die Spirale (Kurvenradius unter V²/g), bei der Hälfte in ein stehendes Trudeln mit 10–12 m/s.
+const KRAWATTE = { cd: 0.05, falt: 0.16, max: 0.7, auf: 1.5, kipp: 0.6 };
+function krawatte(S, z, ein, dt, pumpL, pumpR) {
+  const dreh = Math.abs(z.om.y), W = z.krawatte;
+  if (!W) {
+    if (z.ohren > 0.02 || z.bStall > 0.02 || z.rettung) return;
+    for (const seite of [-1, 1]) {
+      let zu = 0, ganz = 0; for (let i = 0; i < S.N; i++) { const s = S.stuecke[i]; if (s.seite === seite) { zu += (1 - z.f[i]) * s.S; ganz += s.S; } } const g = zu / ganz; if (g < 0.42 || z.f[seite < 0 ? 0 : S.N - 1] > 0.4) continue;
+      // je größer der Klapper und je schneller er dreht oder die Kappe schießt, desto eher schlägt das Ohr durch die Leinen
+      const rate = (S.d.klapp.krawatte || 0) * (g - 0.35) / 0.5 * (0.4 + dreh / 0.8 + Math.abs(z.om.x) / 1.2); if (z.wuerfel() < rate * dt) { z.krawatte = { seite, breite: klemme(g * (0.3 + 0.5 * z.wuerfel()), 0.12, 0.5), fest: 1, zeit: 0 }; return; }
+    }
+    return;
+  }
+  W.zeit += dt; const ruhig = 1 - 0.85 * glatt(0.7, 1.7, dreh), schwer = 0.45 + 2 * W.breite, pump = Math.min(1, (W.seite < 0 ? pumpL : pumpR) / 1.5);
+  W.stabilo = klemme((W.stabilo || 0) + (ein.ohren ? 2 : -4) * dt, 0, 1);
+  W.fest -= dt * (ruhig * (0.16 * W.stabilo + 0.13 * pump) / schwer + (W.breite < 0.2 ? 0.02 : 0) + 1.1 * glatt(0.7, 0.9, z.abrissAnteil) * glatt(0.6, 0.8, Math.min(z.bL, z.bR))); if (W.fest <= 0) z.krawatte = null;
+}
+
 const bremsWirkung = (B, tot) => { const x = Math.max(0, (B - tot) / (1 - tot)); return Math.pow(x, 1.15); };
 
 // ------------------------------------------------------------------ Kräfte
@@ -238,7 +265,10 @@ export function kraefte(S, z, ein, luft) {
   const rho = luftdichte(z.p.y);
   const gB = drehZurueck(z.qq, v(0, -G, 0));
   let F = mul(gB, S.masse), M = v();
-  const ws = z.ws * S.wsMax;
+  const kappe = 1 - 0.97 * (z.geholt || 0);           // eingeholter Schirm (am Rettungsschirm): kaum noch Tuch im Wind
+  if (z.geholt) M = add(M, add(cross(S.rPilot, mul(gB, S.masse * z.geholt)), mul(z.om, -60 * z.geholt)));
+  // Verhänger: Das Gurtzeug kippt zur weichen Seite, dort trägt der Tragegurt weniger (Gegengewicht gleicht es aus)
+  const ws = (z.krawatte ? klemme(z.ws + z.krawatte.seite * KRAWATTE.kipp * glatt(0.12, 0.35, z.krawatte.breite), -1.2, 1.2) : z.ws) * S.wsMax;
   // ERSATZTERM: gewichtWirkung > 1 = die belastete Seite verformt sich (Profil steiler, Kappe schert), der Schirm lenkt stärker
   // ein, als es der starre Hebel allein täte
   M = add(M, cross(v(ws * (d.gewichtWirkung || 1), 0, 0), mul(gB, S.mPilot)));
@@ -268,7 +298,7 @@ export function kraefte(S, z, ein, luft) {
     if (z.bStall > 0) bStallProfil(pol, alpha, z.bStall);
     if (z.bNach > 0 && z.bStall < 1) pol.cm -= BS.kipp * z.bNach * (1 - z.bStall) * pol.abriss * Math.sin(alpha);
     const fill = z.f[i];
-    const qd = 0.5 * rho * V2 * s.S;
+    const qd = 0.5 * rho * V2 * s.S * kappe;
     const dh = mul(vp, -1 / V), lh = cross(dh, sp);
     let Fi = add(mul(lh, qd * pol.cl * fill), mul(dh, qd * pol.cd * fill));
     Fi = addS(Fi, sp, -0.5 * rho * Math.abs(vs) * vs * s.S * 0.02);
@@ -281,8 +311,8 @@ export function kraefte(S, z, ein, luft) {
       let jo = -1;
       for (let dj = 1; dj < S.N && jo < 0; dj++) for (const j of [i - dj, i + dj]) if (j >= 0 && j < S.N && z.f[j] > 0.5) { jo = j; break; }
       // Gehaltene Ohren liegen gefaltet an der Kappe und schlagen im Wind: Widerstand an der Faltlinie, cdOhr je Tuchfläche
-      const ohr = z._ohrHalt[i], rT = jo < 0 ? s.r : add(s.r, mul(sub(S.stuecke[jo].r, s.r), (tuchInnen + (1 - tuchInnen) * ohr) * (1 - fill)));
-      const FT = mul(dh, qd * (d.klapp.cdTuch + (d.cdOhr - d.klapp.cdTuch) * ohr) * (1 - fill));
+      const ohr = z._ohrHalt[i], kr = z._krawatte[i], innen = tuchInnen * (1 - kr), rT = jo < 0 ? s.r : add(s.r, mul(sub(S.stuecke[jo].r, s.r), (innen + (1 - innen) * ohr) * (1 - fill)));
+      const cdT = kr > 0 ? d.klapp.cdTuch + (z._krCd - d.klapp.cdTuch) * kr : d.klapp.cdTuch, FT = mul(dh, qd * (cdT + (d.cdOhr - cdT) * ohr) * (1 - fill));
       F = add(F, FT); M = add(M, cross(rT, FT));
     }
     z.alpha[i] = alpha; z._dB[i] = dB;
@@ -309,7 +339,7 @@ export function kraefte(S, z, ein, luft) {
   // Wer aus voller Bremse schlagartig loslässt, statt sie erst bei halber Bremse füllen zu lassen (leer), verliert die Hälfte davon.
   // Aus dem B-Stall gibt der Pilot die Gurte in seiner Hand frei und führt sie dabei: Das bremst das Vorkippen zusätzlich (BS.daempf).
   const schlaff = 1 + ((d.stallDaempfung || 1) * (1 - 0.5 * z.leer) - 1) * z.schlaff + BS.daempf * z.bNach;
-  M = add(M, v(-d.nickDaempfung * Math.max(0.3, qRel) * schlaff * z.om.x, gier, -d.rollDaempfung * Math.max(0.3, qRel) * z.om.z));
+  M = add(M, mul(v(-d.nickDaempfung * Math.max(0.3, qRel) * schlaff * z.om.x, gier, -d.rollDaempfung * Math.max(0.3, qRel) * z.om.z), kappe));
   // Zirkulation → abgehende Wirbel an den Stücksgrenzen → induzierte Strömung je Stück (Sollwert, siehe schritt)
   const N1 = S.N + 1;
   for (let i = 0; i < S.N; i++) {
@@ -327,30 +357,32 @@ export function kraefte(S, z, ein, luft) {
 // ein = { bremseL, bremseR (0…1), gewicht (−1 links … 1 rechts), beschleuniger (0…1), ohren, bStall (0 oder 1: Hände an den A- bzw. B-Gurten) }
 // luft(posWelt, t) → Wind in Weltachsen (inkl. Turbulenz)
 export function schritt(S, z, ein, luft, dt) {
-  if (!z._dB) { z._dB = new Float64Array(S.N); z._gam = new Float64Array(S.N); z._wiSoll = new Float64Array(2 * S.N); z._ablSoll = new Float64Array(S.N); z._ablTau = new Float64Array(S.N).fill(0.3); z._ohrHalt = new Float64Array(S.N); }
+  if (!z._dB) { z._dB = new Float64Array(S.N); z._gam = new Float64Array(S.N); z._wiSoll = new Float64Array(2 * S.N); z._ablSoll = new Float64Array(S.N); z._ablTau = new Float64Array(S.N).fill(0.3); z._ohrHalt = new Float64Array(S.N); z._krawatte = new Float64Array(S.N); }
   // Hände und Füße sind nicht beliebig schnell
   const rate = (ist, soll, r) => ist + klemme(soll - ist, -r * dt, r * dt);
   z.bLalt = z.bL; z.bRalt = z.bR;
   const frei = 1 - glatt(1.9, 2.8, Math.abs(z.pilot.gier));       // eingetwistet: Die Bremsleinen klemmen zwischen den Gurten
   // Ohren und B-Stall: Die Hände greifen an die Gurte, so lange bremst niemand. Eingetwistet kommt keiner an die Leinen
   z.bStall = rate(z.bStall, ein.bStall && S.d.leinen > 2 && frei > 0.5 ? 1 : 0, z.bStall > 0 && !ein.bStall ? BS.los : BS.rein);
-  z.ohren = rate(z.ohren, ein.ohren && !ein.bStall && frei > 0.5 ? 1 : 0, z.ohren > 0 && !ein.ohren ? 4 : 1.4);
+  const K0 = z.krawatte; z.ohren = rate(z.ohren, ein.ohren && !K0 && !ein.bStall && frei > 0.5 ? 1 : 0, z.ohren > 0 && !ein.ohren ? 4 : 1.4);
   const amGurt = 1 - Math.max(z.ohren, z.bStall);
-  z.bL = rate(z.bL, klemme(ein.bremseL || 0, 0, 1) * amGurt, 3.5 * frei);
-  z.bR = rate(z.bR, klemme(ein.bremseR || 0, 0, 1) * amGurt, 3.5 * frei);
+  if (z.rettung) ein = {};                                         // Wer den Retter gezogen hat, steuert nicht mehr
+  const eine = (seite) => (K0 && ein.ohren && K0.seite === seite ? 0 : amGurt);      // eine Hand zieht die Stabiloleine, die andere bremst weiter
+  z.bL = rate(z.bL, klemme(ein.bremseL || 0, 0, 1) * eine(-1), 3.5 * frei);
+  z.bR = rate(z.bR, klemme(ein.bremseR || 0, 0, 1) * eine(1), 3.5 * frei);
   z.ws = rate(z.ws, klemme(ein.gewicht || 0, -1, 1), 2.5);
   z.bar = rate(z.bar, klemme(ein.beschleuniger || 0, 0, 1), 1.5);
 
-  const { F, M, wCg, vaCg } = kraefte(S, z, ein, luft);
+  const { F, M, wCg, vaCg } = kraefte(S, z, ein, luft), Mrb = z.Mrb || S.Mrb, Minv = z.Minv || S.Minv;
   // Kirchhoff: d/dt[P;H] + ω×P … ; Scheinmasse auf Fahrt durch die Luft
   const nu = [z.vb.x, z.vb.y, z.vb.z, z.om.x, z.om.y, z.om.z];
   // Die Scheinmasse wirkt nur als Trägheit gegen Beschleunigung. Ihre stationären Anteile (Munk-Moment u. ä.) stecken
   // schon in den Profilbeiwerten – sie hier noch einmal zu rechnen, zählte sie doppelt (Lissaman & Brown 1993).
-  const Prb = matVec6(S.Mrb, nu);
+  const Prb = matVec6(Mrb, nu);
   const P = v(Prb[0], Prb[1], Prb[2]), Hh = v(Prb[3], Prb[4], Prb[5]);
   const rF = sub(F, cross(z.om, P));
   const rM = sub(sub(M, cross(z.om, Hh)), cross(z.vb, P));
-  const acc = matVec6(S.Minv, [rF.x, rF.y, rF.z, rM.x, rM.y, rM.z]);
+  const acc = matVec6(Minv, [rF.x, rF.y, rF.z, rM.x, rM.y, rM.z]);
   z.vb = v(z.vb.x + acc[0] * dt, z.vb.y + acc[1] * dt, z.vb.z + acc[2] * dt);
   z.om = v(z.om.x + acc[3] * dt, z.om.y + acc[4] * dt, z.om.z + acc[5] * dt);
   // Sicherung gegen Zahlenfehler
@@ -372,13 +404,15 @@ export function schritt(S, z, ein, luft, dt) {
   // Klapper und Wiederöffnen
   const K = S.d.klapp;
   const pumpL = Math.abs(z.bL - z.bLalt) / dt, pumpR = Math.abs(z.bR - z.bRalt) / dt;
-  const Vluft = len(vaCg);
+  const Vluft = len(vaCg); krawatte(S, z, ein, dt, pumpL, pumpR); const W = z.krawatte; z._krawatte.fill(0);
+  if (W) z._krCd = K.cdTuch + (Math.min(KRAWATTE.max, KRAWATTE.cd + KRAWATTE.falt / W.breite) - K.cdTuch) * Math.min(1, W.zeit / KRAWATTE.auf);
   let geklappt = 0, abr = 0, ohrF = 0;
   const falte = 1 - S.d.ohrAnteil * z.ohren;                       // Faltlinie der Ohren (Anteil der Halbspannweite)
   for (let i = 0; i < S.N; i++) {
     const s = S.stuecke[i], ohr = z._ohrHalt[i] = z.ohren > 0.02 ? glatt(falte - 0.05, falte + 0.05, Math.abs(s.u)) : 0;
     if (ohr > 0 && z.f[i] > 1 - ohr) z.f[i] = Math.max(1 - ohr, z.f[i] - dt * 4);
     const aK = (K.alphaKlapp - 1.5 * z._dB[i] - (K.ohrFest || 0) * glatt(0.8, 1.0, Math.abs(s.u))) * RAD;   // Stabilo: fester
+    if (W && s.seite === W.seite) z._krawatte[i] = glatt(1 - W.breite - 0.06, 1 - W.breite + 0.04, Math.abs(s.u));
     const a = z.alpha[i];
     if (a < aK && Vluft > 4) z.f[i] -= dt * Math.min(8, (aK - a) / RAD * 1.4);   // je tiefer unter der Schwelle, desto schneller
     else if (z.f[i] < 1 - ohr && a > aK + 1.5 * RAD && Vluft > 5) {
@@ -408,7 +442,8 @@ export function schritt(S, z, ein, luft, dt) {
       z.f[j] -= dt * K.ausbreitung * 6 * (0.5 - z.f[i]) * (1 - glatt(2, 6, marge));
     }
   }
-  for (let i = 0; i < S.N; i++) { z.f[i] = klemme(z.f[i], 0.03, 1); geklappt += (1 - z.f[i]) * S.stuecke[i].S; ohrF += Math.min(1 - z.f[i], z._ohrHalt[i]) * S.stuecke[i].S; abr += z.abriss[i] * S.stuecke[i].S; }
+  const hoechstens = fuellgrenze(z);
+  for (let i = 0; i < S.N; i++) { const kr = z._krawatte[i], h = Math.min(hoechstens, z.halt ? z.halt[i] : 1, kr > 0 ? 1 - kr * (0.55 + 0.35 * W.fest) : 1); z.f[i] = klemme(z.f[i], 0.03, h); geklappt += (1 - z.f[i]) * S.stuecke[i].S; ohrF += Math.min(1 - z.f[i], z._ohrHalt[i]) * S.stuecke[i].S; abr += z.abriss[i] * S.stuecke[i].S; }
   z.geklappt = geklappt / S.d.flaecheFlach;
   z.ohrFlaeche = ohrF / S.d.flaecheFlach;                          // davon gewollt: gehaltene Ohren
   z.ohrNach = z.ohren > 0 ? 1 : z.geklappt > 0.04 ? z.ohrNach : 0;    // Ohren gehalten oder gerade am Aufgehen (für Bild, Ton und Meldung)
@@ -421,6 +456,7 @@ export function schritt(S, z, ein, luft, dt) {
   const bm = (z.bL + z.bR) / 2, leerSoll = glatt(0.7, 0.95, bm) * z.abrissAnteil;
   z.leer += (leerSoll - z.leer) * Math.min(1, dt / (leerSoll > z.leer ? 0.8 : bm > 0.2 ? 0.9 : 4));
   z.t += dt;
+  if (z.rettung) retterSchritt(S, z, luft, dt);
 }
 
 // ------------------------------------------------------------------ Anzeigewerte

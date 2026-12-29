@@ -9,6 +9,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Neuschwanstein.** Das Schloss steht Bauteil für Bauteil unter dem Tegelberg, dazu Hohenschwangau und die Marienbrücke. Durchfliegen geht nicht
 - **Von Fluggebiet zu Fluggebiet.** Alle Gebiete liegen in derselben Welt. Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen
 - **Andere Piloten.** Sie fliegen mit demselben Modell in derselben Luft. Steigt einer, dann geht es dort wirklich hoch
+- **Es kann schiefgehen.** Im Lee und in harter Thermik klappt der Schirm, reißt ab oder verhängt sich in den eigenen Leinen. Auch Zusammenstöße mit
+  anderen Schirmen sind möglich. Im Notfall bleibt der Rettungsschirm
 - **Mit Freunden.** Bis zu 16 Leute in einer Runde, dazu auf Wunsch andere Schirme. Alle fliegen in derselben Luft: Kreist jemand und steigt, dann steigt es
   dort auch für dich. Einladen geht per Link, einsteigen auch mitten im Flug
 - **21 Schirme von EN A bis CCC.** Je heißer, desto schneller, und desto mehr passiert, wenn es klappt
@@ -26,6 +28,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Grafik nach Gerät.** Fünf Stufen oder Automatik: vom sparsamen Flug am alten Laptop bis zu Schlagschatten, weitem Wald und Sonnenstrahlen
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
+- **Und zum Spaß ein Drache.** Feuer- oder Wasserdrache mit Rolle, Salto, Sturzflug und Strahl: quer durch die Alpen ohne eine Ahnung von Thermik.
+  Die Simulation bleibt davon unberührt
 - **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt. Nur für gemeinsame Flüge braucht es einen kleinen Vermittlungsdienst
 
 **Ausprobieren:** <https://apps.gutzeit.xyz/spielerei/gleitschirm/>
@@ -47,6 +51,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 | Emberger Alm | Semonzo, Blick in die venetische Ebene |
 | ![Alle Fluggebiete als schwebende Insel](bilder/karte.jpg) | ![Die 3D-Karte nah an der Sella](bilder/karte-sella.jpg) |
 | 3D-Karte: alle Gebiete | Nah heran, hier an der Sella |
+| ![Feuerdrache vor der Sella](bilder/drache-feuer.jpg) | ![Wasserdrache vor dem Langkofel](bilder/drache-wasser.jpg) |
+| Nur zum Spaß: als Feuerdrache … | … oder als Wasserdrache |
 
 ---
 
@@ -76,6 +82,8 @@ von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem 
 | Sicht wechseln · nach vorn schauen | C · B | Knopf „Sicht“ |
 | Ohren anlegen (Abstieg) | O | Knopf „Ohren“ |
 | B-Stall (Abstieg, nur Schirme mit drei Leinenebenen) | X | Knopf „B-Stall“ |
+| Verhänger lösen (Stabiloleine) | O | Knopf „Stabilo“, erscheint bei Bedarf |
+| Rettungsschirm | F, ohne Not zweimal | roter Knopf, erscheint in Not |
 | Autopilot an oder aus | T | Knopf oben, auf der Karte „Autopilot“ |
 | Zeitraffer beim Zuschauen | Z | Knopf oben |
 | Karte, Flugplanung, Lautstärke, Grafik | P, M oder Esc | Knopf ❚❚ |
@@ -86,6 +94,10 @@ Vario und Umgebungsgeräusche haben getrennte Regler im Menü und auf der Karte,
 **Mit Freunden fliegen:** Im Menü eine Runde eröffnen und den Link verschicken. Uhrzeit und Wetter gelten für alle; wer später kommt, startet am Berg oder
 gleich in der Luft neben jemandem, der schon fliegt. Eine Liste zeigt Richtung, Entfernung, Höhenunterschied und Steigen der anderen, die Karte auch ihren Ort.
 Tasten 1 bis 6 sind fertige Funksprüche, auf der Karte kann man selbst etwas schreiben.
+
+**Als Drache:** Maus oder W/S und A/D steuern Nase und Kurve, Q/E Rolle, R oder rechte Maustaste Salto, Leertaste oder linke Maustaste Feuer bzw. Wasser,
+Umschalt/Strg oder Mausrad der Schubhebel (ganz vorn Boost, ganz hinten Schweben, beides kostet Ausdauer), V die Sicht. Am Handy liegen links der Knüppel,
+rechts Hebel und Knöpfe. Wind und Thermik spürt er nicht, der Flug kommt nicht ins Flugbuch.
 
 Das **Flugbuch** (im Menü und nach der Landung) hebt Flüge ab einer Minute im Browser auf. Dort kann man auch eigene IGC-Dateien öffnen; sie bleiben auf
 dem Gerät und werden nirgendwohin geschickt.
@@ -172,6 +184,8 @@ Bitte die Kartendienste schonen: Die Werkzeuge fragen langsam ab und heben alles
 ```sh
 node test/eichen.mjs fest    # Trimm, Polare, Beschleuniger, Kurven, Abriss in ruhiger Luft
 node test/manoever.mjs       # Fullstall, Klapper mit und ohne Gegensteuern
+node test/zusammenstoss.mjs  # Rettungsschirm, Zusammenstöße, Wirbelschleppe
+node test/harte_luft.mjs     # wie oft es im Lee und in kräftiger Thermik klappt, mit und ohne Reaktion
 node test/klassen.mjs        # alle Schirme: Leistung, Klapper, Spirale, Trudeln (mit --schreiben neu eichen)
 node test/luft.mjs           # Massenerhalt des Windfelds und Testflüge mit einem Regel-Piloten
 node test/abstieg.mjs        # Ohren, B-Stall und Steilspirale mit allen Schirmen
@@ -206,4 +220,5 @@ Nennungen stehen in [QUELLEN.md](QUELLEN.md) und im Spiel unter „Quellen“.
   [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)
 - Wald und Bodenbedeckung: © ESA WorldCover project 2021 (CC BY 4.0)
 - Gebäude, Gewässer, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze, Namen in der Kartensuche: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)
+- Drache: This work is based on ["Dragon Flying Cycle"](https://sketchfab.com/3d-models/dragon-flying-cycle-ae0831702eac462a9969ff4f8bd57710) by [RedCoreTimber](https://sketchfab.com/RedCoreTimber) licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/)
 - Bodentextur: [Poly Haven](https://polyhaven.com) (CC0) · Grafik: [three.js](https://threejs.org) (MIT) · Vermittlungsdienst: [ws](https://github.com/websockets/ws) (MIT)

@@ -27,14 +27,15 @@ import { G, CP, RHO } from "./luft/schichtung.js";
 import { turbulenzWuerfel, lesTurbulenz, WUERFEL } from "./luft/turbulenz.js";
 import { schneeGrenze } from "./jahreszeit.js";
 
-const ZELLE_FEIN = 3.5, ZELLE_GROB = 18.5;      // Meter je Würfelzelle: Wirbel von 7 bis 220 m und von 40 bis 1200 m
+const ZELLE_FEIN = 3.5, ZELLE_GROB = 18.5, ZELLE_SCHARF = 1.1;      // Meter je Würfelzelle: Wirbel von 7 bis 220 m und von 40 bis 1200 m
 const BLENDE = 25, ALTER = 120, WEG = 1700;     // s Überblendung, s bis zur Neuberechnung, m vom Feldmittelpunkt
-const LEBEN_FEIN = 18, LEBEN_GROB = 110;        // s, nach denen ein Wirbelmuster durch ein neues abgelöst ist (10–40-m-Wirbel leben Sekunden bis Zehntelminuten)
+const LEBEN_FEIN = 18, LEBEN_GROB = 110, LEBEN_SCHARF = 9;        // s, nach denen ein Wirbelmuster durch ein neues abgelöst ist (10–40-m-Wirbel leben Sekunden bis Zehntelminuten)
 const RAND = 1.65;                              // Radius des Abwindrings (in Kernradien)
 let WUERFEL_DATEN = null;
 // Lage der Würfel: krumm gedreht, damit kein Kurs nach einer Kantenlänge (224 m) wieder dieselben Böen trifft
 const drehung = (gier, kipp) => { const c = Math.cos(gier), s = Math.sin(gier), k = Math.cos(kipp), l = Math.sin(kipp); return [c, 0, s, l * s, k, -l * c, -k * s, l, k * c]; };
-const D_FEIN = drehung(31.7 / 57.2958, 17 / 57.2958), D_GROB = drehung(-36.9 / 57.2958, 0);
+const ROTOR = 0.29, BARTRAND = 0.11;            // Streuung der scharfen Wirbel: Anteil am Wind in der Scherschicht, Anteil am Steigen des Barts bei 4 m/s (schwächere: weniger, ab 5 m/s gleicher Anteil)
+const D_FEIN = drehung(31.7 / 57.2958, 17 / 57.2958), D_GROB = drehung(-36.9 / 57.2958, 0), D_SCHARF = drehung(58.3 / 57.2958, -23 / 57.2958);
 
 const streu = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 
@@ -182,7 +183,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   }
   const S = { x: 0, y: 0, z: 0, rand: 0, kern: 0 };
   function schlaeuche(liste, p, aus) {
-    aus.x = aus.y = aus.z = aus.rand = aus.kern = 0;
+    aus.x = aus.y = aus.z = aus.rand = aus.kern = 0; let rand2 = 0;
     for (const c of liste) {
       const dx = p.x - c.cx, dz = p.z - c.cz, r2 = dx * dx + dz * dz, q2 = r2 / (c.R * c.R); if (q2 > 36) continue;
       const g = Math.exp(-q2), h4 = q2 * q2 / (RAND ** 4), eR = Math.exp(-h4), F = 1 - g - c.ring * (1 - eR), Fq = 2 * g - c.ring * 4 * q2 / (RAND ** 4) * eR;      // F′/q
@@ -190,12 +191,12 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
       // Zustrom: ganze Stromfunktion minus der Teil, den das Gitterfeld schon enthält (dessen Senke ist über ≈ 150 m verschmiert)
       const ur = -(c.Vz * F - c.V * c.dR * q2 * Fq - c.Vm * (1 - c.ring) * (1 - Math.exp(-r2 / 22500))) / (2 * Math.PI * Math.max(r2, 1)) * aussen;
       aus.y += w * c.boden; aus.x += ur * dx; aus.z += ur * dz;
-      const q = Math.sqrt(q2); aus.rand += c.w * Math.exp(-(((q - 1.05) / 0.45) ** 2)); aus.kern += c.w * g;
+      const q = Math.sqrt(q2); const rd = c.w * Math.exp(-(((q - 1.05) / 0.45) ** 2)); rand2 += rd * rd; aus.kern += c.w * g;
     }
-    return aus;
+    aus.rand = Math.sqrt(rand2); return aus;      // Ränder dicht benachbarter Bärte: Die Energien der Wirbel addieren sich, nicht ihre Geschwindigkeiten
   }
 
-  const kontextNeu = () => ({ s: { x: 0, y: 0, z: 0, sigma: 0, thermik: 1, regen: 0, kalt: 0, wolke: 0 }, hg: 0, hag: 0, u: { x: 0, y: 0, z: 0 }, hang: { x: 0, y: 0, z: 0 }, lee: 0, sf: 0, sg: 0, nah: [], frei: { x: 0, z: 0 } });
+  const kontextNeu = () => ({ s: { x: 0, y: 0, z: 0, sigma: 0, thermik: 1, regen: 0, kalt: 0, wolke: 0 }, hg: 0, hag: 0, u: { x: 0, y: 0, z: 0 }, hang: { x: 0, y: 0, z: 0 }, lee: 0, sf: 0, sg: 0, sx: 0, nah: [], frei: { x: 0, z: 0 } });
   function gitterLesen(f, x, y, z, gew, c) {
     const { n, dx, dy, ny } = f, e = n + 1, fx = klemme((x - f.x0) / dx, 0, n - 0.001), fz = klemme((z - f.z0) / dx, 0, n - 0.001);
     // Gelände des Gitters an dieser Stelle; das echte Gelände ist feiner → Höhe über Grund übertragen, weiter oben gilt die wahre Höhe
@@ -219,7 +220,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   function kontext(c, p, t, merken = null) {
     const hg = hoehen.hoehe(p.x, p.z); c.hg = hg > -400 ? hg : p.y - 500; c.hag = Math.max(0.5, p.y - c.hg);
     c.u.x = c.u.y = c.u.z = c.lee = c.hx = c.hz = c.hd = 0; c.nah.length = 0;
-    if (!jetzt) { const o = { x: 0, z: 0 }; c.sf = c.sg = c.schief = 0; c.amBoden = c.randF = 1; c.frei = o; return c; }
+    if (!jetzt) { const o = { x: 0, z: 0 }; c.sf = c.sg = c.sx = c.schief = 0; c.amBoden = c.randF = 1; c.frei = o; return c; }
     const hag = c.hag, s = c.s; if (schauer) schauer.wirkung(p, tagesZeit(t), c.hg, jetzt.stand.lcl, s);
     for (const [f, g] of anteile(p, t)) {
       if (g <= 0) continue; gitterLesen(f, p.x, p.y, p.z, g, c);
@@ -245,16 +246,20 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     c.sf = W.turbulenz * Math.sqrt(0.05 ** 2 + reib ** 2 + (0.11 * ws) ** 2 + leeS ** 2 + sprungS ** 2 + (0.25 * Sg * Math.exp(-hag / Math.max(20, c.hd))) ** 2);
     c.sg = W.turbulenz * Math.sqrt(0.04 ** 2 + (0.35 * reib) ** 2 + (0.25 * ws) ** 2 + (0.7 * leeS) ** 2 + (0.7 * sprungS) ** 2); c.randF = 1 + 0.6 * (1 - jetzt.ruhig);
     if (s.sigma > 0) { c.sf = Math.hypot(c.sf, W.turbulenz * 0.8 * s.sigma); c.sg = Math.hypot(c.sg, W.turbulenz * 0.7 * s.sigma); }
+    // Rotoren: In der Scherschicht zwischen Wind und abgelöster Zone rollen sich kräftige Wirbel von 20–60 m auf (Kelvin-Helmholtz). Ihr Tempo wächst mit dem
+    // Windsprung dort (≈ 1,3·U), sie kommen in Schüben und sind es, die einen Schirm zerlegen: Großen Wirbeln folgt er, diese treffen nur einen Teil der Kappe.
+    // Stärke [A], geeicht nach Erfahrung (test/harte_luft.mjs): bei 20 km/h ruppig, ab 30 km/h Klapper, bei 35–40 km/h außer Kontrolle
+    c.sx = W.turbulenz * Math.hypot(ROTOR * Uo * (0.35 * l + Math.sqrt(4 * l * (1 - l))) * glatt(2, 9, Uo), 0.5 * s.sigma);
     c.schief = 0.25 * inKonv; c.paket = 0.5 + 0.3 * Math.sqrt(4 * l * (1 - l));
     c.amBoden = Math.min(1, hag / 14);
     return c;
   }
 
-  const ctxB = kontextNeu(), W1 = { x: 0, y: 0, z: 0 }, W2 = { x: 0, y: 0, z: 0 };
+  const ctxB = kontextNeu(), W1 = { x: 0, y: 0, z: 0 }, W2 = { x: 0, y: 0, z: 0 }, W3 = { x: 0, y: 0, z: 0 };
   // Turbulenz: Zwei Würfel (fein, grob) voller Wirbel, die mit der Luft ziehen – auch hinauf im Bart und am Hang; die feinen Wirbel tragen dabei
   // die großen mit („random sweeping“, Tennekes 1975). Und sie altern: Das Muster geht nach LEBEN_… Sekunden stufenlos in ein anderes über
   // (cos/sin-Gewichte halten die Stärke gleich). So trifft man beim nächsten Kreis nicht wieder dieselben Böen.
-  const wandel = (T0) => ({ T0, a: 1, b: 0, o: [0, 0, 0, 0, 0, 0] }), wF = wandel(LEBEN_FEIN), wG = wandel(LEBEN_GROB);
+  const wandel = (T0) => ({ T0, a: 1, b: 0, o: [0, 0, 0, 0, 0, 0] }), wF = wandel(LEBEN_FEIN), wG = wandel(LEBEN_GROB), wS = wandel(LEBEN_SCHARF);
   function altern(w, t) { const u = t / w.T0, n = Math.floor(u), s = (u - n) * Math.PI / 2; w.a = Math.cos(s); w.b = Math.sin(s); for (let k = 0; k < 6; k++) w.o[k] = WUERFEL * streu(n + (k > 2 ? 1 : 0), k % 3, w.T0); }
   const X1 = { x: 0, y: 0, z: 0 };
   function wirbel(w, M, zelle, x, y, z, aus) {                   // Windkomponenten mit Streuung 1
@@ -267,7 +272,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const ctx = kontextNeu(), merk = new WeakMap(), trage = { x: 0, y: 0, z: 0 }, trageF = { x: 0, y: 0, z: 0 }; let ctxT = NaN, nr = -1;
   return function luft(p, t) {
     if (nr !== feldNr) { nr = feldNr; ctxT = NaN; }          // neues Feld: Umgebung frisch lesen
-    const dt = t - ctxT, neu = t !== ctxT; if (neu) { kontext(ctx, p, t, merk); ctxT = t; } if (t !== wF.t) { wF.t = t; const r = rundenZeit(t); altern(wF, r); altern(wG, r); }
+    const dt = t - ctxT, neu = t !== ctxT; if (neu) { kontext(ctx, p, t, merk); ctxT = t; } if (t !== wF.t) { wF.t = t; const r = rundenZeit(t); altern(wF, r); altern(wG, r); altern(wS, r); }
     schlaeuche(ctx.nah, p, S);
     // große Wirbel: in der Konvektionsschicht schief verteilt – schmale Heber, dazwischen breites, schwächeres Sinken (Mittel bleibt null)
     wirbel(wG, D_GROB, ZELLE_GROB, p.x - trage.x, p.y - trage.y, p.z - trage.z, W2);
@@ -280,6 +285,9 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     // in der Scherschicht des Lees schärfer (bis ≈ 0,8 [A]): fast ruhig, dann ein Schlag. Die mittlere Energie bleibt gleich
     const sf = Math.sqrt(ctx.sf ** 2 + (W.turbulenz * ctx.randF * (0.13 * S.rand + 0.05 * S.kern)) ** 2) * Math.exp(ctx.paket * klemme(W2.x, -2.5, 2.5) - ctx.paket * ctx.paket);
     wirbel(wF, D_FEIN, ZELLE_FEIN, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W1);
+    // scharfe Wirbel: Rotoren im Lee und am Rand starker Bärte – dort reißt der Aufwind an der ruhigen Luft, umso wilder, je stärker er ist (Ringwirbel)
+    const sx = Math.hypot(ctx.sx, W.turbulenz * BARTRAND * (S.rand * Math.min(S.rand, 5) + 0.3 * S.kern * Math.min(S.kern, 5)) / 4);
+    if (sx > 0.15) { wirbel(wS, D_SCHARF, ZELLE_SCHARF, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W3); const f = sx * Math.exp(0.6 * klemme(W2.z, -2.5, 2.5) - 0.36) / sf; W1.x += f * W3.x; W1.y += f * W3.y; W1.z += f * W3.z; }
     return { x: ctx.u.x + ctx.hang.x + S.x + sf * W1.x + gx, y: ctx.u.y + ctx.hang.y + S.y + (sf * W1.y + gy) * ctx.amBoden, z: ctx.u.z + ctx.hang.z + S.z + sf * W1.z + gz };
   };
   }
@@ -289,7 +297,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   const SB = { x: 0, y: 0, z: 0, rand: 0, kern: 0 }, WB = {};
   function teile(p, t) {
     const c = kontext(ctxB, p, t); schlaeuche(c.nah, p, SB);
-    return { boden: c.hg, wind: { x: c.u.x + c.hang.x + SB.x, z: c.u.z + c.hang.z + SB.z }, hang: c.hang.y, umgebung: c.u.y, thermik: SB.y, rand: SB.rand, kern: SB.kern, sigma: Math.hypot(c.sf, c.sg) + W.turbulenz * 0.13 * SB.rand, lee: c.lee, regen: c.s.regen, kaltluft: c.s.kalt, inWolke: c.s.wolke, schauer: c.s.y, w: c.u.y + c.hang.y + SB.y };
+    return { boden: c.hg, wind: { x: c.u.x + c.hang.x + SB.x, z: c.u.z + c.hang.z + SB.z }, hang: c.hang.y, umgebung: c.u.y, thermik: SB.y, rand: SB.rand, kern: SB.kern, sigma: Math.hypot(c.sf, c.sg, c.sx) + W.turbulenz * 0.13 * SB.rand, lee: c.lee, regen: c.s.regen, kaltluft: c.s.kalt, inWolke: c.s.wolke, schauer: c.s.y, w: c.u.y + c.hang.y + SB.y };
   }
 
   // ------------------------------------------------------------------ Quellwolken: je Schub eine, solange er über das Kondensationsniveau reicht

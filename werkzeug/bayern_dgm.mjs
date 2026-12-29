@@ -20,6 +20,7 @@ const PAKETE = {
   tegernsee: { kreise: ["09182", "09173", "09187", "09180", "09190"], e: [674, 736], n: [5240, 5300] },   // Miesbach, Tölz, Rosenheim, Garmisch, Weilheim: zwischen Allgäu und Kössen
   koessen: { kreise: ["09187", "09163", "09189", "09172", "09182"], e: [728, 795], n: [5250, 5311] },   // Rosenheim (Land, Stadt), Traunstein, Berchtesgadener Land, Miesbach
   salzburg: { kreise: ["09172", "09189"], e: [784, 814], n: [5250, 5323] },   // Berchtesgadener Land und Traunstein östlich von Kössen, bis zur Salzach
+  vorarlberg: { kreise: ["09776", "09780"], e: [540, 577], n: [5255, 5290] },   // Lindau und Westrand Oberallgäu; östlich davon hilft das Allgäu-Gitter ("bayernNachbar")
 };
 
 async function hole(url, art) {
@@ -88,9 +89,15 @@ function gitter(gebiet) {
   for (const [z, res] of [[13, 10], [Math.min(...G.stufen.map((s) => s.z)), 40]]) {
     let f = fenster(G, z), da = [];
     for (let n = f.n0; n < f.n1; n++) for (let e = f.e0; e < f.e1; e++) if (existsSync(`${ZIEL}/5m/${e}_${n}.u16`)) da.push([e, n]);
-    if (!da.length) { console.log(gebiet, res + " m: keine bayerischen Kacheln"); continue; }
-    f = { e0: Math.min(...da.map((d) => d[0])), e1: Math.max(...da.map((d) => d[0])) + 1, n0: Math.min(...da.map((d) => d[1])), n1: Math.max(...da.map((d) => d[1])) + 1 };
+    // fertige Gitter der Nachbargebiete ("bayernNachbar": [Namen]) füllen, was an Kacheln fehlt
+    const nachbar = (G.bayernNachbar || []).map((q) => { const k = JSON.parse(readFileSync(`${ZIEL}/${q}-${res}m.json`)), b = readFileSync(`${ZIEL}/${q}-${res}m.bin`); return { k, g: new Float32Array(b.buffer, b.byteOffset, b.length / 4), e0: k.e0 / 1000, e1: k.e0 / 1000 + k.breite * res / 1000, n0: k.n1 / 1000 - k.hoehe * res / 1000, n1: k.n1 / 1000 }; });
+    if (!da.length && !nachbar.length) { console.log(gebiet, res + " m: keine bayerischen Kacheln"); continue; }
+    const teile = [...da.map(([e, n]) => ({ e0: e, e1: e + 1, n0: n, n1: n + 1 })), ...nachbar.map((q) => ({ e0: Math.max(f.e0, q.e0), e1: Math.min(f.e1, q.e1), n0: Math.max(f.n0, q.n0), n1: Math.min(f.n1, q.n1) })).filter((q) => q.e1 > q.e0 && q.n1 > q.n0)];
+    f = { e0: Math.min(...teile.map((d) => d.e0)), e1: Math.max(...teile.map((d) => d.e1)), n0: Math.min(...teile.map((d) => d.n0)), n1: Math.max(...teile.map((d) => d.n1)) };
     const K = 1000 / res, k = res / 5, B = (f.e1 - f.e0) * K, H = (f.n1 - f.n0) * K, g = new Float32Array(B * H).fill(NaN);
+    for (const q of nachbar) for (let j = 0; j < H; j++) for (let i = 0; i < B; i++) {
+      const a = Math.round((f.e0 - q.e0) * K) + i, b = Math.round((q.n1 - f.n1) * K) + j; if (a >= 0 && b >= 0 && a < q.k.breite && b < q.k.hoehe) g[j * B + i] = q.g[b * q.k.breite + a];
+    }
     for (const [e, n] of da) {
       const b = readFileSync(`${ZIEL}/5m/${e}_${n}.u16`), d = new Uint16Array(b.buffer, b.byteOffset, 40000), ox = (e - f.e0) * K, oy = (f.n1 - 1 - n) * K;
       for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) {

@@ -1,0 +1,18 @@
+// verhaenger_bild.mjs – Verhänger im echten Flug (Browser): Meldung, Knopf „Stabilo“ bzw. Taste O, Lösen; danach Autopilot mit großem Verhänger tief über Grund → Retter.
+// Aufruf wie browser.mjs (mit Speichergrenze): node test/verhaenger_bild.mjs [ausgabeordner] [url]     KURZ=1: Handy mit Fingerbedienung
+import { mkdirSync } from "node:fs";
+import { chromium, devices } from "playwright";
+const aus = process.argv[2] || "/tmp/gs-verhaenger", url = process.argv[3] || "http://127.0.0.1:8765/?fps&test&grafik=mittel", handy = !!process.env.KURZ; mkdirSync(aus, { recursive: true });
+const b = await chromium.launch({ args: ["--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-gpu"] }), s = await (handy ? (await b.newContext({ ...devices["Galaxy S9+ landscape"], viewport: { width: 860, height: 390 }, deviceScaleFactor: 2 })).newPage() : b.newPage({ viewport: { width: 1280, height: 720 } })), meldungen = [];
+s.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !/404/.test(m.text())) meldungen.push(`${m.type()}: ${m.text().slice(0, 400)}`); }); s.on("pageerror", (e) => meldungen.push(`Seitenfehler: ${e.message} ${e.stack?.split("\n")[1] ?? ""}`));
+await s.goto(url); await s.waitForFunction(() => !document.getElementById("losfliegen").disabled, null, { timeout: 120000 });
+await s.evaluate(() => { const d = document; d.getElementById("wPiloten").value = "0"; d.getElementById("wSicht").value = "hinten"; for (const i of ["wPiloten", "wSicht"]) d.getElementById(i).dispatchEvent(new Event("change", { bubbles: true })); });
+await s.evaluate(() => document.getElementById("losfliegen").click()); await s.waitForFunction(() => window.__sim.flug && document.getElementById("laden").hidden, null, { timeout: 90000 }); await s.waitForTimeout(1500);
+const text = (i) => s.evaluate((x) => { const e = document.getElementById(x); return e.hidden || !e.offsetParent ? "–" : e.textContent; }, i), stand = async (n) => console.log(n.padEnd(20), await s.evaluate(() => { const z = window.__sim.flug.z, W = z.krawatte; return `t ${z.t.toFixed(1)} verhängt ${W ? `${W.seite < 0 ? "links" : "rechts"} ${W.breite.toFixed(2)} fest ${W.fest.toFixed(2)}` : "nein"} geklappt ${(100 * z.geklappt).toFixed(0)} % ohren ${z.ohren.toFixed(2)} Vario ${window.__sim.flug.m.vario.toFixed(1)} Retter ${z.rettung ? z.rettung.offen.toFixed(2) : "nein"}`; }), "| Meldung:", await text("meldung"), "| Knopf:", await text("kOhren"), "| rot:", await text("kRetter"), "| Notiz:", (await text("notiz")).slice(0, 60));
+const bild = (n) => s.screenshot({ path: `${aus}/${n}.png` });
+await s.evaluate(() => { const z = window.__sim.flug.z; z.p.y += 600; z.krawatte = { seite: -1, breite: 0.18, fest: 1, zeit: 0 }; }); await s.waitForTimeout(1600); await stand("verhängt"); await bild("1-verhaengt");
+if (handy) await s.tap("#kOhren"); else await s.keyboard.press("KeyO"); await s.waitForTimeout(700); await stand("Stabilo gezogen"); await bild("2-stabilo");
+await s.waitForFunction(() => !window.__sim.flug.z.krawatte, null, { timeout: 25000 }).catch(() => console.log("NICHT gelöst")); await s.waitForTimeout(900); await stand("gelöst"); await s.waitForTimeout(2500); await stand("danach"); await bild("3-geloest");
+await s.evaluate(() => { const q = window.__sim, z = q.flug.z; q.setzeAuto(true); z.p.y = q.H.hoehe(z.p.x, z.p.z) + 230; z.krawatte = { seite: 1, breite: 0.5, fest: 1, zeit: 0 }; });
+for (let i = 0; i < 6; i++) { await s.waitForTimeout(1500); await stand(`Autopilot ${(1.5 * (i + 1)).toFixed(1)} s`); if (i === 1 || i === 4) await bild(`4-auto-${i}`); }
+console.log(meldungen.length ? [...new Set(meldungen)].join("\n") : "keine Meldungen"); await b.close();

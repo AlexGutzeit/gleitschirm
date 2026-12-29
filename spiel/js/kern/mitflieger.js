@@ -7,9 +7,15 @@
 //
 // Das Strömungsfeld reicht rund 6 km um den Spieler. Wer weiter als 4,8 km weg ist oder länger am Boden steht, taucht woanders neu auf: am
 // Startplatz oder in einem Bart, nie in der Nähe des Spielers.
+//
+// Alle zusammen – Mitflieger, Spieler (spieler.S gesetzt), Schirme anderer Rechner – können sich berühren und verhängen (zusammenstoss.js) und spüren die
+// Wirbelschleppen der anderen (wirbel.js). Wer verhängt ist, wirft nach kurzer Zeit den Rettungsschirm.
 import { baueSchirm, startZustand, schritt } from "./flugmodell.js";
 import { SCHIRME, pilotFuer } from "./schirm-daten.js";
 import { baueAutopilot } from "./autopilot.js";
+import { baueZusammenstoesse } from "./zusammenstoss.js";
+import { baueSchleppen } from "./wirbel.js";
+import { wirfRetter } from "./rettung.js";
 import { dreh, v, zufall, klemme } from "./mathe.js";
 
 const DT = 1 / 50, STUECKE = 10, WEIT = 4800, RAD = Math.PI / 180;
@@ -26,8 +32,9 @@ export function schirmFuer(id) { if (!SCHIRM_LAGER.has(id)) { const d = SCHIRME[
  * H: Höhen, A: Atmosphäre, start: { x, z, bergab: {x, z}, kurs } Startplatz in Weltachsen, landeplaetze: [{ x, z, h }], anzahl, seed
  * lade(x, z): sorgt für feinere Höhen an diesem Ort (darf fehlen); fremde(): Schirme, die andere Rechner einer Runde fliegen – ihnen wird ausgewichen, und sie zeigen Bärte an
  */
-export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, seed = 1, lade = null, hindernis = null, steht = null, fremde = null }) {
-  const zz = zufall(seed), alle = [], kap = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, kurbelt: false, steigen: 0, da: false };
+export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, seed = 1, lade = null, hindernis = null, steht = null, fremde = null, melde = null }) {
+  const zz = zufall(seed), zs = zufall(seed + 77), alle = [], kap = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, kurbelt: false, steigen: 0, da: false };
+  const stoesse = baueZusammenstoesse({ melde: (e) => melde?.(e), zufall: zs }), schleppen = baueSchleppen(), wind = (p, t) => { const l = A.teile(p, t); return { x: l.wind.x, y: l.hang + l.thermik + l.umgebung, z: l.wind.z }; };
   let akku = 0, naechsterStart = 45 + 50 * zz(), zeit = 0, nr = 0, drehSpieler = 0;
   const fuss = (m) => dreh(m.z.qq, v(m.S.rPilot.x, m.S.rPilot.y - 0.35, m.S.rPilot.z));
 
@@ -36,10 +43,10 @@ export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, see
     const z = startZustand(S, { x: ort.x, y: ort.y, z: ort.z }, ort.kurs, 10.5); z.t = zeit;
     for (let k = 0; k < 4 / DT; k++) { schritt(S, z, {}, luft, DT); z.p.x = ort.x; z.p.y = ort.y; z.p.z = ort.z; }     // einschwingen
     z.t = ort.imFlug ? 100 : 0;                             // Flugzeit dieses Piloten: Der Lotse fliegt die erste halbe Minute nur hinaus
-    const m = { nr: nr++, id, S, z, luft, farben: { a: f[0], b: f[1], c: f[2], muster: Math.floor(zz() * 4) }, helm: zz(), v: { x: 0, y: 0, z: 0 }, p: z.p, kurbelt: false, steigen: 0, gelandet: 0, vomStart: !ort.imFlug, klapper: 0 };
+    const m = { nr: nr++, id, S, z, luft, farben: { a: f[0], b: f[1], c: f[2], muster: Math.floor(zz() * 4) }, helm: zz(), v: { x: 0, y: 0, z: 0 }, p: z.p, kurbelt: false, steigen: 0, gelandet: 0, vomStart: !ort.imFlug, klapper: 0, zoegern: 1.2 + 1.8 * zs() };
     const drehsinn = () => { let best = 0, d0 = 170; for (const a of andere(m)) { if (!a.kurbelt || Math.abs(a.p.y - z.p.y) > 220) continue; const d = Math.hypot(a.p.x - z.p.x, a.p.z - z.p.z); if (d < d0) { d0 = d; best = Math.sign(a.dreht); } } return best; };
     m.auto = baueAutopilot({ S, H, hindernis, steht, hand: { radius: 32 + 14 * zz(), einstieg: 0.3 + 0.4 * zz(), drehsinn }, A: { teile: A.teile, get baerte() { return A.baerte; }, get stand() { return A.stand; }, bodenBei: (x, z) => A.bodenBei?.(x, z), puls: (b, t, k) => A.puls(b, t - z.t + zeit, k), gefahr: (p, t) => A.gefahr?.(p, t - z.t + zeit) ?? null }, kurs: ort.kurs, landeplaetze, verkehr: () => andere(m), naeheZu: () => (kap.da ? kap.p : null) });
-    lade?.(ort.x, ort.z);
+    lade?.(ort.x, ort.z); m.luft = schleppen.fuehler(luft, m); m.luftEigen = (p, t) => m.luft(p, t + m.versatz);      // der Pilot zählt seine eigene Flugzeit, die Luft gilt zur gemeinsamen
     return m;
   }
   const liste = []; const andere = (m) => { liste.length = 0; for (const a of alle) if (a !== m && !a.gelandet) liste.push(a); for (const a of fremde?.() ?? []) if (!a.gelandet) liste.push(a); if (kap.da) liste.push(kap); return liste; };
@@ -78,18 +85,23 @@ export function baueMitflieger({ H, A, start, landeplaetze = [], anzahl = 6, see
       if (a.gelandet) { a.gelandet += dt; if (a.gelandet > 240 || abstandZum(a.p.x, a.p.z) > 1500 && a.gelandet > 20) alle.splice(i, 1); continue; }
       const t0 = zeit - n * DT;
       for (let k = 0; k < n; k++) {
-        const tEigen = a.z.t, ein = a.auto.steuere(a.z, a.luft, DT), { agl, boden } = a.auto.zustand;
+        const tEigen = a.z.t; a.versatz = t0 + k * DT - tEigen; const ein = a.auto.steuere(a.z, a.luftEigen, DT), { agl, boden } = a.auto.zustand;
         // die Luft gilt für die gemeinsame Zeit, der Pilot zählt seine eigene Flugzeit
+        if (ein.retter && !a.z.rettung) wirfRetter(a.S, a.z);
         a.z.t = t0 + k * DT; schritt(a.S, a.z, ein, a.luft, DT); a.z.t = tEigen + DT;
         a.p = a.z.p;
         if (agl < 0.3) { a.gelandet = 0.001; a.boden = boden; a.p.y = boden - fuss(a).y; a.v = { x: 0, y: 0, z: 0 }; break; }
       }
       if (a.gelandet) continue;
-      a.v = dreh(a.z.qq, a.z.vb); const P = a.auto.pilot.zustand; a.kurbelt = P.modus === "kurbeln"; a.steigen = P.lang; a.dreht = P.dreht || 0;
+      const V = a.z.verhaengt; if (V?.seil && !a.z.rettung && V.seil.zeit > (a.auto.zustand.agl < 120 ? 0.6 : a.zoegern)) wirfRetter(a.S, a.z);
+      a.v = dreh(a.z.qq, a.z.vb); const P = a.auto.pilot.zustand; a.kurbelt = P.modus === "kurbeln" && !a.z.rettung; a.steigen = P.lang; a.dreht = P.dreht || 0;
       if (a.z.geklappt > 0.15) { if (!a.zu) a.klapper++; a.zu = true; } else if (a.z.geklappt < 0.05) a.zu = false;
       a.laden = (a.laden ?? 2 * zz()) - dt; if (a.laden < 0) { a.laden = 4; lade?.(a.p.x, a.p.z); }
       if (abstandZum(a.p.x, a.p.z) > WEIT) alle.splice(i, 1);
     }
+    const F = fremde?.() ?? []; for (const f of F) f.fest = true; const L = kap.S ? [...alle, ...F, kap] : [...alle, ...F];
+    schleppen.lege(L, zeit, wind); for (let t = dt; t > 1e-6; t -= 0.05) stoesse.schritt(L, Math.min(t, 0.05));
   }
-  return { alle, besetze, schritt: schrittAlle, spieler: kap, get anzahl() { return anzahl; }, set anzahl(n) { anzahl = n; }, get rest() { return akku; } };      // rest: Zeit seit dem letzten Rechenschritt (fürs Bild)
+  /** spieler.S, spieler.z setzen, damit auch er andere berühren kann; schleppen.fuehler(luft, spieler) ist seine Luft samt Wirbelschleppen */
+  return { alle, besetze, schritt: schrittAlle, spieler: kap, stoesse, schleppen, get anzahl() { return anzahl; }, set anzahl(n) { anzahl = n; }, get rest() { return akku; } };      // rest: Zeit seit dem letzten Rechenschritt (fürs Bild)
 }

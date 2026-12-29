@@ -1,0 +1,405 @@
+{
+ "name": "Vorarlberg und Alpstein",
+ "untertitel": "Andelsbuch · Bezau · Diedamskopf · Pfänder · Schnifis · Hochjoch · Ebenalp · Hoher Kasten",
+ "ursprung": {
+  "lat": 47.28,
+  "lon": 9.9,
+  "hinweis": "Mitte der Region (Damüls); schließt lückenlos an Allgäu an"
+ },
+ "wolkenbasisPlus": 100,
+ "wolkenbasisHinweis": "ANNAHME: feuchter Alpenrand am Bodensee, tiefer als im inneralpinen Allgäuer Hauptkamm (+200)",
+ "luftbildAusland": [
+  "bayern",
+  "schweiz"
+ ],
+ "hoehenAusland": [
+  "bayern",
+  "schweiz"
+ ],
+ "bayernNachbar": [
+  "allgaeu"
+ ],
+ "schweizFein": {
+  "lon": [
+   9.3,
+   9.72
+  ],
+  "hinweis": "östlich davon deckt das Österreich-DGM alles; ausgewertet nur innerhalb der Schweiz und Liechtensteins"
+ },
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    46.6,
+    48.1
+   ],
+   "lon": [
+    8.45,
+    11.05
+   ],
+   "hinweis": "Fernsicht: Glarner Alpen, Churfirsten, Silvretta, Rätikon, Bodensee, Lechtaler Alpen"
+  },
+  {
+   "z": 12,
+   "lat": [
+    46.88,
+    47.75
+   ],
+   "lon": [
+    8.95,
+    10.98
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.0405,
+    47.5465
+   ],
+   "lon": [
+    9.3165,
+    10.019
+   ],
+   "hinweis": "x 4308–4323, y 2863–2879: Alpstein, Rheintal, Bregenzerwald, Walgau, Montafon; schließt westlich an Allgäu an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.0405,
+    47.279
+   ],
+   "lon": [
+    10.02,
+    10.7225
+   ],
+   "hinweis": "x 4324–4339, y 2872–2879: Arlberg, Lech, Lechtaler Alpen; schließt südlich an Allgäu an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.0405,
+    47.5465
+   ],
+   "lon": [
+    9.3165,
+    10.019
+   ],
+   "hinweis": "x 4308–4323, y 2863–2879: Alpstein, Rheintal, Bregenzerwald, Walgau, Montafon; schließt westlich an Allgäu an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.0405,
+    47.279
+   ],
+   "lon": [
+    10.02,
+    10.7225
+   ],
+   "hinweis": "x 4324–4339, y 2872–2879: Arlberg, Lech, Lechtaler Alpen; schließt südlich an Allgäu an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.0405,
+    47.5465
+   ],
+   "lon": [
+    9.3165,
+    10.019
+   ],
+   "hinweis": "x 4308–4323, y 2863–2879: Alpstein, Rheintal, Bregenzerwald, Walgau, Montafon; schließt westlich an Allgäu an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.0405,
+    47.279
+   ],
+   "lon": [
+    10.02,
+    10.7225
+   ],
+   "hinweis": "x 4324–4339, y 2872–2879: Arlberg, Lech, Lechtaler Alpen; schließt südlich an Allgäu an"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Andelsbuch Gräber (Niedere)",
+   "lat": 47.39912,
+   "lon": 9.92574,
+   "richtung": "NW",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Andelsbuch Leo (Niedere)",
+   "lat": 47.4039,
+   "lon": 9.93859,
+   "richtung": "NW",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Bezau (Niedere) Süd",
+   "lat": 47.39883,
+   "lon": 9.94466,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Bezau Alte Bahn Südwest",
+   "lat": 47.39895,
+   "lon": 9.93457,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Diedamskopf Gipfel",
+   "lat": 47.34621,
+   "lon": 10.02596,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Diedamskopf Süd",
+   "lat": 47.3441,
+   "lon": 10.02943,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28./29.12.2026); Startfläche am Höhenmodell eingemessen"
+  },
+  {
+   "name": "Diedamskopf Mittelstation Süd",
+   "lat": 47.3332,
+   "lon": 10.02481,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Pfänder Maldonahang (Bregenz)",
+   "lat": 47.50053,
+   "lon": 9.77258,
+   "richtung": "NW",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Schnifis (Walgau)",
+   "lat": 47.22814,
+   "lon": 9.73956,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Hochjoch (Schruns)",
+   "lat": 47.06402,
+   "lon": 9.97441,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Golm Süd (Montafon)",
+   "lat": 47.06088,
+   "lon": 9.83407,
+   "richtung": "S",
+   "quelle": "ANNAHME: Startfläche am Höhenmodell ausgesucht, Startplatz Golm laut paraglidingmap.com auf 2068 m"
+  },
+  {
+   "name": "Golm Nord (Montafon)",
+   "lat": 47.06225,
+   "lon": 9.83464,
+   "richtung": "N",
+   "quelle": "ANNAHME: Startfläche am Höhenmodell ausgesucht, Startplatz Golm laut paraglidingmap.com auf 2068 m"
+  },
+  {
+   "name": "Kojenstein (Riefensberg)",
+   "lat": 47.49263,
+   "lon": 9.97052,
+   "richtung": "NW",
+   "quelle": "OSM (Auszug 28./29.12.2026); Startfläche am Höhenmodell eingemessen"
+  },
+  {
+   "name": "Ebenalp Nordwest",
+   "lat": 47.28424,
+   "lon": 9.41046,
+   "richtung": "NW",
+   "quelle": "OSM (Auszug 28./29.12.2026), SHV-Infotafel Wasserauen"
+  },
+  {
+   "name": "Ebenalp Nord",
+   "lat": 47.28496,
+   "lon": 9.41177,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28./29.12.2026), SHV-Infotafel Wasserauen"
+  },
+  {
+   "name": "Ebenalp Südost",
+   "lat": 47.28361,
+   "lon": 9.41382,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28./29.12.2026), SHV-Infotafel Wasserauen; Startfläche am Höhenmodell eingemessen"
+  },
+  {
+   "name": "Kronberg Südwest",
+   "lat": 47.29137,
+   "lon": 9.32623,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Kronberg Nord",
+   "lat": 47.29267,
+   "lon": 9.33319,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Hoher Kasten Nordwest",
+   "lat": 47.28319,
+   "lon": 9.48489,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel Brülisau (Kastensattel); Startfläche am Höhenmodell eingemessen"
+  },
+  {
+   "name": "Chalbersäntis Süd (Wandern und Fliegen)",
+   "lat": 47.24651,
+   "lon": 9.34553,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28./29.12.2026); Startfläche am Höhenmodell eingemessen"
+  },
+  {
+   "name": "Altstätten Frohe Aussicht",
+   "lat": 47.40055,
+   "lon": 9.52527,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Altstätten St. Anton",
+   "lat": 47.4109,
+   "lon": 9.54238,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Altstätten Herren",
+   "lat": 47.40928,
+   "lon": 9.55686,
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Eggersriet Büchel (Rorschach)",
+   "lat": 47.4538,
+   "lon": 9.5006,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel Rorschach"
+  },
+  {
+   "name": "Alvier West",
+   "lat": 47.10989,
+   "lon": 9.4145,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Palfries Südwest",
+   "lat": 47.08791,
+   "lon": 9.42255,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Alp Arin Nordost (Buchs)",
+   "lat": 47.12984,
+   "lon": 9.4383,
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Foppa (Triesenberg)",
+   "lat": 47.13735,
+   "lon": 9.54311,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28./29.12.2026), Gleitschirmclub Vaduz"
+  },
+  {
+   "name": "Bargella (Triesenberg)",
+   "lat": 47.14121,
+   "lon": 9.54903,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28./29.12.2026), Gleitschirmclub Vaduz"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Andelsbuch (Niedere)",
+   "lat": 47.41197,
+   "lon": 9.90948,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Bezau (Niedere)",
+   "lat": 47.3837,
+   "lon": 9.91481,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Au-Schoppernau (Diedamskopf)",
+   "lat": 47.31423,
+   "lon": 10.00813,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Lochau Pfänderhang",
+   "lat": 47.50374,
+   "lon": 9.75935,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Lochau Rubbkäsle (Bodensee)",
+   "lat": 47.52465,
+   "lon": 9.74985,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Schnifis oben",
+   "lat": 47.21368,
+   "lon": 9.73422,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Schnifis Düns",
+   "lat": 47.20827,
+   "lon": 9.73171,
+   "quelle": "OSM (Auszug 28./29.12.2026) (ANNAHME: Name)"
+  },
+  {
+   "name": "Schruns (Montafon)",
+   "lat": 47.07329,
+   "lon": 9.91828,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Wasserauen (Ebenalp)",
+   "lat": 47.28353,
+   "lon": 9.42706,
+   "quelle": "OSM (Auszug 28./29.12.2026), SHV-Infotafel Wasserauen"
+  },
+  {
+   "name": "Lüchingen (Altstätten)",
+   "lat": 47.38775,
+   "lon": 9.56174,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Goldach (Rorschach)",
+   "lat": 47.4717,
+   "lon": 9.4757,
+   "quelle": "SHV-Infotafel Rorschach"
+  },
+  {
+   "name": "Vaduz",
+   "lat": 47.12772,
+   "lon": 9.52165,
+   "quelle": "OSM (Auszug 28./29.12.2026), Gleitschirmclub Vaduz"
+  }
+ ]
+}

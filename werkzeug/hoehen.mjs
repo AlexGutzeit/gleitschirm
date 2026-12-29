@@ -2,7 +2,7 @@
 // Aufruf: node werkzeug/hoehen.mjs koessen
 // Je Web-Mercator-Kachel 65×65 Höhen (Kachelecken eingeschlossen, Nachbarn teilen den Rand), Uint16 = (h + 500)·10.
 // Quelle: Österreich-DGM 10 m (EPSG:31287); wo es fehlt, die amtlichen Geländemodelle aus „hoehenAusland“: "suedtirol" (DTM 2,5 m,
-// vorab mit werkzeug/suedtirol_dgm.mjs geholt), "trentino" (LiDAR-DTM 5 m, werkzeug/trentino_dgm.mjs) und "bayern" (DGM1, werkzeug/bayern_dgm.mjs), zellgenau zu einem Gitter
+// vorab mit werkzeug/suedtirol_dgm.mjs geholt), "trentino" (LiDAR-DTM 5 m, werkzeug/trentino_dgm.mjs) und "bayern" (DGM1, werkzeug/bayern_dgm.mjs) und "schweiz" (swissALTIRegio, werkzeug/schweiz_dgm.mjs), zellgenau zu einem Gitter
 // vereint; darunter, wo verlangt ("tinitaly"), TINITALY 1.1 (INGV, 10 m, ganz Italien, werkzeug/tinitaly_dgm.mjs); sonst Copernicus GLO-30 (Oberflächenmodell, 1″). Copernicus ist an steilen Felstürmen grob falsch (Große Zinne 2595
 // statt 2999 m), deshalb lohnt jedes amtliche Geländemodell.
 // Grobe Stufen werden vor dem Abtasten blockweise gemittelt (sonst flimmern Grate und Täler fallen durch).
@@ -135,7 +135,7 @@ function vereine(liste) {
 }
 const AUSLAND_H = G.hoehenAusland || [];
 // Amtliche Gitter je Quelle: Datei fein, Datei grob (Südtirol: grob einmal für die ganze Provinz)
-const GITTER = { suedtirol: [`${gebiet}-10m`, "provinz-40m"], trentino: [`${gebiet}-10m`, `${gebiet}-40m`], bayern: [`${gebiet}-10m`, `${gebiet}-40m`] };
+const GITTER = { suedtirol: [`${gebiet}-10m`, "provinz-40m"], trentino: [`${gebiet}-10m`, `${gebiet}-40m`], bayern: [`${gebiet}-10m`, `${gebiet}-40m`], schweiz: [`${gebiet}-10m`, `${gebiet}-40m`] };
 const gitterQuellen = AUSLAND_H.filter((q) => GITTER[q]);
 const ST = gitterQuellen.length ? { fein: vereine(gitterQuellen.map((q) => ladeGitter(q, GITTER[q][0]))), grob: vereine(gitterQuellen.map((q) => ladeGitter(q, GITTER[q][1]))) } : null;
 /** Höhe aus Südtirol/Trentino [h, Gewicht 0…1] am Punkt; gemittelt über einen Block passend zum Punktabstand (wie beim DGM). */

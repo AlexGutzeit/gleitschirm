@@ -20,4 +20,9 @@ for (const [name, takt, laufzeit, jitter, verlust, grenze, ruck] of [["nah, gute
   pruefe(fehler < grenze && sprung < ruck, `${name}: höchstens ${fehler.toFixed(2)} m neben der Bahn, ${(verzug / n).toFixed(0)} ms zurück, Tempo schwankt um höchstens ${sprung.toFixed(1)} m/s, dreht ${M.alle[0].dreht.toFixed(0)}°/s (wahr ${(W * 57.2958).toFixed(0)})`);
   M.stelle(1e6 + 70000, 0.1); pruefe(M.alle.length === 0, "  verstummt → verschwindet");
 }
+{ // Verhängt und am Rettungsschirm: zwei Bits in den Merkmalen
+  const M = new Mitpiloten(); M.melde({ nr: 32, schirm: "codexL", bot: false, name: "Anna", farben: {}, helm: 0.2, jacke: 1 }); const S = M.nach.get(32).S, z = startZustand(S, { x: 5, y: 1000, z: 5 }, 0); z.verhaengt = {}; z.rettung = { offen: 1 };
+  for (let k = 0; k < 30; k++) { const d = new DataView(new ArrayBuffer(2 + EINTRAG)); d.setUint8(0, 1); d.setUint8(1, 1); schreibe(d, 2, 32, 1e6 + 100 * k, S, z, { v: v(0, -5, 0) }); M.nimm(d, 1e6 + 100 * k + 50); M.stelle(1e6 + 100 * k + 60, 0.1); }
+  const a = M.alle[0]; pruefe(a.z.verhaengt === true && a.z.rettung?.offen === 1 && Math.abs(a.z.rettung.p.y - a.p.y - 7.1) < 0.01, "verhängt und Rettungsschirm kommen an"); z.verhaengt = null; z.rettung = null; const d = new DataView(new ArrayBuffer(2 + EINTRAG)); d.setUint8(0, 1); d.setUint8(1, 1); schreibe(d, 2, 32, 1e6 + 3100, S, z, { v: v(0, -5, 0) }); M.nimm(d, 1e6 + 3150); for (let k = 0; k < 6; k++) M.stelle(1e6 + 3160 + 100 * k, 0.1); pruefe(!a.z.verhaengt && !a.z.rettung, "und verschwinden wieder");
+}
 console.log(schlecht ? `${schlecht} Fehler` : "alles gut"); process.exit(schlecht ? 1 : 0);
