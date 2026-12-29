@@ -71,7 +71,7 @@ void main() {
 #endif
   float u = min(ueb, 1.9); vec3 n = normalize(vec3(-g.x * u, 1.0, -g.y * u));
   float fleck = rausch(vOrt.xz / 900.0), lage = smoothstep(0.12, 0.8, k.b);
-  vec3 a = jahresFarbe(texture2D(bild, vUv).rgb, vH, fleck);
+  vec3 a = jahresFarbe(ohneGlanz(texture2D(bild, vUv).rgb, vH), vH, fleck);
   // Schnee wie im Spiel (kern/jahreszeit.js): auf Nordhängen tiefer, steiler Fels bleibt frei
   float hor = length(g), sued = hor > 0.001 ? -g.y / hor * smoothstep(0.02, 0.15, hor) : 0.0, hs = mix(schnee.x, schnee.y, 0.5 + 0.5 * sued) + (fleck - 0.5) * 260.0;
   float weiss = smoothstep(hs - 160.0, hs + 160.0, vH) * smoothstep(1.35, 0.75, hor); a = mix(a, vec3(0.8, 0.84, 0.9), 0.92 * weiss);

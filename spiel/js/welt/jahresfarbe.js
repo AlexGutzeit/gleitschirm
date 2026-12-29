@@ -6,6 +6,21 @@
 // (bleibt immer grün). Die Helligkeit des Luftbilds bleibt erhalten, nur der Farbton wechselt – so bleibt jede Zeichnung (Wege, Schläge, Kronen).
 // uniform jahr: x Grenze Wiese (m), y Grenze Laub (m), z 1 = Herbst. x ≥ 8000 = überall Sommer (kostet dann nichts).
 export const jahresfarbeGLSL = /* glsl */`
+// Ausgebrannte, unbunte Flächen im Luftbild (Schotterwege, Pflaster, Plätze, Kies): dort linear 0,6–0,9, in echt
+// reflektieren Schotter und Beton nur ≈ 0,3–0,4 (Asphalt weniger). Oberhalb 0,22 sanft zusammendrücken. Im Hochgebirge ist
+// Helles meist Kalkfels und Schutt: im Bild 0,5–0,65, in der Sonne überbelichtet bis 1, gemessen für verwitterten Kalk ≈ 0,3–0,45. Dort im Ganzen
+// dunkler (die Zeichnung im Fels bleibt), nur das Ausgebrannte gestaucht; sonst sieht das Karwendel im Juli verschneit aus. Firn über ≈ 2800 m bleibt hell.
+// Für das Gelände im Flug und die Inselkarte (a linear, h Meereshöhe)
+vec3 ohneGlanz(vec3 a, float h) {
+  float hi0 = max(a.r, max(a.g, a.b)); if (hi0 <= 0.22) return a;
+  float sat0 = (hi0 - min(a.r, min(a.g, a.b))) / hi0;
+  float hochF = smoothstep(1700.0, 2100.0, h), firn = smoothstep(2750.0, 3050.0, h) * smoothstep(0.55, 0.75, hi0);
+  float daempf = max(1.0 - smoothstep(0.08, mix(0.3, 0.45, hochF), sat0), 0.75 * hochF);      // oben ist auch das Gras zwischen dem Schutt überbelichtet
+  // Kies und Schotter sind im bayerischen Bild rosa (Rot/Grün bis 1,35); Kalkkies liegt bei 1,05–1,1
+  a.r = mix(a.r, min(a.r, a.g * 1.1), 0.85 * smoothstep(0.22, 0.34, hi0) * (1.0 - smoothstep(0.4, 0.55, sat0)));
+  float fels0 = hi0 * mix(1.0, 0.52, smoothstep(0.24, 0.56, hi0)); fels0 = mix(min(fels0, 0.34 + (fels0 - 0.34) * 0.35), 0.36 + (max(hi0, 0.36) - 0.36) * 0.4, firn);
+  return a * mix(1.0, mix(0.22 + (hi0 - 0.22) * 0.4, fels0, hochF) / hi0, daempf);
+}
 uniform vec4 jahr;
 vec3 tonGras(float Y) { return Y * mix(vec3(1.16, 0.99, 0.62), vec3(1.12, 1.01, 0.55), jahr.z); }
 // z: 0…1 Zufall je Baum bzw. Fleck – im Herbst zwischen Gelb, Orange und Braun

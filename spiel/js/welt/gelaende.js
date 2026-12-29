@@ -140,20 +140,7 @@ ${tiefeFrag}
     bildUv = clamp(vUv + vec2(-n.z, n.x) * (34.0 * w1 + 13.0 * (rausch3(P * 0.12 + 7.0) - 0.5)) * sqrt(wand) / feldGroesse, 0.002, 0.998);
   }
   vec3 alb = texture2D(karte, bildUv, 1.2 * wand).rgb;
-  // Ausgebrannte, unbunte Flächen im Luftbild (Schotterwege, Pflaster, Plätze, Kies): dort linear 0,6–0,9, in echt
-  // reflektieren Schotter und Beton nur ≈ 0,3–0,4 (Asphalt weniger). Oberhalb 0,22 sanft zusammendrücken. Im Hochgebirge ist
-  // Helles meist Kalkfels und Schutt: im Bild 0,5–0,65, in der Sonne überbelichtet bis 1, gemessen für verwitterten Kalk ≈ 0,3–0,45. Dort im Ganzen
-  // dunkler (die Zeichnung im Fels bleibt), nur das Ausgebrannte gestaucht; sonst sieht das Karwendel im Juli verschneit aus. Firn über ≈ 2800 m bleibt hell
-  float hi0 = max(alb.r, max(alb.g, alb.b));
-  if (hi0 > 0.22) {
-    float sat0 = (hi0 - min(alb.r, min(alb.g, alb.b))) / hi0;
-    float hochF = smoothstep(1700.0, 2100.0, vHoehe), firn = smoothstep(2750.0, 3050.0, vHoehe) * smoothstep(0.55, 0.75, hi0);
-    float daempf = max(1.0 - smoothstep(0.08, mix(0.3, 0.45, hochF), sat0), 0.75 * hochF);      // oben ist auch das Gras zwischen dem Schutt überbelichtet
-    // Kies und Schotter sind im bayerischen Bild rosa (Rot/Grün bis 1,35); Kalkkies liegt bei 1,05–1,1
-    alb.r = mix(alb.r, min(alb.r, alb.g * 1.1), 0.85 * smoothstep(0.22, 0.34, hi0) * (1.0 - smoothstep(0.4, 0.55, sat0)));
-    float fels0 = hi0 * mix(1.0, 0.52, smoothstep(0.24, 0.56, hi0)); fels0 = mix(min(fels0, 0.34 + (fels0 - 0.34) * 0.35), 0.36 + (max(hi0, 0.36) - 0.36) * 0.4, firn);
-    alb *= mix(1.0, mix(0.22 + (hi0 - 0.22) * 0.4, fels0, hochF) / hi0, daempf);
-  }
+  alb = ohneGlanz(alb, vHoehe);
   alb = max(mix(vec3(dot(alb, vec3(0.2126, 0.7152, 0.0722))), alb, 1.14), 0.0);           // Luftbilder sind blasser als die Landschaft (Dunst unter dem Flugzeug) [A]
   vec3 roh = alb;                                                       // vor der Jahreszeit: sagt, wo Kronendach ist
   if (jahr.x < 8000.0) alb = jahresFarbe(alb, vHoehe, 0.6 * rausch(vWelt / 260.0) + 0.4 * rausch(vWelt / 34.0 + 9.0));

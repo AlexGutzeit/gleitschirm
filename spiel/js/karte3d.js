@@ -22,7 +22,7 @@ export async function vorschauPunkt(knopf, punkt, gebiet, start) {
   const b = knopf.clientWidth, h = knopf.clientHeight, k = Math.max(b / v.breite, h / v.hoehe);                                  // wie background-size: cover, mittig
   punkt.style.left = `${b / 2 + (p[0] - 0.5) * v.breite * k}px`; punkt.style.top = `${h / 2 + (p[1] - 0.5) * v.hoehe * k}px`;
 }
-
+const AUSWEICHEN = [[0, 0], [-0.4, 0], [0.4, 0], [0, -1], [-0.7, 0], [0.7, 0], [-0.4, -1], [0.4, -1], [0, 1], [0, -2]];      // Gebietsnamen: Breiten zur Seite, Zeilen nach unten
 export class Karte3D {
   /** wahl: { feld (das Overlay), renderer, nachbild, verbund, touch, gebiet, start: () => Nummer, tag: () => { sonne, schnee, gruen }, nimm(gebiet, nr) } */
   constructor(w) {
@@ -195,7 +195,7 @@ export class Karte3D {
     const I = this.insel, u = I.u.ueb.value, v = this._v || (this._v = new THREE.Vector3()), a = this.ist.a, W = innerWidth, H = innerHeight, neuOrdnen = !(jetzt < this.tOrdnen);
     for (const s of this.schilder) {
       v.set(s.x, s.y * u + I.gruppe.position.y, s.z).applyMatrix4(this.kam.matrixWorldInverse); s.vorn = v.z < -100; v.applyMatrix4(this.kam.projectionMatrix); s.sx = (v.x * 0.5 + 0.5) * W; s.sy = (0.5 - v.y * 0.5) * H; s.w = v.z;
-      if (s.nr != null) { const g = this.gross * (s.p.art === "start" ? 1 : 0.74) * (s.nr === this.gewaehlt ? 1.35 : 1); s.lx = s.sx + g * 0.7 + 3; s.ly = s.sy - g * 0.8 - s.h / 2; } else if (s.art === "gebiet") { s.lx = s.sx - s.b / 2; s.ly = s.sy - this.gross * 1.9 - s.h; } else { s.lx = s.sx - s.b / 2; s.ly = s.sy - s.h / 2; }
+      if (s.nr != null) { const g = this.gross * (s.p.art === "start" ? 1 : 0.74) * (s.nr === this.gewaehlt ? 1.35 : 1); s.lx = s.sx + g * 0.7 + 3; s.ly = s.sy - g * 0.8 - s.h / 2; } else if (s.art === "gebiet") { const w = s.weg || [0, 0]; s.lx = s.sx - s.b / 2 + w[0] * s.b; s.ly = s.sy - this.gross * 1.9 - s.h + w[1] * (s.h + 7); } else { s.lx = s.sx - s.b / 2; s.ly = s.sy - s.h / 2; }
     }
     if (neuOrdnen) {
       this.tOrdnen = jetzt + 140; const belegt = [];
@@ -206,7 +206,12 @@ export class Karte3D {
       for (const m of this.marken.values()) if (m.frei && m.da) { const x = m.sx - m.b * m.mitte[0], y = m.sy - m.h * m.mitte[1]; belegt.push([x, y, x + m.voll, y + m.h, m]); }
       for (const s of [...this.schilder].sort((p, q) => rang(p) - rang(q) || p.w - q.w)) {
         let an = s.vorn && darf(s) && s.sx > -40 && s.sx < W + 40 && s.sy > -20 && s.sy < H + 40 && !(s.verdeckt && rang(s) > 1);
-        if (an && rang(s) > 0) an = !belegt.some(([x0, y0, x1, y1, wer]) => wer !== s && s.lx < x1 + 4 && s.lx + s.b > x0 - 4 && s.ly < y1 + 1 && s.ly + s.h > y0 - 1);
+        const stoert = () => belegt.some(([x0, y0, x1, y1, wer]) => wer !== s && s.lx < x1 + 4 && s.lx + s.b > x0 - 4 && s.ly < y1 + 1 && s.ly + s.h > y0 - 1);
+        if (an && s.art === "gebiet") {      // Gebietsnamen weichen ein Stück zur Seite, nach oben oder unten aus, statt zu verschwinden (Nachbargebiete liegen dicht beieinander)
+          const h = s.h + 7, w = s.weg || [0, 0], x = s.lx - w[0] * s.b, y = s.ly - w[1] * h; an = false;
+          for (const weg of AUSWEICHEN) { s.lx = x + weg[0] * s.b; s.ly = y + weg[1] * h; if (s.ly > 0 && !stoert()) { s.weg = weg; an = true; break; } }
+          if (!an) { s.weg = null; s.lx = x; s.ly = y; }
+        } else if (an && rang(s) > 0) an = !stoert();
         if (an) belegt.push([s.lx, s.ly, s.lx + s.b, s.ly + s.h, s]); if (an !== s.an) { s.an = an; s.e.classList.toggle("an", an); }
       }
     }
