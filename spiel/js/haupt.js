@@ -53,6 +53,7 @@ const DT = 1 / 150;
 const parameter = new URLSearchParams(location.search);
 // Gebiet: ?gebiet=… oder zuletzt gewählt (Menü lädt die Seite mit dem neuen Gebiet neu)
 const GEBIETE = { koessen: "Kössen und Chiemgau (Unterberghorn, Hochries, Kampenwand, Hochfelln)", allgaeu: "Allgäu und Ammergau (Oberstdorf, Neunerköpfle, Tegelberg, Garmisch)",
+  tegernsee: "Isarwinkel, Tegernsee und Achensee (Brauneck, Blomberg, Wallberg, Sudelfeld, Rofan)",
   pustertal: "Dolomiten bis Drautal (Gröden, Sella, Kronplatz, Sillian, Lienz, Emberger Alm)",
   grappa: "Bassano bis Meduno (Semonzo, Monte Grappa, Feltre, Belluno, Aviano, Gemona)" };
 // frühere Einzelgebiete gehören jetzt zur durchfliegbaren Region: alte Links und die gemerkte Wahl führen dorthin, zum passenden Startplatz

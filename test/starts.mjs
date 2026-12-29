@@ -12,8 +12,10 @@ import { baueSchirm, startZustand, schritt } from "../spiel/js/kern/flugmodell.j
 const RAD = Math.PI / 180, DT = 0.02, d = SCHIRME.epsilon, S = baueSchirm(d, pilotFuer(d, (d.startgewicht[0] + d.startgewicht[1]) / 2), { stuecke: 10 }), SEKTOR = { N: 0, NO: 45, O: 90, SO: 135, S: 180, SW: 225, W: 270, NW: 315 }; let schlecht = 0;
 for (const geb of process.argv.length > 2 ? process.argv.slice(2) : GEBIETE) {
   const B = `${process.env.GLEITSCHIRM_DATEN || process.env.HOME + "/.local/share/gleitschirm-daten"}/kacheln/${geb}/`, G = JSON.parse(fs.readFileSync(B + "gebiet.json")), holen = async (p) => { try { const b = fs.readFileSync(B + p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } catch { throw Object.assign(new Error(p), { gibtEsNicht: true }); } }, H = new Hoehen(G, holen), D = new Luftdaten(H, holen);
-  const lp = G.landeplaetze.map((q) => { const p = H.geoZuWelt(q.lat, q.lon); return { name: q.name, x: p.x, z: p.z, h: q.hoehe ?? null }; });
-  for (const q of lp) { await H.ladeUm(q.x, q.z, 300, 13); q.h ??= H.hoehe(q.x, q.z); }
+  // wie im Spiel zählen auch Landeplätze der Nachbargebiete, soweit sie in Reichweite eines Starts liegen
+  const fremd = GEBIETE.filter((n) => n !== geb).flatMap((n) => JSON.parse(fs.readFileSync(B.replace(/[^/]+\/$/, `${n}/gebiet.json`))).landeplaetze || []).filter((q) => G.startplaetze.some((s) => Math.hypot(q.lat - s.lat, (q.lon - s.lon) * 0.68) * 111.3 < 12));
+  const lp = [...G.landeplaetze, ...fremd].map((q) => { const p = H.geoZuWelt(q.lat, q.lon); return { name: q.name, x: p.x, z: p.z, h: q.hoehe ?? null }; });
+  for (const q of lp) { await H.ladeUm(q.x, q.z, 300, Math.min(13, H.feinsteStufe(q.x, q.z))); q.h ??= H.hoehe(q.x, q.z); }
   for (const sp of G.startplaetze) {
     const w = H.geoZuWelt(sp.lat, sp.lon); await H.ladeUm(w.x, w.z, 7000, 13); await H.ladeUm(w.x, w.z, 2500, 14); await H.ladeUm(w.x, w.z, 600, H.feinsteStufe(w.x, w.z));
     const g = H.gefaelle(w.x, w.z, 40), rein = Math.atan2(-g.x, g.z) / RAD, s = SEKTOR[sp.richtung]; let ri = rein; if (s != null) ri = s + Math.max(-35, Math.min(35, ((rein - s + 540) % 360) - 180)); ri = (ri + 360) % 360;

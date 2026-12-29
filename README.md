@@ -4,7 +4,7 @@ Fliegen über echtem Gelände, im Browser, am Handy wie am Laptop. Kein Arcade-S
 Flügelstücken gerechnet, jedes mit eigener Anströmung. Klapper, Strömungsabriss und Kurvenlage ergeben sich daraus und sind
 nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
-- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, das Allgäu von Oberstdorf bis Garmisch, die Dolomiten bis ins Drautal und der Alpensüdrand
+- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, das Allgäu von Oberstdorf bis Garmisch, Isarwinkel, Tegernsee und Achensee, die Dolomiten bis ins Drautal und der Alpensüdrand
   von Bassano (Semonzo, Monte Grappa) über Feltre und Belluno bis Meduno und Gemona
 - **Neuschwanstein.** Das Schloss steht Bauteil für Bauteil unter dem Tegelberg, dazu Hohenschwangau und die Marienbrücke. Durchfliegen geht nicht
 - **Von Fluggebiet zu Fluggebiet.** Alle Gebiete liegen in derselben Welt. Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen

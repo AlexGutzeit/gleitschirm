@@ -510,7 +510,13 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
         else if (am !== null) { L.landen = null; L.wunsch = am; }
         else if (fort && L.schauer.d < 1500 && agl > 300 && !nahPlatz(p)) L.wunsch = Math.atan2(p.x - L.schauer.x, -(p.z - L.schauer.z)) / RAD;      // erst einmal weg von der Zelle
         else if (z.t > 60) {                                  // nichts mehr in Reichweite: Landeplatz, sonst talwärts
-          if (!nahPlatz(p)) L.landen = lande(z) || L.landen;       // hat er sich entschieden, bleibt er dabei
+          if (!nahPlatz(p)) {
+            const neu = lande(z), l = L.landen;
+            if (neu || !l || l.wiese || agl > 250) L.landen = neu || l;       // hat er sich entschieden, bleibt er dabei …
+            else {      // … außer es reicht sicher nicht mehr (Talwind, Abwind): dann rechtzeitig eine gute Wiese in Reichweite, statt zu kurz in den Hang zu kommen
+              const d = Math.hypot(l.x - p.x, l.z - p.z); if (p.y - d / (gleitZu(p, l.x, l.z, d) * 1.25) < platzHoehe(l) - 10) { L.landen = null; const w = wiese(z, agl); L.landen = w && w.wert > 20 ? w : l; }
+            }
+          }
           if (!L.landen && agl < (fort ? 900 : 350) || L.landen?.wiese && L.landen.wert < 35 && !an?.ende) L.landen = wiese(z, agl);
           if (L.landen) L.wunsch = zu(L.landen.x, L.landen.z);
           else if ((L.reise === "fertig" || fort) && landeplaetze.length) { const l = landeplaetze.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b)); L.wunsch = zu(l.x, l.z); }
@@ -569,6 +575,12 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
       const agl = p.y - grund(p.x, p.z), w = wind(), kr = L.kurs * RAD, gegen = -(w.x * Math.sin(kr) - w.z * Math.cos(kr));
       L.gas = Z.modus === "gleiten" && reise.geht && agl > 250 && !L.landen && !L.ausweichen ? klemme(0.12 * reise.mc + 0.22 * klemme(-0.9 - Z.steigen, 0, 2) + 0.06 * klemme(gegen, 0, 5), 0, 0.55) * (Z.steigen > 0.3 ? 0 : 1) : 0;
     }
+    // Landeplatz gegen kräftigen Wind (Talwind am Nachmittag, oben stärker als am Boden): Mit Trimmfahrt stünde er fast auf der Stelle und käme zu kurz.
+    // Beschleuniger nach dem Gegenwind, solange er Luft unter sich hat; nicht im geplanten Endteil
+    if (L.landen && !an?.geplant) {
+      const l = L.landen, dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz) || 1, w = wind(), gegen = -(w.x * dx + w.z * dz) / d, hin = Math.abs(wink(Math.atan2(dx, -dz) / RAD - L.kurs)) < 45;
+      L.gas = hin && d > 150 && p.y - grund(p.x, p.z) > 60 && p.y - platzHoehe(l) < d * 0.8 && !L.ausweichen ? klemme((gegen - 4.5) / 6, 0, 0.6) : 0;
+    } else if (!strecke) L.gas = 0;
     if (L.schauer?.stufe === 2) will = false;
     if (eng && P.zustand.modus === "gleiten") will = false;
     L.warum = !will ? L.reise === "fertig" ? "fertig" : "Strecke" : z.t <= hangBis ? L.hang || "Hang" : amHang ? "am Hang" : leeNah ? "Lee" : L.landen ? "landen" : "Basis";

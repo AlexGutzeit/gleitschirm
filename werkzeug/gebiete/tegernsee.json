@@ -19,8 +19,8 @@
     { "name": "Blomberg Nord (Bad Tölz)", "lat": 47.73455, "lon": 11.50663, "richtung": "N", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz N" },
     { "name": "Blomberg Ost (Bad Tölz)", "lat": 47.73084, "lon": 11.51292, "richtung": "O", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz O" },
     { "name": "Wallberg (Rottach-Egern)", "lat": 47.6636, "lon": 11.7938, "quelle": "OSM (Auszug 28.12.2026), GS Startplatz" },
-    { "name": "Wallberg Süd (Rottach-Egern)", "lat": 47.66134, "lon": 11.79053, "quelle": "OSM (Auszug 28.12.2026), Gleitschirm-Startplatz" },
-    { "name": "Jägerkamp – Nagelspitz (Schliersee)", "lat": 47.6791, "lon": 11.90521, "richtung": "W", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz WNW, W, O" },
+    { "name": "Wallberg Kircherl (Rottach-Egern)", "lat": 47.66134, "lon": 11.79053, "quelle": "OSM (Auszug 28.12.2026), Gleitschirm-Startplatz; 90 m neben dem Wallbergkirchlein, daher der Name" },
+    { "name": "Jägerkamp – Nagelspitz (Schliersee)", "lat": 47.6791, "lon": 11.90521, "richtung": "NW", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz WNW, W, O; NW gibt mit dem Gelände Kurs 280°" },
     { "name": "Sudelfeld – Vogelsang West (Bayrischzell)", "lat": 47.66517, "lon": 12.03553, "richtung": "W", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz W" },
     { "name": "Sudelfeld – Vogelsang Ost (Bayrischzell)", "lat": 47.66323, "lon": 12.03544, "richtung": "NO", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz NO" },
     { "name": "Rampoldplatte (Brannenburg)", "lat": 47.72432, "lon": 12.04343, "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz W, NO, O" },
@@ -36,6 +36,7 @@
     { "name": "Achenkirch", "lat": 47.50471, "lon": 11.70101, "quelle": "OSM (Auszug 28.12.2026), Landeplatz Achenkirch Sommer" },
     { "name": "Pertisau", "lat": 47.43573, "lon": 11.70203, "quelle": "OSM (Auszug 28.12.2026), Landeplatz ohne Namen (ANNAHME: Name)" },
     {"name": "Bayrischzell (Sudelfeld)", "lat": 47.66845, "lon": 12.01814, "quelle": "ANNAHME: ebene Wiese südlich des Orts (795 m, ringsum 160 m frei), aus OSM-Auszug und DGM ausgesucht; amtlicher Landeplatz nicht bekannt"},
-    {"name": "Klarerhof (Osterhofen)", "lat": 47.6844, "lon": 11.9792, "quelle": "Aushang des Drachen- und Gleitschirmflieger Clubs Bayrischzell (DHV, 05/2026): empfohlener Außenlandeplatz beim Klarerhof; Lage aus der Skizze abgegriffen, etwa ± 50 m"}
+    {"name": "Klarerhof (Osterhofen)", "lat": 47.6844, "lon": 11.9792, "quelle": "Aushang des Drachen- und Gleitschirmflieger Clubs Bayrischzell (DHV, 05/2026): empfohlener Außenlandeplatz beim Klarerhof; Lage aus der Skizze abgegriffen, etwa ± 50 m"},
+    {"name": "Rottach-Egern (Wallberg)", "lat": 47.67826, "lon": 11.76962, "quelle": "ANNAHME: ebene Wiese 650 m westlich der Talstation der Wallbergbahn (745 m, ringsum 95 m frei), aus OSM-Auszug und DGM ausgesucht; amtlicher Landeplatz nicht bekannt"}
   ]
 }
