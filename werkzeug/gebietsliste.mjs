@@ -2,4 +2,4 @@
 // So stört ein Gebiet, das gerade erst entsteht, die Prüfung der anderen nicht. Im Spiel steht die Liste in js/haupt.js (GEBIETE).
 import fs from "node:fs";
 const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`;
-export const GEBIETE = ["koessen", "allgaeu", "tegernsee", "pustertal", "grappa"].filter((g) => fs.existsSync(`${DATEN}/kacheln/${g}/gebiet.json`));
+export const GEBIETE = ["koessen", "allgaeu", "tegernsee", "salzburg", "pustertal", "grappa"].filter((g) => fs.existsSync(`${DATEN}/kacheln/${g}/gebiet.json`));

@@ -1,0 +1,549 @@
+{
+ "name": "Salzburger Land bis Dachstein",
+ "untertitel": "Gaisberg · Bischling · Schmittenhöhe · Zwölferhorn · Loser · Krippenstein · Planai · Stoderzinken",
+ "ursprung": {
+  "lat": 47.55,
+  "lon": 13.25,
+  "hinweis": "Mitte der Region (Tennengebirge); schließt lückenlos an Kössen (Westen und Norden) an"
+ },
+ "wolkenbasisPlus": 100,
+ "wolkenbasisHinweis": "ANNAHME: zwischen Kössen (0) und Allgäu (+200); Pongau, Pinzgau und Ennstal liegen inneralpin, der Flachgau am Rand",
+ "luftbildAusland": [
+  "bayern"
+ ],
+ "hoehenAusland": [
+  "bayern"
+ ],
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    46.8,
+    48.2
+   ],
+   "lon": [
+    11.55,
+    14.6
+   ],
+   "hinweis": "Fernsicht: Hohe Tauern, Zillertaler Alpen, Niedere Tauern, Totes Gebirge, Alpenvorland"
+  },
+  {
+   "z": 12,
+   "lat": [
+    47.05,
+    48.07
+   ],
+   "lon": [
+    11.9,
+    14.3
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.22,
+    47.9305
+   ],
+   "lon": [
+    12.8325,
+    13.974
+   ],
+   "hinweis": "x 4388–4413, y 2850–2873: schließt östlich an Kössen an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.22,
+    47.4275
+   ],
+   "lon": [
+    12.0855,
+    12.8315
+   ],
+   "hinweis": "x 4371–4387, y 2867–2873: Pinzgau, schließt südlich an Kössen an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.22,
+    47.9305
+   ],
+   "lon": [
+    12.8325,
+    13.974
+   ],
+   "hinweis": "x 4388–4413, y 2850–2873: schließt östlich an Kössen an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.22,
+    47.4275
+   ],
+   "lon": [
+    12.0855,
+    12.8315
+   ],
+   "hinweis": "x 4371–4387, y 2867–2873: Pinzgau, schließt südlich an Kössen an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.22,
+    47.9305
+   ],
+   "lon": [
+    12.8325,
+    13.974
+   ],
+   "hinweis": "x 4388–4413, y 2850–2873: schließt östlich an Kössen an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.22,
+    47.4275
+   ],
+   "lon": [
+    12.0855,
+    12.8315
+   ],
+   "hinweis": "x 4371–4387, y 2867–2873: Pinzgau, schließt südlich an Kössen an"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Bischling West (Werfenweng)",
+   "lat": 47.46231,
+   "lon": 13.29707,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.12.2026), Bischlingshöhe Weststartplatz"
+  },
+  {
+   "name": "Bischling Süd (Werfenweng)",
+   "lat": 47.46155,
+   "lon": 13.29808,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Bischlingshöhe Südstartplatz"
+  },
+  {
+   "name": "Bischling Ost (Werfenweng)",
+   "lat": 47.46392,
+   "lon": 13.29912,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.12.2026), Bischlingshöhe Startplatz Ost"
+  },
+  {
+   "name": "Gaisberg West (Salzburg)",
+   "lat": 47.8031,
+   "lon": 13.10952,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz West, Ausrichtung SW"
+  },
+  {
+   "name": "Gaisberg Nord (Salzburg)",
+   "lat": 47.80442,
+   "lon": 13.1105,
+   "richtung": "NW",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Nord, Ausrichtung N, NW"
+  },
+  {
+   "name": "Gaisberg Süd (Salzburg)",
+   "lat": 47.80218,
+   "lon": 13.11219,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Süd; OSM nennt SW, der Hang fällt nach SO: ANNAHME S dazwischen"
+  },
+  {
+   "name": "Gaisberg Ost (Salzburg)",
+   "lat": 47.80486,
+   "lon": 13.11395,
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Ost, Ausrichtung NO, O"
+  },
+  {
+   "name": "Hochschlegel (Bad Reichenhall)",
+   "lat": 47.69174,
+   "lon": 12.88302,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Hochschlegel, NW, W, SW, GSC Reichenhall"
+  },
+  {
+   "name": "Schlegelmulde (Predigtstuhl)",
+   "lat": 47.6952,
+   "lon": 12.88213,
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.12.2026), Schlegelmulde, NO, O"
+  },
+  {
+   "name": "Jenner Nord (Schönau am Königssee)",
+   "lat": 47.57668,
+   "lon": 13.02454,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.12.2026), Gleitschirmfläche ohne Namen 40 m neben der Bergstation (ANNAHME: Name)"
+  },
+  {
+   "name": "Jenner Ost (Schönau am Königssee)",
+   "lat": 47.5783,
+   "lon": 13.02521,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.12.2026), Gleitschirmpunkt ohne Namen über der Mitterkaseralm (ANNAHME: Name)"
+  },
+  {
+   "name": "Schmittenhöhe Nord (Zell am See)",
+   "lat": 47.32929,
+   "lon": 12.73668,
+   "quelle": "OSM (Auszug 28.12.2026), Paragliding Startplatz Schmittenhöhe (nördlicher)"
+  },
+  {
+   "name": "Schmittenhöhe Süd (Zell am See)",
+   "lat": 47.32412,
+   "lon": 12.73841,
+   "quelle": "OSM (Auszug 28.12.2026), Paragliding Startplatz Schmittenhöhe (südlicher)"
+  },
+  {
+   "name": "Schattberg West (Saalbach)",
+   "lat": 47.36427,
+   "lon": 12.6215,
+   "quelle": "OSM (Auszug 28.12.2026), Schattberg West"
+  },
+  {
+   "name": "Wildkogel (Neukirchen)",
+   "lat": 47.28084,
+   "lon": 12.28347,
+   "richtung": "S",
+   "quelle": "ANNAHME: Südhang 160 m östlich der Bergstation der Wildkogelbahn, aus dem DGM ausgesucht (2074 m, 23° steil); amtlicher Startplatz nicht bekannt"
+  },
+  {
+   "name": "Choralpe West (Westendorf)",
+   "lat": 47.41877,
+   "lon": 12.24403,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.12.2026), Choralpe West"
+  },
+  {
+   "name": "Choralpe Nord (Westendorf)",
+   "lat": 47.42136,
+   "lon": 12.24525,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.12.2026), Choralpe Nord"
+  },
+  {
+   "name": "Hahnenkamm – Asten (Kitzbühel)",
+   "lat": 47.4248,
+   "lon": 12.37041,
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Asten"
+  },
+  {
+   "name": "Hahnenkamm – Mausefalle (Kitzbühel)",
+   "lat": 47.42667,
+   "lon": 12.37121,
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Mausefalle"
+  },
+  {
+   "name": "Hochglocker (St. Johann im Pongau)",
+   "lat": 47.34249,
+   "lon": 13.14034,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Paragleiter Startfeld"
+  },
+  {
+   "name": "Zwölferhorn (St. Gilgen)",
+   "lat": 47.74285,
+   "lon": 13.35183,
+   "richtung": "N",
+   "quelle": "Tourismusangabe hallstatt.net: Gipfelhang, 5 min von der Bergstation, ≈ 1510 m, NW bis NO; Punkt aus dem DGM ausgesucht (ANNAHME)"
+  },
+  {
+   "name": "Zwieselalm (Gosau)",
+   "lat": 47.53891,
+   "lon": 13.47676,
+   "quelle": "OSM (Auszug 28.12.2026), Startpunkt Paraglider bei der Zwieselalmhöhe"
+  },
+  {
+   "name": "Hornspitz (Gosau)",
+   "lat": 47.56758,
+   "lon": 13.47889,
+   "quelle": "OSM (Auszug 28.12.2026), Startpunkt Paraglider am Hornspitz"
+  },
+  {
+   "name": "Hoher Kalmberg (Bad Goisern, zu Fuß)",
+   "lat": 47.61245,
+   "lon": 13.5675,
+   "quelle": "OSM (Auszug 28.12.2026), Startpunkt Paraglider am Hohen Kalmberg"
+  },
+  {
+   "name": "Krippenstein (Obertraun)",
+   "lat": 47.52549,
+   "lon": 13.6933,
+   "quelle": "ANNAHME: Nordosthang 260 m nördlich der Bergstation (2060 m, 24° steil), aus dem DGM ausgesucht; Tourismusangabe: 10 min von der Bergstation Richtung 5fingers, Gelände des Sky Club Austria",
+   "richtung": "NO"
+  },
+  {
+   "name": "Loser – Graskogel (Altaussee)",
+   "lat": 47.65994,
+   "lon": 13.77969,
+   "richtung": "S",
+   "quelle": "Infoblatt des Hänge- und Paragleiterclubs Ausseerland (öffentliches PDF beim DHV): Graskogel 1770 m, SO bis SW; Punkt nach OSM-Gipfel und DGM (ANNAHME auf ≈ 50 m)"
+  },
+  {
+   "name": "Loser – Hochanger (Altaussee)",
+   "lat": 47.66281,
+   "lon": 13.77847,
+   "richtung": "SO",
+   "quelle": "Infoblatt des Hänge- und Paragleiterclubs Ausseerland (öffentliches PDF beim DHV): Hochanger 1837 m, SO bis S, Norden verboten; Punkt nach OSM-Gipfel und DGM (ANNAHME auf ≈ 50 m)"
+  },
+  {
+   "name": "Feuerkogel (Ebensee)",
+   "lat": 47.81657,
+   "lon": 13.71943,
+   "richtung": "NO",
+   "quelle": "ANNAHME: Nordosthang 240 m westlich der Bergstation, aus dem DGM ausgesucht; Presse nennt einen „Nordost-Startplatz“, genaue Lage nicht bekannt"
+  },
+  {
+   "name": "Seeleiten (Attersee)",
+   "lat": 47.86252,
+   "lon": 13.57331,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.12.2026), Seeleiten Startplatz, W, NW, Flugschule Salzkammergut"
+  },
+  {
+   "name": "Grünberg (Gmunden)",
+   "lat": 47.89843,
+   "lon": 13.81806,
+   "quelle": "OSM (Auszug 28.12.2026), Paragleiter-Startplatz Grünberg, Flying Swans Traunsee"
+  },
+  {
+   "name": "Hochwurzen (Schladming)",
+   "lat": 47.35881,
+   "lon": 13.63958,
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen an der Hochwurzen (ANNAHME: Name nach dem Gipfel)"
+  },
+  {
+   "name": "Planai Gipfel (Schladming)",
+   "lat": 47.3726,
+   "lon": 13.72509,
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Planai Gipfel"
+  },
+  {
+   "name": "Planai Mittelstation (Schladming)",
+   "lat": 47.3817,
+   "lon": 13.70538,
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Planai Mittelstation"
+  },
+  {
+   "name": "Hauser Kaibling Nord (Haus im Ennstal)",
+   "lat": 47.37658,
+   "lon": 13.77611,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Nord, N, NO, Sky Club Austria"
+  },
+  {
+   "name": "Hauser Kaibling West (Haus im Ennstal)",
+   "lat": 47.37536,
+   "lon": 13.77706,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.12.2026), Weststartplatz, NW, SW, Sky Club Austria"
+  },
+  {
+   "name": "Hauser Kaibling Ost (Haus im Ennstal)",
+   "lat": 47.37436,
+   "lon": 13.77847,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.12.2026), Ost Startplatz, O, SO, Sky Club Austria"
+  },
+  {
+   "name": "Stoderzinken Süd (Gröbming)",
+   "lat": 47.45722,
+   "lon": 13.81881,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Paragleiter bei der Drachenrampe"
+  },
+  {
+   "name": "Stoderzinken West (Gröbming)",
+   "lat": 47.45859,
+   "lon": 13.82353,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.12.2026), Weststartplatz"
+  },
+  {
+   "name": "Stoderzinken Gipfel Süd (Gröbming)",
+   "lat": 47.45884,
+   "lon": 13.82703,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Südstart Gipfelplateau, SW, S, SO"
+  },
+  {
+   "name": "Stoderzinken Gipfel Nord (Gröbming)",
+   "lat": 47.45951,
+   "lon": 13.82814,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Nord Gipfel, N, NO, NW"
+  },
+  {
+   "name": "Michaelerberg – Knollhof",
+   "lat": 47.41189,
+   "lon": 13.89462,
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.12.2026), Startplatz Michaelerberg Knollhof, NO, Sky Club Austria"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Werfenweng (Bischling)",
+   "lat": 47.45915,
+   "lon": 13.26974,
+   "quelle": "OSM (Auszug 28.12.2026), Landeplatz ohne Namen (ANNAHME: Name)"
+  },
+  {
+   "name": "Guggenthal (Gaisberg)",
+   "lat": 47.81891,
+   "lon": 13.10483,
+   "quelle": "OSM (Auszug 28.12.2026), Paragleiter-Landewiese Guggenthal"
+  },
+  {
+   "name": "Bad Reichenhall (Hochschlegel)",
+   "lat": 47.7213,
+   "lon": 12.85738,
+   "quelle": "OSM (Auszug 28.12.2026), offizieller Landeplatz ohne Namen (ANNAHME: Name)"
+  },
+  {
+   "name": "Schönau (Jenner)",
+   "lat": 47.60574,
+   "lon": 12.97249,
+   "quelle": "ANNAHME: ebene Wiese (616 m, ringsum 111 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  },
+  {
+   "name": "Zell am See – Fürth (Schmittenhöhe)",
+   "lat": 47.28748,
+   "lon": 12.74605,
+   "quelle": "OSM (Auszug 28.12.2026), Schmittenhöhe Landeplatz 1"
+  },
+  {
+   "name": "St. Johann im Pongau",
+   "lat": 47.36107,
+   "lon": 13.20624,
+   "quelle": "OSM (Auszug 28.12.2026), Paragliding Landing"
+  },
+  {
+   "name": "St. Gilgen – Laim (Zwölferhorn)",
+   "lat": 47.76738,
+   "lon": 13.35826,
+   "quelle": "OSM (Auszug 28.12.2026), Zwölferhorn Landeplatz Laim"
+  },
+  {
+   "name": "Gosau Nord",
+   "lat": 47.57488,
+   "lon": 13.52688,
+   "quelle": "OSM (Auszug 28.12.2026), Landeplatz Paraglider (nördlicher)"
+  },
+  {
+   "name": "Gosau Mitte",
+   "lat": 47.56583,
+   "lon": 13.51907,
+   "quelle": "OSM (Auszug 28.12.2026), Landeplatz Paraglider (mittlerer)"
+  },
+  {
+   "name": "Gosau Süd",
+   "lat": 47.55638,
+   "lon": 13.51805,
+   "quelle": "OSM (Auszug 28.12.2026), Landeplatz Paraglider (südlicher)"
+  },
+  {
+   "name": "Obertraun (Krippenstein)",
+   "lat": 47.5536,
+   "lon": 13.6965,
+   "quelle": "OSM (Auszug 28.12.2026), Sky Club Austria Paragliding Landeplatz"
+  },
+  {
+   "name": "Altaussee (Loser)",
+   "lat": 47.64037,
+   "lon": 13.76658,
+   "quelle": "OSM (Auszug 28.12.2026), Drachenflieger-Landeplatz, offiziell auch für Gleitschirme"
+  },
+  {
+   "name": "Ebensee – Rindbach (Feuerkogel)",
+   "lat": 47.80166,
+   "lon": 13.78455,
+   "quelle": "OSM (Auszug 28.12.2026), offizieller Landeplatz, Flying Swans Traunsee"
+  },
+  {
+   "name": "Weyregg – Seeleiten",
+   "lat": 47.87383,
+   "lon": 13.56912,
+   "quelle": "OSM (Auszug 28.12.2026), Seeleiten Landeplatz"
+  },
+  {
+   "name": "Schladming (Planai, Hochwurzen)",
+   "lat": 47.39868,
+   "lon": 13.70039,
+   "quelle": "OSM (Auszug 28.12.2026), Landeplatz Schladming"
+  },
+  {
+   "name": "Haus im Ennstal (Hauser Kaibling)",
+   "lat": 47.40802,
+   "lon": 13.76037,
+   "quelle": "OSM (Auszug 28.12.2026), Landeplatz Haus"
+  },
+  {
+   "name": "Aich (Stoderzinken)",
+   "lat": 47.41903,
+   "lon": 13.80646,
+   "quelle": "OSM (Auszug 28.12.2026), Landeplatz Aich"
+  },
+  {
+   "name": "Ennswiese (Gröbming)",
+   "lat": 47.42892,
+   "lon": 13.89085,
+   "quelle": "OSM (Auszug 28.12.2026), Landeplatz Ennswiese, Sky Club Austria"
+  },
+  {
+   "name": "Hinterglemm (Schattberg)",
+   "lat": 47.38527,
+   "lon": 12.6129,
+   "quelle": "ANNAHME: ebene Wiese (1014 m, ringsum 67 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  },
+  {
+   "name": "Neukirchen (Wildkogel)",
+   "lat": 47.25003,
+   "lon": 12.28122,
+   "quelle": "ANNAHME: ebene Wiese (834 m, ringsum 91 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  },
+  {
+   "name": "Westendorf (Choralpe)",
+   "lat": 47.42594,
+   "lon": 12.20071,
+   "quelle": "ANNAHME: ebene Wiese (769 m, ringsum 106 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  },
+  {
+   "name": "Gmunden (Grünberg)",
+   "lat": 47.91654,
+   "lon": 13.82155,
+   "quelle": "ANNAHME: ebene Wiese (484 m, ringsum 67 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  },
+  {
+   "name": "Bad Goisern (Kalmberg)",
+   "lat": 47.61987,
+   "lon": 13.62459,
+   "quelle": "ANNAHME: ebene Wiese (508 m, ringsum 112 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  },
+  {
+   "name": "Mittersill",
+   "lat": 47.28156,
+   "lon": 12.4689,
+   "quelle": "ANNAHME: ebene Wiese im Pinzgau für Streckenflüge (786 m, ringsum 115 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  },
+  {
+   "name": "Abtenau",
+   "lat": 47.55849,
+   "lon": 13.33772,
+   "quelle": "ANNAHME: ebene Wiese im Lammertal für Streckenflüge (655 m, ringsum 109 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  },
+  {
+   "name": "Radstadt",
+   "lat": 47.38069,
+   "lon": 13.46403,
+   "quelle": "ANNAHME: ebene Wiese im Ennstal für Streckenflüge (826 m, ringsum 120 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  }
+ ]
+}
