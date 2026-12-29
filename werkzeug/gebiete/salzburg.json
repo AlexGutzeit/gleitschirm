@@ -274,10 +274,10 @@
   },
   {
    "name": "Krippenstein (Obertraun)",
-   "lat": 47.52549,
-   "lon": 13.6933,
-   "quelle": "ANNAHME: Nordosthang 260 m nördlich der Bergstation (2060 m, 24° steil), aus dem DGM ausgesucht; Tourismusangabe: 10 min von der Bergstation Richtung 5fingers, Gelände des Sky Club Austria",
-   "richtung": "NO"
+   "lat": 47.52485,
+   "lon": 13.6897,
+   "quelle": "ANNAHME: Nordwesthang zwischen Bergstation und 5fingers (2054 m, 23° steil), aus dem DGM ausgesucht, Abflug nach NW frei; Tourismusangabe: 10 min von der Bergstation Richtung 5fingers, Gelände des Sky Club Austria",
+   "richtung": "NW"
   },
   {
    "name": "Loser – Graskogel (Altaussee)",
@@ -544,6 +544,12 @@
    "lat": 47.38069,
    "lon": 13.46403,
    "quelle": "ANNAHME: ebene Wiese im Ennstal für Streckenflüge (826 m, ringsum 120 m frei), aus OSM-Auszug und DGM ausgesucht (werkzeug/wiesen.mjs); amtlicher Landeplatz nicht bekannt"
+  },
+  {
+   "name": "St. Johann Süd (Hochglocker)",
+   "lat": 47.3269,
+   "lon": 13.18048,
+   "quelle": "ANNAHME: ebene, freie Wiese, aus OSM-Karte und Höhenmodell ausgesucht (werkzeug/wiesen.mjs)"
   }
  ]
 }

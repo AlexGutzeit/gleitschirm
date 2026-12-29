@@ -400,6 +400,30 @@
    "lat": 47.12772,
    "lon": 9.52165,
    "quelle": "OSM (Auszug 28./29.12.2026), Gleitschirmclub Vaduz"
+  },
+  {
+   "name": "Brülisau (Hoher Kasten)",
+   "lat": 47.29783,
+   "lon": 9.45703,
+   "quelle": "SHV-Infotafel Brülisau (nordöstlich der Talstation), am Höhenmodell eingemessen"
+  },
+  {
+   "name": "Buchs Süd (Alp Arin)",
+   "lat": 47.1329,
+   "lon": 9.48105,
+   "quelle": "ANNAHME: ebene, freie Wiese, aus OSM-Karte und Höhenmodell ausgesucht (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Trübbach (Alvier, Palfries)",
+   "lat": 47.07828,
+   "lon": 9.48332,
+   "quelle": "ANNAHME: ebene, freie Wiese, aus OSM-Karte und Höhenmodell ausgesucht (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Flums Süd (Palfries)",
+   "lat": 47.0531,
+   "lon": 9.42206,
+   "quelle": "ANNAHME: ebene, freie Wiese, aus OSM-Karte und Höhenmodell ausgesucht (werkzeug/wiesen.mjs)"
   }
  ]
 }
