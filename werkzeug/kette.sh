@@ -11,6 +11,12 @@ D=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}; P=$D/arbeit/protok
 declare -A AUSZUG=([koessen]=oberbayern,austria [allgaeu]=schwaben,oberbayern,austria [tegernsee]=oberbayern,austria [pustertal]=austria,nord-est [grappa]=nord-est)
 alle=(gebiet hoehen bedeckung wald haus wasser bilder schnee farbe haus_bild naht fernsicht)
 (($#)) || set -- "${alle[@]}"
+# Liegen die Rohdaten (quellen/, bild-roh/) auf einem anderen Rechner, bindet ./rohdaten.sh sie ein. Ausgehängt wird am Ende nur, was diese Kette
+# selbst eingebunden hat, und nur, wenn keine andere mehr rechnet (geteilte Sperre)
+if [ -x ./rohdaten.sh ] && [ -L "$D/quellen" ]; then
+  exec 9> "$D/arbeit/rohdaten.sperre"; flock -s 9; selbst=0; [ -d "$D/quellen" ] || selbst=1; ./rohdaten.sh an 9>&-
+  trap '[ $selbst = 0 ] || { flock -u 9; flock -xn 9 && ./rohdaten.sh aus 9>&-; } || true' EXIT
+fi
 for s in "$@"; do
   t=$SECONDS; echo "$(date +%H:%M) $g $s"
   case $s in

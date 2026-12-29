@@ -10,6 +10,7 @@
 //   U_max = 8 m/s (Messungen: Spitzen 3–10 m/s über der Talmitte). Beides ANNAHMEN in der Größenordnung der Literatur.
 // Talauf heißt gegen das fließende Wasser. Damit stimmen Wasserscheiden (Toblach: Rienz nach Westen, Drau nach Osten → dort treffen
 // sich zwei Talwinde) und Täler, die nach Norden entwässern (Kössen: „Bayrischer Wind“ aus Norden), von selbst.
+import "./rohdaten.mjs";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { kachelZuLat, kachelZuLon, latZuKachel, lonZuKachel, stufenHuelle } from "./geo.mjs";
 

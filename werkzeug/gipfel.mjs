@@ -2,6 +2,7 @@
 // Eigenständigkeit = Abstand zum nächsten höheren Gelände mit Namen (km). Gebraucht für Wendepunkte der Streckenplanung und Namen auf der Karte.
 // Ergebnis: kacheln/uebersicht/gipfel.json  { gipfel: [[Name, Breite, Länge, Höhe, Eigenständigkeit in km], …] } – die eigenständigsten zuerst
 // Aufruf: node werkzeug/gipfel.mjs        Daten: © OpenStreetMap-Mitwirkende, ODbL 1.0; Höhen aus den Geländekacheln
+import "./rohdaten.mjs";
 import { GEBIETE } from "./gebietsliste.mjs";
 import fs from "node:fs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";

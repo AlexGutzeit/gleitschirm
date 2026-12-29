@@ -8,6 +8,7 @@
 // Aufruf: node werkzeug/haeuser.mjs [gebiet] [--neu]   (--neu holt die Daten erneut von Overpass)
 //         node --max-old-space-size=2500 werkzeug/haeuser.mjs grappa --auszug=nord-est,austria     (ganze Region aus Geofabrik-Auszügen
 //         quellen/osm/<name>-latest.osm.pbf statt Overpass; so seit 28.12.2026, weil die feinste Stufe jetzt die ganze Fläche deckt)
+import "./rohdaten.mjs";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { kachelZuLat, kachelZuLon, stufenKacheln, stufenHuelle } from "./geo.mjs";
 import { flaechen } from "./osm_pbf.mjs";

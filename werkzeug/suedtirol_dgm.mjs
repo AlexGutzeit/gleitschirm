@@ -6,6 +6,7 @@
 // Gitter: Float32, Zeile 0 = Nord, NaN = keine Daten. JSON: { e0, n1 (Nordwest-Ecke), res, breite, hoehe, crs: "EPSG:25832" }.
 // Der Dienst verkleinert per Nächster-Nachbar (scalefactor) und verschiebt den Ursprung um einige Meter; deshalb wird jedes
 // Teilstück mit seiner eigenen Lage (aus dem GeoTIFF) bilinear auf das glatte 10-/40-m-Gitter umgerechnet.
+import "./rohdaten.mjs";
 import { fromArrayBuffer } from "geotiff";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { wgsZuUtm, kachelZuLat, kachelZuLon, latZuKachel, lonZuKachel } from "./geo.mjs";

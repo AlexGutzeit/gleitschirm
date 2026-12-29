@@ -8,6 +8,7 @@
 // Die Ecken liegen auf vollen 1000 m, also auf demselben 10-/40-m-Raster wie Südtirol: hoehen.mjs legt beide zellgenau zusammen.
 // Die Mosaike sind gekachelt (128², LZW, Ursprung 612000/5157500, EPSG:25832); geotiff.js holt per Range-Anfrage nur die Kacheln
 // des Fensters (statt 810 MB für die ganze Provinz). Streifenweise der Reihe nach, damit der Dienst nicht überrannt wird.
+import "./rohdaten.mjs";
 import { fromUrl } from "geotiff";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { wgsZuUtm, kachelZuLat, kachelZuLon, latZuKachel, lonZuKachel } from "./geo.mjs";

@@ -10,6 +10,9 @@ verkettet.
 """
 import json, os, sys, time, urllib.parse, urllib.request
 
+if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
+    sys.exit("ABBRUCH: Rohdaten sind nicht eingebunden (./rohdaten.sh an)")      # sonst hielte das Werkzeug alles für fehlend, siehe rohdaten.mjs
+
 name, rel = sys.argv[1], int(sys.argv[2])
 ZIEL = os.path.expanduser(f"~/.local/share/gleitschirm-daten/quellen/grenzen/{name}.json")
 UA = "gleitschirm-sim-datenkette"

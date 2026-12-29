@@ -2,6 +2,7 @@
 // Liest per HTTP-Teilabruf nur das Fenster aus der jeweiligen Kachel (Cloud-optimiertes GeoTIFF auf AWS) und hält es unter
 // quellen/worldcover/<gebiet>-<Kachel><tag>.bin/.json vor; passt das gespeicherte Fenster nicht mehr zur verlangten Fläche,
 // wird neu geladen. Gemeinsam benutzt von bedeckung.mjs und wald.mjs.
+import "./rohdaten.mjs";
 import { fromUrl } from "geotiff";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { worldcoverName } from "./geo.mjs";

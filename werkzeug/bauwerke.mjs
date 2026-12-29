@@ -3,6 +3,7 @@
 // Aufruf: node werkzeug/bauwerke.mjs <gebiet> [--neu]      (nach hoehen.mjs; danach haeuser.mjs, das diese Umrisse als „bauwerk“ kennzeichnet)
 // In der Gebietsdatei: "bauwerke": [{ name, kasten: [Süd, West, Nord, Ost], bezug: Höhe des Nullpunkts der OSM-Höhen, tore: [{ teil, breite, hoehe }] }, { name, bruecke: Weg-Nummer, breite }]
 // Daten: © OpenStreetMap-Mitwirkende, ODbL 1.0; das Ergebnis ist eine abgeleitete Datenbank und steht ebenfalls unter ODbL.
+import "./rohdaten.mjs";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const gebiet = process.argv[2], DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`, K = `${DATEN}/kacheln/${gebiet}`;
 const G = JSON.parse(readFileSync(new URL(`./gebiete/${gebiet}.json`, import.meta.url))), W = G.bauwerke || [];

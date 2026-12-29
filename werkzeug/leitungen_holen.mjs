@@ -2,6 +2,7 @@
 // Zwischenspeicher unter quellen/osm/: <gebiet>-leitungen.json, <gebiet>-zaeune.json, <gebiet>-gipfel.json. Weiter geht es mit leitungen.mjs.
 // Aufruf: node werkzeug/leitungen_holen.mjs [gebiet …] [--neu]
 // Daten: © OpenStreetMap-Mitwirkende, ODbL 1.0
+import "./rohdaten.mjs";
 import { GEBIETE } from "./gebietsliste.mjs";
 import fs from "node:fs";
 const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`, NEU = process.argv.includes("--neu");

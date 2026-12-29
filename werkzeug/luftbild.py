@@ -28,6 +28,9 @@ import io, json, math, os, sys, threading, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
+    sys.exit("ABBRUCH: Rohdaten sind nicht eingebunden (./rohdaten.sh an)")      # sonst hielte das Werkzeug alles für fehlend, siehe rohdaten.mjs
+
 GEBIET = sys.argv[1] if len(sys.argv) > 1 else "koessen"
 DATEN = os.path.expanduser("~/.local/share/gleitschirm-daten")
 KACHELN = f"{DATEN}/kacheln/{GEBIET}"

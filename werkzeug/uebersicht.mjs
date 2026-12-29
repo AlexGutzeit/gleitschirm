@@ -3,6 +3,7 @@
 // Schreibt kacheln/uebersicht/hoehe.gz (Höhen in Metern, Zeilenunterschiede, erst alle hohen, dann alle niedrigen Bytes, gzip) und
 // uebersicht.json (Ausschnitt in z11-Kacheln, Gebiete mit Start- und Landeplätzen samt Höhe und Startrichtung).
 // Höhen: vorhandene z11-Kacheln der Gebiete; Lücken im Rechteck aus Copernicus GLO-30 (blockweise gemittelt, gleicher Abzug wie hoehen.mjs).
+import "./rohdaten.mjs";
 import { GEBIETE } from "./gebietsliste.mjs";
 import { fromFile } from "geotiff";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";

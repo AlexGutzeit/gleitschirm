@@ -7,6 +7,7 @@
 //   x, z in 1/16384 der Kachelbreite ab der Nordwestecke (≈ 0,2 m; Punkte dürfen über den Rand hinausragen), boden (m ü. M.) und hoch (Seil über dem Boden) in dm.
 //   Jedes Feld zwischen zwei Masten steht in der Kachel seines ersten Masts. art: siehe ARTEN in spiel/js/kern/leitungen.js. hoch < 0: gebundener Punkt ohne Mast.
 // Aufruf: node werkzeug/leitungen.mjs [gebiet …]
+import "./rohdaten.mjs";
 import { GEBIETE } from "./gebietsliste.mjs";
 import fs from "node:fs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";

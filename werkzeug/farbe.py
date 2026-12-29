@@ -54,6 +54,9 @@ Fels, Wege und Dächer behalten ihre Farbe, nur Violett- und Blaustiche gehen we
 import importlib.util, json, math, multiprocessing, os, struct, sys, time
 from PIL import Image, ImageFilter, ImageMath
 
+if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
+    sys.exit("ABBRUCH: Rohdaten sind nicht eingebunden (./rohdaten.sh an)")      # sonst hielte das Werkzeug alles für fehlend, siehe rohdaten.mjs
+
 GEBIET = sys.argv[1] if len(sys.argv) > 1 else "koessen"
 spec = importlib.util.spec_from_file_location("luftbild", os.path.join(os.path.dirname(os.path.abspath(__file__)), "luftbild.py"))
 lb = importlib.util.module_from_spec(spec); spec.loader.exec_module(lb)

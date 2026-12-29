@@ -6,8 +6,11 @@ Sentinel-2 cloudless 2016 (EOX, CC BY 4.0): die fertigen z11-Kacheln der Gebiete
 Rechtecks dieselbe Quelle mit der Farbtabelle der Dolomiten-Region (farbangleich.json). Höchstens 4 Anfragen je Sekunde, Rohbilder
 bleiben im Zwischenspeicher.
 """
-import io, json, os, time, urllib.request
+import sys, io, json, os, time, urllib.request
 from PIL import Image
+
+if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
+    sys.exit("ABBRUCH: Rohdaten sind nicht eingebunden (./rohdaten.sh an)")      # sonst hielte das Werkzeug alles für fehlend, siehe rohdaten.mjs
 
 DATEN = os.path.expanduser("~/.local/share/gleitschirm-daten")
 K, ROH = f"{DATEN}/kacheln", f"{DATEN}/quellen/luftbild/s2"

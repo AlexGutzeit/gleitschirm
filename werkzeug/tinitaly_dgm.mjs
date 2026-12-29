@@ -4,6 +4,7 @@
 // Wert = (h + 500)·10, 0 = keine Daten. Die Ablage ist gemeinsam für alle Gebiete; was da ist, wird nicht neu geholt.
 // Geholt wird die Fläche der z13-Rechtecke. Der Dienst (GeoServer-WCS) antwortet gelegentlich mit 502, darum Wiederholung; eine Anfrage
 // nach der anderen. Nennung: Tarquini S., I. Isola, M. Favalli, A. Battistini, G. Dotta (2023), https://doi.org/10.13127/tinitaly/1.1
+import "./rohdaten.mjs";
 import { fromArrayBuffer } from "geotiff";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { wgsZuUtm, kachelZuLat, kachelZuLon, latZuKachel, lonZuKachel } from "./geo.mjs";

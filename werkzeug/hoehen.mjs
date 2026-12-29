@@ -8,6 +8,7 @@
 // Grobe Stufen werden vor dem Abtasten blockweise gemittelt (sonst flimmern Grate und Täler fallen durch).
 // Eine Stufe darf aus mehreren Rechtecken bestehen (zusammenhängende Region: fein an den Startplätzen, mittel entlang der Täler);
 // jede Kachel wird nur einmal gerechnet, stufen.json enthält alle Rechtecke.
+import "./rohdaten.mjs";
 import { fromFile } from "geotiff";
 import { readFileSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { wgsZuLambert, wgsZuUtm, kachelZuLat, kachelZuLon, latZuKachel, lonZuKachel, stufenKacheln, stufenHuelle } from "./geo.mjs";

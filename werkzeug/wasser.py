@@ -15,6 +15,9 @@
 import json, math, os, sys, time, urllib.request, urllib.parse, array
 from PIL import Image, ImageDraw, ImageChops, ImageFilter
 
+if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
+    sys.exit("ABBRUCH: Rohdaten sind nicht eingebunden (./rohdaten.sh an)")      # sonst hielte das Werkzeug alles für fehlend, siehe rohdaten.mjs
+
 DATEN = os.environ.get("GLEITSCHIRM_DATEN", os.path.expanduser("~/.local/share/gleitschirm-daten"))
 GEBIET = next((a for a in sys.argv[1:] if not a.startswith("--")), "koessen")
 K = DATEN + f"/kacheln/{GEBIET}"

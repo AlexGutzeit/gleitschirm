@@ -4,6 +4,7 @@
 // Das 1-m-Bild (≈ 2,4 MB) bleibt nur im Speicher: Prüfsumme aus der amtlichen Kachelliste, 5 × 5 Mittel, Ablage als Uint16
 // (h + 500)·10, 200 × 200, Zeile 0 = Nord, 0 = keine Daten → quellen/bayern-dgm/5m/<E km>_<N km>.u16 (80 kB je km²).
 // Eine Anfrage nach der anderen; ein abgebrochener Lauf macht dort weiter, wo er war.
+import "./rohdaten.mjs";
 import { fromArrayBuffer } from "geotiff";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from "node:fs";

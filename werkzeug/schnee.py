@@ -19,6 +19,9 @@ schneefreiem Gelände nebenan (verschoben). Was wirklich unter dem Schnee liegt,
 import importlib.util, json, multiprocessing, os, struct, sys, time
 from PIL import Image, ImageChops, ImageFilter, ImageMath
 
+if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
+    sys.exit("ABBRUCH: Rohdaten sind nicht eingebunden (./rohdaten.sh an)")      # sonst hielte das Werkzeug alles für fehlend, siehe rohdaten.mjs
+
 GEBIET = sys.argv[1] if len(sys.argv) > 1 else "allgaeu"
 spec = importlib.util.spec_from_file_location("luftbild", os.path.join(os.path.dirname(os.path.abspath(__file__)), "luftbild.py"))
 lb = importlib.util.module_from_spec(spec); spec.loader.exec_module(lb)
