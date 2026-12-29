@@ -15,6 +15,20 @@ export class Flugspeicher {
     const k = eckwerte(f), id = `${Math.round(k.beginn / 1000)}-${Math.round(k.dauer)}-${Math.round(f.lat[0] * 1e4)}-${Math.round(f.lon[0] * 1e4)}`, daten = await packe(igc), t = (await this.db()).transaction(["kopf", "datei"], "readwrite");
     t.objectStore("kopf").put({ id, ...k, gespeichert: Date.now() }); t.objectStore("datei").put(daten, id); await new Promise((ja, nein) => { t.oncomplete = ja; t.onerror = t.onabort = () => nein(t.error); }); return id;
   }
+  // Laufender Flug: roh unter „laufend-…“ bei den Dateien (die Liste kennt nur „kopf“ und zeigt ihn deshalb nicht). Eine Sperre (Web Locks) sagt anderen Fenstern, dass er noch fliegt
+  async schreibe(tu) { const t = (await this.db()).transaction("datei", "readwrite"); tu(t.objectStore("datei")); await new Promise((ja, nein) => { t.oncomplete = ja; t.onerror = t.onabort = () => nein(t.error); }); }
+  async merkeLaufend(f) {
+    if (!this.laufend) { this.laufend = `laufend-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; navigator.locks?.request(this.laufend, () => new Promise(() => {})).catch(() => {}); }
+    await this.schreibe((s) => s.put(f, this.laufend));
+  }
+  async vergissLaufend() { if (this.laufend) await this.schreibe((s) => s.delete(this.laufend)); }
+  /** Flüge, deren Fenster mitten im Flug verschwand, ins Flugbuch übernehmen; zuIGC(f) → Dateiinhalt. Rückgabe: Anzahl */
+  async holeLiegengebliebene(zuIGC) {
+    const s = () => this.db().then((d) => d.transaction("datei").objectStore("datei")), alle = (await versprich((await s()).getAllKeys(IDBKeyRange.bound("laufend-", "laufend-~")))); if (!alle.length) return 0;
+    const fliegt = new Set(((await navigator.locks?.query())?.held ?? []).map((l) => l.name)); let n = 0;
+    for (const k of alle) { if (fliegt.has(k) || k === this.laufend) continue; const f = await versprich((await s()).get(k)); if (f?.n >= 60) { await this.lege(f, zuIGC(f)); n++; } await this.schreibe((q) => q.delete(k)); }
+    return n;
+  }
   /** alle Flüge, zuletzt gespeicherte zuerst */
   async liste() { return (await versprich((await this.db()).transaction("kopf").objectStore("kopf").getAll())).sort((a, b) => b.gespeichert - a.gespeichert); }
   async text(id) { const d = await versprich((await this.db()).transaction("datei").objectStore("datei").get(id)); if (d === undefined) throw new Error("Diesen Flug gibt es nicht mehr."); return entpacke(d); }

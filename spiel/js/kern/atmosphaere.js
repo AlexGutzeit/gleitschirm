@@ -157,6 +157,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   }
   /** Meldungen der anderen: neue Ablösestellen, oder die gültige Fassung einer Stelle, die zwei zugleich gefunden haben */
   function nimmStellen(L) {
+    if (!G0) return;      // eigene Luft (Vorschau vor dem Beitritt): kennt keine gemeinsamen Stellen
     const neu = new Map(L.map((s) => [s.id, s])); for (const s of L) G0.stellen.set(s.id, s);
     for (const F of lager.values()) for (const f of F) for (const b of f.baerte) { const s = neu.get(b.id); if (s && s.takt !== b.takt) nimmTakt(b, s); }
   }

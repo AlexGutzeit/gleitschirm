@@ -88,19 +88,23 @@ von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem 
 | Zeitraffer beim Zuschauen | Z | Knopf oben |
 | Karte, Flugplanung, Lautstärke, Grafik | P, M oder Esc | Knopf ❚❚ |
 
-Auf der Karte plant man die Strecke: Gipfel oder Punkte antippen, sie werden zu Wendepunkten. Der Schirm fliegt dabei in Trimmstellung weiter.
-Vario und Umgebungsgeräusche haben getrennte Regler im Menü und auf der Karte, dort steht auch die Grafikstufe.
+Auf der Karte plant man die Strecke: Gipfel oder Punkte antippen, sie werden zu Zwischenzielen; ein Tipp auf das Fähnchen nimmt eines wieder weg. Der Schirm fliegt dabei in Trimmstellung weiter.
+
+**Zurück-Taste** (Handy, Wischgeste, Browser): öffnet und schließt im Flug das Flugmenü, schließt Karte, Flugbuch und Rundentafel und fragt im Hauptmenü, ob das Spiel beendet werden soll.
+
+**Kartenrand:** Zehn Kilometer vorher kommt ein Hinweis im Cockpit, dahinter verschwindet das Gelände im Dunst.
+Vario und Umgebungsgeräusche haben getrennte Regler im Menü und auf der Karte, dort steht auch die Grafikstufe. Ein weiterer Regler stellt ein, wie weit Maus oder Daumen bis zur vollen Bremse müssen.
 
 **Mit Freunden fliegen:** Im Menü eine Runde eröffnen und den Link verschicken. Uhrzeit und Wetter gelten für alle; wer später kommt, startet am Berg oder
 gleich in der Luft neben jemandem, der schon fliegt. Eine Liste zeigt Richtung, Entfernung, Höhenunterschied und Steigen der anderen, die Karte auch ihren Ort.
 Tasten 1 bis 6 sind fertige Funksprüche, auf der Karte kann man selbst etwas schreiben.
 
-**Als Drache:** Maus oder W/S und A/D steuern Nase und Kurve, Q/E Rolle, R oder rechte Maustaste Salto, Leertaste oder linke Maustaste Feuer bzw. Wasser,
+**Als Drache** (in der Schirmauswahl ganz unten): Maus oder W/S und A/D steuern Nase und Kurve, Q/E Rolle, R oder rechte Maustaste Salto, Leertaste oder linke Maustaste Feuer bzw. Wasser,
 Umschalt/Strg oder Mausrad der Schubhebel (ganz vorn Boost, ganz hinten Schweben, beides kostet Ausdauer), V die Sicht. Am Handy liegen links der Knüppel,
 rechts Hebel und Knöpfe. Wind und Thermik spürt er nicht, der Flug kommt nicht ins Flugbuch.
 
 Das **Flugbuch** (im Menü und nach der Landung) hebt Flüge ab einer Minute im Browser auf. Dort kann man auch eigene IGC-Dateien öffnen; sie bleiben auf
-dem Gerät und werden nirgendwohin geschickt.
+dem Gerät und werden nirgendwohin geschickt. Wird die Seite mitten im Flug geschlossen, liegt der Flug beim nächsten Öffnen im Flugbuch.
 
 ## 🧱 Aufbau
 

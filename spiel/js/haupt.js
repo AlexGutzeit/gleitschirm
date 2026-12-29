@@ -32,7 +32,9 @@ import { Steuerung } from "./steuerung.js";
 import { Kamera } from "./kamera.js";
 import { Bordcomputer } from "./instrument.js";
 import { Ton } from "./ton.js";
+import { installiereZurueck } from "./zurueck.js";
 import { Tonregler, tonstand } from "./tonregler.js";
+import { Empfindlichkeit } from "./empfindlich.js";
 import { Klangorte } from "./welt/klangorte.js";
 import { Windsaecke } from "./welt/windsack.js";
 import { Bergschatten } from "./welt/bergschatten.js";
@@ -158,19 +160,23 @@ startplaetze.map((s, i) => [s.name, i]).sort((a, b) => a[0].localeCompare(b[0], 
 const startFrueher = FRUEHER[GEBIET_ROH] ? startplaetze.findIndex((s) => s.name.includes(FRUEHER[GEBIET_ROH][1])) : -1;
 const startGemerkt = startFrueher >= 0 ? startFrueher : einst.startJe?.[GEBIET] ?? (GEBIET === "koessen" ? einst.start : null);
 if (startGemerkt != null && startGemerkt < startplaetze.length) $("wStart").value = startGemerkt;
-// Schirme nach Klassen
+// Schirme nach Klassen, darunter die Drachen aus der Drachenwacht: ein Spaß neben der Simulation, ohne Thermik quer durch die Alpen
+const DRACHEN = { "drache-feuer": { name: "Feuerdrache", art: "feuer", speit: "speit Feuer" }, "drache-wasser": { name: "Wasserdrache", art: "wasser", speit: "speit Wasser" } };
 {
   const gruppen = new Map();
   for (const [id, d] of Object.entries(SCHIRME)) {
     if (!gruppen.has(d.gruppe)) { const g = document.createElement("optgroup"); g.label = d.gruppe; gruppen.set(d.gruppe, g); $("wSchirm").append(g); }
     const o = document.createElement("option"); o.value = id; o.textContent = d.name; gruppen.get(d.gruppe).append(o);
   }
-  $("wSchirm").value = SCHIRME[einst.schirm] ? einst.schirm : STANDARD_SCHIRM;
+  const g = document.createElement("optgroup"); g.label = "Drachen (nur zum Spaß)"; for (const [id, d] of Object.entries(DRACHEN)) { const o = document.createElement("option"); o.value = id; o.textContent = d.name; g.append(o); } $("wSchirm").append(g);
+  $("wSchirm").value = SCHIRME[einst.schirm] || DRACHEN[einst.schirm] ? einst.schirm : STANDARD_SCHIRM;
   if (einst.gewicht != null) $("wGewicht").value = einst.gewicht;
 }
 // Regler auf den zugelassenen Bereich des Schirms; das eigene Gewicht bleibt gemerkt, auch wenn ein Schirm es gerade nicht zulässt
-let meinGewicht = +$("wGewicht").value;
+let meinGewicht = +$("wGewicht").value, meinSchirm = SCHIRME[einst.gleiter] ? einst.gleiter : STANDARD_SCHIRM;      // meinSchirm: der letzte Gleitschirm, falls gerade ein Drache gewählt ist
 function zeigeSchirm() {
+  const D = DRACHEN[$("wSchirm").value]; $("wGewicht").disabled = $("wStrecke").disabled = !!D; if (!$("losfliegen").disabled) $("zuschauen").disabled = !!D; if (!D) meinSchirm = $("wSchirm").value;
+  if (D) { $("gewichtText").textContent = "–"; $("schirmInfo").innerHTML = `<b>${D.name}</b> · fliegt aus eigener Kraft, bis 345 km/h · ${D.speit}<br>braucht weder Aufwind noch Landeplatz<span class="grau">Kein Autopilot, kein Vario, kein Eintrag im Flugbuch. Bedienung unten unter „Steuerung“.</span>`; return; }
   const d = SCHIRME[$("wSchirm").value], r = $("wGewicht"), g = pilotFuer(d, meinGewicht).startgewicht;
   [r.min, r.max] = d.startgewicht; r.value = g; $("gewichtText").textContent = `${g} kg`;
   const z = (x, n = 1) => x.toFixed(n).replace(".", ",");
@@ -215,6 +221,9 @@ const himmelsrichtung = (g) => RICHTUNG[Math.round(((g % 360) + 360) % 360 / 45)
 const tonregler = new Tonregler(ton, tonstand(einst.tonstand, einst.ton), { orte: [$("tonMenue"), $("tonPause")],
   merke: (s) => { const e = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}"); delete e.ton; e.tonstand = s; localStorage.setItem("gleitschirm.einst", JSON.stringify(e)); } });
 
+// Empfindlichkeit der Bremsen für Maus und Daumen
+const empfindlich = new Empfindlichkeit(steuerung, einst.empfindlich, { orte: [$("steuerMenue"), $("steuerPause")], touch: istTouch, merke: (s) => { const e = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}"); e.empfindlich = s; localStorage.setItem("gleitschirm.einst", JSON.stringify(e)); } });
+
 // Grafikstufe: Auswahl im Startmenü und in der Pause, sonst Automatik
 const grafik = new Grafik({ renderer, gelaende, wald, haeuser, bauwerke, wolken, spiegel, schlag, nachbild, groesse, ohneSpiegel: parameter.has("ohneSpiegel") }, grafikWahl, { touch: istTouch, zwang: grafikZwang, fest: parameter.has("festQ"),
   orte: [$("grafikMenue"), $("grafikPause")], merke: (s) => { const e = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}"); e.grafik = s; localStorage.setItem("gleitschirm.einst", JSON.stringify(e)); } });
@@ -238,14 +247,14 @@ function leseMenue() {
   const e = {
     start: +$("wStart").value, monat: +$("wMonat").value, zeit: +$("wZeit").value, richtung: windAus(+$("wStart").value), windaus: $("wRichtung").value,
     wind: +$("wWind").value, thermik: +$("wThermik").value, labil: +$("wLabil").value, sicht: $("wSicht").value, piloten: +$("wPiloten").value,
-    schirm: $("wSchirm").value, gewicht: meinGewicht, strecke: $("wStrecke").value,
+    schirm: $("wSchirm").value, gleiter: meinSchirm, gewicht: meinGewicht, strecke: $("wStrecke").value,
   };
   const alt = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}");
   if (runde?.drin) {                                                 // eigene Wettereinstellungen bleiben gemerkt, geflogen wird mit denen der Runde
     const W = runde.wetter; Object.assign(e, { runde: runde.fassung.id, monat: W.monat, zeit: runde.zeit(), richtung: W.windgrad, wind: W.wind, thermik: W.thermik, labil: W.labil || 0, bezug: W.hoehe, piloten: 0 }); const { sicht, schirm, gewicht, strecke } = e;
     localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...alt, sicht, schirm, gewicht, strecke, startJe: { ...alt.startJe, [GEBIET]: e.start } })); return e;
   }
-  localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...e, tonstand: tonregler.s, grafik: grafik.s, startJe: { ...alt.startJe, [GEBIET]: e.start } }));
+  localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...e, tonstand: tonregler.s, grafik: grafik.s, empfindlich: empfindlich.s, startJe: { ...alt.startJe, [GEBIET]: e.start } }));
   return e;
 }
 // Wetter aus den Einstellungen: die Luft selbst (Schichtung, Basis, Talwind, Thermik) rechnet kern/luft/ aus Datum, Uhrzeit und Gelände
@@ -347,7 +356,7 @@ gelaende.ladeWurzeln((f) => { $("losfliegen").textContent = `Gelände lädt … 
     sp.bergab = { x: Math.sin(ri * Math.PI / 180), z: -Math.cos(ri * Math.PI / 180) };
   }
   bereit = true;
-  $("losfliegen").disabled = $("zuschauen").disabled = $("dracheFeuer").disabled = $("dracheWasser").disabled = false; $("losfliegen").textContent = "Losfliegen";
+  $("losfliegen").disabled = $("zuschauen").disabled = false; $("losfliegen").textContent = "Losfliegen"; zeigeSchirm();
   briefing();
 });
 briefing();
@@ -355,14 +364,14 @@ briefing();
 // ------------------------------------------------------------------ Flug
 
 // auto: der Autopilot fliegt, man schaut zu und kann jederzeit übernehmen
-async function starteFlug(auto = false, alsDrache = "") {
-  const e = leseMenue();
+async function starteFlug(auto = false) {
+  const e = leseMenue(), alsDrache = e.runde ? "" : DRACHEN[e.schirm]?.art || "";
   const { sonne, schnee } = wetterAus(e);
   himmel.setzeSonne(sonne.richtung, sonne.hoehe);
   setzeJahreszeit(e.monat, schnee);
   const sp = startplaetze[e.start];
   beendeFlug(); karte.entferne();
-  await figurBereit; nimmSchirm(e.schirm, e.gewicht); if (e.runde) alsDrache = ""; else if (alsDrache) auto = false;
+  await figurBereit; nimmSchirm(e.schirm, e.gewicht); if (alsDrache) auto = false;
   if (alsDrache) { $("laden").hidden = false; $("ladeText").textContent = "Der Drache wacht auf …"; }
   const drachenTeile = alsDrache ? await ladeDrache().catch((x) => { console.warn("Drache", x); $("laden").hidden = true; notizMenue("Der Drache ließ sich nicht laden. Bitte noch einmal versuchen."); return null; }) : null; if (alsDrache && !drachenTeile) return;
   // Start: 40 m vor dem Startplatz (bergab) und 35 m über Grund, Blick bergab
@@ -418,10 +427,14 @@ async function starteFlug(auto = false, alsDrache = "") {
 }
 // Start- und Landeplätze aller Gebiete in Weltmetern: mögliche Wendepunkte
 const ORTE_WELT = () => verbund.gebiete.flatMap((g) => [...g.gebiet.startplaetze, ...(g.gebiet.landeplaetze || [])]).map((o) => ({ name: o.name, h: o.hoehe ?? null, ...H.geoZuWelt(o.lat, o.lon) }));
+// Verschwindet die Seite mitten im Flug (weggewischt, Akku leer), wäre er verloren: Alle 15 s und beim Verdecken liegt der Stand roh im Gerät (beim Schließen selbst reicht die Zeit nicht immer), beim nächsten Öffnen kommt er ins Flugbuch
+function merkeLaufend() { const f = flug; if (!f?.schrieb || f.drache || f.gesichert || f.gelandet || f.schrieb.n < 60) return; speicher.merkeLaufend(f.schrieb.alsFlug()).catch((e) => console.warn("Flugbuch", e)); }
+setInterval(merkeLaufend, 15000); addEventListener("pagehide", merkeLaufend); document.addEventListener("visibilitychange", () => { if (document.hidden) merkeLaufend(); });
+speicher.holeLiegengebliebene((g) => schreibeIGC(g)).then((n) => { if (!n) return; zaehleFluege(); if (!flug) notizMenue(n === 1 ? "Dein letzter Flug war beim Schließen noch in der Luft. Er liegt jetzt im Flugbuch." : `${n} Flüge waren beim Schließen noch in der Luft. Sie liegen jetzt im Flugbuch.`, 12); }).catch((e) => console.warn("Flugbuch", e));
 // Flug ist vorbei (gelandet, neu gestartet, ins Menü): ab einer Minute kommt er ins Flugbuch auf diesem Gerät
 function sichereFlug() {
   const f = flug; if (!f?.schrieb || f.drache || f.gesichert || f.schrieb.n < 60) return f?.gesichert;      /* Drachenflüge gehören nicht ins Flugbuch */ const g = f.schrieb.alsFlug();
-  return f.gesichert = speicher.lege(g, schreibeIGC(g)).catch((e) => { console.warn("Flugbuch", e); return null; });
+  return f.gesichert = speicher.lege(g, schreibeIGC(g)).then((id) => { if (!flug || flug === f || flug.schrieb?.n < 60) speicher.vergissLaufend().catch(() => {}); return id; }).catch((e) => { console.warn("Flugbuch", e); return null; });
 }
 function beendeFlug() { if (!flug) return; sichereFlug(); runde?.beende(); flug.atmo.ende(); if (flug.drache) { flug.drache.klang.ruhe(); flug.drache.ende(); drachenSteuerung.schalte(false); document.body.classList.remove("drache"); } flug = null; }
 // Als Drache fliegen: ein Spaß neben der Simulation. Modell, Steuerung und Feuer stammen aus der Drachenwacht (js/drache/) und werden erst geladen, wenn man ihn wählt
@@ -429,7 +442,7 @@ let drachenSteuerung = null, drachenLader = null;
 function ladeDrache() {
   return drachenLader ??= Promise.all([import("./drache/drachenflug.js"), import("./drache/steuerung.js"), import("./drache/klang.js")]).then(([a, b, c]) => { drachenSteuerung ??= new b.Drachensteuerung(flaeche, $); return { ...a, ...c }; }).catch((x) => { drachenLader = null; throw x; });
 }
-const notizMenue = (text) => { $("fehler").hidden = false; $("fehler").textContent = text; setTimeout(() => { $("fehler").hidden = true; }, 6000); };
+const notizMenue = (text, dauer = 6) => { $("fehler").hidden = false; $("fehler").textContent = text; clearTimeout(notizMenue.uhr); notizMenue.uhr = setTimeout(() => { $("fehler").hidden = true; }, dauer * 1000); };
 const DRACHE_NEIN = { ausdauer: "Der Drache muss erst Kraft sammeln", hoehe: "Zu tief für einen Salto" };
 function fliegeDrache(dt) {
   const f = flug, z = f.z, D = f.drache, B = drachenSteuerung;
@@ -441,7 +454,7 @@ function fliegeDrache(dt) {
   f.schrieb.nimm(z.t, z.p, { vario: m.vario, agl, fahrt: m.fahrt, grund: m.grund, spur: kurs, kurs, wind: f.wind, bremseL: 0, bremseR: 0, gas: 0, klapp: 0, auto: false }, false);
   f.nachladen -= dt; if (f.nachladen < 0) {      // bis 96 m/s schnell: öfter und voraus laden
     f.nachladen = 1; const w = q.tempo * 8, x = z.p.x + Math.sin(q.yaw) * w, zz = z.p.z + Math.cos(q.yaw) * w, zf = H.feinsteStufe(x, zz); leitungen.ladeUm(z.p.x, z.p.z, 4200); H.ladeUm(x, zz, 1300, zf); H.ladeUm(x, zz, 3000, Math.max(H.zMin, zf - 1)); f.vergessen = (f.vergessen || 0) + 1; if (f.vergessen % 30 === 0) H.vergiss(z.p.x, z.p.z); }
-  f.tonZeit = (f.tonZeit || 0) - dt; if (f.tonZeit < 0) { f.tonZeit = 0.25; const tl = f.atmo.teile(z.p, z.t), k = z.t < 1 ? 1 : 0.12; f.sigma = 0; f.wind.x += (tl.wind.x - f.wind.x) * k; f.wind.z += (tl.wind.z - f.wind.z) * k; if (hb > -400) f.bodenwind = f.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind; }
+  f.tonZeit = (f.tonZeit || 0) - dt; if (f.tonZeit < 0) { f.tonZeit = 0.25; warneRand(z); const tl = f.atmo.teile(z.p, z.t), k = z.t < 1 ? 1 : 0.12; f.sigma = 0; f.wind.x += (tl.wind.x - f.wind.x) * k; f.wind.z += (tl.wind.z - f.wind.z) * k; if (hb > -400) f.bodenwind = f.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind; }
   if (z.t > f.sonneZeit + 15) { f.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, f.e.monat, 15, f.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); }
   const E = D.ereignis; if (E.knall) { E.knall = false; ton.stoss(12); } if (E.nein) { notiz(DRACHE_NEIN[E.nein], 2); E.nein = null; }
   hudZeit -= dt; if (hudZeit < 0) { hudZeit = 0.1; anzeige(m, hb); $("dKraft").style.width = `${q.boost * 100}%`; $("dKraft").classList.toggle("leer", q.boost < 0.35); }
@@ -507,7 +520,7 @@ function pause(an, titel = "Im Flug", text = "") {
   if (!flug) return;
   const g = !!flug.gelandet; pausiert = an; steuerung.freigeben();
   $("pausemenue").hidden = !an; $("pausemenue").classList.toggle("gelandet", g);
-  $("pauseTitel").textContent = titel; $("pauseText").innerHTML = text; $("pauseText").hidden = !text;
+  $("pMenue").textContent = g ? "Zum Hauptmenü" : "Flug beenden"; $("pauseTitel").textContent = titel; $("pauseText").innerHTML = text; $("pauseText").hidden = !text;
   if (g && an) ton.pause(true, true);
   if (an && document.pointerLockElement) document.exitPointerLock();
   if (an) { bordkarte.zeigeListe(); karte.oeffne(bordkarte); } else { karte.schliesse(); if (!g) fangeMaus(); }
@@ -516,7 +529,6 @@ async function holeFlugdatei() { const f = flug; if (!f?.schrieb || f.schrieb.n 
 
 $("losfliegen").addEventListener("click", () => { if (bereit) { ton.wecke(); starteFlug(); } });
 $("zuschauen").addEventListener("click", () => { if (bereit) { ton.wecke(); starteFlug(true); } });
-for (const [id, art] of [["dracheFeuer", "feuer"], ["dracheWasser", "wasser"]]) $(id).addEventListener("click", () => { if (bereit) { ton.wecke(); starteFlug(false, art); } });
 $("kSelbst").addEventListener("click", () => { setzeAuto(false); if (!pausiert) fangeMaus(); });
 $("pAuto").addEventListener("click", () => { ton.wecke(); setzeAuto(!flug?.auto); if (!flug?.auto) pause(false); });      // Autopilot an: Karte bleibt offen, er fliegt ja
 $("kPause").addEventListener("click", () => pause(true));
@@ -525,11 +537,24 @@ $("pWeiter").addEventListener("click", () => { ton.wecke(); pause(false); });
 $("pDatei").addEventListener("click", holeFlugdatei);
 $("pBuch").addEventListener("click", async () => { const id = await sichereFlug(); $("pausemenue").hidden = true; karte.schliesse(); betrachter.oeffne(id); });
 $("kRaffer").addEventListener("click", () => stelleRaffer({ 1: 2, 2: 4, 4: 8 }[flug?.raffer] ?? 1));
-$("pNeu").addEventListener("click", () => { ton.wecke(); $("pausemenue").hidden = true; karte.schliesse(); starteFlug(!!flug?.auto, flug?.drache?.art || ""); });
-$("pMenue").addEventListener("click", () => {
-  laeuft = false; karte.schliesse(); pausiert = false; beendeFlug(); if (schirm3d) schirm3d.gruppe.visible = false; wolken.leeren(); wetterbild.leeren(); mitflieger3d.leeren();
+$("pNeu").addEventListener("click", () => { ton.wecke(); $("pausemenue").hidden = true; karte.schliesse(); starteFlug(!!flug?.auto); });
+// Zurück ins Hauptmenü: Der eigene Schirm ist damit aus der Luft, auch bei den anderen einer Runde. ganz: gleich die Runde verlassen
+function insMenue(ganz = false) {
+  const inRunde = !!runde?.drin; laeuft = false; karte.schliesse(); pausiert = false; beendeFlug(); if (schirm3d) schirm3d.gruppe.visible = false; wolken.leeren(); wetterbild.leeren(); mitflieger3d.leeren();
   $("pausemenue").hidden = true; $("anzeige").hidden = true; $("menue").hidden = false; ton.pause(true); briefing(); zaehleFluege();
+  if (inRunde && ganz) runde.trenne(); else if (inRunde) notizMenue("Dein Schirm ist aus der Luft. Du bist noch in der Runde und kannst wieder losfliegen.", 7);
+}
+$("pMenue").addEventListener("click", () => insMenue()); $("pVerlassen").addEventListener("click", () => insMenue(true));
+// Zurück-Taste (zurueck.js): schließt, was offen ist; im Flug öffnet und schließt sie das Flugmenü, nach der Landung geht es ins Hauptmenü, dort kommt die Rückfrage
+const beendeFrage = (an) => { $("beenden").hidden = !an; if (an) $("bNein").focus(); };
+const verlauf = installiereZurueck(() => {
+  if (!$("beenden").hidden) return beendeFrage(false); if (!$("laden").hidden) return; if (betrachter.offen) return betrachter.schliesse();
+  if (flug) return flug.gelandet ? insMenue() : pause(!pausiert);
+  if (runde?.offenTafel) return runde.schliesse(); if (karte.offen) return karte.schliesse(); beendeFrage(true);
 });
+$("bNein").addEventListener("click", () => beendeFrage(false)); $("beenden").addEventListener("click", (e) => { if (e.target === $("beenden")) beendeFrage(false); });
+$("bJa").addEventListener("click", () => { runde?.trenne(); verlauf.verlasse(() => { beendeFrage(false); notizMenue("Der Browser lässt sich von hier aus nicht schließen. Du kannst das Fenster einfach zumachen.", 8); }); });
+addEventListener("keydown", (e) => { if (e.code === "Escape" && !$("beenden").hidden) { e.stopPropagation(); beendeFrage(false); } }, true);
 // Abstiegshilfen: Hände an die A- oder B-Gurte
 function greife(was) {
   if (!flug || flug.auto || pausiert || flug.gelandet) return;
@@ -583,6 +608,13 @@ function warneSchauer(z) {
   flug.gewarnt.add(g.id); const wo = himmelsrichtung(Math.atan2(g.x - z.p.x, -(g.z - z.p.z)) * 180 / Math.PI), km = Math.max(1, Math.round(Math.hypot(g.x - z.p.x, g.z - z.p.z) / 1000));
   notiz(g.front < 60 ? `Böenfront vom Schauer (${km} km ${wo}) ist da` : g.front < 330 ? `Schauer ${km} km ${wo}: Böenfront in etwa ${Math.round(g.front / 60)} min – jetzt landen` : `Überentwicklung ${km} km ${wo}: Abstand halten, rechtzeitig landen`);
 }
+// Kartenrand: bei 10, 5 und 2 km melden, jenseits davon den Weg zurück nennen
+function warneRand(z) {
+  const f = flug, R = H.rand(z.p.x, z.p.z), d = R ? R.abstand / 1000 : 99, wo = R ? `${himmelsrichtung(Math.atan2(R.x, -R.z) * 180 / Math.PI)}en` : ""; f.randStufe ??= 99;
+  if (d < 0) { if (f.randStufe || z.t > f.randZeit + 45) { notiz(`Hier endet die Karte. Zurück geht es nach ${wo}.`, 10); f.randStufe = 0; f.randZeit = z.t; } return; }
+  const stufe = [2, 5, 10].find((s) => d < s) ?? 99; if (stufe < f.randStufe) notiz(`Die Karte endet in ${Math.max(1, Math.round(d))} km im ${wo}`, 8);
+  if (stufe < f.randStufe || d > f.randStufe + 2) f.randStufe = stufe;
+}
 const HAENDE_HOCH = { bremseL: 0, bremseR: 0, gewicht: 0, beschleuniger: 0 };
 // Ein Stück Flug rechnen: Luft, Schirm, Mitflieger, Boden, Aufzeichnung, Anzeige
 function fliege(dt) {
@@ -605,7 +637,7 @@ function fliege(dt) {
     const V = z.verhaengt; if (flug.auto && V?.seil?.zeit > 1.5 && !z.rettung) zieheRetter(true); verhaenger(z); if (z.rettung?.offen === 1 && !flug.retterOffen) { flug.retterOffen = true; ton.stoss(12); }
     // Boden: Füße des Piloten
     const fuss = dreh(z.qq, v(S.rPilot.x, S.rPilot.y - 0.35, S.rPilot.z));
-    const hb = H.hoehe(z.p.x + fuss.x, z.p.z + fuss.z);
+    const hb = H.bodenUeberall(z.p.x + fuss.x, z.p.z + fuss.z);
     const m = messwerte(S, z, luft);
     flug.vario += (m.vario - flug.vario) * Math.min(1, dtFlug / 0.8);
     flug.hMax = Math.max(flug.hMax, z.p.y);
@@ -625,7 +657,7 @@ function fliege(dt) {
     flug.tonZeit = (flug.tonZeit || 0) - dt;
     if (flug.tonZeit < 0) {                                   // viermal je Sekunde: örtlicher Wind für Anzeige, Ton und Wasser
       flug.tonZeit = 0.25; const tl = flug.atmo.teile(z.p, z.t), f = z.t < 1 ? 1 : 0.12;
-      naesse(z, tl.regen, 0.25 * raffer); warneSchauer(z);
+      naesse(z, tl.regen, 0.25 * raffer); warneSchauer(z); warneRand(z);
       flug.sigma = tl.sigma; flug.wind.x += (tl.wind.x - flug.wind.x) * f; flug.wind.z += (tl.wind.z - flug.wind.z) * f;
       if (hb > -100) flug.bodenwind = flug.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind;
     }
@@ -640,7 +672,11 @@ function gleicheUhr(dt) {
   f.e.zeit += (Math.abs(ab) > 3 ? ab : ab * Math.min(1, dt / 4)) / 3600; f.atmo.stelleUhr(f.e.zeit); f.plan.uhr0 = f.e.zeit;
 }
 // Fenster im Hintergrund: Der Browser zeichnet nicht mehr. In einer Runde fliegt der Schirm trotzdem weiter, sonst hinge er für die anderen in der Luft
-setInterval(() => { if (!document.hidden || !flug?.e.runde || !runde?.drin) return; const j = performance.now(); let dt = Math.min(2, (j - tAlt) / 1000); tAlt = j; for (; dt > 1e-3; dt -= 0.1) fliege(Math.min(0.1, dt)); }, 500);
+// – aber nicht ewig: Nach zwei Minuten gilt der Flug als beendet, sonst flöge er ohne Piloten, bis er irgendwo einschlägt
+let verdecktAb = 0;
+setInterval(() => { if (!document.hidden) verdecktAb = 0; if (!document.hidden || !flug?.e.runde || !runde?.drin) return; const j = performance.now(); verdecktAb ||= j;
+  if (j - verdecktAb > 120000 && !flug.auto) { insMenue(); notizMenue("Das Spiel lag länger im Hintergrund, deshalb ist dein Schirm aus der Luft. In der Runde bist du noch.", 12); return; }
+  let dt = Math.min(2, (j - tAlt) / 1000); tAlt = j; for (; dt > 1e-3; dt -= 0.1) fliege(Math.min(0.1, dt)); }, 500);
 function bild(jetzt) {
   requestAnimationFrame(bild);
   if (!karteFrei() && jetzt - tAlt < 1000) return;
@@ -664,10 +700,10 @@ function bild(jetzt) {
     windsaecke.aktualisiere(dt, flug.atmo, flug.z.t, kamera.kam.position);
     klinge(dt);
   } else {
-    // Menü: langsamer Rundblick über dem Startgebiet
-    const a = jetzt / 1000 * 0.03, sp = startplaetze[+$("wStart").value || 0].welt;
-    kamera.kam.position.set(sp.x + Math.cos(a) * 2500, 2300, sp.z + Math.sin(a) * 2500);
-    kamera.kam.up.set(0, 1, 0); kamera.kam.lookAt(sp.x, 1300, sp.z); kamera.kam.updateProjectionMatrix();
+    // Menü: stehender Blick von der Talseite auf den gewählten Startplatz (bis 29.12.2026 kreiste die Kamera; das sah aus, als flöge der Schirm im Hintergrund weiter)
+    const sp = startplaetze[+$("wStart").value || 0], q = sp.welt, t = sp.bergab ?? { x: 0, z: 1 }, h = sp.hoehe ?? 1600, x = q.x + t.x * 2300 - t.z * 700, z = q.z + t.z * 2300 + t.x * 700, hb = H.hoehe(x, z);
+    kamera.kam.position.set(x, Math.max(h + 350, hb > -400 ? hb + 250 : 0), z);
+    kamera.kam.up.set(0, 1, 0); kamera.kam.lookAt(q.x, h - 150, q.z); kamera.kam.updateProjectionMatrix();
     if (!himmel.sonneVektor) { const { sonne } = wetterAus(leseMenue()); himmel.setzeSonne(sonne.richtung, sonne.hoehe); }
   }
   if (runde?.drin && flug) { kamera.kam.updateMatrixWorld(); runde.hud(jetzt, kamera.kam, flug.z, flug.m?.kurs ?? flug.kurs, !flug.gelandet || !pausiert); }
@@ -702,10 +738,15 @@ function landung(m, seil = null) {
   const zeilen = [["Flugzeit", `${std ? `${std}:${String(Math.floor(sek / 60) % 60).padStart(2, "0")} h` : `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, "0")} min`}`], ["größte Höhe", `${Math.round(flug.hMax)} m`], ["Höhengewinn", `${Math.round(w.gewinn)} m`], ["bestes Steigen", `${k(w.bestes)} m/s`], ["geflogen", `${k(w.weg / 1000)} km`],
     W.fai.km > 5 ? ["FAI-Dreieck", `${k(W.fai.km)} km`] : W.dreieck.km > 5 ? ["Dreieck", `${k(W.dreieck.km)} km`] : ["freie Strecke", `${k(W.frei.km)} km`], seil ? ["Hindernis", seil.name || ARTEN[seil.art].name] : ["Aufsetzen", `${k(Math.max(0, -m.vario))} m/s Sinken, ${(m.grund * 3.6).toFixed(0)} km/h`]];
   const text = `<dl>${zeilen.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>`;
-  f.tafel = [seil ? (seil.womit || ARTEN[seil.art].womit).replace(/^./, (c) => c.toUpperCase()) : retter ? "Am Rettungsschirm gelandet" : z.verhaengt?.seil ? "Verhängt abgestürzt" : hart ? "Harte Landung" : "Gelandet", text]; $("kSelbst").hidden = $("kRaffer").hidden = $("kRetter").hidden = true; sichereFlug(); setTimeout(() => { if (flug === f) pause(true, ...f.tafel); }, 600);
+  f.tafel = [seil ? (seil.womit || ARTEN[seil.art].womit).replace(/^./, (c) => c.toUpperCase()) : retter ? "Am Rettungsschirm gelandet" : !H.drin(z.p.x, z.p.z) ? "Außerhalb der Karte gelandet" : z.verhaengt?.seil ? "Verhängt abgestürzt" : hart ? "Harte Landung" : "Gelandet", text]; $("kSelbst").hidden = $("kRaffer").hidden = $("kRetter").hidden = true; sichereFlug(); setTimeout(() => { if (flug === f) pause(true, ...f.tafel); }, 600);
 }
 
 const zahl = (x, n = 0) => x.toFixed(n).replace(".", ",").replace("-", "−");
+/** Bremsbalken am Bildrand. Liegt ein Daumen auf, steht der Balken neben ihm: Anfang am Aufsetzpunkt, Füllung bis zum Finger, unteres Ende = 100 % */
+function zeigeBremse(id, seite, wert) {
+  const d = istTouch && !flug.auto ? steuerung.daumenZug(seite) : null, e = $(id), b = e.parentElement.style; e.style.height = `${(d ? d.weg / d.zug : wert) * 100}%`;
+  if (d) { b.top = `${d.y0}px`; b.bottom = "auto"; b.height = `${d.zug}px`; } else if (b.top) b.top = b.bottom = b.height = "";
+}
 function anzeige(m, hb) {
   const z = flug.z;
   const vz = $("varioZeile");
@@ -739,7 +780,7 @@ function anzeige(m, hb) {
     n = P.naechste(z.p, flug.wind, S.d.ziel.trimm / 3.6, S.d.ziel.gleiten); if (n && flug.drache) n.ankunft = -999;      // er gleitet nicht, er fliegt
   }
   $("streckenzeile").hidden = !n; if (n) { $("zielpfeil").style.transform = `rotate(${n.kurs - m.kurs}deg)`; $("zieltext").textContent = `${n.name} · ${zielText(n)}`; }
-  $("bremseL").style.height = `${z.bL * 100}%`; $("bremseR").style.height = `${z.bR * 100}%`;
+  zeigeBremse("bremseL", -1, z.bL); zeigeBremse("bremseR", 1, z.bR);
   $("gasWert").style.width = `${z.bar * 100}%`;
   const not = !flug.gelandet && !z.rettung && !flug.auto && inNot(); $("kRetter").hidden = !not; if (not) $("kRetter").textContent = istTouch ? "Rettung ziehen" : "Rettung ziehen: Taste F";
   const meld = z.rettung ? (z.rettung.offen < 1 ? "Rettung öffnet" : "") : z.verhaengt?.seil ? `Verhängt${flug.verhaengtMit ? ` mit ${flug.verhaengtMit}` : ""}!` : flug.krawatte ? `Verhänger ${flug.krawatte}!${flug.auto ? "" : ` ${flug.krawatte === "links" ? "Rechts" : "Links"} gegenhalten, Stabilo${istTouch ? "" : " (O)"}`}` : z.geklappt - (z.ohrNach ? 0.3 : 0) > 0.15 ? "Klapper!" : z.bStall > 0 || z.bNach > 0 ? "" : z.abrissAnteil > 0.3 ? (z.ohren > 0 ? "Sackflug! Ohren auf, Gas" : "Strömungsabriss!") : "";
@@ -759,6 +800,7 @@ runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz,
     document.body.classList.toggle("runde", drin); if (drin && !eigeneFelder) eigeneFelder = WETTERFELDER.map((id) => $(id).value);
     if (drin) { const W = runde.wetter; $("wMonat").value = W.monat; begrenzeZeit(W.monat); $("wZeit").value = W.zeit; $("wRichtung").value = W.windaus === "auto" ? "auto" : W.windaus; $("wWind").value = W.wind; $("wThermik").value = W.thermik; $("wLabil").value = [0, 0.5, 1, 2].reduce((a, b) => (Math.abs(b - (W.labil || 0)) < Math.abs(a - (W.labil || 0)) ? b : a)); $("wPiloten").value = 0; }
     else if (eigeneFelder) { WETTERFELDER.forEach((id, i) => { $(id).value = eigeneFelder[i]; }); eigeneFelder = null; if (flug?.e.runde) { flug.e.runde = null; if (flug.schwarm) flug.schwarm.anzahl = Math.max(6, flug.schwarm.alle.length); if (flug.auto) $("kRaffer").hidden = false; } }
+    for (const o of $("wSchirm").options) if (DRACHEN[o.value]) o.disabled = drin; if (drin && DRACHEN[$("wSchirm").value]) { $("wSchirm").value = meinSchirm; zeigeSchirm(); notizMenue(`In einer Runde fliegen alle mit dem Gleitschirm, du mit dem ${SCHIRME[meinSchirm].name}.`, 7); }
     for (const id of WETTERFELDER) $(id).disabled = drin; vorschau.key = ""; berichtKey = ""; if (!flug) briefing();
   } });
 setInterval(() => { if (runde.drin && !flug && bereit) briefing(); }, 60000);

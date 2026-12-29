@@ -2,15 +2,28 @@
 // Maus (nach Klick eingefangen): nach hinten ziehen = beide Bremsen, nach links/rechts = linke/rechte Leine dazu; Rad = Beschleuniger.
 //   Rechte Maustaste halten = umschauen (beim Zuschauen jede Taste, ohne eingefangene Maus). A/D oder ←/→ = Gewicht verlagern. Leertaste/H = Hände hoch (Bremsen lösen).
 // Handy: linke und rechte Bildschirmhälfte je ein Daumen. Nach unten ziehen = Bremse dieser Seite, Loslassen = Hände hoch.
+//   Der Weg bis 100 % endet immer über dem unteren Bildrand, auch wenn der Daumen tief ansetzt (bremsweg). Der Balken am Rand steht dann neben dem Daumen.
 //   Knöpfe neben dem Gas (Tasten O und X): Ohren und B-Stall ziehen, noch einmal = loslassen. Solange sind die Hände an den Gurten: Zug an einer
 //   Bremse verlagert nur das Gewicht, beide Bremsen kräftig ziehen lässt die Gurte los.
 //   Gasregler unten in der Mitte: antippen/schieben, bleibt stehen (wie ein eingehakter Beschleuniger). Auch: beide Daumen
 //   nach oben schieben = Beschleuniger, solange gehalten. Daumen seitlich = Gewicht verlagern. Wischen im oberen Streifen = umschauen.
+/**
+ * Bremsweg am Handy: y0 Aufsetzpunkt, H Bildhöhe (Pixel). Üblich sind 38 % der Bildhöhe, höchstens 170 Pixel (gut 3 cm). Ist unter dem Daumen weniger Platz, endet der Weg 14 Pixel
+ * über dem Rand: Der Zug beginnt dann genauso fein wie sonst und wird nach unten hin kräftiger. Rückgabe: { zug: Weg bis 100 % (Pixel), rund: Anteil der Krümmung }
+ */
+export function bremsweg(y0, H, empf = 1) { const voll = Math.min(0.38 * Math.max(320, H), 170) / empf, zug = Math.max(28, Math.min(voll, H - 14 - y0)); return { zug, rund: Math.max(0, 1 - zug / voll) }; }
+/** Bremse 0…1 zum Weg des Daumens (Pixel nach unten) */
+export function bremszug(weg, { zug, rund }) { const t = Math.max(0, Math.min(1, weg / zug)); return t * (1 - rund) + rund * t * t; }
+
+// Mausweg (Pixel) bis zur vollen Bremse bei 100 % Empfindlichkeit: mit einer üblichen Maus rund 5 cm. Bis 29.12.2026 waren es 0,6 Bildhöhen (≈ 570), da riss der Schirm schon nach 1 bis 2 cm ab
+const MAUSWEG = 2400;
+
 export class Steuerung {
   constructor(flaeche) {
     this.flaeche = flaeche;
     this.ein = { bremseL: 0, bremseR: 0, gewicht: 0, beschleuniger: 0 };
     this.blick = { gier: 0, nick: 0 };
+    this.empf = { maus: 1, daumen: 1 };      // empfindlich.js
     this.stick = { x: 0, y: 0 };       // Maus: x −1…1 (links/rechts), y 0…1 (hinten = Bremse)
     this.barStufe = 0;                 // Mausrad: 0…1 in Achteln
     this.tasten = new Set();
@@ -32,7 +45,7 @@ export class Steuerung {
         this.blick.nick = Math.max(-1.3, Math.min(1.45, this.blick.nick));
         return;
       }
-      const k = 1 / Math.max(300, innerHeight * 0.6);
+      const k = this.empf.maus / MAUSWEG;
       this.stick.x = Math.max(-1, Math.min(1, this.stick.x + e.movementX * k));
       this.stick.y = Math.max(0, Math.min(1, this.stick.y + e.movementY * k));
     });
@@ -75,7 +88,7 @@ export class Steuerung {
           continue;
         }
         const blick = this.zuschauen || t.clientY < innerHeight * 0.22;
-        this.daumen.set(t.identifier, { seite: t.clientX < innerWidth / 2 ? -1 : 1, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, blick, gier0: this.blick.gier, nick0: this.blick.nick });
+        this.daumen.set(t.identifier, { seite: t.clientX < innerWidth / 2 ? -1 : 1, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, blick, gier0: this.blick.gier, nick0: this.blick.nick, ...bremsweg(t.clientY, innerHeight, this.empf.daumen) });
       }
     }, opt);
     flaeche.addEventListener("touchmove", (e) => {
@@ -94,6 +107,9 @@ export class Steuerung {
     const v = Math.max(0, Math.min(1, (x - r.left) / r.width));
     this.barStufe = v < 0.06 ? 0 : v;
   }
+
+  /** Bremsanzeige am Handy: Aufsetzpunkt, Weg und Zug (Pixel) des Daumens dieser Seite, sonst null */
+  daumenZug(seite) { if (this.griff) return null; for (const d of this.daumen.values()) if (d.seite === seite && !d.blick && !d.gas) return { y0: d.y0, zug: d.zug, weg: Math.max(0, Math.min(d.zug, d.y - d.y0)) }; return null; }
 
   /** Ohren oder B-Stall ziehen, noch einmal: loslassen */
   greife(was) { this.griff = this.griff === was ? null : was; this.stick.x = this.stick.y = 0; if (this.griff === "bstall") this.barStufe = 0; }
@@ -128,7 +144,7 @@ export class Steuerung {
           continue;
         }
         const dy = (d.y - d.y0) / (0.38 * H), dx = (d.x - d.x0) / (0.25 * H);
-        const b = Math.max(0, Math.min(1, dy));
+        const b = bremszug(d.y - d.y0, d);
         if (d.seite < 0) bL = Math.max(bL, b); else bR = Math.max(bR, b);
         if (dy < -0.12) { vor += Math.min(1, (-dy - 0.12) / 0.6); nVor++; }
         if (Math.abs(dx) > 0.15) { seit += Math.sign(dx) * Math.min(1, (Math.abs(dx) - 0.15) / 0.6); }

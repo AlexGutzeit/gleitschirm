@@ -108,21 +108,23 @@ export class Karte3D {
 
   // ---- Eingabe
   bindeEingabe() {
-    const f = this.q("#karteFang"); let weg = 0, start = null, paar = null;
+    // start: Auflagepunkt, solange es noch ein Tipp sein kann. Ein Daumen wackelt beim Tippen mehrere Pixel und bleibt gern etwas liegen; bis 29.12.2026 zählte
+    // der Weg aller Bewegungen zusammen (8 Pixel), da wurde am Handy fast jeder Tipp zum Drehen. Jetzt zählt der Abstand vom Auflagepunkt
+    const f = this.q("#karteFang"); let start = null, paar = null; const SPIEL = { mouse: 5, pen: 9 };
     const mitte = () => { const [a, b] = [...this.finger.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), w: Math.atan2(b.y - a.y, b.x - a.x) }; };
     f.addEventListener("contextmenu", (e) => e.preventDefault());
     f.addEventListener("pointerdown", (e) => { if (!this.insel) return; f.setPointerCapture(e.pointerId); this.finger.set(e.pointerId, { x: e.clientX, y: e.clientY, knopf: e.button, um: e.shiftKey || e.ctrlKey });
-      if (this.finger.size === 1) { weg = 0; start = { x: e.clientX, y: e.clientY, t: performance.now() }; } else { start = null; paar = this.finger.size === 2 ? mitte() : null; } this.q("#karteHinweis").hidden = true; });
+      if (this.finger.size === 1) { start = { x: e.clientX, y: e.clientY, t: e.timeStamp }; } else { start = null; paar = this.finger.size === 2 ? mitte() : null; } this.q("#karteHinweis").hidden = true; });
     f.addEventListener("pointermove", (e) => {
       const p = this.finger.get(e.pointerId); if (!p) { if (this.insel && e.pointerType === "mouse") this.schwebe(e.clientX, e.clientY); return; }
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-      if (this.finger.size === 1) { weg += Math.hypot(dx, dy); if (weg > 6 || !start) { if (p.knopf > 0 || p.um) this.schiebe(dx, dy); else this.drehe(dx, dy); } }
+      if (this.finger.size === 1) { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > (SPIEL[e.pointerType] ?? 15)) start = null; if (!start) { if (p.knopf > 0 || p.um) this.schiebe(dx, dy); else this.drehe(dx, dy); } }
       else if (this.finger.size === 2 && paar) {
         const m = mitte(); this.schiebe(m.x - paar.x, m.y - paar.y); if (paar.d > 20 && m.d > 20) this.zoome(paar.d / m.d, m.x, m.y);
         const w = Math.atan2(Math.sin(m.w - paar.w), Math.cos(m.w - paar.w)); this.soll.g += w; paar = m;
       }
     });
-    const los = (e) => { if (!this.finger.delete(e.pointerId)) return; if (start && weg <= 8 && e.type === "pointerup" && e.button <= 0 && performance.now() - start.t < 700) this.tippe(e.clientX, e.clientY); start = null; paar = this.finger.size === 2 ? mitte() : null; };
+    const los = (e) => { if (!this.finger.delete(e.pointerId)) return; if (start && e.type === "pointerup" && e.button <= 0 && e.timeStamp - start.t < 3000) this.tippe(start.x, start.y); start = null; paar = this.finger.size === 2 ? mitte() : null; };
     f.addEventListener("pointerup", los); f.addEventListener("pointercancel", los);
     f.addEventListener("wheel", (e) => { e.preventDefault(); if (this.insel) this.zoome(Math.exp(klemme(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * 0.0016), e.clientX, e.clientY); }, { passive: false });
     f.addEventListener("dblclick", (e) => { if (!this.insel) return; const p = this.treffer(e.clientX, e.clientY); if (p) this.fliegeZu(p.x, p.z, Math.max(NAH, this.soll.a * 0.4)); });

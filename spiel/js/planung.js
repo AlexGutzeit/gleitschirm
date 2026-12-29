@@ -19,9 +19,9 @@ export class Flugplan {
   /** Ende der Thermik als Flugzeit (s) */
   ende(y) { const k = kennzeiten(this.A.tag, y); return ((k.bis ?? this.uhr0 + 1) - this.uhr0) * 3600; }
   async namen() { this.liste ??= [...(await holeGipfel()).map((g) => ({ ...g, ...this.H.geoZuWelt(g.lat, g.lon) })), ...this.orte]; return this.liste; }
-  /** Name und genaue Stelle für einen angetippten Punkt: Gipfel in der Nähe, sonst „Punkt n“ */
-  async benenne(x, z) {
-    let best = null, d0 = 1; for (const g of await this.namen()) { const d = Math.hypot(g.x - x, g.z - z), w = d / (500 + 250 * Math.min(4, Math.sqrt(g.rang ?? 4))); if (w < d0) { d0 = w; best = g; } }
+  /** Name und genaue Stelle für einen angetippten Punkt: Gipfel in der Nähe, sonst „Punkt n“. fang: so weit (m) darf der Punkt zum Gipfel springen */
+  async benenne(x, z, fang = 1500) {
+    let best = null, d0 = 1; for (const g of await this.namen()) { const d = Math.hypot(g.x - x, g.z - z), w = d / Math.min(fang, 500 + 250 * Math.min(4, Math.sqrt(g.rang ?? 4))); if (w < d0) { d0 = w; best = g; } }
     return best ? { x: best.x, z: best.z, name: best.name, h: best.h } : { x, z, name: null, h: this.H.hoehe(x, z) };
   }
   nimm(route) { if (this.weg) this.weg.setze(route); else this.weg = verfolge(route); this.punkte = route.wenden.map((w) => ({ ...w })); this.stand = this.stand === undefined ? 0 : this.stand + 1; }

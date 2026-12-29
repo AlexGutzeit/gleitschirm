@@ -17,7 +17,7 @@ import { kachelZuLat, kachelZuLon, latZuKachel, lonZuKachel, stufenHuelle } from
 const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`;
 const RELIEF = `${DATEN}/quellen/talwind`;
 // grobes Gitter: Zeilen von Nord nach Süd, 15″ Breite (463 m) × 24″ Länge (≈ 505 m)
-const N = 49, S = 45, W = 9, O = 15, PY = 15, PX = 24, NX = (O - W) * 3600 / PX, NY = (N - S) * 3600 / PY;
+const N = 49, S = 45, W = 8, O = 15, PY = 15, PX = 24, NX = (O - W) * 3600 / PX, NY = (N - S) * 3600 / PY;
 const DY = 111320 * PY / 3600, dxBei = (lat) => 111320 * Math.cos(lat * Math.PI / 180) * PX / 3600;
 const latVon = (j) => N - (j + 0.5) * PY / 3600, lonVon = (i) => W + (i + 0.5) * PX / 3600;
 
@@ -159,7 +159,9 @@ else if (process.argv[2]) {
       "St. Lorenzen": [46.785, 11.90], "Campitello": [46.476, 11.742], "Predazzo": [46.31, 11.60], "St. Ulrich": [46.574, 11.672], "Obertilliach": [46.706, 12.617], "Bozen Süd": [46.45, 11.31],
       "Valstagna (Brenta)": [45.86, 11.665], "Bassano": [45.775, 11.73], "Primolano": [45.965, 11.70], "Quero (Piave)": [45.925, 11.94], "Valdobbiadene": [45.895, 11.99], "Feltre": [46.01, 11.90],
       "Belluno": [46.135, 12.21], "Longarone": [46.265, 12.30], "Vittorio Veneto": [45.99, 12.30], "Alpago": [46.12, 12.36], "Barcis (Cellina)": [46.19, 12.56], "Meduno": [46.215, 12.79],
-      "Gemona (Tagliamento)": [46.27, 13.09], "Tolmezzo": [46.39, 13.02], "Agordo": [46.28, 12.03], "Fiera di Primiero": [46.175, 11.83] };
+      "Gemona (Tagliamento)": [46.27, 13.09], "Tolmezzo": [46.39, 13.02], "Agordo": [46.28, 12.03], "Fiera di Primiero": [46.175, 11.83],
+      "Lustenau": [47.43, 9.65], "Altstätten": [47.37, 9.56], "Feldkirch": [47.25, 9.60], "Buchs": [47.165, 9.49], "Sargans": [47.05, 9.45], "Flums (Seez)": [47.10, 9.34], "Bludenz": [47.15, 9.81], "Schruns": [47.075, 9.915],
+      "Klostertal (Dalaas)": [47.125, 9.99], "Andelsbuch": [47.41, 9.89], "Bezau": [47.385, 9.905], "Au": [47.32, 9.985], "Appenzell": [47.33, 9.41], "Wildhaus": [47.205, 9.35], "Damüls": [47.28, 9.89] };
     for (const [n, [la, lo]] of Object.entries(orte)) {
       const t = nah.filter((q) => Math.hypot((q.lat - la) * 111320, (q.lon - lo) * 76000) < 1600).sort((a, b) => b.km2 - a.km2)[0]; if (!t) continue;
       const aus = (Math.atan2(-t.ux, -t.uy) * 180 / Math.PI + 360) % 360;

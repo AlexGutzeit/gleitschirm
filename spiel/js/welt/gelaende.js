@@ -106,6 +106,10 @@ uniform float spiegelEbene;
 uniform float schuerzeTiefe;
 uniform float feldGroesse;
 uniform sampler2D boden;
+#ifdef KARTENRAND
+uniform sampler2D randBild;      // je Kachel der gröbsten Stufe ein Bildpunkt: gibt es dort Gelände?
+uniform vec4 randLage;
+#endif
 uniform vec2 schneeGrenze;
 ${wolkenSchattenGLSL()}
 ${bergLichtGLSL}
@@ -286,7 +290,14 @@ ${tiefeFrag}
   float x = dh / dunstSkala;
   float k = abs(x) > 1e-3 ? (1.0 - exp(-x)) / x : 1.0;
   float tau = d / dunstWeite * a * k;
-  c = mix(c, dunstTon((ort - cameraPosition) / max(d, 0.01)), 1.0 - exp(-tau));
+  vec3 blick = (ort - cameraPosition) / max(d, 0.01);
+  c = mix(c, dunstTon(blick), 1.0 - exp(-tau));
+#ifdef KARTENRAND
+  // Kartenrand: Auf den letzten Kilometern läuft das Gelände in die Farbe aus, die der Himmel dahinter hat (dieselbe Formel wie in himmel.js)
+  float leer = 1.0 - smoothstep(0.53, 0.97, texture2D(randBild, (ort.xz - randLage.xy) * randLage.zw).r);
+  vec3 dahinter = blick.y < 0.0 ? dunstFarbe * (1.0 - 0.25 * min(1.0, -blick.y * 4.0)) : mix(dunstFarbe, zenitFarbe, pow(blick.y, 0.45));
+  c = mix(c, dahinter + dunstTon(blick) - dunstFarbe, leer);
+#endif
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -318,6 +329,7 @@ export class Gelaende {
       t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true;
       this.bodenU.boden.value = t;
     });
+    this.bodenU = { ...this.bodenU, ...this.randKarte(hoehen) };
     this._sicht = new THREE.Frustum(); this._pv = new THREE.Matrix4(); this._kugel = new THREE.Sphere();
     this.szene = szene; this.H = hoehen; this.basis = basis; this.faktor = faktor; this.grobBis = grobBis;
     this.gleichzeitig = gleichzeitig; this.vorrat = vorrat; this.wurzelWeite = wurzelWeite;
@@ -330,6 +342,16 @@ export class Gelaende {
     this.sichtbar = new Set();
     this.zaehler = { dreiecke: 0, kacheln: 0 };
   }
+
+  // Wo gibt es Gelände? Ein Bildpunkt je Kachel der gröbsten Stufe, dazwischen weich: 0,5 an der Kante, 1 in der Mitte einer Randkachel (≈ 7 km weiter innen)
+  randKarte(H) {
+    const z = H.zMin, s = H.stufe(z), b = s.x[1] - s.x[0] + 3, h = s.y[1] - s.y[0] + 3, d = new Uint8Array(b * h), g = H.kachelGroesse(z), e = H.kachelEcke(z, s.x[0] - 1, s.y[0] - 1);
+    for (let j = 0; j < h; j++) for (let i = 0; i < b; i++) d[j * b + i] = H.gibt(z, s.x[0] - 1 + i, s.y[0] - 1 + j) ? 255 : 0;
+    const t = new THREE.DataTexture(d, b, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+    return { randBild: { value: t }, randLage: { value: new THREE.Vector4(e.x, e.z, 1 / (g * b), 1 / (g * h)) } };
+  }
+  /** Liegt die Kachel im äußersten Ring der Karte? Nur dort läuft das Gelände in den Dunst aus */
+  amKartenrand(z, x, y) { const k = z - this.H.zMin, a = x >> k, b = y >> k; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!this.H.gibt(this.H.zMin, a + i, b + j)) return true; return false; }
 
   kachel(z, x, y) {
     const key = Hoehen.schluessel(z, x, y);
@@ -441,7 +463,7 @@ export class Gelaende {
       wtex.onUpdate = () => wbild.close();
       wtex.needsUpdate = true;
     }
-    const mach = (defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: this.schlag ? { ...defines, SCHLAG: 1 } : defines, uniforms });
+    const rand = this.amKartenrand(k.z, k.x, k.y) ? { KARTENRAND: 1 } : null, mach = (defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: { ...defines, ...(this.schlag && { SCHLAG: 1 }), ...rand }, uniforms });
     const uniforms = { ...this.licht, ...this.wasserU, ...this.bodenU, karte: { value: tex || Gelaende.grau() },
         wasser: { value: wtex || Gelaende.grau() }, wasserAn: { value: wtex ? 1 : 0 }, schuerzeTiefe: { value: tiefe }, feldGroesse: { value: groesse } };
     k.mach = mach; k.matNah = mach({}); k.matFern = mach({ TIEFE_ECKE: 1 });   // je nach Abstand: Tiefe je Bildpunkt oder je Eckpunkt

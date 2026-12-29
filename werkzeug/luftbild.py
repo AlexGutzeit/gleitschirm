@@ -65,7 +65,9 @@ KACHELDIENST = {"agea2024": ("ag24", _AGEA.format(j=2024)), "agea2023": ("ag23",
 # Grenze nicht berühren, werden gar nicht erst abgefragt. Die OSM-Grenze liegt auf wenige Meter genau auf der Schnittkante des
 # Dienstes (Pordoi, Sellajoch 27.12.2026 verglichen); 1 Bildpunkt nach innen gezogen. Weiß als Erkennung taugt nicht: heller
 # Dolomitfels ist ebenso weiß wie das Rauschen.
-GRENZMASKE = {"trentino": "trentino"}
+# SWISSIMAGE: die Quadrate reichen über die Landesgrenze hinaus, frei ist nur der Teil in der Schweiz und in Liechtenstein. Hier 1 Bildpunkt nach außen,
+# sonst bliebe zwischen den Masken zweier Länder ein Strich Sentinel-2 stehen.
+GRENZMASKE = {"trentino": (("trentino",), -1), "schweiz": (("schweiz", "liechtenstein"), 1)}
 gebiet = json.load(open(f"{KACHELN}/gebiet.json"))
 QUELLEN = gebiet.get("luftbildAusland", ["bayern"])     # Reihenfolge = Vorrang
 stufen = json.load(open(f"{KACHELN}/stufen.json"))
@@ -175,9 +177,27 @@ _grenzen, _beruehrt = {}, {}
 
 def grenzmaske(quelle, z, x, y):
     """512²-Maske (L) einer Quelle ohne Durchsicht: 255 innerhalb ihrer Grenze; None, wenn die Quelle keine Maske braucht."""
-    name = GRENZMASKE.get(quelle)
-    if not name:
+    if quelle not in GRENZMASKE:
         return None
+    namen, rand = GRENZMASKE[quelle]
+    with _grenzen_sperre:
+        for name in namen:
+            _lies_grenze(name)
+    w = 2 * math.pi * R / 2 ** z
+    x0, y1 = -math.pi * R + x * w, math.pi * R - y * w
+    m = Image.new("L", (512, 512), 0)
+    zeichnen = ImageDraw.Draw(m)
+    for rolle, p, (a, b, c, e) in sorted((r for n in namen for r in _grenzen[n]), key=lambda r: r[0] != "outer"):
+        if c < x0 or a > x0 + w or e < y1 - w or b > y1:
+            continue
+        zeichnen.polygon([((px - x0) / w * 512, (y1 - py) / w * 512) for px, py in p], fill=255 if rolle == "outer" else 0)
+    return m.filter(ImageFilter.MinFilter(3) if rand < 0 else ImageFilter.MaxFilter(3))
+
+
+_grenzen_sperre = threading.Lock()
+
+
+def _lies_grenze(name):
     if name not in _grenzen:
         d = json.load(open(f"{DATEN}/quellen/grenzen/{name}.json"))
         _grenzen[name] = []
@@ -185,15 +205,6 @@ def grenzmaske(quelle, z, x, y):
             p = [(lon * math.pi / 180 * R, R * math.log(math.tan(math.pi / 4 + lat * math.pi / 360))) for lon, lat in r["punkte"]]
             xs, ys = [q[0] for q in p], [q[1] for q in p]
             _grenzen[name].append((r["rolle"], p, (min(xs), min(ys), max(xs), max(ys))))
-    w = 2 * math.pi * R / 2 ** z
-    x0, y1 = -math.pi * R + x * w, math.pi * R - y * w
-    m = Image.new("L", (512, 512), 0)
-    zeichnen = ImageDraw.Draw(m)
-    for rolle, p, (a, b, c, e) in _grenzen[name]:
-        if c < x0 or a > x0 + w or e < y1 - w or b > y1:
-            continue
-        zeichnen.polygon([((px - x0) / w * 512, (y1 - py) / w * 512) for px, py in p], fill=255 if rolle == "outer" else 0)
-    return m.filter(ImageFilter.MinFilter(3))
 
 
 def beruehrt(quelle, z, x, y):
@@ -204,15 +215,13 @@ def beruehrt(quelle, z, x, y):
         if k not in _beruehrt:
             _beruehrt[k] = beruehrt(*k) and wms(*k).getchannel("A").getbbox() is not None
         return _beruehrt[k] and not verdeckt(quelle, *k[1:])
-    if quelle == "schweiz":
-        return bool(ausland_ziele(quelle, z, x, y))
     if quelle in KACHELDIENST:
         return not verdeckt(quelle, z, x, y)
     if quelle not in GRENZMASKE:
         return True
     k = (quelle, z, x, y)
     if k not in _beruehrt:
-        _beruehrt[k] = grenzmaske(quelle, z, x, y).getbbox() is not None
+        _beruehrt[k] = grenzmaske(quelle, z, x, y).getbbox() is not None and (quelle != "schweiz" or bool(ausland_ziele(quelle, z, x, y)))
     return _beruehrt[k]
 
 
@@ -253,8 +262,9 @@ def wms(quelle, z, x, y):
     if not beruehrt(quelle, z, x, y):
         return Image.new("RGBA", (512, 512))
     if quelle == "schweiz":
-        m, v = schweiz()
-        return m.kachel(holen, v, f"{ROH}/ch/km", z, x, y)
+        m, v = schweiz(); bild = m.kachel(holen, v, f"{ROH}/ch/km", z, x, y)
+        bild.putalpha(ImageChops.multiply(bild.getchannel("A"), grenzmaske(quelle, z, x, y)))
+        return bild
     if quelle in KACHELDIENST:
         bild = Image.new("RGBA", (512, 512))
         for n, (url, pfad) in enumerate(ausland_ziele(quelle, z, x, y)):

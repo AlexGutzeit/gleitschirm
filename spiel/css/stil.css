@@ -58,7 +58,7 @@ body.touch #gasRahmen { width: 34vw; max-width: 260px; height: 22px; border-radi
 .tonzeile b { flex: none; width: 46px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
 .tonhaken { display: block; grid-column: 1 / -1; font-size: 13px; opacity: .9; padding: 3px 0; } .tonhaken input { vertical-align: -2px; margin: 0 4px 0 0; }
 #tonMenue { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 18px; margin-top: 8px; }
-#tonPause { max-width: 420px; margin-top: 6px; }
+#tonPause, #steuerPause { max-width: 420px; margin-top: 6px; } #steuerMenue { max-width: 460px; margin-top: 8px; } .empfHilfe { display: block; font-size: 12.5px; opacity: .8; margin: 0 0 6px; }
 
 /* Grafikstufe (grafik.js) */
 .grafikfeld { font-size: 14px; margin-top: 8px; } .grafikzeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .grafikzeile select { font: inherit; font-size: 15px; flex: none; }
@@ -155,11 +155,16 @@ body.inKarte #menue { visibility: hidden; } #karte { position: fixed; inset: 0; 
 .btKopf h2 { margin: 0; font-size: 18px; } .btKopf span { opacity: .75; font-variant-numeric: tabular-nums; } .btKopf button { margin-left: auto; }
 .bordtafel button { font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: #3c5166; border: 0; border-radius: 10px; padding: 8px 12px; cursor: pointer; } .bordtafel #pWeiter, .bordtafel.gelandet #pBuch { background: #e8a33a; color: #1d1d1d; }
 .bordtafel .reihe { gap: 7px; margin-top: 10px; } .bordtafel .reihe button { font-size: 14px; padding: 8px 12px; border-radius: 10px; background: #3c5166; color: #fff; } .bordtafel .reihe.klein button { font-size: 13px; padding: 6px 10px; background: rgba(255,255,255,.12); }
+#beenden { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(8, 13, 20, .62); } #beenden[hidden] { display: none; }
+#beenden > div { background: rgb(22, 32, 44); border: 1px solid rgba(255,255,255,.22); border-radius: 16px; padding: 18px 20px 20px; max-width: 86vw; text-align: center; } #beenden h2 { margin: 0; font-size: 20px; } #beenden .reihe { justify-content: center; margin-top: 16px; } #beenden .reihe #bJa { background: #9c3a2c; }
+/* Fußzeile: Beenden und Verlassen bleiben sichtbar, auch wenn die Tafel darüber lang ist (am Handy lagen sie unter dem Rand) */
+.btFuss { display: flex; gap: 7px; position: sticky; bottom: -12px; margin: 12px -14px -12px; padding: 9px 14px 11px; background: rgba(18, 28, 40, .97); border-top: 1px solid rgba(255,255,255,.14); z-index: 1; }
+.btFuss button { flex: 1 1 auto; font-size: 13.5px; padding: 9px 8px; white-space: nowrap; } .btFuss #pNeu { background: rgba(255,255,255,.14); } .btFuss #pMenue, .btFuss #pVerlassen { background: #9c3a2c; } .bordtafel.gelandet .btFuss #pMenue { background: #3c5166; } .btFuss [hidden] { display: none; }
 .bordtafel.gelandet .reihe #pBuch { background: #e8a33a; color: #1d1d1d; }
 #btWerte { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } #btWerte div { background: rgba(255,255,255,.07); border-radius: 9px; padding: 5px 4px 4px; text-align: center; min-width: 0; }
 #btWerte b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; } #btWerte small { display: block; font-size: 10px; opacity: .75; white-space: nowrap; } #btWerte .steigt b { color: #9ef59a; } #btWerte .sinkt b { color: #ffb4a0; }
 #btWarnung { background: #a3271c; font-weight: 650; padding: 8px 10px; border-radius: 10px; margin-bottom: 7px; }
-.bordtafel p { margin: 7px 0 0; opacity: .85; font-size: 13px; } .bordtafel h3 { margin: 12px 0 0; font-size: 15px; } #btHinweis { color: #ffd27a; opacity: 1; }
+.bordtafel p { margin: 7px 0 0; opacity: .85; font-size: 13px; } .bordtafel h3 { margin: 12px 0 0; font-size: 15px; }
 #btPunkte { margin: 6px 0 0; padding: 0; list-style: none; counter-reset: wende; } #btPunkte li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 4px 0 4px 26px; position: relative; border-top: 1px solid rgba(255,255,255,.1); }
 #btPunkte li::before { counter-increment: wende; content: counter(wende); position: absolute; left: 0; top: 5px; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.18); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; } #btPunkte li b { font-weight: 550; }
 #btPunkte .jetzt::before { background: #ff56d6; color: #1a0614; } #btPunkte .jetzt b { font-weight: 700; } #btPunkte .fertig { opacity: .5; } #btPunkte .fertig::before { content: "✓"; } #btPunkte span { font-size: 12.5px; opacity: .85; font-variant-numeric: tabular-nums; }
@@ -170,6 +175,9 @@ body.inKarte #menue { visibility: hidden; } #karte { position: fixed; inset: 0; 
 .marke.ich { color: #ffd21f; z-index: 3; } .marke.ich svg { width: 46px; height: 46px; } .marke.bot { color: #e9eef2; } .marke.bot svg { width: 22px; height: 22px; opacity: .9; } .marke.freund { color: #57d1ff; z-index: 2; }
 .marke span { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 3px; font-size: 13px; font-weight: 650; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 3px rgba(0,0,0,.9); }
 .marke.pin { width: 24px; height: 34px; z-index: 1; } .marke.pin i { position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin-left: -12px; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg); background: #ff56d6; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.6); font-size: 0; }
+.marke.pin.wartet i { animation: wartet .7s ease-in-out infinite alternate; } @keyframes wartet { to { background: #ffd0f2; } }
+#kartenwort { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: max-content; max-width: 88vw; font-size: 14px; line-height: 1.35; text-align: center; color: #ffe2a6; background: rgba(12, 19, 28, .86); padding: 6px 12px; border-radius: 10px; pointer-events: none; }
+.tippRing { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 3px solid #ff9be9; border-radius: 50%; animation: tippRing .5s ease-out forwards; } @keyframes tippRing { from { transform: scale(.25); opacity: 1; } to { transform: scale(1); opacity: 0; } }
 .marke.pin i::after { content: ""; } .marke.pin span { left: 16px; top: 11px; }
 #karte[data-art="flug"] #karteLaden { background: transparent; align-items: flex-end; justify-content: flex-start; font-size: 14px; padding: 0 0 12px 14px; text-shadow: 0 1px 3px #000; }
 #karte:not([data-art="wahl"]) #karteKopf .fahne, #karte[data-art="flug"] #karteKopf, #karte:not([data-art="wahl"]) #platzkarte, #karte:not([data-art="wahl"]) #karteHinweis { display: none; }
@@ -210,7 +218,7 @@ body.karteImFlug :is(#mitteOben, #notiz) { left: calc((100vw - min(336px, 43vw))
 #rundeAuf { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; font: inherit; color: #fff; text-align: left; background: rgba(232,163,58,.16); border: 1px solid rgba(232,163,58,.55); border-radius: 12px; padding: 8px 12px; cursor: pointer; }
 #rundeAuf small { font-size: 12.5px; opacity: .85; } #rundeAuf:hover { border-color: #ffd27a; } body.runde #rundeAuf { display: none; }
 #rundenband { display: flex; align-items: center; gap: 10px; background: rgba(232,163,58,.16); border: 1px solid rgba(232,163,58,.55); border-radius: 12px; padding: 6px 8px 6px 12px; margin-bottom: 9px; font-size: 14px; } #rundenband[hidden] { display: none; }
-#rundenband b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #rundenband span { flex: 1; opacity: .85; font-variant-numeric: tabular-nums; } #rundenband button { font: inherit; font-weight: 600; color: #1d1d1d; background: #e8a33a; border: 0; border-radius: 9px; padding: 5px 12px; cursor: pointer; }
+#rundenband b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #rundenband span { flex: 1; opacity: .85; font-variant-numeric: tabular-nums; } #rundenband button { font: inherit; font-weight: 600; color: #1d1d1d; background: #e8a33a; border: 0; border-radius: 9px; padding: 5px 12px; cursor: pointer; } #rundenband #rbVerlassen { color: #fff; background: rgba(255,255,255,.18); } @media (max-width: 480px) { #rundenband { flex-wrap: wrap; } #rundenband span { flex: 1 1 55%; } #rundenband button { flex: 1; } }
 #rundentafel { z-index: 7; width: min(94vw, 520px); background: rgba(22, 32, 44, .97); } #rundentafel .btKopf { top: -16px; margin: -16px -18px 6px; padding: 12px 18px 10px; background: rgb(22, 32, 44); } #rundentafel .btKopf button { font: inherit; color: #fff; background: rgba(255,255,255,.14); border: 0; border-radius: 9px; padding: 5px 11px; cursor: pointer; }
 #rundentafel p { margin: 6px 0; font-size: 13.5px; } #rHinweis { color: #ffd27a; } #rundentafel .reihe button { font-size: 15px; padding: 9px 14px; }
 .rFeld { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 6px 0; } .rFeld input, .rFeld select { flex: 1; min-width: 0; } #rundentafel input[type=text], .funkzeile input { font: inherit; font-size: 16px; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: 6px 9px; min-width: 0; }
@@ -228,10 +236,6 @@ body.karteImFlug #mitListe, body.karteImFlug #mitNamen, body.karteImFlug #mitFun
 @media (max-height: 480px) { #mitListe { top: 118px; font-size: 12px; } #mitListe div { height: 17px; } }
 
 /* Als Drache fliegen (js/drache/): eigene Bedienung, die des Gleitschirms verschwindet */
-#dracheAuf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 9px 12px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.3); border-radius: 12px; }
-#dracheAuf b { font-size: 16px; white-space: nowrap; } #dracheAuf small { font-size: 12.5px; opacity: .85; } #dracheAuf div { flex: 1 1 100%; display: flex; gap: 8px; } body.runde #dracheAuf { display: none; }
-#dracheAuf button { flex: 1; font: inherit; font-weight: 650; color: #fff; padding: 8px 6px; border-radius: 10px; cursor: pointer; } #dracheFeuer { background: rgba(196,62,28,.4); border: 1px solid rgba(240,120,66,.75); } #dracheWasser { background: rgba(26,132,152,.42); border: 1px solid rgba(96,206,216,.75); }
-#dracheAuf button:hover { border-color: #ffd27a; } #dracheAuf button:disabled { opacity: .5; cursor: default; }
 #drachenfeld { display: none; } body.drache #drachenfeld { display: block; } body.drache.karteImFlug #drachenfeld { display: none; }
 body.drache :is(#varioZeile, .balken, #gas, #thermikkreis, #kRetter, #daumenHinweis, #kSelbst, #kRaffer, #pAuto, #pBuch, #pDatei) { display: none !important; }
 #dKraftfeld { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; font-size: 13px; }

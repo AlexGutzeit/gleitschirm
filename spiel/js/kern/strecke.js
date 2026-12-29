@@ -114,7 +114,8 @@ export async function verbinde({ H, TK, von, punkte, uhr }) {
     const w = wege(TK, k, t), m = reiseFeld(TK, b, t, w); if (m < 0) return null;
     abschnitte.push({ felder: felder(w, m), von: a, nach: b, name: b.name, uhr: t + w.t[m] / 7200 }); t += w.t[m] / 3600; a = b; k = m; await luftholen();
   }
-  const S = strasse(TK, abschnitte, H); let l = 0; for (let i = 0; i < punkte.length; i++) l += km(i ? punkte[i - 1] : von, punkte[i]);
+  // Erreicht ist ein Punkt sonst ab 800 m, der letzte ab 1500 m. Wer einen in der Nähe setzt, wäre damit sofort da: Bei kurzen Stücken ist der Kreis kleiner
+  const S = strasse(TK, abschnitte, H); let l = 0; S.filter((p) => p.wende).forEach((p, i, L) => { const v = i ? punkte[i - 1] : von; p.kreis = Math.max(150, Math.min(i === L.length - 1 ? 1500 : 800, 0.4 * Math.hypot(p.x - v.x, p.z - v.z))); }); for (let i = 0; i < punkte.length; i++) l += km(i ? punkte[i - 1] : von, punkte[i]);
   return { punkte: S, wenden: punkte, km: l, stunden: t - uhr, art: "eigene Strecke", TK };
 }
 /** Feld eines Orts; ist es unfliegbar (Gipfel über der Basis) oder unerreichbar, das nächste brauchbare */
@@ -175,14 +176,14 @@ export function verfolge(route) {
   V.nimm = (p) => {
     if (V.fertig) return null; let d0 = 1e18, best = i; const bis = Math.min(w, i + 20);
     for (let j = i; j <= bis; j++) { const d = (P[j].x - p.x) ** 2 + (P[j].z - p.z) ** 2; if (d < d0) { d0 = d; best = j; } } i = best;
-    if (Math.hypot(P[w].x - p.x, P[w].z - p.z) < (w >= P.length - 1 ? 1500 : 800)) { const name = P[w].wende; V.erreicht.push(name); V.naechste++; i = w; if (w >= P.length - 1) V.fertig = true; else w = wendeNach(w + 1); return name; }
+    if (Math.hypot(P[w].x - p.x, P[w].z - p.z) < (P[w].kreis ?? (w >= P.length - 1 ? 1500 : 800))) { const name = P[w].wende; V.erreicht.push(name); V.naechste++; i = w; if (w >= P.length - 1) V.fertig = true; else w = wendeNach(w + 1); return name; }
     return null;
   };
   V.setze = (r) => { P = V.punkte = r.punkte; V.route = r; i = 0; w = wendeNach(1); V.naechste = 0; V.fertig = false; };
   /** Er ist weit neben die Linie geraten: Weg von hier zur nächsten Wende neu suchen, danach geht es weiter wie geplant */
   V.vonHier = (p, uhr, H) => {
     const TK = V.route.TK; if (!TK) return false; const k = reiseFeld(TK, p, uhr); if (k < 0) return false; const w0 = wege(TK, k, uhr), m = reiseFeld(TK, P[w], uhr, w0); if (m < 0) return false;
-    const neu = strasse(TK, [{ felder: felder(w0, m), von: { x: p.x, z: p.z }, nach: P[w], name: P[w].wende, uhr: uhr + w0.t[m] / 7200 }], H), ab = neu.at(-1).s - P[w].s;
+    const neu = strasse(TK, [{ felder: felder(w0, m), von: { x: p.x, z: p.z }, nach: P[w], name: P[w].wende, uhr: uhr + w0.t[m] / 7200 }], H), ab = neu.at(-1).s - P[w].s; neu.at(-1).kreis = P[w].kreis;
     P = neu.concat(P.slice(w + 1).map((q) => ({ ...q, s: q.s + ab }))); i = 0; w = wendeNach(1); V.punkte = P; return true;
   };
   /** Punkt der Strecke, s Meter voraus (höchstens bis zur nächsten Wende) */

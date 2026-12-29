@@ -24,21 +24,27 @@ export class Bordkarte {
 
   beiOeffnen() {
     const K = this.w.karte, f = this.flug; this.tSpur = this.tEnde = this.tWerte = this.tFreunde = 0; this.nSpur = 0; this.stand = null; K.geschoben = false; this.pins = [];
-    const o = this.ort(f.z.p), s = K.soll; if (f.gelandet) { this.ganzerFlug(); } else Object.assign(s, { x: o.x, z: o.z, a: 15000, n: 0.72 });
+    const o = this.ort(f.z.p), s = K.soll; if (f.gelandet) { this.ganzerFlug(); } else Object.assign(s, { x: o.x, z: o.z, a: this.weite(), n: 0.72 });
     s.g = Math.round(K.ist.g / (2 * Math.PI)) * 2 * Math.PI; Object.assign(K.ist, s, { a: s.a * 2.6, n: 0.95 });
-    this.hinweis(f.gelandet ? "" : "Karte antippen = Wendepunkt setzen, Wendepunkt antippen = entfernen");
+    this.hinweis(f.gelandet ? "" : "Karte antippen = Zwischenziel setzen, Fähnchen antippen = entfernen", 12);
   }
-  beiSchliessen() { this.pins = []; }
-  zuMir() { const K = this.w.karte; K.geschoben = false; if (K.insel) { const o = this.ort(this.flug.z.p); K.fliegeZu(o.x, o.z, Math.min(K.soll.a, 15000)); } }
+  beiSchliessen() { this.pins = []; this.warten = 0; this.hinweis(""); }
+  /** Abstand der Kamera, bei dem im freien Teil des Bilds rund zehn Kilometer zu sehen sind – hochkant am Handy also weiter weg als am Rechner */
+  weite() { const r = this.rand(); return Math.max(15000, 10000 / Math.max(120, Math.min(innerWidth - r.l - r.r, innerHeight - r.o - r.u)) * innerHeight / (2 * Math.tan(this.w.karte.kam.fov * Math.PI / 360))); }
+  zuMir() { const K = this.w.karte; K.geschoben = false; if (K.insel) { const o = this.ort(this.flug.z.p); K.fliegeZu(o.x, o.z, Math.min(K.soll.a, this.weite())); } }
   ganzerFlug() {
     const K = this.w.karte, S = this.flug.schrieb; if (!S.n) return; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < S.n; i += 10) { const o = K.insel.geoZuOrt(S.lat[i], S.lon[i]); x0 = Math.min(x0, o.x); x1 = Math.max(x1, o.x); z0 = Math.min(z0, o.z); z1 = Math.max(z1, o.z); }
     Object.assign(K.soll, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, a: Math.max(9000, Math.hypot(x1 - x0, z1 - z0) * 1.9), n: 0.8 }); K.geschoben = true;
   }
-  hinweis(t) { const h = this.q("#btHinweis"); h.textContent = t; h.hidden = !t; }
+  /** Kurze Zeile auf der Karte selbst, über der Tafel (in der Tafel läge sie am Handy unter dem Rand); dauer in s, 0 = bleibt stehen */
+  hinweis(t, dauer = 0) { const h = this.w.karte.q("#kartenwort"); h.textContent = t; h.hidden = !t; clearTimeout(this.tWort); if (t && dauer) this.tWort = setTimeout(() => { h.hidden = true; }, dauer * 1000); }
+  /** Ring unter dem Finger: Der Tipp ist angekommen */
+  ring(px, py) { const e = el("i", "tippRing"); e.style.left = `${px}px`; e.style.top = `${py}px`; e.onanimationend = () => e.remove(); this.w.karte.q("#marken").append(e); }
 
   // ---- je Bild, solange die Karte offen ist
   bild(dt, jetzt) {
     const K = this.w.karte, I = K.insel, L = K.linien, f = this.flug; if (!f) return; const z = f.z, o = this.ort(z.p);
+    const R = this.rand(), lage = `${Math.round(R.u + 10)}px ${Math.round(R.r)}px`; if (lage !== this.lage) { this.lage = lage; const h = K.q("#kartenwort").style; h.bottom = `calc(${Math.round(R.u + 10)}px + env(safe-area-inset-bottom))`; h.left = `${(innerWidth - R.r + R.l) / 2}px`; h.maxWidth = `${innerWidth - R.r - R.l - 28}px`; }
     if (!K.geschoben && !f.gelandet) { K.soll.x = o.x; K.soll.z = o.z; }
     if (!this.ich) { this.ich = el("div", "marke ich"); this.ich.innerHTML = SCHIRM; } K.setzeMarke("ich", this.ich, o.x, o.z, o.y, { kurs: f.m?.kurs ?? f.kurs, frei: true });
     this.zeigeAndere(K);
@@ -76,20 +82,34 @@ export class Bordkarte {
   /** Angetippt: Wendepunkt weg, Platz oder Stelle dazu */
   tippe(px, py, schild) {
     const K = this.w.karte, f = this.flug; if (!f || f.gelandet) return true;
-    for (const p of this.pins) { const m = K.marken.get(p.id); if (m?.da && px > m.sx - 16 && px < m.sx + 22 && py > m.sy - 34 && py < m.sy + 14) { this.aendere((l) => l.filter((_, i) => i !== p.i - (f.plan.weg?.naechste ?? 0))); return true; } }
+    const j = performance.now(), v = this.vorTipp; this.vorTipp = { px, py, t: j }; if (v && j - v.t < 450 && Math.hypot(px - v.px, py - v.py) < 40) return true;      // Doppeltipp: der zweite nähme das eben gesetzte Ziel wieder weg
+    for (const p of this.pins) { const m = K.marken.get(p.id); if (m?.da && px > m.sx - 16 && px < m.sx + 22 && py > m.sy - 34 && py < m.sy + 14) { const w = f.plan.punkte[p.i]; this.ring(px, py); this.aendere((l) => { const k = l.findIndex((q) => q.x === w.x && q.z === w.z); return l.filter((_, i) => i !== k); }); return true; } }
     if (schild?.art === "gebiet") return false;
-    if (schild?.nr != null) { const s = schild.p, w = this.w.H.geoZuWelt(s.lat, s.lon); this.aendere((l) => [...l, { x: w.x, z: w.z, name: s.name, h: s.hoehe }]); return true; }
-    const t = K.treffer(px, py); if (!t) return true; const g = K.insel.ortZuGeo(t.x, t.z), w = this.w.H.geoZuWelt(g.lat, g.lon);
-    f.plan.benenne(w.x, w.z).then((p) => { const n = f.plan.offen().length + (f.plan.weg?.naechste ?? 0); this.aendere((l) => [...l, { ...p, name: p.name || `Punkt ${n + 1}`, h: p.h > -400 ? p.h : Math.round(t.y ?? 0) }]); }); return true;
+    this.ring(px, py); if (schild?.nr != null) { const s = schild.p, w = this.w.H.geoZuWelt(s.lat, s.lon); this.setzeZiel({ x: w.x, z: w.z, name: s.name, h: s.hoehe }, schild); return true; }
+    const t = K.treffer(px, py); if (!t) { this.hinweis("Dort ist kein Gelände. Tippe auf die Karte, oder schiebe sie mit zwei Fingern.", 5); return true; }
+    // Ein Gipfel fängt den Punkt nur, wenn er auch im Bild gleich daneben liegt (28 Pixel)
+    const g = K.insel.ortZuGeo(t.x, t.z), w = this.w.H.geoZuWelt(g.lat, g.lon), fang = 28 * 2 * t.t * Math.tan(K.kam.fov * Math.PI / 360) / innerHeight;
+    f.plan.benenne(w.x, w.z, fang).then((p) => this.setzeZiel({ ...p, h: p.h > -400 ? p.h : Math.round(t.y ?? 0) }, p.name ? null : t)); return true;
   }
+  /** Ziel anhängen: Das Fähnchen steht sofort, der Weg dorthin wird danach gerechnet. o: Ort auf der Karte, falls schon bekannt */
+  setzeZiel(p, o) {
+    const K = this.w.karte, f = this.flug; if (!f || !K.offen || !K.insel) return; const q = o ?? this.ort({ x: p.x, y: 0, z: p.z }), id = `w${this.warten = (this.warten || 0) + 1}`, e = el("div", "marke pin wartet"); e.append(el("i"), el("span", null, p.name || "…"));
+    K.setzeMarke(id, e, q.x, q.z, K.insel.hoehe(q.x, q.z), { mitte: [0, 1] }); this.aendere((l) => [...l, { ...p, name: p.name || `Punkt ${l.length + 1 + (f.plan.da ? f.plan.weg.naechste : 0)}` }]);
+  }
+  /** Ziele ändern. Die neue Liste gilt sofort, gerechnet wird immer der neueste Stand: So geht kein Tipp verloren, solange der Weg noch rechnet */
   async aendere(wie) {
-    const f = this.flug, P = f?.plan; if (!P || f.gelandet) return; const neu = wie(P.offen()); if (neu.length > 12) { this.hinweis("Mehr als zwölf Wendepunkte gehen nicht."); return; }
-    this.hinweis("Rechne den Weg …"); const ok = await P.setze(f.z, neu); if (this.flug !== f) return;
-    this.hinweis(ok ? "" : P.arbeitet ? "Rechne den Weg …" : "Dorthin finde ich heute keinen Weg – zu weit oder Berge über der Basis dazwischen."); this.w.wechsle(); this.zeigeListe();
+    const f = this.flug, P = f?.plan, K = this.w.karte; if (!P || f.gelandet) return; if (this.fuer !== f) { this.fuer = f; this.wunsch = null; this.rechnet = false; }
+    const raeume = () => { for (const id of [...K.marken.keys()]) if (/^w\d/.test(id)) K.nimmMarke(id); }, vorher = this.wunsch ?? P.offen(), neu = wie(vorher); if (neu.length > 12) { if (!this.rechnet) raeume(); this.hinweis("Mehr als zwölf Zwischenziele gehen nicht.", 5); return; }
+    this.wunsch = neu; this.hinweis("Rechne den Weg …"); if (this.rechnet) return; this.rechnet = true; let ok = false, w;
+    try { do { w = this.wunsch; ok = await P.setze(f.z, w); } while (this.fuer === f && this.flug === f && w !== this.wunsch); } finally { if (this.fuer === f) { this.rechnet = false; this.wunsch = null; } }
+    if (this.flug !== f) return; raeume();
+    if (!ok) this.hinweis(P.arbeitet ? "Rechne den Weg …" : "Dorthin finde ich heute keinen Weg – zu weit oder Berge über der Basis dazwischen.", P.arbeitet ? 0 : 7);
+    else this.hinweis(w.length ? w.length < vorher.length ? "" : `${w.at(-1).name}: ${w.length === 1 ? "Ziel" : `Ziel ${w.length}`} gesetzt. ${f.auto ? "Der Autopilot fliegt hin." : "Im Flug zeigt dir der Pfeil den Weg."}` : "Strecke gelöscht.", 5);
+    this.w.wechsle(); this.zeigeListe();
   }
   async vorschlag() {
     const f = this.flug; if (!f || f.gelandet) return; this.hinweis("Suche eine schöne Runde …"); const ok = await f.plan.vorschlag(f.z, "gross"); if (this.flug !== f) return;
-    this.hinweis(ok ? "" : "Für heute finde ich keine Runde mehr: zu spät oder zu schwache Thermik."); this.w.wechsle(); this.zeigeListe();
+    this.hinweis(ok ? "" : "Für heute finde ich keine Runde mehr: zu spät oder zu schwache Thermik.", 7); this.w.wechsle(); this.zeigeListe();
   }
   zeigeListe() {
     const f = this.flug, P = f?.plan, l = this.q("#btPunkte"); l.textContent = ""; const da = !!P?.da; this.q("#btRueck").hidden = this.q("#btLeer").hidden = !da; this.q("#btVorschlag").textContent = da ? "Andere Runde" : "Runde vorschlagen"; if (!da) { this.q("#btPlanText").textContent = "Keine Strecke geplant."; return; }

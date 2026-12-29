@@ -9,7 +9,7 @@ Der Kacheldienst (WMTS) ist laut swisstopo nicht für Massenabrufe gedacht, der 
 """
 import io, json, math, os, struct, threading, time, urllib.request
 from collections import OrderedDict
-from PIL import Image
+from PIL import Image, ImageStat
 
 DIENST = "https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swissimage-dop10/items"
 UA = "gleitschirm-sim-datenkette"
@@ -119,6 +119,12 @@ def lies(d, nachschlag=None):
     return bild
 
 
+def seemitte(bild):
+    """Quadrat, in dem nur offenes Wasser liegt: überall fast dieselbe blaue Farbe"""
+    st = ImageStat.Stat(bild.resize((50, 50), Image.BOX))
+    return max(st.stddev) < 5 and st.mean[2] > st.mean[0] + 10
+
+
 _bilder, _sperre, _einzeln = OrderedDict(), threading.Lock(), {}      # zuletzt gebrauchte Quadrate (je ≈ 5 MB); je Quadrat eine Sperre, damit es nur einer holt
 
 
@@ -140,6 +146,8 @@ def _hole(holen, verz, ordner, km):
                 return r.read()
         try:
             bild = lies(d, nach)
+            if seemitte(bild):
+                bild = None                                     # dort liegt laut swisstopo ein Satellitenbild eines anderen Anbieters: nicht frei → Sentinel-2
         except Exception as e:
             print(f"  Fehler: Quadrat {km}: {e}", flush=True)
             if os.path.exists(z[1]):

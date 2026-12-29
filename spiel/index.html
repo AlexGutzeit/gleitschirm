@@ -47,13 +47,12 @@
     <button id="zuschauen" disabled title="Der Autopilot fliegt, du schaust zu und kannst jederzeit übernehmen">Zuschauen</button>
     <button id="losfliegen" disabled>Gelände lädt …</button>
   </header>
-  <div id="rundenband" hidden><b id="rbText"></b><span id="rbZahl"></span><button id="rbAuf">Runde</button></div>
+  <div id="rundenband" hidden><b id="rbText"></b><span id="rbZahl"></span><button id="rbAuf">Runde</button><button id="rbVerlassen" title="Runde verlassen und wieder allein fliegen">Verlassen</button></div>
   <div class="spalten">
     <div class="raster">
       <button id="karteAuf" class="breit" title="Alle Gebiete von oben ansehen und den Startplatz dort wählen"><span id="karteAufPunkt" hidden></span><b>3D-Karte</b><small>Alle Gebiete von oben, Startplatz antippen</small></button>
       <button id="buchAuf" class="breit" title="Gespeicherte Flüge und IGC-Dateien ansehen und vergleichen"><b>Flugbuch</b><small id="buchZahl">Flüge ansehen und vergleichen, IGC-Dateien laden</small></button>
       <button id="rundeAuf" class="breit" title="Eine Runde eröffnen oder bei einer mitfliegen"><b>Mit Freunden fliegen</b><small>Zusammen in derselben Luft, dazu auf Wunsch andere Schirme</small></button>
-      <div id="dracheAuf" class="breit" title="Ein Spaß neben der Simulation"><b>Als Drache fliegen</b><small>Ohne Thermik quer durch die Alpen</small><div><button id="dracheFeuer" disabled>Feuerdrache</button><button id="dracheWasser" disabled>Wasserdrache</button></div></div>
       <label class="breit">Gebiet <select id="wGebiet"></select></label>
       <label class="breit">Startplatz <select id="wStart"></select></label>
       <label>Monat <select id="wMonat">
@@ -88,21 +87,22 @@
     <div id="tonMenue" class="tonfeld"></div>
   </details>
   <details>
-    <summary>Steuerung</summary>
-    <p><b>Maus:</b> ins Bild klicken (fängt die Maus ein). Maus nach hinten = beide Bremsen, nach links oder rechts = diese Leine dazu.
+    <summary>Steuerung und Empfindlichkeit</summary>
+    <div id="steuerMenue" class="tonfeld"></div>
+    <p><b>Maus:</b> ins Bild klicken (fängt die Maus ein). Maus nach hinten = beide Bremsen, nach links oder rechts = diese Leine dazu. Reißt der Schirm zu leicht ab, den Regler oben weiter nach links stellen.
       Mausrad = Beschleuniger. Rechte Taste halten = umschauen. A/D oder ←/→ = Gewicht verlagern. Leertaste = Hände hoch.
       O = Ohren anlegen, X = B-Stall (nur Schirme mit drei Leinenebenen); noch einmal drücken = loslassen. Hängt nach einem Klapper ein Ohr in den Leinen, zieht O dort die Stabiloleine.
       F = Rettungsschirm ziehen (ohne Not zweimal drücken), C = Sicht wechseln, B = Blick nach vorn, T = Autopilot an oder aus, P, M oder Esc = Karte und Einstellungen (dort auch die Lautstärke).</p>
     <p><b>Handy:</b> quer halten. Linker und rechter Daumen sind die beiden Bremsen: nach unten ziehen = bremsen, loslassen = Hände hoch (Trimmflug).
       Gas: den Regler unten in der Mitte antippen oder schieben – er bleibt stehen, ganz nach links = aus (oder beide Daumen nach oben schieben und halten).
       Daumen seitlich = Gewicht verlagern. Neben dem Gas liegen Ohren und B-Stall: antippen = ziehen, noch einmal = loslassen (bei einem Verhänger heißt der linke Knopf „Stabilo“). In Not erscheint in der Mitte der rote Knopf für den Rettungsschirm. Im oberen Bildstreifen wischen = umschauen.</p>
-    <p><b>Als Drache:</b> Maus oder W/S und A/D = Nase und Kurve, Q/E = Rolle, R oder rechte Maustaste = Salto, Leertaste oder linke Maustaste = Feuer oder Wasser speien, Umschalt/Strg oder
+    <p><b>Als Drache</b> (bei den Schirmen ganz unten)<b>:</b> Maus oder W/S und A/D = Nase und Kurve, Q/E = Rolle, R oder rechte Maustaste = Salto, Leertaste oder linke Maustaste = Feuer oder Wasser speien, Umschalt/Strg oder
       Mausrad = Schubhebel (ganz vorn Boost, ganz hinten Schweben, beides kostet Ausdauer), V = mit eigenen Augen, P = Karte. Mit Boost die Nase ganz nach unten: Sturzflug.
       Handy: links der Knüppel, rechts Schubhebel und Knöpfe. Wind und Thermik spürt er nicht, der Flug kommt nicht ins Flugbuch.</p>
     <p><b>Karte im Flug:</b> Eine Pause gibt es nicht, der Schirm fliegt weiter (Hände oben, geradeaus). Die Karte zeigt deinen Ort, deine Spur und die
-      anderen. Antippen setzt Wendepunkte; der Rechner sucht dazwischen den Weg, der am besten trägt.</p>
+      anderen. Antippen setzt Zwischenziele, ein Tipp auf das Fähnchen nimmt es wieder weg; der Rechner sucht dazwischen den Weg, der am besten trägt.</p>
     <p><b>Zuschauen:</b> Der Autopilot plant eine Strecke, sucht sich Bärte und landet auch. Ziehen mit Maus oder Finger dreht den Blick, 1× schaltet den
-      Zeitraffer (Z). Über den Knopf oben übernimmst du selbst, auf der Karte gibst du wieder ab. Eigene Wendepunkte fliegt er ebenso.</p>
+      Zeitraffer (Z). Über den Knopf oben übernimmst du selbst, auf der Karte gibst du wieder ab. Eigene Zwischenziele fliegt er ebenso.</p>
     <p><b>Mit Freunden:</b> Alle in einer Runde fliegen zur selben Uhrzeit in derselben Luft: Kreist jemand und steigt, dann steigt es dort auch für dich. Der
       Wetterbericht kommt von dem, der die Runde eröffnet. Namen und Lage der Schirme laufen über den Server des Spiels und werden nicht gespeichert.
       Tasten 1–6 = Funksprüche, J/N = Anfrage annehmen oder ablehnen.</p>
@@ -154,7 +154,6 @@
     <h3>Strecke</h3>
     <p id="btPlanText"></p>
     <ol id="btPunkte"></ol>
-    <p id="btHinweis" hidden></p>
     <div class="reihe klein"><button id="btVorschlag">Runde vorschlagen</button><button id="btRueck" hidden>Letzten weg</button><button id="btLeer" hidden>Löschen</button></div>
   </div>
   <div id="pRunde" hidden>
@@ -165,12 +164,15 @@
     <div class="funkzeile"><input id="pFunkText" type="text" maxlength="80" placeholder="Funkspruch …" autocomplete="off"><button id="pFunkAb">Senden</button></div>
     <div id="pSprueche"></div>
   </div>
-  <details><summary>Ton und Grafik</summary>
+  <details><summary>Steuerung, Ton und Grafik</summary>
+    <div id="steuerPause" class="tonfeld"></div>
     <div id="tonPause" class="tonfeld"></div>
     <div id="grafikPause" class="grafikfeld"></div>
   </details>
-  <div class="reihe klein"><button id="pNeu">Neu starten</button><button id="pMenue">Zum Hauptmenü</button></div>
+  <div class="btFuss"><button id="pNeu">Neu starten</button><button id="pMenue" title="Zurück ins Hauptmenü">Flug beenden</button><button id="pVerlassen" title="Flug beenden und die Runde verlassen" hidden>Runde verlassen</button></div>
 </div>
+
+<div id="beenden" hidden><div role="dialog" aria-labelledby="bFrage"><h2 id="bFrage">Spiel wirklich beenden?</h2><div class="reihe"><button id="bNein">Weiterspielen</button><button id="bJa">Beenden</button></div></div></div>
 
 <div id="rundentafel" class="tafel" hidden>
   <div class="btKopf"><h2>Mit Freunden fliegen</h2><button id="rZu" title="Schließen (Esc)">✕</button></div>
@@ -209,6 +211,7 @@
   <div id="karteNordFeld" title="Norden"><div id="karteNord"><i></i><b>N</b></div></div>
   <div id="platzkarte" hidden><div><b id="platzName"></b><span id="platzText"></span></div><button id="kStarten">Hier starten</button><button id="kKarteZu" title="Auswahl schließen">✕</button></div>
   <div id="karteHinweis" hidden><span class="nurMaus">Ziehen = drehen und neigen · rechte Taste oder Umschalt + ziehen = schieben · Mausrad = zoomen</span><span class="nurTouch">Ein Finger = drehen und neigen · zwei Finger = schieben, zoomen, drehen</span></div>
+  <div id="kartenwort" hidden></div>
   <div id="karteLaden" hidden></div>
 </div>
 

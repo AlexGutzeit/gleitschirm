@@ -17,7 +17,7 @@ const gebiet = process.argv[2] && !process.argv[2].startsWith("--") ? process.ar
 const neu = process.argv.includes("--neu"), auszug = process.argv.find((a) => a.startsWith("--auszug="))?.slice(9).split(",");
 const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`;
 const AUS = `${DATEN}/kacheln/${gebiet}`;
-const QUELLE = `${DATEN}/quellen/osm`;
+const QUELLE = process.env.OSM_ORDNER?.replace(/\/$/, "") || `${DATEN}/quellen/osm`;      // OSM_ORDNER: örtliche Kopie der Auszüge, wenn quellen/ übers Netz eingebunden ist
 const stufen = JSON.parse(readFileSync(`${AUS}/stufen.json`, "utf8")), rechtecke = stufen.filter((s) => s.z === 15);
 const Z = 15, N = 2 ** Z, TEIL = 8192;
 const liste = stufenKacheln(stufen, Z), imGebiet = new Set(liste.map(([x, y]) => `${x}/${y}`));

@@ -43,6 +43,8 @@ export class Runde {
     if (neu) { this.stellen.clear(); this.unterwegs = []; } this.mit.leeren(); for (const f of n.flieger) this.mit.melde(f); this.nimmStellen(n.baerte); this.meldeStellen(); this.bots.clear();
     if (this.flug) this.meldeFlug(); if (neu) { this.w.wechsle(true); this.sage(""); } else this.zeile(null, "Verbindung wieder da");
   }
+  /** selbst gehen: beim Dienst abmelden (die anderen sehen den eigenen Schirm sofort nicht mehr), dann hier aufräumen */
+  trenne() { if (!this.fassung) return; this.funk.verlasse(); this.verlassen("Runde verlassen."); if (!this.offenTafel) this.funk.schliesse(); }
   verlassen(text) { if (!this.fassung) return; this.fassung = null; this.mit.leeren(); this.anfragen = []; this.piloten = []; this.bots.clear(); this.anteil = 0; this.sage(text); if (this.flug) this.w.notiz(`${text} Du fliegst allein weiter.`, 8); this.w.wechsle(false); }
 
   // ---------------------------------------------------------------- Eigener Flug
@@ -100,7 +102,7 @@ export class Runde {
     const q = this.q; q("#rName").value = localStorage.getItem(NAME) || ""; q("#rName").addEventListener("input", () => { localStorage.setItem(NAME, q("#rName").value.trim()); this.zeige(); }); q("#rName").addEventListener("change", () => this.trittBei());
     q("#rundeAuf").onclick = q("#rbAuf").onclick = () => this.oeffne(); q("#rZu").onclick = () => this.schliesse(); q("#rundentafel").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.code === "Escape") this.schliesse(); });
     q("#rNeu").onclick = () => { if (this.brauchtName()) return; const w = this.w.wetter(); this.funk.sende({ t: "erstelle", name: this.eigen(), gebiet: this.w.gebiet, ort: this.w.ort(), wetter: w, bots: +q("#rBots").value, offen: q("#rOffen").checked, kraft: this.funk.kraft }); };
-    q("#rVerlassen").onclick = () => { this.funk.verlasse(); this.verlassen("Runde verlassen."); }; q("#rLink").onclick = () => this.teile(); q("#rFertig").onclick = () => this.schliesse(); q("#rZurueck").onclick = () => { this.funk.sende({ t: "zuruecknehmen" }); this.wartet = null; this.zeige(); };
+    q("#rVerlassen").onclick = q("#rbVerlassen").onclick = () => this.trenne(); q("#rLink").onclick = () => this.teile(); q("#rFertig").onclick = () => this.schliesse(); q("#rZurueck").onclick = () => { this.funk.sende({ t: "zuruecknehmen" }); this.wartet = null; this.zeige(); };
     for (const id of ["#rJederDarf", "#pJederDarf"]) q(id).addEventListener("change", (e) => { this.funk.sende({ t: "offen", an: e.target.checked }); this.fassung.offen = e.target.checked; this.zeige(); });
     const S = q("#pSprueche"); SPRUECHE.forEach((t, i) => { const b = el("button", null, t); b.title = `Taste ${i + 1}`; b.onclick = () => this.sprich(t); S.append(b); }); const F = q("#pFunkText"); F.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); if (this.sprich(F.value)) F.value = ""; } }); q("#pFunkAb").onclick = () => { if (this.sprich(F.value)) F.value = ""; };
     q("#anfrageJa").onclick = () => this.anfragen[0] && this.antworte(this.anfragen[0], true); q("#anfrageNein").onclick = () => this.anfragen[0] && this.antworte(this.anfragen[0], false);
@@ -143,6 +145,6 @@ export class Runde {
       const N = q("#rNeben"), alt = N.value; if (document.activeElement !== N) { N.textContent = ""; N.append(new Option("am gewählten Startplatz", "")); for (const a of this.mit.piloten()) if (!a.gelandet) N.append(new Option(`in der Luft neben ${a.name} (${Math.round(a.p.y / 10) * 10} m)`, a.id)); N.value = [...N.options].some((o) => o.value === alt) ? alt : ""; q("#rNebenFeld").hidden = N.options.length < 2; }
       for (const id of ["#rJederDarf", "#pJederDarf"]) { q(id).checked = drin.offen; q(id).parentElement.hidden = !leiter; }
     }
-    q("#pRunde").hidden = !drin; const a = leiter ? this.anfragen[0] : null; q("#anfrage").hidden = !a; if (a) q("#anfrageText").textContent = `${a.name} möchte mitfliegen`;
+    q("#pRunde").hidden = q("#pVerlassen").hidden = !drin; const a = leiter ? this.anfragen[0] : null; q("#anfrage").hidden = !a; if (a) q("#anfrageText").textContent = `${a.name} möchte mitfliegen`;
   }
 }

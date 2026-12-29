@@ -105,6 +105,22 @@ export class Hoehen {
     }
     return NaN;
   }
+  // ---- Kartenrand: Wo auch die gröbste Stufe aufhört, gibt es kein Gelände mehr
+  drin(X, Z) { const a = this.weltZuKachel(X, Z, this.zMin); return this.gibt(this.zMin, Math.floor(a.fx), Math.floor(a.fy)); }
+  /** Abstand (m) zum nächsten Punkt ohne Gelände und die Richtung dorthin; jenseits des Rands negativ, mit der Richtung zurück zur Karte.
+   *  null, wenn der Rand weiter weg ist als zwei Kacheln (≈ 27 km) */
+  rand(X, Z) {
+    const z = this.zMin, { fx, fy } = this.weltZuKachel(X, Z, z), kx = Math.floor(fx), ky = Math.floor(fy), innen = this.gibt(z, kx, ky); let d = Infinity, dx = 0, dy = 0;
+    const nimm = (x0, x1, y0, y1) => { const a = Math.max(x0, Math.min(x1, fx)) - fx, b = Math.max(y0, Math.min(y1, fy)) - fy, w = Math.hypot(a, b); if (w < d) { d = w; dx = a; dy = b; } };
+    if (innen) { for (let y = ky - 2; y <= ky + 2; y++) for (let x = kx - 2; x <= kx + 2; x++) if (!this.gibt(z, x, y)) nimm(x, x + 1, y, y + 1); if (d === Infinity) return null; }
+    else for (const s of this.rechtecke.get(z)) nimm(s.x[0], s.x[1] + 1, s.y[0], s.y[1] + 1);
+    const l = d || 1; return { abstand: d * this.kachelGroesse(z) * (innen ? 1 : -1), x: dx / l, z: dy / l };
+  }
+  /** Boden auch jenseits des Rands: Dort gilt die Höhe am nächsten Randpunkt (sonst sänke man endlos) */
+  bodenUeberall(X, Z) {
+    const h = this.hoehe(X, Z); if (h === h || this.drin(X, Z)) return h;
+    const r = this.rand(X, Z), w = 5 - r.abstand; return this.hoehe(X + r.x * w, Z + r.z * w);
+  }
   // geglättetes Gefälle (Mittelwert über ±r Meter), für Hangaufwind und Ausrichtung
   gefaelle(X, Z, r = 100, zBis = this.zMax) {
     const hx = (this.hoehe(X + r, Z, zBis) - this.hoehe(X - r, Z, zBis)) / (2 * r);
