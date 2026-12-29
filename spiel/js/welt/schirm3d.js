@@ -396,19 +396,20 @@ export class Schirm3D {
     this.vorlage = figur; const kopie = (a) => a.map((p) => p.clone()); this.ziele = Object.fromEntries(Object.entries(figur.ziele).map(([k, v]) => [k, kopie(v)])); this.griffe = kopie(figur.griffe);
   }
   /** Mitflieger zeichnen: d = Abstand zur Kamera, px = Winkel eines Bildpunkts, formNeu: Kappe neu formen (Bremse, Klapper) */
-  aktualisiereMitflieger(z, p, d, px, formNeu) {
+  aktualisiereMitflieger(z, p, d, px, formNeu, sicht = 7 * px, blende = 1) {
     this.gruppe.position.set(p.x, p.y, p.z); this.gruppe.quaternion.set(z.qq.x, z.qq.y, z.qq.z, z.qq.w);
     this.figur.rotation.set(z.pilot?.nick || 0, z.pilot?.gier || 0, -2 * (z.ws || 0) * this.S.wsMax, "YXZ");
     if (formNeu) for (const k in this.ziele) this.ziele[k].forEach((v, i) => v.copy(this.vorlage.ziele[k][i]).applyEuler(this.figur.rotation).add(this.K0));      // Gurtenden drehen mit
     if (formNeu) this.griffe.forEach((v, i) => v.copy(this.vorlage.griffe[i]).applyEuler(this.figur.rotation).add(this.K0));
     // Sichthilfe [A]: Das Auge löst rund fünfmal feiner auf als ein Bildschirm (≈ 0,3 gegen 1,5 Tausendstel) und findet einen Schirm in 3 km. Damit das
-    // hier auch geht, bleibt die Kappe mindestens 7 Bildpunkte breit, höchstens aber auf das 2,2-Fache vergrößert (am Laptop erst ab gut 1 km).
-    const gross = Math.min(2.2, Math.max(1, 7 * px * d / 11)); this.gruppe.scale.setScalar(gross); d /= gross;
+    // hier auch geht, bleibt die Kappe mindestens so breit wie „sicht“ (Winkel; 8 Punkte der Seite, am Handy also 1,3 mm), höchstens aber auf das 2,6-Fache
+    // vergrößert: am Laptop erst ab gut 1 km, am Handy ab etwa 550 m.
+    const gross = Math.min(2.6, Math.max(1, sicht * d / 11)); this.gruppe.scale.setScalar(gross); d /= gross;
     // Aus 2 km ist die Kappe 11 m breit, aber nur 0,45 m dick – ein Bruchteil eines Bildpunkts. Sie wird auf gut einen Bildpunkt verdickt und
     // dafür durchscheinend: So bleibt sie ein feiner Strich und flimmert nicht.
     const dick = Math.min(9, Math.max(1, 1.25 * px * d / 0.45));
     if (formNeu || Math.abs(dick - this.dick) > 0.15 * this.dick) { this.dick = dick; this.forme(z); }
-    this.kappe.material.uniforms.deckkraft.value = Math.min(1, Math.max(0.45, 1.7 / dick));
+    this.kappe.material.uniforms.deckkraft.value = blende * Math.min(1, Math.max(0.45, 1.7 / dick));
     this.leinen.visible = d < 420; if (this.leinen.visible) { this.leinen.material.uniforms.pixelWinkel.value = px; if (formNeu) this.aktualisiereLeinen(); }
     this.zeigeRetter(z); const punkte = 0.7 / (px * d); this.nahFigur.visible = punkte > 5; this.fernFigur.visible = !this.nahFigur.visible && punkte > 0.3; this.fernFigur.scale.setScalar(Math.min(2, Math.max(1, 1.3 / punkte)));
   }

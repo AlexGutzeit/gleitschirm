@@ -695,7 +695,7 @@ function bild(jetzt) {
   if (flug) {
     if (flug.drache) flug.drache.bild(dt, kamera.modus === "ego");
     else { kamera.aktualisiere(dt, flug.z, S, schirm3d, steuerung.blick, (x, z) => H.hoehe(x, z)); schirm3d.aktualisiere(flug.z, kamera.modus === "ego", kamera.kam, renderer.domElement.height); }
-    mitflieger3d.aktualisiere([flug.schwarm, runde?.mit], kamera.kam, renderer.domElement.height);
+    mitflieger3d.aktualisiere([flug.schwarm, runde?.mit], kamera.kam, renderer.domElement.height, innerHeight);
     wolken.aktualisiere(flug.atmo, flug.z.t, kamera.kam.position); wetterbild.aktualisiere(dt, flug.atmo, flug.z.t, kamera.kam, flug.wind, { b: renderer.domElement.width, h: renderer.domElement.height });
     windsaecke.aktualisiere(dt, flug.atmo, flug.z.t, kamera.kam.position);
     klinge(dt);

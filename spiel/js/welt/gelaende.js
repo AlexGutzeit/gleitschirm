@@ -337,7 +337,7 @@ export class Gelaende {
     this.licht = licht;            // gemeinsame Uniform-Objekte (Sonne, Dunst)
     this.kacheln = new Map();      // Schlüssel → Kachel
     this.wunsch = new Map();       // Schlüssel → Vorrang (kleiner = dringender)
-    this.laufend = 0; this.naechstesAufraeumen = 0;
+    this.laufend = 0; this.naechstesAufraeumen = 0; this.renderer = renderer; this.hoch = [];
     this.gruppe = new THREE.Group(); szene.add(this.gruppe);
     this.sichtbar = new Set();
     this.zaehler = { dreiecke: 0, kacheln: 0 };
@@ -385,6 +385,11 @@ export class Gelaende {
     U.wellen2.value.x += (zx * 0.6 + zy * 0.3) * dt; U.wellen2.value.y += (zy * 0.6 - zx * 0.3) * dt;
   }
 
+  // Luftbilder einzeln auf die Grafikkarte: Eine Vierergruppe wird auf einen Schlag sichtbar, ihre bis zu acht Bilder in einem einzigen Bildschritt hochzuladen
+  // hielt das Bild 60–80 ms an (Claude 29.12.2026, gemessen). Die Kachel gilt erst danach als bereit.
+  reiheEin(t) { return new Promise((fertig) => { const e = { t, fertig }; this.hoch.push(e); setTimeout(() => { const i = this.hoch.indexOf(e); if (i >= 0) { this.hoch.splice(i, 1); this.ladeHoch(e); } }, 1500); }); }      // die Uhr greift nur, wenn gerade niemand das Gelände zeichnet (3D-Karte)
+  ladeHoch(e) { try { if (e.t.image?.width) this.renderer.initTexture(e.t); } finally { e.fertig(); } }
+
   async ladeKachel(k) {
     if (k.zustand !== "leer") return k.versprechen;
     k.zustand = "laedt";
@@ -405,7 +410,8 @@ export class Gelaende {
         k.pegel = mitWasser ? this.wasserIndex[wk]?.[0] ?? null : null;
         k.wasserAnteil = mitWasser ? this.wasserIndex[wk]?.[3] ?? 0 : 0;
         this.baueNetz(k, h, bild, wbild, nachbarn);
-        k.zustand = "bereit";
+        await Promise.all([k.tex, k.wtex].filter(Boolean).map((t) => this.reiheEin(t)));
+        if (k.mesh) k.zustand = "bereit";
       } catch (e) {
         // gibt es nicht → endgültig; Netz weg → bald noch einmal
         if (e?.gibtEsNicht) { k.zustand = "fehlt"; console.warn("Kachel fehlt", k.z, k.x, k.y); }
@@ -514,6 +520,7 @@ export class Gelaende {
     this.sichtbar.clear();
     this.wunsch.clear();
     const s = this.H.stufe(this.H.zMin);
+    for (let n = jetzt - (this.jetzt ?? 0) > 60 ? 24 : this.hoch.length > 24 ? 2 : 1; n > 0 && this.hoch.length; n--) this.ladeHoch(this.hoch.shift());      // im Flug eins je Bild, beim Laden am Start viele
     this.jetzt = jetzt;
     for (let y = s.y[0]; y <= s.y[1]; y++) for (let x = s.x[0]; x <= s.x[1]; x++) {
       if (!this.H.gibt(s.z, x, y)) continue;

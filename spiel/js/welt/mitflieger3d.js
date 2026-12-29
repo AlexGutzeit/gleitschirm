@@ -16,16 +16,16 @@ export class Mitflieger3D {
     vorlage.aktualisiere(z, false); this.figur = vorlage.backeFigur(); vorlage.entferne(); return this.figur;
   }
   /** schwaerme: Listen { alle, rest } – die hier gerechneten Piloten und die der anderen Rechner einer Runde */
-  aktualisiere(schwaerme, kam, hoehePx) {
-    this.nr++; const px = 2 * Math.tan(kam.fov * Math.PI / 360) / hoehePx, p = this._p;
+  aktualisiere(schwaerme, kam, hoehePx, hoeheCss = hoehePx) {
+    this.nr++; const winkel = 2 * Math.tan(kam.fov * Math.PI / 360), px = winkel / hoehePx, sicht = Math.max(7 * px, 8 * winkel / hoeheCss), p = this._p, jetzt = performance.now();
     for (const schwarm of schwaerme) if (schwarm) for (const a of schwarm.alle) {
       let M = this.modelle.get(a.nr);
-      if (!M) { M = new Schirm3D(this.gruppe, a.S, this.licht, { figur: this.figurHolen(), farben: a.farben, jacke: JACKEN[(a.jacke ?? a.nr) % JACKEN.length], helm: HELME[Math.floor(a.helm * HELME.length)] }); this.modelle.set(a.nr, M); M.neu = true; }
+      if (!M) { M = new Schirm3D(this.gruppe, a.S, this.licht, { figur: this.figurHolen(), farben: a.farben, jacke: JACKEN[(a.jacke ?? a.nr) % JACKEN.length], helm: HELME[Math.floor(a.helm * HELME.length)] }); this.modelle.set(a.nr, M); M.neu = true; M.seit = this.nr > 90 ? jetzt : -1e9; }
       const r = a.gelandet ? 0 : schwarm.rest; p.set(a.p.x + a.v.x * r, a.p.y + a.v.y * r, a.p.z + a.v.z * r); const d = p.distanceTo(kam.position);
-      M.aktualisiereMitflieger(a.z, p, d, px, M.neu || !a.gelandet && ((this.nr + a.nr) % (d < 80 ? 1 : d < 400 ? 3 : 20) === 0)); M.neu = false; M.bild = this.nr;
+      M.aktualisiereMitflieger(a.z, p, d, px, M.neu || !a.gelandet && ((this.nr + a.nr) % (d < 80 ? 1 : d < 400 ? 3 : 20) === 0), sicht, d > 600 ? Math.min(1, (jetzt - M.seit) / 4000) : 1); M.neu = false;      /* neue tauchen in der Ferne langsam auf */ M.bild = this.nr;
       if (a.gelandet) M.stehe(a.gelandet, a.boden ?? p.y - 1, this.stehend ??= stehendeFigur());
     }
     for (const [nr, M] of this.modelle) if (M.bild !== this.nr) { M.entferne(); this.modelle.delete(nr); }
   }
-  leeren() { for (const M of this.modelle.values()) M.entferne(); this.modelle.clear(); }
+  leeren() { for (const M of this.modelle.values()) M.entferne(); this.modelle.clear(); this.nr = 0; }
 }

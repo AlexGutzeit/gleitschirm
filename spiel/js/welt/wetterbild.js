@@ -14,35 +14,41 @@ import { zufall, glatt, klemme } from "../kern/mathe.js";
 const SCHEIBEN = 4, ZELLEN = 16, TROPFEN = 900, FALL = 7.5;
 export const SCHAUER_AB = 1500;            // m Wolkenhöhe, ab der eine Wolke als Schauerwolke gilt (dunkle Unterseite, wolken.js)
 
-/** Bauschen einer Schauerzelle an fl anhängen (Format wie in wolken.js: x, y, z, Größe, Hc, Deckkraft, Saum, Wolke x, y, z, R). fein: 0,2…1 */
-export function turmFlocken(Z, basis, zug, kam, fein, fl) {
-  const z = zufall(Z.id * 13 + 5), R = Z.R * 1.55, Hc = Math.max(250, Z.hub), ym = basis + Hc * 0.35, deck = Z.dichte, aus = Z.aus, U = Math.hypot(zug.x, zug.z), wx = U > 0.3 ? zug.x / U : 0, wz = U > 0.3 ? zug.z / U : 0;
+/** Fester Wurf 0…1 zu Saat und Nummer. Bauschen würfeln nie der Reihe nach: Käme einer dazu, bekämen alle folgenden andere Werte und die ganze Wolke spränge um */
+export const wurf = (saat, nr) => { let h = Math.imul(saat ^ Math.imul(nr + 1, 0x9E3779B1), 0x85EBCA6B); h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+
+/** Bauschen einer Schauerzelle setzen: lege(x, y, z, Größe, Hc, Deckkraft, Saum, Wolke x, y, z, R). fein: 0,1…1 (Dichte der Bauschen), anteil: Deckkraft dieser Fassung beim Überblenden.
+ *  Alles hängt stetig an Höhe und Breite der Zelle: Jeder Bausch hat seinen festen Platz, neue wachsen am Rand oder oben hinein */
+export function turmFlocken(Z, basis, zug, kam, fein, anteil, lege) {
+  const saat = (Z.id * 7919 + Math.round(fein * 100) * 104729 + 5) | 0, R = Z.R * 1.55, Hc = Math.max(250, Z.hub), ym = basis + Hc * 0.35, deck = Z.dichte, aus = Z.aus, U = Math.hypot(zug.x, zug.z), wx = U > 0.3 ? zug.x / U : 0, wz = U > 0.3 ? zug.z / U : 0;
   // Was hinter der dichten Unterseite liegt, sieht man von unten nicht: gar nicht erst zeichnen (spart unter der Wolke fast alle Bauschen)
   const unten = kam.y < basis - 5 && deck > 0.9 && aus < 0.05, Rs = R * 0.72;
   const verdeckt = (x, y, zz) => { if (!unten) return false; const k = (basis - kam.y) / (y - kam.y); return Math.hypot(kam.x + (x - kam.x) * k - Z.x, kam.z + (zz - kam.z) * k - Z.z) < Rs; };
   const ferne = Math.hypot(kam.x - Z.x, kam.z - Z.z), draussen = ferne > R * 1.3 && deck > 0.75 && aus < 0.2;
-  let nr = 0; const setze = (x, h, zz, gr, d, saum, mx, my, mz, mr) => { nr++; if (d > 0.02 && !verdeckt(x, basis + h, zz)) fl.push(x, basis + h, zz, gr, Hc, d + 2 * ((nr * 7) & 15), saum, mx, my, mz, mr); };
+  const weich = (1 - 0.8 * aus) * glatt(0.2, 0.9, deck * anteil);      // zerfallend oder im Übergang: ausgefranst
+  const setze = (nr, x, h, zz, gr, d, saum, mx, my, mz, mr) => { d *= anteil; if (saum > 0) saum *= weich; if (d > 0.02 && !verdeckt(x, basis + h, zz)) lege(x, basis + h, zz, gr, Hc, d + 2 * ((nr * 7) & 15), saum, mx, my, mz, mr); };
   // Unterseite: große dunkle Fläche mit zerrissenem Umriss
-  for (let i = 0; i < 6; i++) { const a = i * 1.2566 + 6.283 * z(), r = i ? R * 0.62 : 0, gr = R * (i ? 0.95 + 0.25 * z() : 1.5); if (deck * (1 - aus) > 0.02) fl.push(Z.x + Math.cos(a) * r, basis + 2 + i, Z.z + Math.sin(a) * r, gr, Hc, deck * (1 - aus) * 0.97, -1, Z.x, ym, Z.z, R); }
-  // Turm: Ringe von Quellen übereinander, unregelmäßig breit, oben schmäler; je weiter weg, desto weniger und größere
-  const gr0 = R * 0.34 / Math.sqrt(fein), schritt = gr0 * 0.62, nH = Math.max(2, Math.round(Hc / schritt)), beulen = [z() * 6.283, z() * 6.283, z() * 6.283];
-  for (let k = 0; k <= nH; k++) {
-    const f = k / nH, h = Math.max(gr0 * 0.35, Math.min(Hc - gr0 * 0.6, f * Hc)), welle = 1 + 0.16 * Math.sin(f * 9 + beulen[0]) + 0.1 * Math.sin(f * 21 + beulen[1]), rad = R * (1 - 0.42 * f ** 1.6 * (1 - 0.35 * Z.amboss)) * welle;
-    const d = deck * (1 - aus * (1 - glatt(0.45, 0.85, f))); if (d < 0.03) { for (let q = 0; q < 4; q++) z(); continue; }
-    setze(Z.x, h, Z.z, rad * 0.8, d, 0.1, Z.x, ym, Z.z, R);                                                                                     // Kern
-    const n = Math.max(5, Math.round(2 * Math.PI * rad / (gr0 * 0.95))), versatz = k * 2.39996;
+  for (let i = 0; i < (fein < 0.2 ? 3 : 6); i++) { const a = i * (fein < 0.2 ? 3.1416 : 1.2566) + 6.283 * wurf(saat, i), r = i ? R * 0.62 : 0, gr = R * (i ? 0.95 + 0.25 * wurf(saat, 10 + i) : 1.5), d = deck * (1 - aus) * 0.97 * anteil; if (d > 0.02) lege(Z.x + Math.cos(a) * r, basis + 2 + i, Z.z + Math.sin(a) * r, gr, Hc, d, -1, Z.x, ym, Z.z, R); }
+  // Turm: Ringe von Quellen übereinander in festen Höhen, unregelmäßig breit, oben schmäler; je weiter weg, desto weniger und größere
+  const gr0 = R * 0.34 / Math.sqrt(fein), schritt = gr0 * 0.62, b0 = 6.283 * wurf(saat, 20), b1 = 6.283 * wurf(saat, 21), b2 = 6.283 * wurf(saat, 22), oben = Hc - gr0 * 0.6;
+  for (let k = 0; k < 60; k++) {
+    const h = gr0 * 0.35 + k * schritt, neu = k ? klemme((oben - h) / schritt, 0, 1) : 1; if (neu <= 0) break;                                  // der oberste Ring wächst mit dem Turm hinein
+    const f = klemme(h / oben, 0, 1), welle = 1 + 0.16 * Math.sin(f * 9 + b0) + 0.1 * Math.sin(f * 21 + b1), rad = R * (1 - 0.42 * f ** 1.6 * (1 - 0.35 * Z.amboss)) * welle;
+    const d = deck * (1 - aus * (1 - glatt(0.45, 0.85, f))) * Math.min(1, neu * 4); if (d < 0.03) continue; const nr = 100 + k * 400;
+    setze(k, Z.x, h, Z.z, rad * 0.8 * (0.4 + 0.6 * neu), d, 0.1, Z.x, ym, Z.z, R);                                                                                  // Kern
+    const n = Math.max(5, 2 * Math.PI * rad / (gr0 * 0.95)), versatz = k * 2.39996;                                                             // n ist krumm: Der letzte Bausch des Rings blendet auf
     for (let i = 0; i < n; i++) {
-      const a = versatz + i * 6.283 / n + (z() - 0.5) * 0.35, gr = gr0 * (0.6 + 1.05 * z() ** 1.6), r = rad * (0.9 + 0.22 * z() + 0.12 * Math.sin(3 * a + beulen[2] + f * 7)) - gr * 0.55, hh = h + (z() - 0.5) * gr * 0.8, ca = Math.cos(a), sa = Math.sin(a), x = Z.x + ca * r, zz = Z.z + sa * r, q1 = z(), q2 = z(), q3 = z();
+      const w = nr + i * 8, g = Math.min(1, n - i), da = d * Math.min(1, g * 4), a = versatz + i * 6.283 / n + (wurf(saat, w) - 0.5) * 0.35, gr = gr0 * (0.6 + 1.05 * wurf(saat, w + 1) ** 1.6) * (0.3 + 0.7 * g * neu), r = rad * (0.9 + 0.22 * wurf(saat, w + 2) + 0.12 * Math.sin(3 * a + b2 + f * 7)) * (0.4 + 0.6 * neu) - gr * 0.55, hh = Math.min(h + (wurf(saat, w + 3) - 0.5) * gr * 0.8, Hc + gr * 0.4), ca = Math.cos(a), sa = Math.sin(a), x = Z.x + ca * r, zz = Z.z + sa * r;
       if (draussen && ca * (kam.x - x) + sa * (kam.z - zz) < -0.35 * ferne) continue;                                                            // Rückseite
-      if (hh - gr * 0.5 > Hc) continue; setze(x, Math.max(gr * 0.3, hh), zz, gr, d * 0.97, 0.45 + 0.35 * f, Z.x, ym, Z.z, R);
-      if (fein > 0.55) { const s = gr * (0.36 + 0.2 * q1), b = a + (q2 - 0.5) * 1.3; setze(x + Math.cos(b) * gr * 0.72, Math.max(s * 0.4, hh + gr * (q3 - 0.35) * 0.9), zz + Math.sin(b) * gr * 0.72, s, d * 0.92, 0.85 + 0.15 * f, Z.x, ym, Z.z, R); }
+      setze(k * 5 + i, x, Math.max(gr * 0.3, hh), zz, gr, da * 0.97, 0.45 + 0.35 * f, Z.x, ym, Z.z, R);
+      if (fein > 0.55) { const s = gr * (0.36 + 0.2 * wurf(saat, w + 4)), b = a + (wurf(saat, w + 5) - 0.5) * 1.3; setze(k * 5 + i + 3, x + Math.cos(b) * gr * 0.72, Math.max(s * 0.4, hh + gr * (wurf(saat, w + 6) - 0.35) * 0.9), zz + Math.sin(b) * gr * 0.72, s, da * 0.92, 0.85 + 0.15 * f, Z.x, ym, Z.z, R); }
     }
   }
   // Amboss: Eiswolke, die unter der Sperrschicht auseinanderläuft und mit dem Höhenwind vorauszieht – weich, faserig, ohne Quellen
   if (Z.amboss > 0.04) {
-    const A = Z.amboss, Ra = R * (0.75 + 1.75 * A), ax = Z.x + wx * R * 1.1 * A, az = Z.z + wz * R * 1.1 * A, n = Math.round((50 + 110 * A) * Math.max(0.35, fein)), dA = Math.min(1, deck * 1.15) * (0.55 + 0.35 * A) * (1 - 0.35 * aus), dick = Math.min(0.16 * Hc, 750);
-    for (let i = 0; i < n; i++) { const a = i * 2.39996 + beulen[0], r = Ra * Math.sqrt((i + 0.5) / n) * (0.9 + 0.2 * z()), q = r / Ra, gr = (R * 0.42 + Ra * 0.16) * (1.15 - 0.45 * q) * (0.85 + 0.3 * z());
-      setze(ax + Math.cos(a) * r, Hc - dick * (0.5 + 0.35 * z()) - 0.05 * Hc * (1 - q), az + Math.sin(a) * r, gr, dA * (1 - 0.6 * q ** 3), -0.25, ax, basis + Hc * 0.85, az, Ra); }
+    const A = Z.amboss, Ra = R * (0.75 + 1.75 * A), ax = Z.x + wx * R * 1.1 * A, az = Z.z + wz * R * 1.1 * A, n = (50 + 110 * A) * Math.max(0.12, fein), dA = Math.min(1, deck * 1.15) * (0.55 + 0.35 * A) * (1 - 0.35 * aus) * glatt(0.04, 0.12, A), dick = Math.min(0.16 * Hc, 750);
+    for (let i = 0; i < n; i++) { const w = 40000 + i * 4, a = i * 2.39996 + b0, r = Ra * Math.sqrt((i + 0.5) / n) * (0.9 + 0.2 * wurf(saat, w)), q = r / Ra, gr = (R * 0.42 + Ra * 0.16) * (1.15 - 0.45 * q) * (0.85 + 0.3 * wurf(saat, w + 1));
+      setze(i, ax + Math.cos(a) * r, Hc - dick * (0.5 + 0.35 * wurf(saat, w + 2)) - 0.05 * Hc * (1 - q), az + Math.sin(a) * r, gr, dA * Math.min(1, n - i) * (1 - 0.6 * q ** 3), -0.25, ax, basis + Hc * 0.85, az, Ra); }
   }
 }
 
@@ -216,7 +222,7 @@ export class Wetterbild {
         const d = Math.hypot(k.x - this.blitz.value.x, k.y - y, k.z - this.blitz.value.z); this.donner = { d, x: this.blitz.value.x, z: this.blitz.value.z }; }
       this.blitzNaechste = t + (hoch.length ? 12 + 50 * Math.random() / hoch.length : 5);
     }
-    if (this.blitzT >= 0) { this.blitzT += dt; const x = this.blitzT / 0.13, i = Math.floor(x); this.blitz.value.w = i >= this.schlaege ? 0 : Math.exp(-(x - i) * 3.2) * (1 - 0.25 * i) * 2.2; if (i >= this.schlaege) this.blitzT = -1; }
+    if (this.blitzT >= 0) { this.blitzT += dt; const x = this.blitzT / 0.13, i = Math.floor(x); this.blitz.value.w = i >= this.schlaege ? 0 : Math.exp(-(x - i) * 3.2) * (1 - 0.25 * i) * (2.2 - 1.7 * Math.min(1, this.himmel.sonne.intensity / 1.6));      /* bei Tageslicht hellt ein Blitz die besonnte Wolke kaum auf */ if (i >= this.schlaege) this.blitzT = -1; }
     this.neu = false;
   }
 }

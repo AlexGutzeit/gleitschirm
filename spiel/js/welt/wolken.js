@@ -12,13 +12,17 @@
 // mit recht scharfem Rand (Blumenkohl), innen wenige große. Flocken je Aufbau von hinten nach vorn sortiert.
 // Schauertürme (wetterbild.js: turmFlocken) laufen durch dieselbe Zeichnung; ihre Unterseite ist viel dunkler, Blitze erhellen sie von innen.
 // Dazu die Flecken für die Schattenkarte am Boden (wolkenschatten.js).
+//
+// Nichts springt (Claude 29.12.2026, nach Alex' Hinweis „in Bassano blinken die Wolken“): Jeder Ballen hat seinen festen Platz und eigene, feste Würfe. Zahl und
+// Größe hängen stetig an Wolke und Entfernung, neue Ballen wachsen hinein. Fernwolken laufen durch dieselbe Überblendung wie die nahen, und reicht das Budget
+// (max) nicht, rückt die ganze Vereinfachung langsam näher (spar) und danach das Ende der Sicht (weite), statt hinten hart abzuschneiden. Aufgebaut wird über drei Bilder verteilt.
 import * as THREE from "../../vendor/three.module.js";
 import { dunstTonGLSL } from "./himmel.js";
 import { WolkenSchatten } from "./wolkenschatten.js";
 import { zufall, glatt } from "../kern/mathe.js";
-import { turmFlocken, SCHAUER_AB } from "./wetterbild.js";
+import { turmFlocken, wurf, SCHAUER_AB } from "./wetterbild.js";
 
-const MAX_FLOCKEN = 6000, FERNZELLE = 1700;
+const MAX_FLOCKEN = 6000, FERNZELLE = 1700, TURMFEIN = [1, 0.7, 0.45, 0.29, 0.18, 0.1], SPAR_MAX = 5, WEIT_MAX = 2;
 
 const VERT = /* glsl */`
 #include <common>
@@ -169,7 +173,9 @@ export class Wolken {
     szene.add(this.mesh);
     this.geo = geo; this.naechste = 0; this.licht = licht; this.liste = []; this.tuerme = [];
     this.schatten = new WolkenSchatten(renderer, licht);
-    this._fl = []; this._ord = []; this._dist = new Float32Array(MAX);
+    this.fl = new Float32Array(MAX * 11); this.anzahl = 0; this.schluessel = new Uint16Array(MAX); this.topf = new Uint32Array(65537); this.reihe = new Uint32Array(MAX); this.phase = 0; this.spar = 1; this.weite = WEIT_MAX; this.turmStand = new Map();
+    // ein Ballen: x, y, z, Größe, Hc, Deckkraft (+ 2 · Drehung), Saum, Wolke (x, y, z, R). Über dem Budget wird nur noch gezählt
+    this.lege = (x, y, z, gr, Hc, d, saum, wx, wy, wz, wR) => { const n = this.anzahl++; if (n >= this.max) return; const f = this.fl, i = n * 11; f[i] = x; f[i + 1] = y; f[i + 2] = z; f[i + 3] = gr; f[i + 4] = Hc; f[i + 5] = d; f[i + 6] = saum; f[i + 7] = wx; f[i + 8] = wy; f[i + 9] = wz; f[i + 10] = wR; };
   }
 
   deckungBei(p) { return this.schatten.deckungBei(p); }        // für Licht auf Schirm und Pilot
@@ -182,7 +188,7 @@ export class Wolken {
     return N;
   }
 
-  leeren() { this.stand.clear(); this.atmo = null; this.liste = []; this.tuerme = []; this.geo.instanceCount = 0; this.schatten.leeren(); }
+  leeren() { this.stand.clear(); this.atmo = null; this.liste = []; this.tuerme = []; this.geo.instanceCount = 0; this.phase = 0; this.spar = 1; this.weite = WEIT_MAX; this.turmStand.clear(); this.schatten.leeren(); }
 
   // Fernwolken je Zelle des Weltrasters: Lage, Takt und Größe aus einem festen Würfel
   fernliste(atmo, t, kamPos, lage, liste) {
@@ -195,74 +201,95 @@ export class Wolken {
       const h = this.H ? this.H.hoehe(x0, z0, 11) : 1000; if (!(h < lage.basis - 150)) continue;
       const hoch = Math.min(1, Math.max(0, (h - atmo.stand.zb) / 1100)); if (los > lage.anteil * (0.28 + 0.62 * hoch)) continue;
       const nr = Math.floor((tt + phase) / takt), a = (tt + phase) / takt - nr, voll = Math.min(1, a / 0.22) * Math.min(1, (1 - a) / 0.3); if (voll < 0.03) continue;
-      const g = 0.65 + 0.8 * st; liste.push({ id: -(((i & 1023) * 1024 + (j & 1023)) * 8 + (nr & 7)) - 1, x: x0 + wo.x * a * takt * 0.4, z: z0 + wo.z * a * takt * 0.4, dick: lage.dick * g * Math.sqrt(voll), R: lage.R * g * (0.6 + 0.4 * voll), v: voll * Math.min(1, (this.fern - d) / 4000), d });
+      const g = 0.65 + 0.8 * st; liste.push({ id: -(((i & 1023) * 1024 + (j & 1023)) * 8 + (nr & 7)) - 1e9, x: x0 + wo.x * a * takt * 0.4, z: z0 + wo.z * a * takt * 0.4, dick: lage.dick * g * Math.sqrt(voll), R: lage.R * g * (0.6 + 0.4 * voll), voll: voll * Math.min(1, (this.fern - d) / 4000) });
     }
   }
 
-  // alle 0,3 s neu aufbauen (die Wolken ziehen mit dem Wind und wachsen)
+  // alle 0,3 s neu aufbauen (die Wolken ziehen mit dem Wind und wachsen), auf drei Bilder verteilt: Bestand und Schatten – Ballen setzen – sortieren und übergeben
   aktualisiere(atmo, t, kamPos) {
-    if (atmo !== this.atmo) { this.atmo = atmo; this.stand.clear(); this.basis = NaN; this.naechste = 0; }
+    if (atmo !== this.atmo) { this.atmo = atmo; this.stand.clear(); this.turmStand.clear(); this.basis = NaN; this.naechste = 0; this.phase = 0; }
+    if (this.phase === 1) { this.setzeBallen(kamPos); this.phase = 2; return; }
+    if (this.phase === 2) { this.uebergebe(kamPos); this.phase = 0; return; }
     if (t < this.naechste && t >= this.naechste - 1) return;
     this.naechste = t + 0.3;
     const lage = atmo.wolkenlage(); if (!lage) { this.leeren(); return; }
     const erst = !(this.basis > 0), k = erst ? 1 : 0.05;                       // Übergänge über ≈ 6 s (auch wenn das Strömungsfeld neu gerechnet wurde)
     this.basis = erst ? lage.basis : this.basis + (lage.basis - this.basis) * 0.03;
-    const basis = this.basis; this.uniforms.basis.value = basis;
-    const S = this.stand, da = new Set();
-    for (const w of atmo.wolken(t)) { da.add(w.id); const s = S.get(w.id); if (s) { s.x += (w.x - s.x) * 0.15; s.z += (w.z - s.z) * 0.15; s.R += (w.R - s.R) * k * 2; s.dick += (w.dick - s.dick) * k * 2; s.v += (w.voll - s.v) * k * 2; } else S.set(w.id, { id: w.id, x: w.x, z: w.z, R: w.R, dick: w.dick, v: erst ? w.voll : 0 }); }
+    const basis = this.basis;
+    const S = this.stand, da = new Set(), soll = atmo.wolken(t).slice(); this.fernliste(atmo, t, kamPos, lage, soll);
+    for (const w of soll) { da.add(w.id); const s = S.get(w.id); if (s) { s.x += (w.x - s.x) * 0.15; s.z += (w.z - s.z) * 0.15; s.R += (w.R - s.R) * k * 2; s.dick += (w.dick - s.dick) * k * 2; s.v += (w.voll - s.v) * k * 2; } else S.set(w.id, { id: w.id, x: w.x, z: w.z, R: w.R, dick: w.dick, v: erst ? w.voll : 0 }); }
     for (const [id, s] of S) if (!da.has(id)) { s.v -= 0.04; if (s.v <= 0.02) S.delete(id); }
-    const liste = []; for (const s of S.values()) if (s.v > 0.02 && s.dick > 12) { s.d = Math.hypot(s.x - kamPos.x, s.z - kamPos.z); liste.push(s); }
-    const nah = liste.length; this.fernliste(atmo, t, kamPos, lage, liste);
+    let nah = 0; const liste = this.alle = []; for (const s of S.values()) if (s.v > 0.02 && s.dick > 12) { s.d = Math.hypot(s.x - kamPos.x, s.z - kamPos.z); liste.push(s); if (s.id > -1e9) nah++; }
     liste.sort((a, b) => a.d - b.d); this.zaehler = { nah, fern: liste.length - nah };
     // Bodenschatten: Höhe, aus der sie werfen, aus der mittleren Dicke der 16 nächsten; dünne Fetzen dämpfen nur
-    this.liste = liste.slice(0, 40); const zug = atmo.schauer?.zug, tuerme = this.tuerme = atmo.zellen(t).filter((Z) => Z.dichte > 0.02).map((Z) => ({ ...Z, d: Math.hypot(Z.x - kamPos.x, Z.z - kamPos.z) })).sort((a, b) => a.d - b.d);
+    this.liste = liste.slice(0, 40); const zug = this.zug = atmo.schauer?.zug, tuerme = this.tuerme = atmo.zellen(t).filter((Z) => Z.dichte > 0.02).map((Z) => ({ ...Z, d: Math.hypot(Z.x - kamPos.x, Z.z - kamPos.z) })).sort((a, b) => a.d - b.d);
     const n16 = Math.min(16, liste.length); let hc = 0; for (let i = 0; i < n16; i++) hc += liste[i].dick;
     const boden = this.H?.hoehe(kamPos.x, kamPos.z, 11);
     const flecken = [], Uz = Math.hypot(zug?.x || 0, zug?.z || 0) || 1;
     for (const Z of tuerme) { const v = 0.8 * Z.R * Z.amboss / Uz; flecken.push({ x: Z.x, z: Z.z, r: Z.R * 1.6, dicht: Z.dichte * (1 - 0.75 * Z.aus) }); if (Z.amboss > 0.05) flecken.push({ x: Z.x + v * zug.x, z: Z.z + v * zug.z, r: Z.R * (1.2 + 2.4 * Z.amboss), dicht: 0.75 * Z.dichte * Z.amboss }); }
     for (const w of liste) flecken.push({ x: w.x, z: w.z, r: w.R * 0.85, dicht: Math.min(1, w.v * (0.35 + w.dick / 260)) });
     this.schatten.zeichne(flecken, basis + 0.3 * (n16 ? hc / n16 : 0), kamPos, boden > -400 ? boden : 800);
-    // Flocken: x, y, z, Größe, Hc, Deckkraft, Saum, Wolke (x, y, z, R)
-    const fl = this._fl; fl.length = 0;
-    const menge = Math.min(1, this.max / 6000); for (const Z of tuerme) { if (fl.length > this.max * 11 * 0.55) break; turmFlocken(Z, basis, zug, kamPos, Math.max(0.3, menge * (Z.d < 7000 ? 1 : Z.d < 14000 ? 0.75 : Z.d < 25000 ? 0.5 : 0.3)), fl); }
-    for (const w of liste) {
-      if (fl.length >= this.max * 11) break;
-      const z = zufall(Math.abs(w.id) * 7919 + 13), R = w.R, Hc = Math.max(25, w.dick), weit = w.d < 4500 ? 0 : w.d < 10000 ? 1 : 2, deck = Math.min(1, 0.25 + w.dick / 160) * Math.min(1, w.v * 1.3);
-      const ym = basis + Hc * 0.35, ballen = (x, h, zz, gr, d, saum, dreh = 0) => fl.push(x, basis + h, zz, gr, Hc, d * deck + 2 * (dreh & 15), saum, w.x, ym, w.z, R);
+    if (!erst) { this.phase = 1; return; }
+    for (let i = 0; i < 16; i++) { this.setzeBallen(kamPos, true); const voll = this.anzahl / this.max; if (voll <= 0.95) break; if (this.spar < SPAR_MAX) this.spar = Math.min(SPAR_MAX, this.spar * Math.min(1.7, (voll / 0.85) ** 1.2)); else this.weite *= Math.max(0.7, (0.88 / voll) ** 0.7); }
+    this.uebergebe(kamPos);
+  }
+
+  // Fassung eines Schauerturms nach Entfernung und Budget; ein Wechsel blendet über 3 s
+  turmFassung(Z, sofort) {
+    const ziel = Math.min(1, this.max / 6000) * Math.min(1, 7000 / (Z.d * this.spar + 1)); let s = this.turmStand.get(Z.id), i = 0; while (i < TURMFEIN.length - 1 && ziel < Math.sqrt(TURMFEIN[i] * TURMFEIN[i + 1])) i++;
+    if (!s || sofort) this.turmStand.set(Z.id, s = { i, alt: i, m: 1 });
+    else if (s.m < 1) s.m = Math.min(1, s.m + 0.1);
+    else if (i !== s.i) { const g = Math.sqrt(TURMFEIN[Math.min(i, s.i)] * TURMFEIN[Math.min(i, s.i) + 1]); if (Math.abs(i - s.i) > 1 || Math.abs(ziel / g - 1) > 0.08) { s.alt = s.i; s.i = i; s.m = 0; } }
+    s.da = true; return s;
+  }
+
+  setzeBallen(kamPos, sofort = false) {
+    const basis = this.basis, lege = this.lege, zug = this.zug, spar = this.spar, W = this.fern * this.weite, sicht = (d) => 1 - glatt(0.75 * W, W, d); this.anzahl = 0;
+    for (const Z of this.tuerme) { const s = this.turmFassung(Z, sofort), g = sicht(Z.d * 0.7); if (g < 0.02) continue; turmFlocken(Z, basis, zug, kamPos, TURMFEIN[s.i], g * glatt(0, 0.6, s.m), lege); if (s.m < 1) turmFlocken(Z, basis, zug, kamPos, TURMFEIN[s.alt], g * (1 - glatt(0.4, 1, s.m)), lege); }      // Türme sind hoch und bleiben weiter sichtbar
+    for (const [id, s] of this.turmStand) { if (!s.da) this.turmStand.delete(id); s.da = false; }
+    for (const w of this.alle) {
+      // franse: Entstehende und zerfallende Wolken haben weiche, ausgefranste Ränder.
+      // Was dazukommt oder wegfällt (g), wächst aus der Wolke heraus oder schrumpft in sie hinein; halbdurchsichtige Scheiben sähe man.
+      // Vereinfachung mit der Entfernung: f1 kleine Quellen weg, f2 halb so viele Ballen, f3 nur noch ein Turm mit zwei Schultern
+      const saat = (Math.abs(w.id) * 7919 + 13) | 0, R = w.R, Hc = Math.max(25, w.dick), dd = w.d * spar, f1 = glatt(3800, 5600, dd), f2 = glatt(8500, 12500, dd), f3 = glatt(17000, 27000, dd), deck = Math.min(1, 0.25 + w.dick / 160) * Math.min(1, w.v * 1.3) * sicht(w.d); if (deck < 0.02) continue;
+      const franse = glatt(0.25, 0.85, w.v), ym = basis + Hc * 0.35, ballen = (x, h, zz, gr, d, saum, dreh, g) => { if (g > 0.03) lege(x, basis + h, zz, gr * (0.3 + 0.7 * g), Hc, d * deck * Math.min(1, g * 4) + 2 * (dreh & 15), saum * franse, w.x, ym, w.z, R); };
       // Unterseite: eine große und zwei kleinere versetzte Flächen (unregelmäßiger Umriss). Von unten liegt sie vor allem anderen.
-      const dreh = z() * 6.283;
-      for (let i = 0; i < (weit === 2 ? 1 : 3); i++) { const a = dreh + i * 2.1, r = i ? R * 0.42 : 0; fl.push(w.x + Math.cos(a) * r, basis + 2 + i, w.z + Math.sin(a) * r, R * (i ? 0.75 + 0.15 * z() : 1.15), Hc, deck * 0.9, -1, w.x, ym, w.z, R); }
-      // Sockel: große, weiche Ballen knapp über der flachen Basis (goldener Winkel füllt die Fläche gleichmäßig)
-      const grS = Math.min(R * 0.55, 60 + Hc * 0.55), nS = weit === 2 ? 2 : Math.round((weit ? 0.6 : 1) * (4 + 2.2 * (R / grS) ** 2));
-      for (let i = 0; i < nS; i++) { const a = i * 2.39996 + dreh, r = R * 0.74 * Math.sqrt((i + 0.4) / nS) * (0.92 + 0.16 * z()); ballen(w.x + Math.cos(a) * r, grS * (0.34 + 0.14 * z()), w.z + Math.sin(a) * r, grS * (0.85 + 0.3 * z()), 0.95, 0.15, i * 5); }
+      const dreh = wurf(saat, 0) * 6.283;
+      for (let i = 0; i < 3; i++) { const g = i ? 1 - f2 : 1; if (g < 0.03) break; const a = dreh + i * 2.1, r = i ? R * 0.42 : 0; lege(w.x + Math.cos(a) * r, basis + 2 + i, w.z + Math.sin(a) * r, R * (i ? 0.75 + 0.15 * wurf(saat, i) : 1.15), Hc, deck * 0.9 * g, -1, w.x, ym, w.z, R); }
+      // Sockel: große, weiche Ballen knapp über der flachen Basis (goldener Winkel füllt die Fläche gleichmäßig). Ihre Zahl ist krumm: Der äußerste blendet auf
+      const grS = Math.min(R * 0.55, 60 + Hc * 0.55), nS = ((4 + 2.2 * (R / grS) ** 2) * (1 - 0.4 * f1) * (1 - f2) + 2 * f2) * (1 - 0.3 * f3);
+      for (let i = 0; i < nS; i++) { const a = i * 2.39996 + dreh, r = R * 0.74 * Math.sqrt((i + 0.4) / nS) * (0.92 + 0.16 * wurf(saat, 10 + i * 3)); ballen(w.x + Math.cos(a) * r, grS * (0.34 + 0.14 * wurf(saat, 11 + i * 3)), w.z + Math.sin(a) * r, grS * (0.85 + 0.3 * wurf(saat, 12 + i * 3)) * (1 + 0.5 * f3), 0.95, 0.15, i * 5, Math.min(1, nS - i)); }
       // Türme: überlappende Ballen, nach oben kleiner; der höchste steht nahe der Mitte
-      const nT = weit === 2 ? 3 : Math.round((weit ? 3 : 3) + 3 * z());
+      const nT = Math.round(3 + 3 * wurf(saat, 5));
       for (let i = 0; i < nT; i++) {
-        const a = z() * 6.283, r = R * (i ? 0.25 + 0.42 * z() : 0.12 * z()), hoehe = Hc * (i ? (1 - 0.6 * (r / R) ** 2) * (0.6 + 0.35 * z()) : 1), breit = Math.min(R * (i ? 0.44 + 0.14 * z() : 0.6), 40 + hoehe * 0.65);
+        const gT = i > 2 ? 1 - f2 : 1; if (gT < 0.03) break; const j = 1000 + i * 1000;
+        const a = wurf(saat, j) * 6.283, r = R * (i ? 0.25 + 0.42 * wurf(saat, j + 1) : 0.12 * wurf(saat, j + 1)), hoehe = Hc * (i ? (1 - 0.6 * (r / R) ** 2) * (0.6 + 0.35 * wurf(saat, j + 2)) : 1), breit = Math.min(R * (i ? 0.44 + 0.14 * wurf(saat, j + 3) : 0.6), 40 + hoehe * 0.65) * (1 + (i ? 0.5 : 0.3) * f3);
         let x = w.x + Math.cos(a) * r, zz = w.z + Math.sin(a) * r, h = breit * 0.45;
         for (let k = 0; k < 14; k++) {
-          const t = Math.min(1, h / hoehe), gr = breit * (1 - 0.48 * t * t); if (h + gr * 0.6 > hoehe && k) break;
-          ballen(x, h, zz, gr, 0.95, 0.35 + 0.4 * t, i * 5 + k * 3);
+          const t = Math.min(1, h / hoehe), gr = breit * (1 - 0.48 * t * t), neu = k ? (hoehe - h - gr * 0.6) / (gr * 0.45) : 1; if (neu <= 0) break;
+          const g = gT * Math.min(1, neu) * (i && k ? 1 - f3 : 1), q0 = j + 10 + k * 20; ballen(x, h, zz, gr * (1 + 0.12 * f2), 0.95, 0.35 + 0.4 * t, i * 5 + k * 3, k & 1 ? g * (1 - f2) : g);
           // kleinere Quellen auf der Außenseite (Blumenkohl)
-          const nQ = weit ? (weit === 1 && k % 2 === 0 ? 1 : 0) : 3; for (let q = 0; q < nQ; q++) { const b = z() * 6.283, s = gr * (0.36 + 0.22 * z()), d = gr * (0.62 + 0.2 * z()); ballen(x + Math.cos(b) * d, h + gr * (z() * 0.75 - 0.1), zz + Math.sin(b) * d, s, 0.9, 0.75 + 0.25 * t, i * 5 + k * 3 + q * 7 + 1); }
-          h += gr * (weit === 2 ? 0.95 : 0.62); x += (z() - 0.5) * gr * 0.5; zz += (z() - 0.5) * gr * 0.5;
+          for (let q = 0; q < 3; q++) { const gq = g * (q === 0 && !(k & 1) ? 1 - f2 : 1 - f1); if (gq < 0.03) continue; const m = q0 + 2 + q * 4, b = wurf(saat, m) * 6.283, s = gr * (0.36 + 0.22 * wurf(saat, m + 1)), d = gr * (0.62 + 0.2 * wurf(saat, m + 2)) * (0.35 + 0.65 * gq); ballen(x + Math.cos(b) * d, h + gr * (wurf(saat, m + 3) * 0.75 - 0.1), zz + Math.sin(b) * d, s, 0.9, 0.75 + 0.25 * t, i * 5 + k * 3 + q * 7 + 1, gq); }
+          h += gr * 0.62; x += (wurf(saat, q0) - 0.5) * gr * 0.5; zz += (wurf(saat, q0 + 1) - 0.5) * gr * 0.5;
         }
       }
     }
-    // von hinten nach vorn (Mischen der Durchsichtigkeit)
-    const n = Math.min(this.max, Math.floor(fl.length / 11)), ord = this._ord, dist = this._dist;
-    ord.length = n;
-    for (let i = 0; i < n; i++) { ord[i] = i; const f = i * 11;
-      if (fl[f + 6] < -0.5) { const d = Math.max(0, Math.hypot(fl[f + 7] - kamPos.x, fl[f + 8] - kamPos.y, fl[f + 9] - kamPos.z) + (kamPos.y < basis ? -1.25 : 1.25) * fl[f + 10]); dist[i] = d * d + fl[f + 1] * 1e-3; }
-      else dist[i] = (fl[f] - kamPos.x) ** 2 + (fl[f + 1] - kamPos.y) ** 2 + (fl[f + 2] - kamPos.z) ** 2; }
-    ord.sort((a, b) => dist[b] - dist[a]);
-    for (let k = 0; k < n; k++) {
-      const i = ord[k] * 11;
-      this.mitte[k * 3] = fl[i]; this.mitte[k * 3 + 1] = fl[i + 1]; this.mitte[k * 3 + 2] = fl[i + 2];
-      this.werte[k * 4] = fl[i + 3]; this.werte[k * 4 + 1] = fl[i + 4]; this.werte[k * 4 + 2] = fl[i + 5]; this.werte[k * 4 + 3] = fl[i + 6];
-      this.wolke[k * 4] = fl[i + 7]; this.wolke[k * 4 + 1] = fl[i + 8]; this.wolke[k * 4 + 2] = fl[i + 9]; this.wolke[k * 4 + 3] = fl[i + 10];
+    if (!sofort) { const voll = this.anzahl / this.max; const q = voll > 1.1 ? 1.05 : 1.015; if (voll > 0.97) { if (this.spar < SPAR_MAX) this.spar *= q; else this.weite /= q; } else if (voll < 0.86) { if (this.weite < WEIT_MAX) this.weite = Math.min(WEIT_MAX, this.weite * 1.01); else if (this.spar > 1) this.spar = Math.max(1, this.spar * 0.99); } }
+  }
+
+  // von hinten nach vorn (Mischen der Durchsichtigkeit): Fachsortierung nach der Wurzel der Entfernung, auf 1 km genau auf 0,3 m
+  uebergebe(kamPos) {
+    const fl = this.fl, n = Math.min(this.max, this.anzahl), key = this.schluessel, topf = this.topf.fill(0), reihe = this.reihe, unter = kamPos.y < this.basis ? -1.25 : 1.25; this.uniforms.basis.value = this.basis;
+    for (let i = 0, f = 0; i < n; i++, f += 11) {
+      const d = fl[f + 6] < -0.5 ? Math.max(0, Math.hypot(fl[f + 7] - kamPos.x, fl[f + 8] - kamPos.y, fl[f + 9] - kamPos.z) + unter * fl[f + 10]) : Math.hypot(fl[f] - kamPos.x, fl[f + 1] - kamPos.y, fl[f + 2] - kamPos.z);
+      const q = 65535 - (Math.min(65535, Math.sqrt(d) * 210) | 0); key[i] = q; topf[q + 1]++;
     }
-    this.geo.instanceCount = n;
-    this.geo.attributes.iMitte.needsUpdate = true; this.geo.attributes.iWerte.needsUpdate = true; this.geo.attributes.iWolke.needsUpdate = true;
+    for (let i = 1; i <= 65536; i++) topf[i] += topf[i - 1];
+    for (let i = 0; i < n; i++) reihe[topf[key[i]]++] = i;
+    const M = this.mitte, E = this.werte, Q = this.wolke;
+    for (let k = 0, a = 0, b = 0; k < n; k++, a += 3, b += 4) {
+      const i = reihe[k] * 11; M[a] = fl[i]; M[a + 1] = fl[i + 1]; M[a + 2] = fl[i + 2]; E[b] = fl[i + 3]; E[b + 1] = fl[i + 4]; E[b + 2] = fl[i + 5]; E[b + 3] = fl[i + 6]; Q[b] = fl[i + 7]; Q[b + 1] = fl[i + 8]; Q[b + 2] = fl[i + 9]; Q[b + 3] = fl[i + 10];
+    }
+    this.geo.instanceCount = n; const A = this.geo.attributes; for (const [x, w] of [[A.iMitte, 3], [A.iWerte, 4], [A.iWolke, 4]]) { x.clearUpdateRanges(); x.addUpdateRange(0, n * w); x.needsUpdate = true; }
   }
 }
