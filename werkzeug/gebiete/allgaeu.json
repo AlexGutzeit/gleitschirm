@@ -177,6 +177,27 @@
    "lon": 11.05053,
    "quelle": "OSM",
    "richtung": "O"
+  },
+  {
+   "name": "Almkopf (Bichlbach)",
+   "lat": 47.41543,
+   "lon": 10.76591,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.12.2026), Takeoff Almkopf (Richtung N)"
+  },
+  {
+   "name": "Wolfratshauser Hütte (Lermoos)",
+   "lat": 47.39168,
+   "lon": 10.84881,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.12.2026), Takeoff Wolfratshauser Hütte (SO bis NO)"
+  },
+  {
+   "name": "Thaneller (zu Fuß)",
+   "lat": 47.42652,
+   "lon": 10.7241,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.12.2026), Hike & Fly Takeoff Thaneller (S bis W)"
   }
  ],
  "landeplaetze": [
@@ -281,6 +302,12 @@
    "lat": 47.49416,
    "lon": 11.16484,
    "quelle": "OSM"
+  },
+  {
+   "name": "Bichlbach",
+   "lat": 47.423,
+   "lon": 10.78444,
+   "quelle": "OSM (Auszug 28.12.2026), Landing Bichlbach"
   }
  ],
  "bauwerke": [

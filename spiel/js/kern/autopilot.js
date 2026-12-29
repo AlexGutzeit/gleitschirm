@@ -104,7 +104,7 @@ export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsi
  * zustand.agl: Höhe der Füße über Grund (m), zustand.boden: Geländehöhe (m, unter −400: unbekannt)
  */
 export function baueAutopilot({ S, H, hand = {}, ...rest }) {
-  const pilot = bauePilot(S, { hoehe: (x, z) => H.hoehe(x, z), ...hand }), lotse = baueLotse({ H, P: pilot, gleiten: S.d.ziel.gleiten * 0.72, ...rest }), M = { agl: 999, boden: 0 }; let naht = 1, flare = 1;
+  const pilot = bauePilot(S, { hoehe: (x, z) => H.hoehe(x, z), ...hand }), lotse = baueLotse({ H, P: pilot, gleiten: S.d.ziel.gleiten * 0.72, ...rest }), M = { agl: 999, boden: 0 }; let naht = 1, flare = 1, schwebt = 0;
   const fuss = v(S.rPilot.x, S.rPilot.y - 0.35, S.rPilot.z);
   return { pilot, lotse, zustand: M, steuere(z, luft, dt) {
     const L = lotse.denke(z, dt), ein = pilot.steuere(z, luft, dt, L.kurs, L.aufwind, L.ausweichen, L.eilig, L.gas, L.bart, L.herum);
@@ -114,8 +114,13 @@ export function baueAutopilot({ S, H, hand = {}, ...rest }) {
     if (L.bremse) { ein.bremseL = Math.min(0.7, ein.bremseL + L.bremse); ein.bremseR = Math.min(0.7, ein.bremseR + L.bremse); }
     // Ausflaren nach der Zeit bis zum Boden: im Flachen ab 3,5 m, bergauf kommt er schneller, also höher. Der höchste Wert klingt nur langsam ab,
     // sonst löste das Bremsen (der Boden kommt langsamer) die Bremse gleich wieder. Voll durchgezogen wird erst unter 3,5 m, höher risse es ab.
-    flare = M.agl < 14 ? Math.max(naht, flare - 0.5 * dt) : 1; const rest = M.agl / klemme(flare, 1.2, 4), zug = klemme((2.9 - rest) / 2.5, 0, M.agl < 3.5 ? 1 : 0.55);
+    flare = M.agl < 14 ? Math.max(naht, flare - 0.5 * dt) : 1; const rest = M.agl / klemme(flare, 1.2, 4); let zug = klemme((2.9 - rest) / 2.5, 0, M.agl < 3.5 ? 1 : 0.55);
+    // Fällt der Boden so schnell wie der Schirm (bergab) oder hält ihn eine Blase, schwebte er mit wenig Bremse endlos in 3 m Höhe weiter: nach und nach tiefer ziehen,
+    // langsam geflogen ist der Gleitwinkel steiler als der Hang
+    schwebt = M.agl < 5 && naht < 0.7 ? schwebt + dt : Math.max(0, schwebt - 2 * dt); if (schwebt > 1.2) zug = Math.max(zug, klemme((schwebt - 1.2) * 0.3, 0, M.agl < 1.5 ? 0.9 : 0.6));
     if (zug > 0) { if (M.agl < 3.5) ein.bremseL = ein.bremseR = Math.max(zug, 0.2); else { ein.bremseL = Math.max(ein.bremseL, zug); ein.bremseR = Math.max(ein.bremseR, zug); } ein.beschleuniger = 0; }
+    // Trägt ihn kurz vor dem Aufsetzen noch eine Blase weiter und voraus steht ein Baum oder Haus: Fahrt wegbremsen und vorher hinstellen
+    if (M.agl < 6 && L.davor < 1e9) { const zeit = (L.davor - 5) / Math.max(3, Math.hypot(z.vb.x, z.vb.z)), b = klemme((5 - zeit) / 2.5, 0, M.agl < 1.2 ? 1 : M.agl < 3.5 ? 0.75 : 0.5); ein.bremseL = Math.max(ein.bremseL, b); ein.bremseR = Math.max(ein.bremseR, b); }
     return ein;
   } };
 }
@@ -131,7 +136,7 @@ export function baueAutopilot({ S, H, hand = {}, ...rest }) {
  *   im Flug wechseln mit setzeStrecke() oder weg.setze(neue Route)
  */
 export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => null, landeplaetze = [], gleiten = 7, strecke = null, hindernis = null, steht = null }) {
-  let nSchauer = 0, runterBis = 0; const L = { kurs, wunsch: kurs, eilig: false, aufwind: false, ausweichen: 0, landen: null, ziel: null, soart: 0, bremse: 0, gas: 0, reise: null, bart: null, herum: 0, schauer: null, ohren: false }, meiden = new Map(), versuche = new Map(), besucht = new Map(); let nZiel = 0, nAbstand = 0, ausAb = -9, hangBis = -9, soartAb = 0, wendeAb = -99, vorBis = -9, talBis = -9, leeNah = false, an = null, zeitJetzt = 0, eng = false, durch = null, kreist = null, zuflucht = null;
+  let nSchauer = 0, runterBis = 0; const L = { kurs, wunsch: kurs, eilig: false, aufwind: false, ausweichen: 0, landen: null, ziel: null, soart: 0, bremse: 0, gas: 0, reise: null, bart: null, herum: 0, schauer: null, ohren: false, davor: 1e9 }, meiden = new Map(), versuche = new Map(), besucht = new Map(); let nZiel = 0, nAbstand = 0, ausAb = -9, hangBis = -9, soartAb = 0, wendeAb = -99, vorBis = -9, talBis = -9, leeNah = false, an = null, zeitJetzt = 0, eng = false, durch = null, kreist = null, zuflucht = null;
   const grund = (x, z) => H.hoehe(x, z), krone = (x, z) => { const b = A.bodenBei?.(x, z); return b === undefined ? 0 : kronenhoehe(b, grund(x, z)); }, decke = hindernis || steht ? (x, z, r) => Math.max(grund(x, z), hindernis ? hindernis(x, z, r) : -1e9, steht ? steht(x, z, Math.min(r ?? 8, 12)) : -1e9) : grund,
     oben = (x, z) => Math.max(decke(x, z), grund(x, z) + krone(x, z)), imWeg = (x, z) => Math.max(hindernis ? hindernis(x, z, 9) : -1e9, steht ? steht(x, z, 7) : -1e9), wind = () => (sack.anteil > 0 ? { x: sack.wx, z: sack.wz } : P.zustand.wind || { x: 0, z: 0 });
   // Windsack: Die eigene Abdrift verrät nur den Wind in Flughöhe, am Boden zieht nachmittags oft der Talwind ganz anders. Wie ein Pilot schaut
@@ -413,12 +418,13 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
     const wert = (k1, T1, k2) => {
       let { x, y, z } = p, k = jetzt, r = r0, eng = 12, gerade = 0, T = 0, q = 0;
       for (; T < 110; T += dt) {
-        r += (klemme(wink((T < T1 ? k1 : k2) - k) * 0.6, -18, 18) - r) * 0.4; k += r * dt; x += (Math.sin(k * RAD) * FAHRT + w.x) * dt; z += (-Math.cos(k * RAD) * FAHRT + w.z) * dt; y -= (sink + 0.03 * Math.abs(r)) * dt; gerade = Math.abs(r) < 4 ? gerade + dt : 0;
+        r += (klemme(wink((T < T1 ? k1 : k2) - k) * 0.6, -18, 18) - r) * 0.4; k += r * dt; const vk = FAHRT * (1 + 0.009 * Math.abs(r)); x += (Math.sin(k * RAD) * vk + w.x) * dt; z += (-Math.cos(k * RAD) * vk + w.z) * dt; y -= (sink + 0.03 * Math.abs(r)) * dt; gerade = Math.abs(r) < 4 ? gerade + dt : 0;
         q = feld(x, z); if (q < 0) return -500 + 4 * T; const m = y - K.oben[q]; if (m < 5) return -400 + 4 * T; if (m < eng) eng = m; if (y < K.boden[q] + 0.7) break;
       }
       const fx = Math.sin(k * RAD), fz = -Math.cos(k * RAD), rueck = w.x * fx + w.z * fz, lg = (hoehe(x + fx * 24, z + fz * 24) - hoehe(x - fx * 24, z - fz * 24)) / 48, qu = (hoehe(x - fz * 20, z + fx * 20) - hoehe(x + fz * 20, z - fx * 20)) / 40;
-      let s = -0.35 * Math.max(0, Math.hypot(x - l.x, z - l.z) - 12) - 6 * rueck - 3 * Math.max(0, rueck - 1) ** 2 - 250 * Math.max(0, lg - 0.1) - 400 * Math.max(0, -0.04 - lg) - 150 * Math.max(0, Math.abs(qu) - 0.08) - 15 * Math.max(0, 3 - gerade) - 5 * Math.max(0, 11 - eng) - 0.15 * Math.min(T1, T);
-      for (const d of [8, 16, 24]) { const f = feld(x + fx * d, z + fz * d); if (f < 0 || K.oben[f] > K.boden[f] + 1) { s -= 160 - 5 * d; break; } }      // ausschweben
+      const ab = Math.min(lg, (hoehe(x + fx * 60, z + fz * 60) - hoehe(x, z)) / 60);      // hinter dem Aufsetzpunkt bergab: dort schwebt er weiter
+      let s = -0.35 * Math.max(0, Math.hypot(x - l.x, z - l.z) - 12) - 500 * Math.max(0, -0.02 - ab) - 6 * rueck - 3 * Math.max(0, rueck - 1) ** 2 - 250 * Math.max(0, lg - 0.1) - 150 * Math.max(0, Math.abs(qu) - 0.08) - 15 * Math.max(0, 3 - gerade) - 5 * Math.max(0, 11 - eng) - 8 * Math.max(0, 8 - eng) - 0.15 * Math.min(T1, T);
+      for (const d of [8, 16, 24, 32, 42]) { const f = feld(x + fx * d, z + fz * d); if (f < 0 || K.oben[f] > K.boden[f] + 1) { s -= 160 - 3.4 * d; break; } }      // ausschweben
       return s;
     };
     const alt = an.plan, T0 = alt ? Math.max(0, alt.bis - t) : 0; let best = alt ? { k1: alt.k1, T1: T0, k2: alt.k2 } : { k1: jetzt, T1: 0, k2: jetzt }, w0 = wert(best.k1, best.T1, best.k2) + (alt ? 8 : 0);
@@ -473,7 +479,10 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
     if (an.ende ? rest < 110 : a > 0.6 * d && rest < 60 || rest < 20) { an.ende = a > 20; return vorhalten(dx / d, dz / d); }
     if (agl < 48 && a < 60 && Math.abs(wink(kf - jetzt)) < 35 && geradeausFrei(p, kf)) { an.ende = true; return kf; }      // zu hoch, aber vorn ist es frei: lang landen statt tief kreisen
     an.ende = false; const vw = dreh(z.qq, z.vb); if ((q + 3 * (vw.z * fx - vw.x * fz)) * an.seite > 45) an.seite = -an.seite;      // vorausschauend wenden
-    const vor = klemme(0.6 * h * gleitGrund(fx, fz), 60, an.luft < 5 ? 140 : 210), tx = l.x - fx * vor - fz * 60 * an.seite - p.x, tz = l.z - fz * vor + fx * 60 * an.seite - p.z, td = Math.hypot(tx, tz) || 1, k = vorhalten(tx / td, tz / td);
+    let vor = klemme(0.5 * h * gleitGrund(fx, fz), 60, an.luft < 5 ? 130 : 180);
+    // nicht weiter hinter Bäume und Häuser, als er mit Reserve wieder darüber hinwegkommt
+    if (steht) { const gz = gleitGrund(fx, fz) * 0.9; for (let s = 20; s < vor; s += 20) { const o = imWeg(l.x - fx * s, l.z - fz * s) - hl; if (o > 2) vor = Math.min(vor, Math.max(60, s + (h - o - 18) * gz)); } }
+    const tx = l.x - fx * vor - fz * 60 * an.seite - p.x, tz = l.z - fz * vor + fx * 60 * an.seite - p.z, td = Math.hypot(tx, tz) || 1, k = vorhalten(tx / td, tz / td);
     return td < klemme(2.2 * h, 45, 150) && Math.abs(wink(k - jetzt)) > 100 ? kf : k;                 // gewendet wird gegen den Wind
   }
   /** Ohren mit Gas, wenn er vor der Front sonst nicht unten wäre oder es ihn hinaufzieht – nur, wenn der Platz dann noch erreichbar bleibt; tief unten wieder auf */
@@ -529,9 +538,10 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
       else { const [k, luft] = freierKurs(z, jetzt, L.wunsch, platz ? klemme(0.5 * agl, 16, 40) : soll); L.kurs = k; L.eilig = Math.min(luft, agl) < 75; }
       // Tief und kurz vor dem Aufsetzen: nie auf eine Leitung zu – der nächste freie Kurs, notfalls der mit dem längsten Weg davor
       if ((hindernis || steht) && agl < 70 && agl > 2.5 && !(platz && an?.geplant) && seilVoraus(p, jetzt, L.kurs) < 1e9) {
-        let best = L.kurs, wert = -1e9; for (let o = 0; o <= 150; o += 15) for (const s of o ? [1, -1] : [1]) { const k = L.kurs + s * o, d = Math.min(220, seilVoraus(p, jetzt, k)) - 0.4 * o - 0.1 * Math.abs(wink(k - jetzt)) - (vor(k, 40) < 6 ? 80 : 0); if (d > wert) { wert = d; best = k; } }
+        let best = L.kurs, wert = -1e9; for (let o = 0; o <= (agl < 6 ? 45 : 150); o += 15) for (const s of o ? [1, -1] : [1]) { const k = L.kurs + s * o, d = Math.min(220, seilVoraus(p, jetzt, k)) - 0.4 * o - 0.1 * Math.abs(wink(k - jetzt)) - (vor(k, 40) < 6 ? 80 : 0); if (d > wert) { wert = d; best = k; } }
         L.kurs = best;
       }
+      L.davor = 1e9; if ((hindernis || steht) && agl < 9) for (let d = 5; d <= 75; d += 5) { const x = p.x + Math.sin(jetzt * RAD) * d, zz = p.z - Math.cos(jetzt * RAD) * d; if (imWeg(x, zz) > Math.max(p.y - 5, grund(x, zz) + 1)) { L.davor = d; break; } }
       // Andere Schirme: Kommt einer in den nächsten 6 s näher als 28 m, wegdrehen – von ihm weg, bei Gegenverkehr nach rechts
       if (z.t - ausAb > 1.6) L.ausweichen = 0;
       const vw = dreh(z.qq, z.vb); let naechster = 28;

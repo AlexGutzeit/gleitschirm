@@ -1,13 +1,13 @@
 #!/bin/bash
 # kette.sh <gebiet> [schritte …] – Datenkette eines Gebiets in der richtigen Reihenfolge, jeder Schritt mit eigenem Protokoll.
-# Ohne Schritte: alle. Beispiel nur Bilder: werkzeug/kette.sh koessen bilder schnee farbe haus_bild naht
+# Ohne Schritte: alle. Beispiel nur Bilder: werkzeug/kette.sh koessen bilder schnee farbe haus_bild naht fernsicht
 # Voraussetzung: werkzeug/gebiete/<gebiet>.json, amtliche Höhengitter (bayern_dgm.mjs, suedtirol_dgm.mjs …), OSM-Auszüge unter quellen/osm/,
 # farbangleich.json (für ein neues Gebiet zuerst python3 -I werkzeug/luftbild.py <gebiet>).
 set -eu -o pipefail
 cd "$(dirname "$0")/.."; g=$1; shift
 D=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}; P=$D/arbeit/protokoll; mkdir -p "$P"
 declare -A AUSZUG=([koessen]=oberbayern,austria [allgaeu]=schwaben,oberbayern,austria [pustertal]=austria,nord-est [grappa]=nord-est)
-alle=(gebiet hoehen bedeckung wald haus wasser bilder schnee farbe haus_bild naht)
+alle=(gebiet hoehen bedeckung wald haus wasser bilder schnee farbe haus_bild naht fernsicht)
 (($#)) || set -- "${alle[@]}"
 for s in "$@"; do
   t=$SECONDS; echo "$(date +%H:%M) $g $s"
@@ -23,6 +23,7 @@ for s in "$@"; do
     farbe)     nice python3 -I werkzeug/farbe.py "$g" ;;
     haus_bild) nice python3 -I werkzeug/haeuser_bild.py "$g" ;;
     naht)      if grep -q "\"$g\"" werkzeug/naehte.json; then nice python3 -I werkzeug/naht.py "$g"; fi ;;
+    fernsicht) nice python3 -I werkzeug/fernsicht.py "$g" ;;
     *) echo "unbekannter Schritt $s"; exit 2 ;;
   esac > "$P/$g-$s.log" 2>&1 || { echo "  FEHLER, siehe $P/$g-$s.log"; tail -3 "$P/$g-$s.log"; exit 1; }
   echo "  $((SECONDS - t)) s: $(tail -1 "$P/$g-$s.log" | cut -c1-200)"

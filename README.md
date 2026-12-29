@@ -130,6 +130,7 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/haeuser.mjs koessen                            # Gebäude aus OpenStreetMap
    python3 -I werkzeug/haeuser_bild.py koessen                  # Dachfarben, Häuser aus dem Luftbild nehmen
    python3 -I werkzeug/naht.py pustertal                        # nur wo naehte.json Kanten im Luftbild nennt
+   python3 -I werkzeug/fernsicht.py koessen                     # Fernsicht aus den fertigen feinen Bildern, Umland im selben Farbton (zuletzt)
    node werkzeug/leitungen_holen.mjs koessen                    # Leitungen, Seilbahnen, Zäune, Gipfel holen
    node werkzeug/leitungen.mjs koessen                          # … und zu Hindernissen verarbeiten
    node werkzeug/waerme.mjs koessen                             # Bodenart für die Thermik

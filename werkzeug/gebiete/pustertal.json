@@ -36,7 +36,10 @@
     { "name": "Ebenerfeld (Zettersfeld, Lienz)", "lat": 46.85277, "lon": 12.79463, "quelle": "OSM, Startplatz Ebenerfeld" },
     { "name": "Emberger Alm – oberer Start", "lat": 46.77715, "lon": 13.14992, "quelle": "OSM, Oberer Startplatz (SO)" },
     { "name": "Emberger Alm – Drachen/GS-Start", "lat": 46.77256, "lon": 13.14946, "quelle": "OSM, HG GS Start" },
-    { "name": "Rottenstein", "lat": 46.76847, "lon": 13.2267, "quelle": "OSM, Startplatz Rottenstein (SO)" }
+    { "name": "Rottenstein", "lat": 46.76847, "lon": 13.2267, "quelle": "OSM, Startplatz Rottenstein (SO)" },
+    { "name": "Col dei Rossi (Canazei)", "lat": 46.4744, "lon": 11.79939, "richtung": "W", "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen 260 m vom Gipfel Col di Rosc" },
+    { "name": "Lüsner Berg (Lüsen)", "lat": 46.76287, "lon": 11.75397, "richtung": "SW", "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen (ANNAHME: Name)" },
+    { "name": "Ahornach (Sand in Taufers)", "lat": 46.92631, "lon": 11.96764, "richtung": "SW", "quelle": "OSM (Auszug 28.12.2026), Startplatz Ahornach" }
   ],
   "landeplaetze": [
     { "name": "St. Ulrich (Seceda)", "lat": 46.57849, "lon": 11.68415, "quelle": "OSM, Seceda Glider Landing" },
@@ -49,6 +52,7 @@
     { "name": "Sillian Landeplatz", "lat": 46.74998, "lon": 12.43072, "quelle": "OSM, Landeplatz Flugschule Blue Sky" },
     { "name": "Obertilliach Landeplatz", "lat": 46.70606, "lon": 12.61682, "quelle": "OSM" },
     { "name": "Lienz Postleite", "lat": 46.83738, "lon": 12.78374, "quelle": "OSM, Landeplatz Postleite; Aufsetzpunkt 64 m daneben auf der freien Wiese [A]" },
-    { "name": "Greifenburg Landeplatz", "lat": 46.74648, "lon": 13.19194, "quelle": "OSM, HG-GS Landeplatz" }
+    { "name": "Greifenburg Landeplatz", "lat": 46.74648, "lon": 13.19194, "quelle": "OSM, HG-GS Landeplatz" },
+    { "name": "Sand in Taufers", "lat": 46.91193, "lon": 11.96127, "quelle": "OSM (Auszug 28.12.2026), sport=free_flying ohne Namen auf dem Talboden (ANNAHME: Landeplatz)" }
   ]
 }

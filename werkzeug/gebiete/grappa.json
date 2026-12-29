@@ -179,6 +179,20 @@
    "lon": 13.10195,
    "quelle": "OSM",
    "richtung": "S"
+  },
+  {
+   "name": "Monte Bernadia (Tarcento)",
+   "lat": 46.22572,
+   "lon": 13.26279,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo parapendio monte Bernadia"
+  },
+  {
+   "name": "Garzette (Gemona)",
+   "lat": 46.2692,
+   "lon": 13.17411,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo Garzette"
   }
  ],
  "landeplaetze": [
@@ -289,6 +303,30 @@
    "lat": 46.26795,
    "lon": 13.14025,
    "quelle": "OSM"
+  },
+  {
+   "name": "Bernadia (Tarcento)",
+   "lat": 46.21614,
+   "lon": 13.27299,
+   "quelle": "OSM (Auszug 28.12.2026), Atterraggio Bernadia"
+  },
+  {
+   "name": "Plan di Paluz (Ciseriis)",
+   "lat": 46.225,
+   "lon": 13.22756,
+   "quelle": "OSM (Auszug 28.12.2026), Atterraggio Plan di Paluz"
+  },
+  {
+   "name": "Orvenco (Gemona)",
+   "lat": 46.25313,
+   "lon": 13.1412,
+   "quelle": "OSM (Auszug 28.12.2026), Atterraggio Orvenco"
+  },
+  {
+   "name": "Alesso",
+   "lat": 46.31724,
+   "lon": 13.05948,
+   "quelle": "OSM (Auszug 28.12.2026), Atterraggio Alesso"
   }
  ]
 }

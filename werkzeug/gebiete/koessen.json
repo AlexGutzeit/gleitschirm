@@ -1,21 +1,223 @@
 {
-  "name": "Kössen",
- "untertitel": "Unterberghorn",
-  "ursprung": { "lat": 47.62059, "lon": 12.43646, "hinweis": "Unterberghorn-Gipfel (OSM); Weltursprung des Gebiets" },
-  "hoehenAusland": ["bayern"],
+  "name": "Kössen und Chiemgau",
+  "untertitel": "Unterberghorn · Hochries · Kampenwand · Hochfelln · Hohe Salve",
+  "ursprung": {
+    "lat": 47.62059,
+    "lon": 12.43646,
+    "hinweis": "Unterberghorn-Gipfel (OSM); Weltursprung des Gebiets"
+  },
+  "hoehenAusland": [
+    "bayern"
+  ],
   "stufen": [
-    {"z": 11, "lat": [47.0, 48.05], "lon": [11.75, 13.2]},
-    {"z": 12, "lat": [47.25, 47.97], "lon": [11.9, 13.05]},
-    {"z": 13, "lat": [47.45, 47.82], "lon": [12.1, 12.8]},
-    {"z": 14, "lat": [47.4284, 47.8424], "lon": [12.0853, 12.8317], "hinweis": "seit 28.12.2026 die ganze z13-Fläche (Alex: überall gleichmäßig, nicht nur an den Startplätzen)"},
-    {"z": 15, "lat": [47.4284, 47.8424], "lon": [12.0853, 12.8317], "hinweis": "seit 28.12.2026 die ganze z13-Fläche (Alex: überall gleichmäßig, nicht nur an den Startplätzen)"}
+    {
+      "z": 11,
+      "lat": [
+        47.0,
+        48.05
+      ],
+      "lon": [
+        11.75,
+        13.2
+      ]
+    },
+    {
+      "z": 12,
+      "lat": [
+        47.25,
+        47.97
+      ],
+      "lon": [
+        11.9,
+        13.05
+      ]
+    },
+    {
+      "z": 13,
+      "lat": [
+        47.45,
+        47.82
+      ],
+      "lon": [
+        12.1,
+        12.8
+      ]
+    },
+    {
+      "z": 14,
+      "lat": [
+        47.4284,
+        47.8424
+      ],
+      "lon": [
+        12.0853,
+        12.8317
+      ],
+      "hinweis": "seit 28.12.2026 die ganze z13-Fläche (Alex: überall gleichmäßig, nicht nur an den Startplätzen)"
+    },
+    {
+      "z": 15,
+      "lat": [
+        47.4284,
+        47.8424
+      ],
+      "lon": [
+        12.0853,
+        12.8317
+      ],
+      "hinweis": "seit 28.12.2026 die ganze z13-Fläche (Alex: überall gleichmäßig, nicht nur an den Startplätzen)"
+    }
   ],
   "startplaetze": [
-    { "name": "Unterberghorn 1 und 2 (Bergstation)", "lat": 47.63189, "lon": 12.43186, "quelle": "OSM" },
-    { "name": "Unterberghorn 3 (Gipfelbereich)", "lat": 47.62374, "lon": 12.43663, "quelle": "OSM" }
+    {
+      "name": "Unterberghorn 1 und 2 (Bergstation)",
+      "lat": 47.63189,
+      "lon": 12.43186,
+      "quelle": "OSM"
+    },
+    {
+      "name": "Unterberghorn 3 (Gipfelbereich)",
+      "lat": 47.62374,
+      "lon": 12.43663,
+      "quelle": "OSM"
+    },
+    {
+      "name": "Hochries Nord (Samerberg)",
+      "lat": 47.74848,
+      "lon": 12.25026,
+      "quelle": "OSM (28.12.2026), offizieller Startplatz N/NO",
+      "richtung": "N"
+    },
+    {
+      "name": "Hochries West (Samerberg)",
+      "lat": 47.74723,
+      "lon": 12.24818,
+      "quelle": "OSM (28.12.2026), offizieller Startplatz N/NW",
+      "richtung": "NW"
+    },
+    {
+      "name": "Kampenwand (Aschau)",
+      "lat": 47.75369,
+      "lon": 12.3524,
+      "quelle": "OSM (28.12.2026), W/NW",
+      "richtung": "NW"
+    },
+    {
+      "name": "Hochgern (Unterwössen)",
+      "lat": 47.75038,
+      "lon": 12.50628,
+      "quelle": "OSM (28.12.2026), offizieller Startplatz W",
+      "richtung": "W"
+    },
+    {
+      "name": "Hochfelln West (Bergen)",
+      "lat": 47.7631,
+      "lon": 12.56036,
+      "quelle": "OSM (28.12.2026), Der Flieger Club Achental",
+      "richtung": "W"
+    },
+    {
+      "name": "Hochfelln Nord (Bergen)",
+      "lat": 47.76266,
+      "lon": 12.55982,
+      "quelle": "OSM (28.12.2026), Der Flieger Club Achental",
+      "richtung": "NW"
+    },
+    {
+      "name": "Unternberg Nord (Ruhpolding)",
+      "lat": 47.72853,
+      "lon": 12.63855,
+      "quelle": "OSM (28.12.2026), N/NW",
+      "richtung": "N"
+    },
+    {
+      "name": "Unternberg Süd (Ruhpolding)",
+      "lat": 47.72612,
+      "lon": 12.63551,
+      "quelle": "OSM (28.12.2026)",
+      "richtung": "S"
+    },
+    {
+      "name": "Rauschberg Nordwest (Ruhpolding)",
+      "lat": 47.7331,
+      "lon": 12.68671,
+      "quelle": "OSM (28.12.2026)",
+      "richtung": "NW"
+    },
+    {
+      "name": "Hohe Salve (Hopfgarten)",
+      "lat": 47.46464,
+      "lon": 12.20348,
+      "quelle": "OSM (28.12.2026); Richtung nach Gelände"
+    },
+    {
+      "name": "Heuberg (Nußdorf)",
+      "lat": 47.72585,
+      "lon": 12.18442,
+      "richtung": "SW",
+      "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz SW/W"
+    }
   ],
   "landeplaetze": [
-    { "name": "Kössen Landeplatz", "lat": 47.65658, "lon": 12.41971, "quelle": "OSM" },
-    { "name": "Kössen Landeplatz 2", "lat": 47.65343, "lon": 12.42292, "quelle": "OSM" }
+    {
+      "name": "Kössen Landeplatz",
+      "lat": 47.65658,
+      "lon": 12.41971,
+      "quelle": "OSM"
+    },
+    {
+      "name": "Kössen Landeplatz 2",
+      "lat": 47.65343,
+      "lon": 12.42292,
+      "quelle": "OSM"
+    },
+    {
+      "name": "Samerberg (Hochries)",
+      "lat": 47.77115,
+      "lon": 12.23234,
+      "quelle": "OSM (28.12.2026), offizieller Landeplatz"
+    },
+    {
+      "name": "Aschau (Kampenwand)",
+      "lat": 47.78185,
+      "lon": 12.33324,
+      "quelle": "OSM (28.12.2026)"
+    },
+    {
+      "name": "Niedernfels (Hochplatte, Hochgern)",
+      "lat": 47.7658,
+      "lon": 12.44612,
+      "quelle": "OSM (28.12.2026)"
+    },
+    {
+      "name": "Bergen (Hochfelln)",
+      "lat": 47.80051,
+      "lon": 12.59338,
+      "quelle": "OSM (28.12.2026), offizieller Landeplatz"
+    },
+    {
+      "name": "Ruhpolding (Unternberg)",
+      "lat": 47.74463,
+      "lon": 12.62664,
+      "quelle": "OSM (28.12.2026), Drachenfliegerclub Bavaria und Flugschule"
+    },
+    {
+      "name": "Ruhpolding (Rauschberg)",
+      "lat": 47.75264,
+      "lon": 12.66585,
+      "quelle": "OSM (28.12.2026)"
+    },
+    {
+      "name": "Hopfgarten (Hohe Salve)",
+      "lat": 47.44664,
+      "lon": 12.15666,
+      "quelle": "OSM (28.12.2026)"
+    },
+    {
+      "name": "Nußdorf am Inn (Heuberg)",
+      "lat": 47.73642,
+      "lon": 12.16122,
+      "quelle": "OSM (Auszug 28.12.2026), Gleitschirm-Landeplatz"
+    }
   ]
 }

@@ -101,3 +101,30 @@ export function flaechen(datei, kasten, schluessel, mit, ruf) {
   for (const { id: i, tags, w } of rel) { let best = null; for (const q of w) { const r = aussen.get(q); if (r && (!best || r.length > best.length)) best = r; } if (best) { ruf("relation", i, tags, best); zahl++; } }
   closeSync(fd); return { zahl, knoten: n };
 }
+
+/** Punkte im Kasten, die mindestens einen der Schlüssel tragen (z. B. ["free_flying:site"]): ruf(id, tags mit allen Angaben, lat, lon) */
+export function punkte(datei, kasten, schluessel, ruf) {
+  const fd = openSync(datei, "r"), will = new Set(schluessel), [S, W, N, O] = kasten; let zahl = 0;
+  const drin = (la, lo) => la >= S && la <= N && lo >= W && lo <= O;
+  for (const b of bloecke(fd)) {
+    const z = zerlege(lade(fd, b)); let haupt = null; const istHaupt = (i) => { haupt ??= new Set(Array.from({ length: z.n }, (_, q) => q).filter((q) => will.has(z.text(q)))); return haupt.has(i); };
+    for (const g of z.gruppen) new Leser(g.b, g.p, g.e).felder((k, l) => {
+      if (k === 1) {
+        const t = l.teil(), key = [], val = []; let i = 0, la = 0, lo = 0;
+        t.felder((q, x) => { if (q === 1) i = x.s(); else if (q === 8) la = x.s(); else if (q === 9) lo = x.s(); else if (q === 2) gepackt(x, (m) => key.push(m.u())); else if (q === 3) gepackt(x, (m) => val.push(m.u())); else return false; return true; });
+        const A = (z.la + la * z.g) * 1e-9, B = (z.lo + lo * z.g) * 1e-9; if (key.some(istHaupt) && drin(A, B)) { ruf(i, Object.fromEntries(key.map((q, j) => [z.text(q), z.text(val[j])])), A, B); zahl++; } return true;
+      }
+      if (k === 2) {
+        const t = l.teil(); let I = null, A = null, L = null, T = null; t.felder((q, x) => { if (q === 1) I = x.teil(); else if (q === 8) A = x.teil(); else if (q === 9) L = x.teil(); else if (q === 10) T = x.teil(); else return false; return true; });
+        if (!T || T.p >= T.e) return true; let i = 0, la = 0, lo = 0;
+        while (I.p < I.e) {
+          i += I.s(); la += A.s(); lo += L.s(); const key = [], val = []; for (let q; T.p < T.e && (q = T.u()); ) { key.push(q); val.push(T.u()); }
+          if (!key.length) continue; const a = (z.la + la * z.g) * 1e-9, o = (z.lo + lo * z.g) * 1e-9; if (drin(a, o) && key.some(istHaupt)) { ruf(i, Object.fromEntries(key.map((q, j) => [z.text(q), z.text(val[j])])), a, o); zahl++; }
+        }
+        return true;
+      }
+      return false;
+    });
+  }
+  closeSync(fd); return { zahl };
+}
