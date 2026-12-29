@@ -7,6 +7,7 @@ import * as THREE from "../vendor/three.module.js";
 import { Insel } from "./welt/insel.js";
 import { Fluglinien } from "./welt/fluglinien.js";
 import { abruf } from "./welt/abruf.js";
+import { KartenSuche } from "./kartensuche.js";
 
 const G2R = Math.PI / 180, klemme = (v, a, b) => Math.min(b, Math.max(a, v)), glatt = (a, b, x) => { const t = klemme((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const NAH = 7000, FERN = 900000, ROSE = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
@@ -31,8 +32,8 @@ export class Karte3D {
     // Lage der Kamera: Ziel auf der Insel, Abstand, Richtung (0 = Blick nach Norden), Neigung (90° = senkrecht von oben); soll läuft voraus, ist gleitet nach
     this.ist = { x: 0, z: 0, y: 0, a: 6e5, g: 0, n: 0.6 }; this.soll = { ...this.ist };
     const q = (s) => this.feld.querySelector(s); this.q = q;
-    q("#kZu").onclick = () => this.schliesse(); q("#kAlles").onclick = () => this.ganz(); q("#kStarten").onclick = () => this.uebernimm(); q("#kKarteZu").onclick = () => this.zeigePlatz(-1);
-    this.bindeEingabe();
+    q("#kZu").onclick = () => this.schliesse(); q("#kAlles").onclick = () => this.ganz(); q("#kStarten").onclick = () => this.fund ? this.geheZu(this.fund.start) : this.uebernimm(); q("#kKarteZu").onclick = () => this.zeigePlatz(-1);
+    this.bindeEingabe(); this.suche = new KartenSuche(this);
   }
 
   /** Ist etwas zu sehen? (im Flug bleibt bis dahin der Blick aus dem Cockpit) */
@@ -55,7 +56,7 @@ export class Karte3D {
     if (nr !== this.ladeNr) { insel.entferne(); return; }                       // inzwischen nicht mehr gebraucht
     this.insel = insel; this.linien = new Fluglinien(insel); this.beschrifte();
   }
-  schliesse() { if (!this.offen) return; this.offen = false; this.aufsatz?.beiSchliessen?.(); this.aufsatz = null; this.linien?.leere(); for (const id of [...this.marken.keys()]) this.nimmMarke(id); this.feld.hidden = true; document.body.classList.remove("inKarte"); this.finger.clear(); this.tasten.clear(); }
+  schliesse() { if (!this.offen) return; this.offen = false; this.aufsatz?.beiSchliessen?.(); this.aufsatz = null; this.linien?.leere(); for (const id of [...this.marken.keys()]) this.nimmMarke(id); this.feld.hidden = true; document.body.classList.remove("inKarte"); this.finger.clear(); this.tasten.clear(); this.fund = null; this.suche.leere(); }
   /** Speicher freigeben (Flug beginnt) */
   entferne() { this.schliesse(); this.ladeNr = (this.ladeNr || 0) + 1; this.ladet = null; this.insel?.entferne(); this.insel = null; this.linien = null; this.q("#schilder").textContent = ""; this.schilder = []; }
 
@@ -149,7 +150,11 @@ export class Karte3D {
   tippe(px, py) {
     const s = this.unter(px, py); if (this.aufsatz?.tippe?.(px, py, s)) return; if (!s) return;
     if (s.art === "gebiet") { this.fliegeZu(s.x, s.z, s.weit, 0.62); return; }
-    this.zeigePlatz(s.nr); const p = this.insel.plaetze[s.nr]; this.fliegeZu(p.x, p.z, Math.min(this.soll.a, Math.max(26000, this.soll.a * 0.45)), klemme(this.soll.n, 0.35, 0.95));
+    this.geheZu(s.nr);
+  }
+  /** Platz auswählen und heranfliegen */
+  geheZu(nr) {
+    this.zeigePlatz(nr); const p = this.insel.plaetze[nr]; this.fliegeZu(p.x, p.z, Math.min(this.soll.a, Math.max(26000, this.soll.a * 0.45)), klemme(this.soll.n, 0.35, 0.95));
   }
 
   // ---- Marken: Schirme, Wendepunkte und Ähnliches als HTML über dem Bild, wandern mit
@@ -167,13 +172,19 @@ export class Karte3D {
 
   // ---- Auswahl
   zeigePlatz(nr) {
-    const I = this.insel; this.gewaehlt = nr; this.platz = I.plaetze[nr]; I.waehle(nr); const p = this.platz; this.q("#platzkarte").hidden = !p; if (!p) return;
+    const I = this.insel; this.fund = null; this.suche.weg(); this.gewaehlt = nr; this.platz = I.plaetze[nr]; I.waehle(nr); const p = this.platz; this.q("#platzkarte").hidden = !p; if (!p) return;
     const z = (x, n = 0) => x.toFixed(n).replace(".", ","), nah = I.plaetze.filter((l) => l.art === "lande").map((l) => ({ l, d: Math.hypot(l.x - p.x, l.z - p.z) })).sort((a, b) => a.d - b.d)[0];
     this.q("#platzName").textContent = p.name; this.q("#platzkarte").classList.toggle("lande", p.art === "lande");
     const istWahl = p.art === "start" && p.gebiet === this.w.gebiet && p.nr === this.w.start();
     this.q("#platzText").textContent = p.art === "lande" ? `Landeplatz · ${p.hoehe} m · ${p.gebietName}`
       : `Startplatz · ${p.hoehe} m · Startrichtung ${ROSE[Math.round(p.richtung / 45) % 8]} · ${p.gebietName}` + (nah && nah.d < 25000 ? ` · nächste Landung ${nah.l.name}, ${z(nah.d / 1000, 1)} km, ${Math.round((p.hoehe - nah.l.hoehe) / 10) * 10} m tiefer` : "");
     this.q("#kStarten").hidden = p.art !== "start"; this.q("#kStarten").textContent = istWahl ? "Ist gewählt" : "Hier starten";
+  }
+  /** Fund der Suche, der kein Platz ist (Ort, Berg, See …): unten, was es ist und wo der nächste Startplatz liegt */
+  zeigeFund(name, text, x, z) {
+    const I = this.insel, nah = I.plaetze.map((p, nr) => ({ p, nr, d: p.art === "start" ? Math.hypot(p.x - x, p.z - z) : 1e9 })).sort((a, b) => a.d - b.d)[0]; this.fund = { start: nah.nr };
+    this.q("#platzkarte").hidden = false; this.q("#platzkarte").classList.add("lande"); this.q("#platzName").textContent = name; this.q("#platzText").textContent = `${text} · nächster Startplatz ${nah.p.name}, ${(nah.d / 1000).toFixed(nah.d < 20000 ? 1 : 0).replace(".", ",")} km`;
+    this.q("#kStarten").hidden = false; this.q("#kStarten").textContent = "Zum Startplatz";
   }
   uebernimm() { const p = this.platz; if (p?.art !== "start") return; this.schliesse(); this.w.nimm(p.gebiet, p.nr); }
 

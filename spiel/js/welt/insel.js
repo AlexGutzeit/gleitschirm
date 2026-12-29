@@ -14,7 +14,7 @@ const ORT = "kacheln/uebersicht/", STEIL = 1.6, RANDWEITE = 3000;      // Hangne
 const wellig = (t, k) => Math.sin(t * 3 + 1.3 * k) * 0.4 + Math.sin(t * 7 + 2.1 * k) * 0.28 + Math.sin(t * 17 + 0.7 * k) * 0.16 + Math.sin(t * 41 + 3.3 * k) * 0.1 + Math.sin(t * 97 + 5.1 * k) * 0.06;
 const pause = () => new Promise((r) => setTimeout(r));
 
-async function entpacke(buf) {
+export async function entpacke(buf) {
   const k = new Uint8Array(buf, 0, 2); if (k[0] !== 0x1f || k[1] !== 0x8b) return buf;              // der Server hat schon entpackt
   return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }

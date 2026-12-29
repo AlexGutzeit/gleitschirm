@@ -45,6 +45,10 @@ Grün entblauen (Claude 28.12.2026): Auch nach Abzug des Dunstsockels lag Blau/G
 Gras und Laub werfen im Blauen nur etwa 40–50 % des Grüns zurück. Klar grüne Bildpunkte rücken deshalb zu drei Vierteln auf BLAU_GRUEN,
 Helligkeit unverändert; Wasser ist ausgenommen (Bedeckung, in der Fernsicht über das geringe Rot türkiser Seen).
 
+Eingebackene Schatten (Claude 29.12.2026): schatten.py vergleicht das Orthofoto mit dem Sommermittel von Sentinel-2 und legt ab, wo die Befliegung bei tiefer
+Sonne Schatten zeigt (Pelmo, Pala: halbe Massive). schatten_heben() hellt dort auf, höchstens bis zur Helligkeit besonnten Bodens; der Farbton ist vorher schon
+berichtigt (die Regeln für dunkle Bildpunkte gelten für die ursprüngliche Helligkeit). Auch das Helligkeitsfeld wird aus dem angehobenen Bild gerechnet.
+
 Farbband (Claude 28.12.2026, nach Alex: „Verbesserungen immer auf allen Karten gleichmäßig“): Die Befliegungen haben eigene Farbstiche, und sie stoßen mitten im
 Hang aneinander (Bayern: westlich Oberaudorf giftgrün neben graugrün; Karnien und Vorarlberg gelbgrün). Je Bodenklasse und Höhe gibt es deshalb EINEN Sollfarbton
 für alle Gebiete (Median über 2.900 Kacheln der vier Regionen). Bis zu einer Bandbreite darf ein Bildpunkt davon abweichen – das ist Natur: gemähte Wiese, Lärchen,
@@ -243,10 +247,80 @@ def vegetation_retten(aus, veg, baum, hang):
     return neu
 
 
+REICHWEITE = 1.2                 # so weit (z13-Kacheln, ≈ 4 km) läuft der Ausgleich einer Blockkante aus
+BLOECKE = None                   # Kanten der Befliegungsblöcke aus werkzeug/bloecke.py (für alle Gebiete gemeinsam)
+
+
+def bloecke():
+    global BLOECKE
+    if BLOECKE is None:
+        p = f"{lb.DATEN}/kacheln/bloecke.json"; BLOECKE = json.load(open(p)) if os.path.exists(p) else []
+        for a in BLOECKE:
+            for f in ("knoten", "kennlinien"):
+                a[f] = {int(k): v for k, v in a[f].items()}
+        if not BLOECKE:
+            print("ACHTUNG: keine Blockkanten (werkzeug/bloecke.py)", flush=True)
+    return BLOECKE
+
+
+def kantenlage(a, u):
+    """Lage der Kante (z13-Kacheln) quer zur Laufrichtung an der Laufkoordinate u; Knoten in den Kachelmitten"""
+    k = a["knoten"]; n = min(max(k) - 1, max(min(k), math.floor(u - 0.5))); t = u - 0.5 - n
+    return k[n] * (1 - t) + k[n + 1] * t
+
+
+def bloecke_ausgleichen(bild, z, x, y, welche=None):
+    """Farbstufen gerader Blockkanten ausgleichen: beide Seiten treffen sich an der Kante in der Mitte, mit dem Abstand läuft der Ausgleich aus.
+    T-Stoß: die endende Kante wirkt nur bis zur durchlaufenden. Ecke: innen und außen je eine Kennlinie, die nähere der beiden Kanten zählt."""
+    L = bloecke(); teil = 2 ** (z - 13); px = 512 * teil; g1 = (512, 512)
+    zeile = lambda werte, w: (lambda b: b if w else b.transpose(Image.TRANSPOSE))(_reihe(werte)).resize(g1, Image.NEAREST)      # Werte entlang (w: x läuft)
+    rech = lambda f, **k: ImageMath.lambda_eval(f, **k)
+    stufe = lambda e, v: e["max"](e["min"](v * px + 0.5, 1.0), 0.0)
+    for i in range(len(L)) if welche is None else welche:
+        a = L[i]; w = a["richtung"] == "w"; u0, v0 = (x / teil, y / teil) if w else (y / teil, x / teil); u1 = u0 + 1 / teil
+        if not a["kennlinien"] or u1 < a["von"] - REICHWEITE or u0 > a["bis"] + REICHWEITE or not v0 - REICHWEITE < kantenlage(a, u0) < v0 + 1 / teil + REICHWEITE:
+            continue
+        U = [u0 + (j + 0.5) / px for j in range(512)]; quer = zeile([(j + 0.5) / px for j in range(512)], not w)
+        d = rech(lambda e: e["q"] - e["l"], q=quer, l=zeile([kantenlage(a, u) - v0 for u in U], w))
+        ueber = [max(0.0, a["von"] - u, u - a["bis"]) * (8.0 if (a["von_an"] if u < a["von"] else a["bis_an"]) is None else 1.0) for u in U]      # loses Ende: rasch auslaufen
+        ab = rech(lambda e: (e["d"] * e["d"] + e["o"] * e["o"]) ** 0.5, d=d, o=zeile(ueber, w))
+        plus = rech(lambda e: stufe(e, e["d"]), d=d); kraft = rech(lambda e: e["max"](1.0 - e["a"] / REICHWEITE, 0.0), a=ab); kraft = rech(lambda e: e["k"] * e["k"] * (3.0 - 2.0 * e["k"]), k=kraft)
+        mitte = (a["von"] + a["bis"]) / 2
+        for ende, sinn in (("von", -1), ("bis", 1)):
+            j = a[ende + "_an"]
+            if j is None or abs((u0 + u1) / 2 - a[ende]) > REICHWEITE + 1.5:
+                continue
+            b = L[j]; eb = rech(lambda e: e["u"] - e["l"], u=zeile([(k + 0.5) / px for k in range(512)], w), l=zeile([kantenlage(b, v0 + (k + 0.5) / px) - u0 for k in range(512)], not w))
+            innen = rech(lambda e: stufe(e, e["b"] * -sinn), b=eb)
+            if not a[ende + "_ecke"]:
+                kraft = rech(lambda e: e["k"] * e["i"], k=kraft, i=innen); continue
+            nach = 1 if abs(b["von"] - kantenlage(a, a[ende])) < abs(b["bis"] - kantenlage(a, a[ende])) else -1      # wohin die andere Kante läuft
+            I = rech(lambda e: stufe(e, e["d"] * nach) * e["i"], d=d, i=innen); neu = I if nach > 0 else rech(lambda e: 1.0 - e["i"], i=I)
+            halb = zeile([1.0 if (u < mitte) == (sinn < 0) else 0.0 for u in U], w); plus = rech(lambda e: e["n"] * e["h"] + e["p"] * (1.0 - e["h"]), n=neu, p=plus, h=halb)
+            V = [v0 + (k + 0.5) / px for k in range(512)]; ob = zeile([max(0.0, b["von"] - v, v - b["bis"]) for v in V], not w)
+            kraft = rech(lambda e: e["k"] * (1.0 - e["h"] + e["h"] * (e["b"] * e["b"] + e["o"] * e["o"] + 1e-9) / (e["b"] * e["b"] + e["o"] * e["o"] + e["a"] * e["a"] + 1e-9)), k=kraft, h=halb, b=eb, o=ob, a=ab)
+        if kraft.getextrema()[1] < 0.004:
+            continue
+        k = a["kennlinien"]; n0 = min(max(k), max(min(k), math.floor((u0 + u1) / 2 - 0.5))); nah = lambda n: k[min(k, key=lambda m: abs(m - n))]; A, B = nah(n0), nah(n0 + 1)
+        anteil = zeile([min(1.0, max(0.0, u - 0.5 - n0)) for u in U], w); aus = []
+        if teil == 1:                            # die Kachelmitte ist selbst ein Knoten: links davon gilt der vorige
+            n0 = math.floor(u0); C = nah(n0 - 1); A, B = nah(n0), nah(n0 + 1); anteil = zeile([u - 0.5 - n0 for u in U], w)
+        for c, q in enumerate(bild.split()):
+            lut = lambda s, S: q.point([min(255, max(0, round(128 + 2.5 * S[c][s][v]))) for v in range(256)]).convert("F")
+            misch = lambda s: rech(lambda e: e["a"] + (e["b"] - e["a"]) * e["max"](e["t"], 0.0) + ((e["c"] - e["a"]) * e["max"](0.0 - e["t"], 0.0) if teil == 1 else 0.0), a=lut(s, A), b=lut(s, B), c=lut(s, C) if teil == 1 else q.convert("F"), t=anteil)
+            aus.append(rech(lambda e: e["v"] + ((e["m"] * (1.0 - e["p"]) + e["n"] * e["p"]) - 128.0) / 2.5 * e["k"] + 0.5, v=q.convert("F"), m=misch(0), n=misch(1), p=plus, k=kraft).convert("L"))
+        bild = Image.merge("RGB", aus)
+    return bild
+
+
+def _reihe(werte):
+    b = Image.new("F", (512, 1)); b.putdata(werte); return b
+
+
 def rohbild(z, x, y):
-    """Orthofoto der Kachel; wo schnee.py Altschnee entfernt hat, dessen Fassung"""
+    """Orthofoto der Kachel; wo schnee.py Altschnee entfernt hat, dessen Fassung. Stufen zwischen Befliegungsblöcken sind ausgeglichen"""
     p = f"{K}/bild-schneefrei/{z}/{x}/{y}.jpg"
-    return Image.open(p if os.path.exists(p) else f"{K}/bild-roh/{z}/{x}/{y}.jpg").convert("RGB")
+    return bloecke_ausgleichen(Image.open(p if os.path.exists(p) else f"{K}/bild-roh/{z}/{x}/{y}.jpg").convert("RGB"), z, x, y)
 
 
 def kacheln(z):
@@ -277,6 +351,55 @@ def wasser_osm(z, x, y, ersatz):
         return ersatz
     p = f"{K}/wasser/{z}/{x}/{y}.png"
     return Image.open(p).convert("RGB").split()[0].resize((512, 512), Image.BILINEAR) if os.path.exists(p) else Image.new("L", (512, 512), 0)
+
+
+_schatten = {}
+
+
+def schattenfeld(x, y):
+    """Anhebung und Sonnenhelligkeit der z13-Kachel aus schatten.py, sonst None"""
+    if (x, y) not in _schatten:
+        if len(_schatten) > 40:
+            _schatten.clear()
+        p = f"{K}/schatten/13/{x}/{y}.png"; _schatten[x, y] = Image.open(p).convert("RGB") if os.path.exists(p) else None
+    return _schatten[x, y]
+
+
+VERSTAERKT = 2.1                 # Blendenstufen, die reines Verstärken leisten darf; mehr bläst nur Rauschen und JPEG-Blöcke auf
+FELS_SONNE = (1.03, 1.0, 0.87)   # Farbton (linear, Verhältnis zu Grün) besonnter Kalkflächen
+
+
+def schatten_heben(aus, z, x, y, helligkeit, bewachsen, baum):
+    """aus: drei L-Bilder (sRGB); helligkeit: F, Helligkeitsfeld dieser Kachel (der Sollwert aus schatten.py kennt es nicht); bewachsen: F 0–1; baum: L-Maske.
+    Bis VERSTAERKT wird verstärkt; im Schattenkern (bis 4 Stufen unter Soll) kommt der Rest als glatte Grundhelligkeit dazu.
+    Im tiefen Schatten hat das Bild keinen verlässlichen Farbton: Kahles bekommt den warmen Ton besonnten Kalks, Bewachsenes den besonnter Wiesen (nach
+    Höhe) und Wälder nebenan (gemessen am Pelmo: Wiese Rot/Grün 0,89, Blau/Grün 0,51; Wald 0,69–0,82, 0,68–0,80)."""
+    teil = 2 ** (z - 13); s = schattenfeld(x // teil, y // teil)
+    if s is None:
+        return aus
+    w = 512 / teil; i, j = (x % teil) * w, (y % teil) * w
+    s = s.transform((512, 512), Image.EXTENT, (i, j, i + w, j + w), Image.BILINEAR)
+    if s.getchannel(0).getextrema()[1] < 3:
+        return aus
+    r, g, b = [ImageMath.lambda_eval(lambda e: (e["a"] / 255.0) ** 2.2, a=c.convert("F")) for c in aus]
+    Y = ImageMath.lambda_eval(lambda e: e["max"](e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722, 0.0003), r=r, g=g, b=b)
+    a = ImageMath.lambda_eval(lambda e: e["a"] / 60.0, a=s.getchannel(0).convert("F")); soll = ImageMath.lambda_eval(lambda e: (e["s"] / 255.0 * e["h"]) ** 2.2, s=s.getchannel(1).convert("F"), h=helligkeit)
+    bewachsen = ImageMath.lambda_eval(lambda e: e["v"] * (1.0 - e["k"] / 255.0), v=bewachsen, k=s.getchannel(2).convert("F"))
+    # Bildpunkte, die näher am Sonnenwert liegen als am Schatten ringsum, sind schon besonnt: nicht heben, sonst leuchten Säume an der Schattenkante
+    a = ImageMath.lambda_eval(lambda e: e["a"] * (1.0 - glatt(e, 1.0, 1.5, e["y"] / e["s"] * 2.0 ** (e["a"] * 0.5))), a=a, y=Y, s=ImageMath.lambda_eval(lambda e: e["max"](e["s"], 0.002), s=soll))
+    # Grundhelligkeit im Schattenkern mit etwas Korn, damit dunkler Wald nicht als glatte Fläche dasteht (Baumkronen ≈ 7 m)
+    korn = ImageMath.lambda_eval(lambda e: (e["n"] - 128.0) / 128.0, n=Image.effect_noise((512, 512), 34 * teil ** 0.8).filter(ImageFilter.GaussianBlur((teil - 1) * 0.55)).convert("F"))
+    Y2 = ImageMath.lambda_eval(lambda e: e["y"] * 2.0 ** e["min"](e["a"], VERSTAERKT) + e["s"] * (0.75 + e["k"] * (0.12 + 0.38 * e["m"] / 255.0)) * (1.0 - 2.0 ** (0.0 - e["max"](e["a"] - VERSTAERKT, 0.0))),
+                               y=Y, a=a, s=soll, k=korn, m=baum.convert("F"))
+    # Über 0,92 des Sonnenwerts läuft es weich auf höchstens 1,32 zu (das 1,4-Fache landet bei 1,14): Halbschatten an der Kante leuchtete sonst als heller Saum
+    Y2 = ImageMath.lambda_eval(lambda e: e["max"](e["y"], e["min"](e["v"], 0.92 * e["s"]) + 0.4 * e["s"] * (1.0 - 1.0 / (1.0 + e["max"](e["v"] - 0.92 * e["s"], 0.0) / (0.4 * e["s"])))),
+                               y=Y, v=Y2, s=ImageMath.lambda_eval(lambda e: e["max"](e["s"], 0.0005), s=soll))
+    w = ImageMath.lambda_eval(lambda e: e["min"](e["a"] / 0.7, 1.0) * 0.93, a=a); m = baum.convert("F"); mix = lambda fels, wiese, wald: ImageMath.lambda_eval(
+        lambda e: fels + ((e["g"] * (1.0 - e["m"] / 255.0) + wald * e["m"] / 255.0) - fels) * e["v"], g=wiese, m=m, v=bewachsen)
+    rot, blau = mix(FELS_SONNE[0], ImageMath.lambda_eval(lambda e: e["z"] + 0.06, z=sommerziel(z, x, y)), 0.74), mix(FELS_SONNE[2], Image.new("F", (512, 512), 0.55), 0.68)
+    n = ImageMath.lambda_eval(lambda e: e["r"] * 0.2126 + 0.7152 + e["b"] * 0.0722, r=rot, b=blau)
+    return [ImageMath.lambda_eval(lambda e: e["min"]((e["c"] / e["y"] * (1.0 - e["w"]) + e["t"] / e["q"] * e["w"]) * e["n"], 1.0) ** (1 / 2.2) * 255.0 + 0.5, c=c, y=Y, n=Y2, w=w, t=ton, q=n).convert("L")
+            for c, ton in ((r, rot), (g, Image.new("F", (512, 512), 1.0)), (b, blau))]
 
 
 def kuehl_ausgleichen(aus, veg, baum, offen, hang, bett=None, flach=None):
@@ -347,8 +470,10 @@ def main():
     W, H = (x1 - x0 + 1) * G, (y1 - y0 + 1) * G
     lut = json.load(open(f"{K}/farbangleich.json")).get("sentinel2")
     ortho = Image.new("RGB", (W, H)); s2 = Image.new("RGB", (W, H))
-    ho = hs = None
-    for x, y in k13:
+    ho = hs = None; ab = [f"{K}/gesamt-{n}.png" for n in "os"]; weiter = "--weiter" in sys.argv and all(map(os.path.exists, ab)) and os.path.exists(f"{K}/dunst.json")
+    if weiter:                                       # zum Einstellen: Gesamtbilder und Dunstsockel des letzten Laufs
+        ortho, s2 = (Image.open(p).convert("RGB") for p in ab); d = json.load(open(f"{K}/dunst.json")); dunst_o, dunst_s = d["ortho"], d["sentinel2"]
+    for x, y in [] if weiter else k13:
         o = rohbild(13, x, y)
         s = lb.mosaik("s2", 13, x, y)
         if lut:
@@ -356,10 +481,11 @@ def main():
         ho = o.histogram() if ho is None else [a + b for a, b in zip(ho, o.histogram())]
         hs = s.histogram() if hs is None else [a + b for a, b in zip(hs, s.histogram())]
         ortho.paste(o.resize((G, G), Image.BOX), ((x - x0) * G, (y - y0) * G)); s2.paste(s.resize((G, G), Image.BOX), ((x - x0) * G, (y - y0) * G))
-    dunst_o, dunst_s = dunst_lut(ho), dunst_lut(hs)
-    print(f"Gesamtbilder {W}×{H}, {lb.zaehler}; Dunstsockel Ortho {[perzentil(ho[k*256:(k+1)*256], 0.005) for k in range(3)]}, "
-          f"Sentinel-2 {[perzentil(hs[k*256:(k+1)*256], 0.005) for k in range(3)]}  ({time.time() - t0:.0f} s)", flush=True)
-    json.dump({"ortho": dunst_o, "sentinel2": dunst_s}, open(f"{K}/dunst.json", "w"))
+    if not weiter:
+        dunst_o, dunst_s = dunst_lut(ho), dunst_lut(hs); ortho.save(ab[0]); s2.save(ab[1])
+        json.dump({"ortho": dunst_o, "sentinel2": dunst_s}, open(f"{K}/dunst.json", "w"))
+        print(f"Gesamtbilder {W}×{H}, {lb.zaehler}; Dunstsockel Ortho {[perzentil(ho[k*256:(k+1)*256], 0.005) for k in range(3)]}, "
+              f"Sentinel-2 {[perzentil(hs[k*256:(k+1)*256], 0.005) for k in range(3)]}  ({time.time() - t0:.0f} s)", flush=True)
     if "--nur-dunst" in sys.argv:                    # nur den Sockel für Nachbarregionen („farbBezug“) ablegen, Bilder bleiben unberührt
         return
     bezug = lb.gebiet.get("farbBezug")
@@ -367,6 +493,14 @@ def main():
         dunst_s = json.load(open(f"{lb.DATEN}/kacheln/{bezug}/dunst.json"))["sentinel2"]
         print(f"Dunstsockel Sentinel-2 aus {bezug}", flush=True)
     ortho, s2 = ortho.point(dunst_o), s2.point(dunst_s)
+    if os.path.isdir(f"{K}/schatten"):               # das Helligkeitsfeld aus dem angehobenen Bild, sonst würde der Schatten doppelt ausgeglichen
+        heb = Image.new("L", (W, H))
+        for x, y in k13:
+            if schattenfeld(x, y):
+                heb.paste(schattenfeld(x, y).getchannel(0).resize((G, G), Image.BOX), ((x - x0) * G, (y - y0) * G))
+        ortho = Image.merge("RGB", [ImageMath.lambda_eval(lambda e: e["min"](e["c"] * 2.0 ** (e["a"] / 132.0) + 0.5, 255.0), c=c.convert("F"), a=heb.convert("F")).convert("L") for c in ortho.split()])
+    else:
+        print("ACHTUNG: kein Schattenfeld (werkzeug/schatten.py), eingebackene Schatten bleiben", flush=True)
     ob = ortho.filter(ImageFilter.GaussianBlur(GLAETTUNG)); sb = s2.filter(ImageFilter.GaussianBlur(GLAETTUNG))
     # Verhältnis je Kanal; +8 dämpft dunkle Stellen (Schatten, Wald). Helligkeit voll, Farbton nur ±FARBTON um das
     # Helligkeitsverhältnis; Grenzen gegen Ausreißer
@@ -389,10 +523,11 @@ def main():
     bed_blatt = bed.point([round(255 * BLATT.get(v, 0.0)) for v in range(256)])
     bed_gruen = bed.point([round(255 * GRUENBAR.get(v, 0.0)) for v in range(256)])
     nur_wasser = "--nur-wasser" in sys.argv           # nur feine Kacheln mit Wasserflächen neu (nach Änderungen an Flussbetten)
+    nur = next(([int(v) for v in a[6:].replace("/", "-").split("-")] for a in sys.argv if a.startswith("--nur=")), None)      # Probe: --nur=x0-x1/y0-y1 (z13)
     nur_schnee = "--nur-schnee" in sys.argv           # nur, wo schnee.py etwas geändert hat, samt einer z13-Kachel ringsum (so weit reicht das Farbfeld)
     if nur_schnee:
         d = f"{K}/bild-schneefrei/13"; um = {(int(a) + i, int(b[:-4]) + j) for a in os.listdir(d) for b in os.listdir(f"{d}/{a}") for i in (-1, 0, 1) for j in (-1, 0, 1)}
-    soll = sollbilder(bed); n = 0 if nur_wasser or nur_schnee or "--nur-fein" in sys.argv or "--nur-z13" in sys.argv else grobe_stufen(dunst_s, lut, t0)
+    soll = sollbilder(bed); n = 0 if nur or nur_wasser or nur_schnee or "--nur-fein" in sys.argv or "--nur-z13" in sys.argv else grobe_stufen(dunst_s, lut, t0)
 
     def feine(auftrag):
         z, x, y = auftrag; teil = 2 ** (z - 13); fx, fy, w = (x / teil - x0) * G, (y / teil - y0) * G, G / teil
@@ -405,8 +540,15 @@ def main():
         hole = lambda q: q.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
         veg, baum, hang = hole(bed_veg), hole(bed_baum), hangfaktor(z, x, y)
         aus = vegetation_retten(aus, veg, baum, hang)
-        aus = kuehl_ausgleichen(aus, veg, baum, hole(bed_offen), hang, hole(bed_bett), hangfaktor(z, x, y, 14.0, 26.0))
-        aus = schatten_entblauen(aus, wasser_osm(z, x, y, hole(bed_wasser)))
+        # Türkis bleibt nur, wo Wasser sein kann: im Tal auf flachem Grund (Kiesbänke, Teiche), über ≈ 1500 m nur bei OSM-Wasser oder fast ebener
+        # Fläche – schattige Karböden unter Pelmo und Civetta waren sonst türkis (29.12.2026)
+        wasser = wasser_osm(z, x, y, hole(bed_wasser))
+        flach = ImageMath.lambda_eval(lambda e: e["max"](e["t"] * (1.0 - e["h"]) + e["f"] * e["h"], e["w"] / 255.0), t=hangfaktor(z, x, y, 14.0, 26.0), f=hangfaktor(z, x, y, 2.0, 5.0),
+                                      h=hoehenbild(z, x, y, lambda m: min(1.0, max(0.0, (m - 1300.0) / 300.0))), w=wasser.convert("F"))
+        aus = kuehl_ausgleichen(aus, veg, baum, hole(bed_offen), hang, hole(bed_bett), flach)
+        aus = schatten_entblauen(aus, wasser)
+        aus = schatten_heben(aus, z, x, y, feld[1].transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR),
+                             ImageMath.lambda_eval(lambda e: e["v"] / 255.0 * e["h"], v=veg.convert("F"), h=hang), baum)
         aus = sommergruen(gruen_entblauen(aus, hole(bed_blatt)), hole(bed_gruen), sommerziel(z, x, y))
         aus = band(aus, [hole(q) for q in soll], hoehenbild(z, x, y, lambda m: m), hang)
         ziel = f"{K}/{ORDNER}/{z}/{x}/{y}.jpg"
@@ -420,6 +562,8 @@ def main():
         teil = 2 ** (z - 13); liste = []
         for x, y in kacheln(z):
             if nur_schnee and (x // teil, y // teil) not in um:
+                continue
+            if nur and not (nur[0] <= x // teil <= nur[1] and nur[2] <= y // teil <= nur[3]):
                 continue
             if nur_wasser and bed_wasser.crop((int((x / teil - x0) * 256), int((y / teil - y0) * 256), int((x / teil - x0) * 256) + 256 // teil, int((y / teil - y0) * 256) + 256 // teil)).getbbox() is None:
                 continue

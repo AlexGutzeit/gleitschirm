@@ -9,7 +9,7 @@ set -eu -o pipefail
 cd "$(dirname "$0")/.."; g=$1; shift
 D=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}; P=$D/arbeit/protokoll; mkdir -p "$P"
 declare -A AUSZUG=([koessen]=oberbayern,austria [allgaeu]=schwaben,oberbayern,austria [tegernsee]=oberbayern,austria [salzburg]=oberbayern,austria [pustertal]=austria,nord-est [grappa]=nord-est)
-alle=(gebiet hoehen bedeckung wald haus wasser bilder schnee farbe haus_bild naht fernsicht)
+alle=(gebiet hoehen bedeckung wald haus wasser bilder schnee bloecke schatten farbe haus_bild naht fernsicht)
 (($#)) || set -- "${alle[@]}"
 # Liegen die Rohdaten (quellen/, bild-roh/) auf einem anderen Rechner, bindet ./rohdaten.sh sie ein. Ausgehängt wird am Ende nur, was diese Kette
 # selbst eingebunden hat, und nur, wenn keine andere mehr rechnet (geteilte Sperre)
@@ -28,6 +28,8 @@ for s in "$@"; do
     wasser)    nice python3 -I werkzeug/wasser.py "$g" ;;
     bilder)    nice python3 -I werkzeug/luftbild.py "$g" --ergaenzen ;;
     schnee)    nice python3 -I werkzeug/schnee.py "$g" ;;
+    bloecke)   nice python3 -I werkzeug/bloecke.py "$g" ;;      # rechnet über alle Gebiete (≈ 5 min); danach jedes Gebiet mit schatten farbe … neu
+    schatten)  nice python3 -I werkzeug/farbe.py "$g" --nur-dunst && nice python3 -I werkzeug/schatten.py "$g" ;;
     farbe)     nice python3 -I werkzeug/farbe.py "$g" ;;
     haus_bild) nice python3 -I werkzeug/haeuser_bild.py "$g" ;;
     naht)      if grep -q "\"$g\"" werkzeug/naehte.json; then nice python3 -I werkzeug/naht.py "$g"; fi ;;

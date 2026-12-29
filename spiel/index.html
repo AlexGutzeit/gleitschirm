@@ -120,7 +120,7 @@
       (Contains modified Copernicus Sentinel data 2016 &amp; 2017, CC BY 4.0). Luftbilder verändert: Farbe angeglichen, in der feinsten
       Stufe Gebäude herausretuschiert (sie stehen dort als 3D-Häuser).<br>
       Wald: © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0).<br>
-      Gebäude, Seen, Flüsse, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>
+      Gebäude, Seen, Flüsse, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze, Namen in der Kartensuche: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>
       (ODbL); Höhe, Dach und Fassade der Häuser geschätzt, Schlösser nach den Bauteilen in OpenStreetMap. Bodentextur: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).
       Pilotenfigur: eigenes Modell auf der Grundlage der „Human Base Meshes“ (Dan Ulrich / Blender Studio, CC0).
       Grafik: three.js (MIT). Alle Klänge werden im Spiel selbst erzeugt (keine Aufnahmen).</p>
@@ -191,6 +191,7 @@
   <div id="marken"></div>
   <div id="karteKopf"><b>3D-Karte</b><span class="fahne start">Start</span><span class="fahne lande">Landung</span>
     <button id="kAlles">Ganze Insel</button><button id="kZu" title="Zurück zum Menü (Esc)">✕</button></div>
+  <div id="karteSuche"><input id="kSuche" type="text" inputmode="search" enterkeyhint="search" placeholder="Suchen: Ort, Berg, Startplatz …" aria-label="Auf der Karte suchen" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="kSucheLeer" title="Suche leeren" hidden>✕</button><ul id="kTreffer" hidden></ul></div>
   <div id="karteNordFeld" title="Norden"><div id="karteNord"><i></i><b>N</b></div></div>
   <div id="platzkarte" hidden><div><b id="platzName"></b><span id="platzText"></span></div><button id="kStarten">Hier starten</button><button id="kKarteZu" title="Auswahl schließen">✕</button></div>
   <div id="karteHinweis" hidden><span class="nurMaus">Ziehen = drehen und neigen · rechte Taste oder Umschalt + ziehen = schieben · Mausrad = zoomen</span><span class="nurTouch">Ein Finger = drehen und neigen · zwei Finger = schieben, zoomen, drehen</span></div>

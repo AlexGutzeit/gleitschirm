@@ -121,6 +121,15 @@ body.inKarte #menue { visibility: hidden; } #karte { position: fixed; inset: 0; 
 #karteKopf > b { font-size: 18px; } #karteKopf button { pointer-events: auto; } #kAlles { margin-left: auto; }
 #karte button { font: inherit; font-size: 14px; color: #fff; background: rgba(18,28,40,.72); border: 1px solid rgba(255,255,255,.4); border-radius: 10px; padding: 7px 12px; cursor: pointer; }
 .fahne::before { content: ""; display: inline-block; width: 13px; height: 10px; margin-right: 5px; background: #1f8fff; border-left: 2px solid #fff; } .fahne.start::before { background: #ff6a14; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+/* Suche (kartensuche.js) */
+#karteSuche { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: min(340px, calc(100vw - 440px)); z-index: 4; } #karteSuche input { box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; color: #fff; background: rgba(18,28,40,.95); border: 1px solid rgba(255,255,255,.4); border-radius: 10px; padding: 7px 34px 7px 12px; }
+#karteSuche input::placeholder { color: rgba(255,255,255,.62); } #karteSuche input:focus { outline: 2px solid #e8a33a; outline-offset: 0; } #karteSuche #kSucheLeer { position: absolute; right: 3px; top: 3px; background: none; border: 0; padding: 5px 9px; }
+#kTreffer { list-style: none; margin: 4px 0 0; padding: 4px; max-height: min(60vh, 420px); overflow-y: auto; overscroll-behavior: contain; background: rgba(18,28,40,.94); border: 1px solid rgba(255,255,255,.3); border-radius: 10px; }
+#kTreffer li { padding: 6px 10px; border-radius: 7px; cursor: pointer; line-height: 1.25; } #kTreffer li b { display: block; font-size: 15px; font-weight: 650; } #kTreffer li span { font-size: 12.5px; opacity: .78; } #kTreffer li.an { background: rgba(232,163,58,.32); } #kTreffer li.nichts { cursor: default; opacity: .8; }
+@media (max-width: 760px) { #karte[data-art="wahl"] #karteSuche { left: calc(12px + env(safe-area-inset-left)); right: calc(74px + env(safe-area-inset-right)); top: 58px; transform: none; width: auto; } #karteKopf :is(b, button) { white-space: nowrap; } }
+@media (max-width: 460px) { #karteKopf { gap: 9px; } #karteKopf .fahne { font-size: 12.5px; } #karteKopf > b { font-size: 16px; } #karteKopf button { padding: 7px 10px; } }
+#karte[data-art="flug"] #karteSuche { left: calc(70px + env(safe-area-inset-left)); top: 18px; transform: none; width: min(330px, calc(57vw - 90px)); } #karte[data-art="buch"] #karteSuche, #karte:has(#karteLaden:not([hidden])) #karteSuche { display: none; }
+.marke.pin.fund i { background: #e8a33a; } .marke.pin.fund span { font-size: 15px; }
 #karteNordFeld { position: absolute; right: calc(16px + env(safe-area-inset-right)); top: 58px; width: 46px; height: 46px; border-radius: 50%; background: rgba(18,28,40,.55); border: 1px solid rgba(255,255,255,.35); pointer-events: none; }
 #karte:has(#karteLaden:not([hidden])) #karteNordFeld { visibility: hidden; }      /* solange die Insel lädt, liegt noch die Fluganzeige darunter */
 #karteNord { position: absolute; inset: 0; text-align: center; } #karteNord b { position: absolute; left: 0; right: 0; top: 1px; font-size: 12px; } #karteNord i { position: absolute; left: 50%; top: 16px; margin-left: -5px; border: 5px solid transparent; border-top: 0; border-bottom: 16px solid #ff6a14; }
@@ -166,6 +175,11 @@ body.inKarte #menue { visibility: hidden; } #karte { position: fixed; inset: 0; 
 /* Karte steht: Was die Tafel zeigt, braucht das Cockpit nicht noch einmal */
 body.karteImFlug :is(#werte, #kompass, #windfeld, .balken, #gas, #streckenzeile, #knoepfe, #meldung, #daumenHinweis, #kSelbst) { display: none !important; }
 body.karteImFlug :is(#mitteOben, #notiz) { left: calc((100vw - min(336px, 43vw)) / 2); z-index: 6; } body.karteImFlug #mitteOben { top: 14px; } body.karteImFlug #notiz { top: 60px; max-width: 44vw; }
+/* Hochkant: Tafel unten in voller Breite, die Karte darüber (bordkarte.js rand() verschiebt die Bildmitte) */
+@media (max-width: 600px) and (orientation: portrait) {
+  .bordtafel { left: 8px; right: 8px; top: auto; width: auto; max-height: 46vh; } #karte[data-art="flug"] #karteSuche { width: auto; right: calc(14px + env(safe-area-inset-right)); }
+  body.karteImFlug :is(#mitteOben, #notiz) { left: 50%; } body.karteImFlug #mitteOben { top: 70px; } body.karteImFlug #notiz { top: 112px; max-width: 80vw; }
+}
 
 /* Flugbuch (betrachter.js): Liste links, Kurven und Werte unten, dahinter die 3D-Karte */
 #buchAuf { display: flex; align-items: baseline; gap: 10px; padding: 9px 12px; font: inherit; color: #fff; text-align: left; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.3); border-radius: 12px; cursor: pointer; } #buchAuf:hover { border-color: #ffd27a; } #buchAuf b { font-size: 16px; } #buchAuf small { font-size: 12.5px; opacity: .85; }

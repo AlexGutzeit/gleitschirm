@@ -21,7 +21,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Leitungen und Seilbahnen.** Freileitungen, Lifte, Gondeln und Materialseilbahnen stehen, wo sie hingehören, und wer hineinfliegt, hat Pech
 - **Bäume und Häuser sind Hindernisse.** Jeder gezeichnete Baum und jedes Dach zählt, auch für Autopilot und Mitflieger: Sie suchen sich eine freie
   Landewiese und fliegen den Anflug voraus
-- **3D-Karte.** Alle Gebiete als schwebende Insel zum Drehen, Schieben und Zoomen. Fähnchen zeigen die Plätze, Antippen wählt den Start
+- **3D-Karte.** Alle Gebiete als schwebende Insel zum Drehen, Schieben und Zoomen. Fähnchen zeigen die Plätze, Antippen wählt den Start.
+  Die Suche kennt 47.000 Orte, Berge, Seen, Täler, Pässe, Hütten und Burgen und schwenkt die Kamera hin
 - **Grafik nach Gerät.** Fünf Stufen oder Automatik: vom sparsamen Flug am alten Laptop bis zu Schlagschatten, weitem Wald und Sonnenstrahlen
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
@@ -124,7 +125,9 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/bedeckung.mjs koessen                          # Bodenbedeckung
    python3 -I werkzeug/wasser.py koessen                        # Seen und Flüsse (vor farbe.py)
    python3 -I werkzeug/schnee.py allgaeu                        # Altschnee aus Sommerluftbildern nehmen (nur Gebiete mit "schnee", vor farbe.py)
-   python3 -I werkzeug/farbe.py koessen                         # Farben angleichen
+   python3 -I werkzeug/bloecke.py koessen                       # Kanten zwischen Befliegungsblöcken suchen und ausmessen (immer über alle Gebiete)
+   python3 -I werkzeug/schatten.py koessen                      # Bergschatten der Luftbilder finden (Sonnenstand aus dem Bild, Relief)
+   python3 -I werkzeug/farbe.py koessen                         # Kanten und Schatten ausgleichen, Farben angleichen
    node werkzeug/wald.mjs koessen                               # Baumanteil
    node werkzeug/bauwerke.mjs allgaeu                           # nur wo die Gebietsdatei Schlösser oder Brücken nennt (vor haeuser.mjs)
    node werkzeug/haeuser.mjs koessen                            # Gebäude aus OpenStreetMap
@@ -146,6 +149,7 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    ```sh
    node werkzeug/uebersicht.mjs && python3 -I werkzeug/uebersicht_bild.py && node werkzeug/uebersicht_vorschau.mjs
    node werkzeug/gipfel.mjs                                     # Gipfelnamen für Karte und Streckenplanung
+   node werkzeug/suche.mjs                                      # Namensverzeichnis für die Suche auf der Karte
    ```
 
    Die Region `allgaeu` braucht vor `hoehen.mjs` das bayerische Geländemodell: `bayern_dgm.mjs holen allgaeu`, danach `bayern_dgm.mjs gitter allgaeu`; `koessen` ebenso für seine bayerische Seite.
@@ -201,5 +205,5 @@ Nennungen stehen in [QUELLEN.md](QUELLEN.md) und im Spiel unter „Quellen“.
   Autonome Provinz Bozen – Südtirol, Provincia Autonoma di Trento, AgEA Ortofoto 2023/2024 (alle CC BY 4.0, Farbe angeglichen),
   [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)
 - Wald und Bodenbedeckung: © ESA WorldCover project 2021 (CC BY 4.0)
-- Gebäude, Gewässer, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)
+- Gebäude, Gewässer, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze, Namen in der Kartensuche: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)
 - Bodentextur: [Poly Haven](https://polyhaven.com) (CC0) · Grafik: [three.js](https://threejs.org) (MIT) · Vermittlungsdienst: [ws](https://github.com/websockets/ws) (MIT)
