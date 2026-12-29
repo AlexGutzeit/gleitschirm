@@ -1,11 +1,12 @@
 // aussen.mjs – Außenlandungen des Autopiloten: von jedem Startplatz ein Stück hinaus, 160 m über Grund, abends ohne Thermik, kein Landeplatz in
 // Reichweite. Gemessen wird, wo und wie er aufsetzt: Fahrt über Grund, Sinken, Neigung, Waldanteil des Bodenfelds.
 // Aufruf:  node test/aussen.mjs [gebiet]
+import { GEBIETE } from "../werkzeug/gebietsliste.mjs";
 import fs from "node:fs"; import { seilWache, ende } from "./seile.mjs"; const W = new URL("../spiel/js/kern/", import.meta.url).href;
 const { Hoehen } = await import(W + "gelaende-daten.js"), { Luftdaten } = await import(W + "luft/umgebung.js"), { baueAtmosphaere } = await import(W + "atmosphaere.js"), { SCHIRME, pilotFuer } = await import(W + "schirm-daten.js"), { baueSchirm, startZustand, schritt } = await import(W + "flugmodell.js"), { dreh } = await import(W + "mathe.js");
 const { baueAutopilot } = await import(process.env.AUTOPILOT || W + "autopilot.js");      // AUTOPILOT=…: ältere Fassung zum Vergleich
 const RAD = Math.PI / 180, d = SCHIRME.epsilon, S = baueSchirm(d, pilotFuer(d, 95), { stuecke: 10 }), fahrt = []; let n = 0, wald = 0, steil = 0, schnell = 0, oben = 0, seile = 0;
-for (const geb of ["koessen", "allgaeu", "pustertal", "grappa"].filter((g) => !process.argv[2] || g === process.argv[2])) {
+for (const geb of GEBIETE.filter((g) => !process.argv[2] || g === process.argv[2])) {
   const B = `${process.env.GLEITSCHIRM_DATEN || process.env.HOME + "/.local/share/gleitschirm-daten"}/kacheln/${geb}/`, G = JSON.parse(fs.readFileSync(B + "gebiet.json")), holen = async (p) => { try { const b = fs.readFileSync(B + p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } catch { throw Object.assign(new Error(p), { gibtEsNicht: true }); } };
   const H = new Hoehen(G, holen), D = new Luftdaten(H, holen), schritte = Math.max(1, Math.floor(G.startplaetze.length / 6));
   for (const [i, sp] of G.startplaetze.filter((_, k) => k % schritte === 0).slice(0, 6).entries()) {

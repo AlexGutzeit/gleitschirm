@@ -85,7 +85,9 @@ body.touch #gasRahmen { width: 34vw; max-width: 260px; height: 22px; border-radi
 #schirmInfo { font-size: 13px; background: rgba(255,255,255,.06); border-radius: 10px; padding: 7px 10px; }
 #schirmInfo .grau { display: block; }
 @media (max-width: 700px) { .spalten { grid-template-columns: minmax(0, 1fr); } }
-@media (max-height: 480px) { .tafel { max-height: 98vh; padding-bottom: 10px; } #menue header { padding-top: 7px; padding-bottom: 7px; } button#losfliegen, button#zuschauen { padding: 7px 18px; } #tagbild { height: 140px !important; } }
+/* Schmales Handy: Überschrift und beide Knöpfe passen ganz nebeneinander */
+@media (max-width: 480px) { #menue header { gap: 8px; } #menue header h1 { font-size: 17px; } #menue header h1 span { display: none; } #menue header button { padding: 12px 9px; font-size: 14px; } }
+@media (max-height: 480px) { .tafel { max-height: 98vh; padding-bottom: 10px; } #menue header { padding-top: 7px; padding-bottom: 7px; } #menue header button { padding: 7px 18px; } #tagbild { height: 140px !important; } }
 select { background: #2a3a4b; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 5px 6px; }
 input[type=range] { width: 100%; }
 #tagbild { display: block; width: 100%; height: 170px; margin-top: 2px; background: rgba(255,255,255,.05); border-radius: 10px; }

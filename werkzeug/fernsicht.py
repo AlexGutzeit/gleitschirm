@@ -17,7 +17,7 @@ from PIL import Image, ImageChops, ImageFilter
 
 GEBIET = sys.argv[1]; PX, N, FELD = 512, 17, 32
 DATEN = os.environ.get("GLEITSCHIRM_DATEN") or os.path.expanduser("~/.local/share/gleitschirm-daten")
-K = f"{DATEN}/kacheln/{GEBIET}"; ALLE = [GEBIET] + [g for g in ("koessen", "allgaeu", "pustertal", "grappa") if g != GEBIET]
+K = f"{DATEN}/kacheln/{GEBIET}"; ALLE = [GEBIET] + [g for g in ("koessen", "allgaeu", "tegernsee", "pustertal", "grappa") if g != GEBIET]
 pruef = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest(); LISTE = f"{K}/bild-fern.json"; liste = json.load(open(LISTE)) if os.path.exists(LISTE) else {}; t0 = time.time()
 
 

@@ -1,6 +1,7 @@
 // starts.mjs – fliegt an jedem Startplatz eines Gebiets los wie im Spiel (40 m vor dem Platz, 35 m über Grund, Blick bergab): 25 s geradeaus ohne
 // Steuern, dann 6 Minuten Autopilot. Meldet Plätze, an denen man in den ersten zwei Minuten aufsitzt, und Plätze ohne erreichbaren Landeplatz.
 // Aufruf: node test/starts.mjs [gebiet …]      (Sommer, 13 Uhr, 8 km/h Wind von vorn)
+import { GEBIETE } from "../werkzeug/gebietsliste.mjs";
 import fs from "node:fs"; import { seilWache, ende } from "./seile.mjs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
 import { Luftdaten } from "../spiel/js/kern/luft/umgebung.js";
@@ -9,7 +10,7 @@ import { baueAutopilot } from "../spiel/js/kern/autopilot.js";
 import { SCHIRME, pilotFuer } from "../spiel/js/kern/schirm-daten.js";
 import { baueSchirm, startZustand, schritt } from "../spiel/js/kern/flugmodell.js";
 const RAD = Math.PI / 180, DT = 0.02, d = SCHIRME.epsilon, S = baueSchirm(d, pilotFuer(d, (d.startgewicht[0] + d.startgewicht[1]) / 2), { stuecke: 10 }), SEKTOR = { N: 0, NO: 45, O: 90, SO: 135, S: 180, SW: 225, W: 270, NW: 315 }; let schlecht = 0;
-for (const geb of process.argv.length > 2 ? process.argv.slice(2) : ["koessen", "allgaeu", "pustertal", "grappa"]) {
+for (const geb of process.argv.length > 2 ? process.argv.slice(2) : GEBIETE) {
   const B = `${process.env.GLEITSCHIRM_DATEN || process.env.HOME + "/.local/share/gleitschirm-daten"}/kacheln/${geb}/`, G = JSON.parse(fs.readFileSync(B + "gebiet.json")), holen = async (p) => { try { const b = fs.readFileSync(B + p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } catch { throw Object.assign(new Error(p), { gibtEsNicht: true }); } }, H = new Hoehen(G, holen), D = new Luftdaten(H, holen);
   const lp = G.landeplaetze.map((q) => { const p = H.geoZuWelt(q.lat, q.lon); return { name: q.name, x: p.x, z: p.z, h: q.hoehe ?? null }; });
   for (const q of lp) { await H.ladeUm(q.x, q.z, 300, 13); q.h ??= H.hoehe(q.x, q.z); }

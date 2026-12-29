@@ -150,7 +150,8 @@ const startplaetze = gebiet.startplaetze.map((s) => ({ ...s, sektor: SEKTOR[s.ri
 const einst = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}");
 for (const [id, k] of [["wMonat", "monat"], ["wZeit", "zeit"], ["wRichtung", "windaus"], ["wWind", "wind"], ["wThermik", "thermik"], ["wLabil", "labil"], ["wSicht", "sicht"], ["wPiloten", "piloten"], ["wStrecke", "strecke"]])
   if (einst[k] != null) $(id).value = einst[k];
-startplaetze.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = s.name; $("wStart").append(o); });
+// alphabetisch (bis zu 31 Plätze), vorgewählt bleibt der erste der Gebietsdatei
+startplaetze.map((s, i) => [s.name, i]).sort((a, b) => a[0].localeCompare(b[0], "de", { numeric: true })).forEach(([name, i]) => { const o = document.createElement("option"); o.value = i; o.textContent = name; $("wStart").append(o); }); $("wStart").value = 0;
 const startFrueher = FRUEHER[GEBIET_ROH] ? startplaetze.findIndex((s) => s.name.includes(FRUEHER[GEBIET_ROH][1])) : -1;
 const startGemerkt = startFrueher >= 0 ? startFrueher : einst.startJe?.[GEBIET] ?? (GEBIET === "koessen" ? einst.start : null);
 if (startGemerkt != null && startGemerkt < startplaetze.length) $("wStart").value = startGemerkt;

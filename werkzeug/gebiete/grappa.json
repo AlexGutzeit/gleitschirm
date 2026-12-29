@@ -193,6 +193,62 @@
    "lon": 13.17411,
    "richtung": "S",
    "quelle": "OSM (Auszug 28.12.2026), Decollo Garzette"
+  },
+  {
+   "name": "Monte Foraoro (Caltrano)",
+   "lat": 45.7894,
+   "lon": 11.48403,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo Foraoro"
+  },
+  {
+   "name": "Cima Ceresana (Cogollo)",
+   "lat": 45.8043,
+   "lon": 11.43859,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo Ceresana (SO)"
+  },
+  {
+   "name": "Campanara (Caltrano)",
+   "lat": 45.77936,
+   "lon": 11.50223,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo Campanara"
+  },
+  {
+   "name": "Col Campeggia (Grappa West)",
+   "lat": 45.83727,
+   "lon": 11.749,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo Col Campeggia"
+  },
+  {
+   "name": "Monte Avena Ost (Feltre)",
+   "lat": 46.03391,
+   "lon": 11.83108,
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo Avena Est"
+  },
+  {
+   "name": "Monte Avena West (Feltre)",
+   "lat": 46.02978,
+   "lon": 11.81726,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo Avena Ovest"
+  },
+  {
+   "name": "Corno Nero (Cavalese)",
+   "lat": 46.33072,
+   "lon": 11.46006,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo Corno Nero (S, SW)"
+  },
+  {
+   "name": "Paion del Cermis (Cavalese)",
+   "lat": 46.24291,
+   "lon": 11.50313,
+   "richtung": "NW",
+   "quelle": "OSM (Auszug 28.12.2026), Decollo Paion (N, NW)"
   }
  ],
  "landeplaetze": [
@@ -327,6 +383,30 @@
    "lat": 46.31724,
    "lon": 13.05948,
    "quelle": "OSM (Auszug 28.12.2026), Atterraggio Alesso"
+  },
+  {
+   "name": "Caltrano",
+   "lat": 45.76586,
+   "lon": 11.4804,
+   "quelle": "OSM (Auszug 28.12.2026), Atterraggio Caltrano"
+  },
+  {
+   "name": "Colombare (Cogollo)",
+   "lat": 45.77325,
+   "lon": 11.43808,
+   "quelle": "OSM (Auszug 28.12.2026), Atterraggio Colombare"
+  },
+  {
+   "name": "Cavalese (Cermis)",
+   "lat": 46.28492,
+   "lon": 11.48427,
+   "quelle": "OSM (Auszug 28.12.2026), Atterraggio Parapendio"
+  },
+  {
+   "name": "Barco (Levico)",
+   "lat": 46.01188,
+   "lon": 11.3428,
+   "quelle": "OSM (Auszug 28.12.2026), Landingplace Barco 2, Volo Libero Trentino"
   }
  ]
 }

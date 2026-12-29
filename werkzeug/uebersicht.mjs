@@ -3,6 +3,7 @@
 // Schreibt kacheln/uebersicht/hoehe.gz (Höhen in Metern, Zeilenunterschiede, erst alle hohen, dann alle niedrigen Bytes, gzip) und
 // uebersicht.json (Ausschnitt in z11-Kacheln, Gebiete mit Start- und Landeplätzen samt Höhe und Startrichtung).
 // Höhen: vorhandene z11-Kacheln der Gebiete; Lücken im Rechteck aus Copernicus GLO-30 (blockweise gemittelt, gleicher Abzug wie hoehen.mjs).
+import { GEBIETE } from "./gebietsliste.mjs";
 import { fromFile } from "geotiff";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -11,7 +12,7 @@ import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
 import { Verbund } from "../spiel/js/kern/verbund.js";
 
 const DATEN = process.env.HOME + "/.local/share/gleitschirm-daten", K = DATEN + "/kacheln/", ZIEL = K + "uebersicht/";
-const GEBIETE = ["koessen", "allgaeu", "pustertal", "grappa"], Z = 11, N = 64;
+const Z = 11, N = 64;
 mkdirSync(ZIEL, { recursive: true });
 const alle = GEBIETE.map((id) => ({ id, ordner: K + id + "/", gebiet: JSON.parse(readFileSync(K + id + "/gebiet.json")) }));
 const verbund = new Verbund(alle);

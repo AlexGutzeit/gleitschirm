@@ -39,7 +39,8 @@
     { "name": "Rottenstein", "lat": 46.76847, "lon": 13.2267, "quelle": "OSM, Startplatz Rottenstein (SO)" },
     { "name": "Col dei Rossi (Canazei)", "lat": 46.4744, "lon": 11.79939, "richtung": "W", "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen 260 m vom Gipfel Col di Rosc" },
     { "name": "Lüsner Berg (Lüsen)", "lat": 46.76287, "lon": 11.75397, "richtung": "SW", "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen (ANNAHME: Name)" },
-    { "name": "Ahornach (Sand in Taufers)", "lat": 46.92631, "lon": 11.96764, "richtung": "SW", "quelle": "OSM (Auszug 28.12.2026), Startplatz Ahornach" }
+    { "name": "Ahornach (Sand in Taufers)", "lat": 46.92631, "lon": 11.96764, "richtung": "SW", "quelle": "OSM (Auszug 28.12.2026), Startplatz Ahornach" },
+    { "name": "Speikboden (Sand in Taufers)", "lat": 46.91495, "lon": 11.89782, "richtung": "S", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz SW bis SO (ANNAHME: Name nach dem Gipfel)" }
   ],
   "landeplaetze": [
     { "name": "St. Ulrich (Seceda)", "lat": 46.57849, "lon": 11.68415, "quelle": "OSM, Seceda Glider Landing" },
@@ -53,6 +54,8 @@
     { "name": "Obertilliach Landeplatz", "lat": 46.70606, "lon": 12.61682, "quelle": "OSM" },
     { "name": "Lienz Postleite", "lat": 46.83738, "lon": 12.78374, "quelle": "OSM, Landeplatz Postleite; Aufsetzpunkt 64 m daneben auf der freien Wiese [A]" },
     { "name": "Greifenburg Landeplatz", "lat": 46.74648, "lon": 13.19194, "quelle": "OSM, HG-GS Landeplatz" },
-    { "name": "Sand in Taufers", "lat": 46.91193, "lon": 11.96127, "quelle": "OSM (Auszug 28.12.2026), sport=free_flying ohne Namen auf dem Talboden (ANNAHME: Landeplatz)" }
+    { "name": "Sand in Taufers", "lat": 46.91193, "lon": 11.96127, "quelle": "OSM (Auszug 28.12.2026), sport=free_flying ohne Namen auf dem Talboden (ANNAHME: Landeplatz)" },
+    { "name": "Rodeneck", "lat": 46.78599, "lon": 11.69538, "quelle": "OSM (Auszug 28.12.2026), Landeplatz ohne Namen unter dem Startplatz Fröllerberg (ANNAHME: Name)" },
+    { "name": "Spittal an der Drau", "lat": 46.79282, "lon": 13.48403, "quelle": "OSM (Auszug 28.12.2026), Landeplatz Spittal" }
   ]
 }

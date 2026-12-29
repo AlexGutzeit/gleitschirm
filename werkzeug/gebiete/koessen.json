@@ -218,6 +218,18 @@
       "lat": 47.73642,
       "lon": 12.16122,
       "quelle": "OSM (Auszug 28.12.2026), Gleitschirm-Landeplatz"
+    },
+    {
+      "name": "Brannenburg (Sulzberg, Rampoldplatte)",
+      "lat": 47.74364,
+      "lon": 12.0953,
+      "quelle": "OSM (Auszug 28.12.2026), offizieller Landeplatz GSC Bergdohlen / GSC Inntal"
+    },
+    {
+      "name": "Kitzbühel (Maurachfeld)",
+      "lat": 47.44136,
+      "lon": 12.39039,
+      "quelle": "OSM (Auszug 28.12.2026), Paragleiter Landeplatz Maurachfeld"
     }
   ]
 }

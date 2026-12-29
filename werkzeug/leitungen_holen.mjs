@@ -2,9 +2,10 @@
 // Zwischenspeicher unter quellen/osm/: <gebiet>-leitungen.json, <gebiet>-zaeune.json, <gebiet>-gipfel.json. Weiter geht es mit leitungen.mjs.
 // Aufruf: node werkzeug/leitungen_holen.mjs [gebiet …] [--neu]
 // Daten: © OpenStreetMap-Mitwirkende, ODbL 1.0
+import { GEBIETE } from "./gebietsliste.mjs";
 import fs from "node:fs";
 const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`, NEU = process.argv.includes("--neu");
-const gebiete = process.argv.slice(2).filter((a) => !a.startsWith("--")); if (!gebiete.length) gebiete.push("koessen", "allgaeu", "pustertal", "grappa");
+const gebiete = process.argv.slice(2).filter((a) => !a.startsWith("--")); if (!gebiete.length) gebiete.push(...GEBIETE);
 const lon = (x, z) => x / 2 ** z * 360 - 180, lat = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) * 180 / Math.PI;
 const kasten = (s) => [lat(s.y[1] + 1, s.z), lon(s.x[0], s.z), lat(s.y[0], s.z), lon(s.x[1] + 1, s.z)].map((v) => v.toFixed(4)).join(",");
 const warte = (s) => new Promise((r) => setTimeout(r, s * 1000));

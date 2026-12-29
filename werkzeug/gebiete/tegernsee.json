@@ -1,0 +1,39 @@
+{
+  "name": "Isarwinkel, Tegernsee und Achensee",
+  "untertitel": "Brauneck · Blomberg · Wallberg · Sudelfeld · Achenkirch · Rofan",
+  "ursprung": { "lat": 47.55, "lon": 11.71, "hinweis": "Mitte der Region (südlich vom Tegernsee); schließt lückenlos an Allgäu (Westen) und Kössen (Osten) an" },
+  "wolkenbasisPlus": 100,
+  "wolkenbasisHinweis": "ANNAHME: zwischen Kössen (0) und Allgäu (+200); Talböden 620–930 m",
+  "luftbildAusland": ["bayern"],
+  "hoehenAusland": ["bayern"],
+  "stufen": [
+    {"z": 11, "lat": [46.88, 48.15], "lon": [10.75, 12.8], "hinweis": "Fernsicht: Karwendel, Zillertaler Alpen, Kaiser, Vorland bis München"},
+    {"z": 12, "lat": [47.12, 47.95], "lon": [11.05, 12.4]},
+    {"z": 13, "lat": [47.3145, 47.7785], "lon": [11.345, 12.08], "hinweis": "x 4354–4370, y 2855–2870: füllt die Lücke zwischen Allgäu und Kössen genau"},
+    {"z": 14, "lat": [47.3105, 47.782], "lon": [11.3385, 12.084]},
+    {"z": 15, "lat": [47.3105, 47.782], "lon": [11.3385, 12.084]}
+  ],
+  "startplaetze": [
+    { "name": "Brauneck Süd (Lenggries)", "lat": 47.66353, "lon": 11.52274, "richtung": "S", "quelle": "OSM (Auszug 28.12.2026), Startplatz SW bis SO, Lenggrieser Gleitschirmflieger" },
+    { "name": "Brauneck Nord (Lenggries)", "lat": 47.66329, "lon": 11.52192, "richtung": "N", "quelle": "OSM (Auszug 28.12.2026), Startplatz N, Lenggrieser Gleitschirmflieger" },
+    { "name": "Blomberg Nord (Bad Tölz)", "lat": 47.73455, "lon": 11.50663, "richtung": "N", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz N" },
+    { "name": "Blomberg Ost (Bad Tölz)", "lat": 47.73084, "lon": 11.51292, "richtung": "O", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz O" },
+    { "name": "Wallberg (Rottach-Egern)", "lat": 47.6636, "lon": 11.7938, "quelle": "OSM (Auszug 28.12.2026), GS Startplatz" },
+    { "name": "Wallberg Süd (Rottach-Egern)", "lat": 47.66134, "lon": 11.79053, "quelle": "OSM (Auszug 28.12.2026), Gleitschirm-Startplatz" },
+    { "name": "Jägerkamp – Nagelspitz (Schliersee)", "lat": 47.6791, "lon": 11.90521, "richtung": "W", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz WNW, W, O" },
+    { "name": "Sudelfeld – Vogelsang West (Bayrischzell)", "lat": 47.66517, "lon": 12.03553, "richtung": "W", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz W" },
+    { "name": "Sudelfeld – Vogelsang Ost (Bayrischzell)", "lat": 47.66323, "lon": 12.03544, "richtung": "NO", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz NO" },
+    { "name": "Rampoldplatte (Brannenburg)", "lat": 47.72432, "lon": 12.04343, "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz W, NO, O" },
+    { "name": "Sulzberg (Brannenburg)", "lat": 47.74479, "lon": 12.06271, "richtung": "NO", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz N, NO, O" },
+    { "name": "Vorderunnutz (Achenkirch, zu Fuß)", "lat": 47.51389, "lon": 11.7381, "richtung": "SW", "quelle": "OSM (Auszug 28.12.2026), Startmöglichkeit Vorderunnutz (SW)" },
+    { "name": "Zwölferkopf (Pertisau)", "lat": 47.42745, "lon": 11.69632, "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz (ANNAHME: Name nach dem Gipfel)" },
+    { "name": "Rofan (Maurach)", "lat": 47.44157, "lon": 11.76257, "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen bei der Bergstation (ANNAHME: Name)" }
+  ],
+  "landeplaetze": [
+    { "name": "Lenggries (Brauneck)", "lat": 47.6741, "lon": 11.558, "quelle": "OSM (Auszug 28.12.2026), Gleitschirm Landeplatz" },
+    { "name": "Blomberg", "lat": 47.75028, "lon": 11.50565, "quelle": "OSM (Auszug 28.12.2026), Blomberg Landeplatz" },
+    { "name": "Schliersee (Jägerkamp)", "lat": 47.6925, "lon": 11.88698, "quelle": "OSM (Auszug 28.12.2026), Landeplatz Jägerkamp/Nagelspitz" },
+    { "name": "Achenkirch", "lat": 47.50471, "lon": 11.70101, "quelle": "OSM (Auszug 28.12.2026), Landeplatz Achenkirch Sommer" },
+    { "name": "Pertisau", "lat": 47.43573, "lon": 11.70203, "quelle": "OSM (Auszug 28.12.2026), Landeplatz ohne Namen (ANNAHME: Name)" }
+  ]
+}

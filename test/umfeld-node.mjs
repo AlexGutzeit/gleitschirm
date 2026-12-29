@@ -1,6 +1,7 @@
 // umfeld-node.mjs – Hilfe für Flugtests in Node: baut mit dem echten Wald- und Hauscode (welt/wald.js, welt/haeuser.js) dieselben Bäume und Häuser wie das Spiel
 // und legt sie in ein Umfeld (kern/umfeld.js). Luftbilder entpackt nebenher ein Python-Prozess (Pillow). Fertige Kacheln liegen unter arbeit/umfeld-<Prüfsumme>/ und
 // werden wiederverwendet, solange sich wald.js, haeuser.js, umriss.js, umfeld.js und die gebiet.json nicht ändern (danach alte Ordner von Hand löschen).
+import { GEBIETE } from "../werkzeug/gebietsliste.mjs";
 import fs from "node:fs"; import v8 from "node:v8"; import { createHash } from "node:crypto"; import { spawn } from "node:child_process";
 const DATEN = process.env.GLEITSCHIRM_DATEN || process.env.HOME + "/.local/share/gleitschirm-daten", WURZEL = new URL("../spiel/js/", import.meta.url);
 const PY = `import sys,io
@@ -16,7 +17,7 @@ globalThis.fetch = async (u) => { try { const b = fs.readFileSync(u); return { o
 globalThis.createImageBitmap = async (u) => ({ daten: await bildAuf(u), close() {} });
 globalThis.OffscreenCanvas = class { getContext() { let b; return { drawImage(q) { b = q.daten; }, getImageData: () => ({ data: b }) }; } };
 const { Wald } = await import(new URL("welt/wald.js", WURZEL)), { Haeuser } = await import(new URL("welt/haeuser.js", WURZEL)), { Umfeld, freihalten } = await import(new URL("kern/umfeld.js", WURZEL));
-const summe = createHash("sha256"); for (const f of ["welt/wald.js", "welt/haeuser.js", "kern/umriss.js", "kern/umfeld.js"]) summe.update(fs.readFileSync(new URL(f, WURZEL))); for (const g of ["koessen", "allgaeu", "pustertal", "grappa"]) summe.update(fs.readFileSync(`${DATEN}/kacheln/${g}/gebiet.json`)); const LAGER = `${DATEN}/arbeit/umfeld-${summe.digest("hex").slice(0, 10)}`;
+const summe = createHash("sha256"); for (const f of ["welt/wald.js", "welt/haeuser.js", "kern/umriss.js", "kern/umfeld.js"]) summe.update(fs.readFileSync(new URL(f, WURZEL))); for (const g of GEBIETE) summe.update(fs.readFileSync(`${DATEN}/kacheln/${g}/gebiet.json`)); const LAGER = `${DATEN}/arbeit/umfeld-${summe.digest("hex").slice(0, 10)}`;
 
 /** Umfeld mit allen Bäumen und Häusern im Umkreis r. H: Höhen des Gebiets, geb: Gebiet, leitungen: Leitungen (Trassen bleiben frei) oder null */
 export async function umfeldUm(H, geb, leitungen, x, z, r = 1500, U = new Umfeld(H)) {

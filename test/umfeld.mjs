@@ -1,11 +1,12 @@
 // umfeld.mjs – Bäume und Häuser als Hindernisse (kern/umfeld.js): Fachnetz gegen sture Suche, Zusammenstoß mit bekannten Bäumen und Dächern, Rechenzeit; dazu für jeden
 // Start- und Landeplatz, ob dort etwas im Weg steht: Start geradeaus mit Gleitzahl 8 (Flügel 6 m breit nach jeder Seite), Landeplatz mit freier Anflugrichtung (Gleitzahl 7).
 // Aufruf: node test/umfeld.mjs [gebiet …]
+import { GEBIETE } from "../werkzeug/gebietsliste.mjs";
 import fs from "node:fs"; import { umfeldUm, umfeldEnde } from "./umfeld-node.mjs"; import { Umfeld, inBaum } from "../spiel/js/kern/umfeld.js"; import { schirmPunkte } from "../spiel/js/kern/bauwerke.js"; import { Leitungen } from "../spiel/js/kern/leitungen.js";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js"; import { SCHIRME, pilotFuer } from "../spiel/js/kern/schirm-daten.js"; import { baueSchirm } from "../spiel/js/kern/flugmodell.js";
 const RAD = Math.PI / 180, d = SCHIRME.epsilon, S = baueSchirm(d, pilotFuer(d, 95), { stuecke: 10 }), punkte = schirmPunkte(S), gerade = (q) => q, SEKTOR = { N: 0, NO: 45, O: 90, SO: 135, S: 180, SW: 225, W: 270, NW: 315 }; let fehler = 0, eng = 0;
 const pruefe = (name, ok, wert = "") => { console.log(`${ok ? "ok    " : "FEHLER"} ${name}  ${wert}`); if (!ok) fehler++; };
-for (const geb of process.argv.length > 2 ? process.argv.slice(2) : ["koessen", "allgaeu", "pustertal", "grappa"]) {
+for (const geb of process.argv.length > 2 ? process.argv.slice(2) : GEBIETE) {
   const B = `${process.env.GLEITSCHIRM_DATEN || process.env.HOME + "/.local/share/gleitschirm-daten"}/kacheln/${geb}/`, G = JSON.parse(fs.readFileSync(B + "gebiet.json")), holen = async (p) => { try { const b = fs.readFileSync(B + p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } catch { throw Object.assign(new Error(p), { gibtEsNicht: true }); } }, H = new Hoehen(G, holen);
   const L = new Leitungen(H, async (p) => { try { return JSON.parse(fs.readFileSync(B + p)); } catch { return null; } });
   { // Kern prüfen am ersten Landeplatz

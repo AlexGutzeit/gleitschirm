@@ -1,5 +1,6 @@
 // leitungen.mjs – prüft Leitungen und Seilbahnen als Hindernisse: Bodenfreiheit aller Seile, obenBei gegen die Seilkurve, Berührung beim geraden
 // Hineinfliegen (jede Bauart, quer und längs), keine Berührung knapp daneben, Rechenzeit. Aufruf: node test/leitungen.mjs [gebiet …]
+import { GEBIETE } from "../werkzeug/gebietsliste.mjs";
 import fs from "node:fs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
 import { Leitungen, ARTEN, schirmMass } from "../spiel/js/kern/leitungen.js";
@@ -8,7 +9,7 @@ import { baueSchirm } from "../spiel/js/kern/flugmodell.js";
 const KACHELN = `${process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`}/kacheln/`, d = SCHIRME.codexL, mass = schirmMass(baueSchirm(d, pilotFuer(d, 100), { stuecke: 10 })); let schlecht = 0;
 const pruefe = (gut, text) => { console.log(`  ${gut ? "ok    " : "FEHLER"} ${text}`); if (!gut) schlecht++; };
 console.log(`Maße: Füße ${mass.unten.toFixed(1)} m, Kappe ${mass.kappe.toFixed(1)} m, halbe Spannweite ${mass.halb.toFixed(1)} m`);
-for (const geb of process.argv.length > 2 ? process.argv.slice(2) : ["koessen", "allgaeu", "pustertal", "grappa"]) {
+for (const geb of process.argv.length > 2 ? process.argv.slice(2) : GEBIETE) {
   const B = KACHELN + geb + "/", G = JSON.parse(fs.readFileSync(B + "gebiet.json")), lies = (p) => { try { return fs.readFileSync(B + p); } catch { return null; } };
   const H = new Hoehen(G, async (p) => { const b = lies(p); if (!b) throw Object.assign(new Error(p), { gibtEsNicht: true }); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }), L = new Leitungen(H, async (p) => { const b = lies(p); return b && JSON.parse(b); });
   const zahl = {}, frei = [], proben = {}; console.log(geb);
