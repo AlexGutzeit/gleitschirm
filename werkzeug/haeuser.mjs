@@ -58,6 +58,10 @@ for (const [i, st] of auszug ? [] : rechtecke.entries()) {
 }
 
 const zahl = (v) => { const x = parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(x) ? x : 0; };
+// In OSM steht als Gebäudehöhe hin und wieder die Höhe über dem Meer (Haus mit 1044 m im Lesachtal) oder die einer Staumauer. Glaubhaft [A]: Hütten, Ställe und
+// Einfamilienhäuser bis 20 m, Türme und Kirchen bis 120 m (Mortegliano hat 113 m), alles andere (Hochhaus, Silo, Kamin) bis 100 m. Sonst gilt sie als unbekannt.
+const NIEDRIG = new Set(["hut", "cabin", "shed", "garage", "garages", "carport", "barn", "stable", "cowshed", "sty", "farm_auxiliary", "greenhouse", "house", "detached", "semidetached_house", "bungalow", "farm", "roof", "toilets", "kiosk"]);
+const glaubhaft = (typ, h) => (h <= (NIEDRIG.has(typ) ? 20 : /^(campanile|tower|church|cathedral|bauwerk)$/.test(typ) ? 120 : 100) ? h : 0);
 const kacheln = new Map();
 let anzahl = 0, ohne = 0;
 const arten = {};
@@ -81,7 +85,7 @@ function gebaeude(t, ring) {
   const dach = t["roof:shape"] || "", dachStock = zahl(t["roof:levels"]) || 0;
   const lat = kachelZuLat(cy, Z), lon = kachelZuLon(cx, Z), eigen = BAUWERKE.some((b) => lat > b.kasten[0] && lat < b.kasten[2] && lon > b.kasten[1] && lon < b.kasten[3]);      // zeichnet bauwerke.js; hier nur noch für Waldlücke und Retusche
   const typ = eigen ? "bauwerk" : (t.amenity === "place_of_worship" && art === "yes") ? "church" : t["tower:type"] === "bell_tower" ? "campanile" : (t["man_made"] === "tower" && art === "yes") ? "tower" : art;
-  kacheln.get(key).push([typ, stock, Math.round(hoehe * 10) / 10, dach, dachStock, flach]);
+  kacheln.get(key).push([typ, stock <= 40 ? stock : 0, glaubhaft(typ, Math.round(hoehe * 10) / 10), dach, dachStock, flach]);
   arten[typ] = (arten[typ] || 0) + 1;
   anzahl++;
 }

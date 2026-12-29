@@ -3,6 +3,8 @@
 # Ohne Schritte: alle. Beispiel nur Bilder: werkzeug/kette.sh koessen bilder schnee farbe haus_bild naht fernsicht
 # Voraussetzung: werkzeug/gebiete/<gebiet>.json, amtliche Höhengitter (bayern_dgm.mjs, suedtirol_dgm.mjs …), OSM-Auszüge unter quellen/osm/,
 # farbangleich.json (für ein neues Gebiet zuerst python3 -I werkzeug/luftbild.py <gebiet>).
+# Alles steht in einer Klammer: Die Shell liest sie ganz, bevor sie anfängt; so darf die Datei geändert werden, während ein Lauf läuft.
+{
 set -eu -o pipefail
 cd "$(dirname "$0")/.."; g=$1; shift
 D=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}; P=$D/arbeit/protokoll; mkdir -p "$P"
@@ -28,3 +30,5 @@ for s in "$@"; do
   esac > "$P/$g-$s.log" 2>&1 || { echo "  FEHLER, siehe $P/$g-$s.log"; tail -3 "$P/$g-$s.log"; exit 1; }
   echo "  $((SECONDS - t)) s: $(tail -1 "$P/$g-$s.log" | cut -c1-200)"
 done
+exit 0
+}

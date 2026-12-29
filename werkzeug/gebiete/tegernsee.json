@@ -34,6 +34,8 @@
     { "name": "Blomberg", "lat": 47.75028, "lon": 11.50565, "quelle": "OSM (Auszug 28.12.2026), Blomberg Landeplatz" },
     { "name": "Schliersee (Jägerkamp)", "lat": 47.6925, "lon": 11.88698, "quelle": "OSM (Auszug 28.12.2026), Landeplatz Jägerkamp/Nagelspitz" },
     { "name": "Achenkirch", "lat": 47.50471, "lon": 11.70101, "quelle": "OSM (Auszug 28.12.2026), Landeplatz Achenkirch Sommer" },
-    { "name": "Pertisau", "lat": 47.43573, "lon": 11.70203, "quelle": "OSM (Auszug 28.12.2026), Landeplatz ohne Namen (ANNAHME: Name)" }
+    { "name": "Pertisau", "lat": 47.43573, "lon": 11.70203, "quelle": "OSM (Auszug 28.12.2026), Landeplatz ohne Namen (ANNAHME: Name)" },
+    {"name": "Bayrischzell (Sudelfeld)", "lat": 47.66845, "lon": 12.01814, "quelle": "ANNAHME: ebene Wiese südlich des Orts (795 m, ringsum 160 m frei), aus OSM-Auszug und DGM ausgesucht; amtlicher Landeplatz nicht bekannt"},
+    {"name": "Klarerhof (Osterhofen)", "lat": 47.6844, "lon": 11.9792, "quelle": "Aushang des Drachen- und Gleitschirmflieger Clubs Bayrischzell (DHV, 05/2026): empfohlener Außenlandeplatz beim Klarerhof; Lage aus der Skizze abgegriffen, etwa ± 50 m"}
   ]
 }
