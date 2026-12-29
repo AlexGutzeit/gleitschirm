@@ -85,7 +85,10 @@ export function freihalten(H, startplaetze, landeplaetze) {
     for (const l of L) if (Math.hypot(x - l.x, z - l.z) < 30) return true;
     for (const s of S) {
       const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz); if (d > 180) continue; if (d < 15) return true;
-      const g = H.gefaelle(s.x, s.z, 40), n = Math.hypot(g.x, g.z), h = H.hoehe(s.x, s.z, Z); if (fuss < h && -(dx * g.x + dz * g.z) > 0.7 * n * d && spitze > h + 35 - 40 * n - 12 - Math.max(0, d - 40) / 8) return true;
+      const g = H.gefaelle(s.x, s.z, 40), n = Math.hypot(g.x, g.z), h = H.hoehe(s.x, s.z, Z); if (!(fuss < h && -(dx * g.x + dz * g.z) > 0.7 * n * d)) continue;
+      // Der Flug beginnt 40 m vor dem Platz, 35 m über dem Boden dort. An einer Kuppe liegt der tiefer, als es das Gefälle am Platz verspricht; der Kurs weicht bis 35° von der Falllinie ab
+      const ex = -g.x / n * 35, ez = -g.z / n * 35, boden = Math.min(h - 40 * n, H.hoehe(s.x + ex * 1.15, s.z + ez * 1.15, Z), H.hoehe(s.x + ex + ez * 0.55, s.z + ez - ex * 0.55, Z), H.hoehe(s.x + ex - ez * 0.55, s.z + ez + ex * 0.55, Z));
+      if (spitze > boden + 35 - 12 - Math.max(0, d - 40) / 8) return true;
     }
     return false;
   };

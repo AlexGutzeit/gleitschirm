@@ -1,9 +1,8 @@
 // strecke.mjs – fliegt der Autopilot wirklich Strecke? Plant eine Runde und fliegt sie ohne Bild durch, Stunden in wenigen Minuten.
-// Aufruf: node test/strecke.mjs [gebiet] [startplatz] [stunden] [uhr] [monat 0–11] [wind km/h] [seed] [schirm] [--spur=datei.json] [--igc=datei.igc: Flugdatei wie aus dem Spiel] [--blind: Leitungen nicht beachten] [--weiter: weitere Runden, solange es trägt] [--laut] [--ohne: ohne Strecke, nur zum Vergleich]
+// Aufruf: node test/strecke.mjs [gebiet] [startplatz] [stunden] [uhr] [monat 0–11] [wind km/h] [seed] [schirm] [--spur=datei.json] [--igc=datei.igc: Flugdatei wie aus dem Spiel] [--blind: Leitungen nicht beachten] [--weiter: weitere Runden, solange es trägt] [--laut] [--ohne: ohne Strecke, nur zum Vergleich] [--allein: ohne die Nachbargebiete]
 // Bericht: geplante und geflogene Strecke, Wendepunkte, Schnitt, Bärte, Klapper, kleinster Abstand zum Gelände, Landung.
 import fs from "node:fs";
-import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
-import { Luftdaten, tagUm } from "../spiel/js/kern/luft/umgebung.js";
+import { tagUm } from "../spiel/js/kern/luft/umgebung.js";
 import { baueAtmosphaere } from "../spiel/js/kern/atmosphaere.js";
 import { SCHIRME, pilotFuer } from "../spiel/js/kern/schirm-daten.js";
 import { baueSchirm, startZustand, schritt, messwerte } from "../spiel/js/kern/flugmodell.js";
@@ -12,13 +11,13 @@ import { planDauer, planeStrecke, verfolge } from "../spiel/js/kern/strecke.js";
 import { kennzeiten, steigwert } from "../spiel/js/kern/luft/schichtung.js";
 import { Flugschreiber, schreibeIGC } from "../spiel/js/kern/flugdatei.js";
 import { utcVersatz } from "../spiel/js/kern/sonne.js";
-import { Leitungen, schirmMass, ARTEN } from "../spiel/js/kern/leitungen.js";
+import { schirmMass, ARTEN } from "../spiel/js/kern/leitungen.js";
 import { drehZurueck } from "../spiel/js/kern/mathe.js";
+import { baueWelt, KACHELN } from "./welt.mjs";
 
 const arg = process.argv.slice(2), wort = arg.filter((a) => !a.startsWith("--")), [geb = "pustertal", name = "Seceda", stunden = "3", uhr = "11.5", monat = "6", wind = "8", seed = "1", schirm = "codexL"] = wort, laut = arg.includes("--laut"), spurDatei = arg.find((a) => a.startsWith("--spur="))?.slice(7);
-const DT = 1 / 50, RAD = Math.PI / 180, KACHELN = `${process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`}/kacheln/`, B = KACHELN + geb + "/", G = JSON.parse(fs.readFileSync(B + "gebiet.json"));
-const holen = async (p) => { try { const b = fs.readFileSync(B + p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } catch { throw Object.assign(new Error(p), { gibtEsNicht: true }); } };
-const H = new Hoehen(G, holen), D = new Luftdaten(H, holen), sp = G.startplaetze.find((s) => s.name.includes(name)) || G.startplaetze[0], w = H.geoZuWelt(sp.lat, sp.lon);
+const DT = 1 / 50, RAD = Math.PI / 180;
+const { G, H, D, LT, landeplaetze, gebietBei } = await baueWelt(geb, arg.includes("--allein")), sp = G.startplaetze.find((s) => s.name.includes(name)) || G.startplaetze[0], w = H.geoZuWelt(sp.lat, sp.lon);
 await H.ladeUm(w.x, w.z, 12000, 12); await H.ladeUm(w.x, w.z, 6000, 13); await H.ladeUm(w.x, w.z, 3000, 14);
 const g = H.gefaelle(w.x, w.z, 40), l = Math.hypot(g.x, g.z), bergab = { x: -g.x / l, z: -g.z / l }, kurs = (Math.atan2(-g.x, g.z) / RAD + 360) % 360, hb = H.hoehe(w.x, w.z);
 const wahl = { monat: +monat, wind: +wind / 3.6, windRichtung: kurs, bezugHoehe: hb, thermik: 1 }, tag = tagUm(H, w.x, w.z, wahl), K = kennzeiten(tag, hb), bis = K.bis ?? +uhr + 1;
@@ -27,12 +26,12 @@ let heim = null; const plan = await planeStrecke({ H, tag, uhr: +uhr, dauer: Mat
 console.log(`${sp.name}, ${uhr} Uhr, Thermik bis ${bis}, Steigen ${steigwert(tag.stand(+uhr + 1)).toFixed(1)} m/s, Basis ${Math.min(tag.stand(+uhr + 1).lcl, tag.stand(+uhr + 1).zi).toFixed(0)} m`);
 console.log(`Plan: ${plan.art} ${plan.km.toFixed(0)} km in ${plan.stunden.toFixed(1)} h über ${plan.wenden.map((q) => q.name).join(" → ")}`);
 const A = baueAtmosphaere({ hoehen: H, daten: D, uhr: +uhr, seed: +seed + 2, wahl }); await A.bereite({ x: w.x, y: hb, z: w.z });
-const lp = (G.landeplaetze || []).map((q) => { const p = H.geoZuWelt(q.lat, q.lon); return { x: p.x, z: p.z, h: q.hoehe ?? null }; }), d = SCHIRME[schirm], S = baueSchirm(d, pilotFuer(d, (d.startgewicht[0] + d.startgewicht[1]) / 2), { stuecke: 10 });
+const lp = landeplaetze.map((q) => { const p = H.geoZuWelt(q.lat, q.lon); return { x: p.x, z: p.z, h: q.hoehe ?? null }; }), d = SCHIRME[schirm], S = baueSchirm(d, pilotFuer(d, (d.startgewicht[0] + d.startgewicht[1]) / 2), { stuecke: 10 });
 const x0 = w.x + bergab.x * 40, z0 = w.z + bergab.z * 40, z = startZustand(S, { x: x0, y: H.hoehe(x0, z0) + 35, z: z0 }, kurs, 10.5), luft = A.fuehler(), weg = verfolge(plan);
-const LT = new Leitungen(H, async (p) => { try { return JSON.parse(fs.readFileSync(B + p)); } catch { return null; } }), mass = schirmMass(S), seil = { min: 60, wo: "", rund: 0 }; await LT.ladeUm(x0, z0, 3000);
+const mass = schirmMass(S), seil = { min: 60, wo: "", rund: 0 }; await LT.ladeUm(x0, z0, 3000);
 const auto = baueAutopilot({ S, H, A, kurs, hindernis: arg.includes("--blind") ? null : (x, zz, r) => LT.obenBei(x, zz, r), landeplaetze: lp, strecke: arg.includes("--ohne") ? null : { weg, ende: (bis - +uhr) * 3600, heim: (x, zz, t) => (heim ?? plan.heim)(x, zz, +uhr + t / 3600) } }), spur = [], W = weg;
 const igcDatei = arg.find((a) => a.startsWith("--igc="))?.slice(6), schrieb = igcDatei ? new Flugschreiber({ pilot: "Autopilot", schirm: d.name, ort: sp.name, tag: Date.UTC(2026, +monat, 15), sim: true, versatz: utcVersatz(2026, +monat, 15, +uhr) }, +uhr, (x, zz) => H.weltZuGeo(x, zz)) : null, windJetzt = { x: 0, z: 0 };
-const besucht = new Set(), strecken = [plan]; const gruende = {}, ring = []; let enge = []; let kurbel = 0, klapp = 0, zu = false, min = 1e9, minT = 0, tief = 0, weite = 0, gasZeit = 0, xAlt = z.p.x, zAlt = z.p.z, hMax = 0, baerte = 0, warK = false, steig = 0; const T0 = Date.now(), max = arg.includes("--ohne") ? 3600 : (Math.max(bis, +uhr) - +uhr + 2) * 3600, uhrText = (t) => { const m = Math.floor((+uhr) * 60 + t / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+const gebiete = [], besucht = new Set(), strecken = [plan]; const gruende = {}, ring = []; let enge = []; let kurbel = 0, klapp = 0, zu = false, min = 1e9, minT = 0, tief = 0, weite = 0, gasZeit = 0, xAlt = z.p.x, zAlt = z.p.z, hMax = 0, baerte = 0, warK = false, steig = 0; const T0 = Date.now(), max = arg.includes("--ohne") ? 3600 : (Math.max(bis, +uhr) - +uhr + 2) * 3600, uhrText = (t) => { const m = Math.floor((+uhr) * 60 + t / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
 for (let n = 0; n * DT < max; n++) {
   if (n % 25 === 0) { const a = A.verwalten(z.p, z.t); if (a) await a; if (n % 200 === 0) { await H.ladeUm(z.p.x, z.p.z, 3500, 13); await H.ladeUm(z.p.x, z.p.z, 1500, 14); await LT.ladeUm(z.p.x, z.p.z, 2500); } if (n % 3000 === 0) H.vergiss(z.p.x, z.p.z); }
   const ein = auto.steuere(z, luft, DT); schritt(S, z, ein, luft, DT); if (ein.beschleuniger > 0.1) gasZeit += DT;
@@ -49,7 +48,7 @@ for (let n = 0; n * DT < max; n++) {
     if (r) { runde = { ab: jetzt, stunden: r.stunden }; strecken.push(r); heim = r.heim; W.setze(r); console.log(`  ${uhrText(z.t)}  noch eine Runde: ${r.art} ${r.km.toFixed(0)} km über ${r.wenden.map((q) => q.name).join(" → ")}, ${z.p.y.toFixed(0)} m, ${agl.toFixed(0)} über Grund`); }
   }
   if (L.wendeNeu) { console.log(`  ${uhrText(z.t)}  ${L.wendeNeu === "Heimweg" ? "zu spät für den Rest – Heimweg" : L.wendeNeu === "Abend" ? "Thermik zu Ende, landen" : `erreicht: ${L.wendeNeu}`}, ${z.p.y.toFixed(0)} m, noch ${(W.rest / 1000).toFixed(0)} km`); L.wendeNeu = null; }
-  if (n % 250 === 0) { weite += Math.hypot(z.p.x - xAlt, z.p.z - zAlt); xAlt = z.p.x; zAlt = z.p.z; const q = H.weltZuGeo(z.p.x, z.p.z); spur.push([q.lat, q.lon, k ? 0 : 1, +z.p.y.toFixed(0), +agl.toFixed(0), L.reise]); }
+  if (n % 250 === 0) { weite += Math.hypot(z.p.x - xAlt, z.p.z - zAlt); xAlt = z.p.x; zAlt = z.p.z; const gb = gebietBei(z.p.x, z.p.z); if (gb && gb !== gebiete.at(-1)) { if (gebiete.length) console.log(`  ${uhrText(z.t)}  hinüber: ${gebiete.at(-1)} → ${gb}, ${z.p.y.toFixed(0)} m, ${agl.toFixed(0)} über Grund`); gebiete.push(gb); } const q = H.weltZuGeo(z.p.x, z.p.z); spur.push([q.lat, q.lon, k ? 0 : 1, +z.p.y.toFixed(0), +agl.toFixed(0), L.reise]); }
   if (laut && n % (300 / DT) === 0) { const f = messwerte(S, z, luft); console.log(`  ${uhrText(z.t)}  ${z.p.y.toFixed(0)} m, ${agl.toFixed(0)} über Grund, ${L.reise} ${P.modus} lang ${P.lang.toFixed(1)}, fehlt ${auto.lotse.reise.fehlt.toFixed(0)}, mc ${auto.lotse.reise.mc.toFixed(1)}, wartet ${auto.lotse.reise.wartet}, Rest ${(W.rest / 1000).toFixed(1)} km, Basis ${A.stand.lcl.toFixed(0)}/${A.stand.zi.toFixed(0)}, Fahrt ${f.fahrt3 ?? (f.fahrt * 3.6).toFixed(0)}`); }
 }
 function dreh_y() { return auto.pilot.zustand.steigen; }
