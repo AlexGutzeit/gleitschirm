@@ -380,6 +380,9 @@ export class Insel {
     }
   }
 
+  /** Größe der Fähnchen (0 = weg … 1), k(platz, nr) → Anteil; auf der weiten Karte bleiben nur die Gebietsnamen */
+  groessen(k) { let neu = false; this.plaetze.forEach((p, i) => { const g = (p.art === "start" ? 1 : 0.74) * k(p, i); if (Math.abs(this.fahnenArt[i * 4] - g) > 0.004 || (g === 0 && this.fahnenArt[i * 4] !== 0)) { this.fahnenArt[i * 4] = g; neu = true; } }); if (neu) this.fahnenGeo.attributes.art.needsUpdate = true; }
+
   vorZeichnen(kamera, breite, hoehe, uhr, grossPx) {
     this.u.kamera.value.copy(kamera.position); this.u.punkt.value.set(1 / breite, 1 / hoehe); this.u.uhr.value = uhr; this.u.gross.value = grossPx;
   }

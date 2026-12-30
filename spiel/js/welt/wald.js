@@ -9,9 +9,9 @@
 // dünner, ab 52° nichts. Ab ≈ 1420 m und neben Fels werden aus Bäumen Latschen (Bergkiefer, 1,2–2,8 m, breit) [A].
 // In und bis 3 m um Gebäude (OSM-Umrisse) keine Bäume.
 // Drei Formen je Baum, damit nichts erst kurz vor dem Piloten „fertig“ wird (Alex, 27.12.2026):
-//   nah    0–140 m      Astspitzen, Blattbüschel (≈ 70–200 Dreiecke)
-//   mittel 140–≈ 400 m  dieselbe Bauart mit wenigen großen Zweigen (≈ 20–60 Dreiecke)
-//   weit   dahinter     Kegel oder Ballen (6–18 Dreiecke), je Block (z16, ≈ 412 m) ein Satz
+//   nah    0–140 m      Laub: Büschel aus vielen kleinen Blättern, Fichte: Quirle aus Ästen (Karten, die sich im Shader zum Betrachter stellen; Fichte 214, Laub 330 Dreiecke)
+//   mittel 140–≈ 400 m  dieselbe Bauart mit weniger und größeren Büscheln und Ästen (≈ 73 Dreiecke)
+//   weit   dahinter     Kegel oder Ballen (6–26 Dreiecke), je Block (z16, ≈ 412 m) ein Satz
 // Nah und mittel sammelt je eine Gruppe um die Kamera (bei 15 bzw. 30 m Bewegung neu). An den Grenzen (± 15 %) blenden die
 // Formen über ein Punktraster ineinander, jeder Bildpunkt gehört genau einer Form.
 // Ausdünnen je Baum im Shader: bis `voll` stehen alle Bäume, dahinter bleibt nur ein Anteil (voll/d)² (Rang je Baum zufällig).
@@ -37,6 +37,7 @@ const VERT = /* glsl */`
 ${tiefeVertKopf}
 #endif
 attribute float stamm;   // 0 Krone (fest), 1 Stamm, 2 Blattbüschel (Karte mit Blatttextur), 3 Kronenkern (dunkel); uv deklariert three selbst
+attribute vec2 karte;    // Laubbüschel, die sich zum Betrachter drehen: halbe Größe (Kronenradien; 0 = feste Form), Neigung (Vorzeichen = gespiegelt)
 attribute vec4 aPos;     // x, y, z (im Block), Baumhöhe
 attribute vec4 aForm;    // Kronenradius, Drehung, Rang (0…1), Entstehungszeit (s)
 attribute vec3 aFarbe;   // Luftbild (sRGB)
@@ -99,6 +100,30 @@ void main() {
     vKahl = w * mix(1.0, 0.45 * smoothstep(jahr.y + 200.0, jahr.y + 1100.0, fuss.y), jahr.z);     // Herbst: erst weit über der Grenze fällt das Laub
   }
   vec4 w = modelMatrix * vec4(q, 1.0);
+  if (karte.x > 0.0) {
+    // Zweigbüschel steht immer frontal, aber aufrecht (dreht sich nicht mit der Schräglage der Kamera): Schräg gesehen wäre es eine flache Platte
+#ifdef SCHATTEN
+    vec3 zur = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+#else
+    vec3 zur = normalize(cameraPosition - w.xyz);
+#endif
+    if (dot(vN, zur) < -0.3) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }                   // abgewandte Seite: verdeckt die Krone selbst
+    vec3 re = cross(vec3(0.0, 1.0, 0.0), zur); re = dot(re, re) < 1e-3 ? vec3(1.0, 0.0, 0.0) : normalize(re); vec3 ho = cross(zur, re);
+    vec2 e = vec2(uv.x * 4.0 - (karte.y < 1.5 ? 1.0 : 3.0), 1.0 - 2.0 * uv.y); float g = karte.x * aForm.x * wuchs;
+    if (karte.y < 1.5) {
+      e.x *= sign(karte.y) * (fract(aForm.y * 3.7 + karte.y * 5.3) < 0.5 ? -1.0 : 1.0);
+      float ng = abs(karte.y) - 0.6, cn = cos(ng), sn = sin(ng); e = mat2(cn, sn, -sn, cn) * e;
+      vN = normalize(vN + 0.75 * (re * e.x + ho * e.y));                  // jedes Büschel für sich gewölbt: oben hell, unten dunkel
+      w.xyz += (re * e.x + ho * e.y) * g;
+    } else {
+      // Fichtenast: zeigt vom Stamm weg nach außen und unten; im Bild erscheint er so verkürzt, wie man ihn sieht. Zeigt er auf einen zu, wird er zum hängenden Fächer
+      float zuf = fract(karte.y * 7.3 + aForm.y * 1.7), fall = mix(0.42, -0.75, smoothstep(0.5, 1.0, position.y)) + 0.24 * (zuf - 0.5); vec3 ast = normalize(vec3(p.x, -fall * length(p.xz), p.z)), quer = ast - dot(ast, zur) * zur; float lang = length(quer);
+      bool vorn = lang < 0.62 && position.y < 0.86; vUv.y = uv.y * 0.5 + (vorn ? 0.5 : 0.0);
+      vec3 A = vorn ? re * (zuf < 0.5 ? -1.0 : 1.0) : quer / max(lang, 0.05), B = vorn ? ho : cross(zur, A); if (vorn) { float q = 1.1 * (fract(zuf * 5.7) - 0.5); vec3 A0 = A; A = cos(q) * A0 + sin(q) * B; B = cos(q) * B - sin(q) * A0; } if (B.y < 0.0 && abs(zur.y) < 0.8) B = -B;
+      vN = normalize(vN + 0.55 * (A * e.x * 0.6 + B * e.y));
+      w.xyz += (A * e.x * (vorn ? 0.92 : max(lang, 0.35)) + B * e.y * (vorn ? 0.62 : 0.56)) * g;
+    }
+  }
   vHoehe = w.y;
   vWp = w.xyz;
   vec4 mv = viewMatrix * w;
@@ -136,6 +161,7 @@ varying vec2 vMisch;
 uniform float spiegelDurchgang;
 uniform float spiegelEbene;
 uniform sampler2D blatt;
+uniform float laub;
 varying float vKahl;
 ${rauschGLSL}
 void main() {
@@ -146,22 +172,24 @@ void main() {
 #endif
 ${tiefeFrag}
   float d = length(vSicht);
-  vec2 tx = dFdx(vUv * vec2(512.0, 256.0)), ty = dFdy(vUv * vec2(512.0, 256.0));   // außerhalb der Verzweigung (Ableitungen)
+  vec2 tx = dFdx(vUv * vec2(1024.0, 512.0)), ty = dFdy(vUv * vec2(1024.0, 512.0));   // außerhalb der Verzweigung (Ableitungen)
   float stufe = max(0.0, 0.5 * log2(max(dot(tx, tx), dot(ty, ty))));   // Mipmap-Stufe: gemittelte Ränder sonst zu durchsichtig
   bool karte = vStamm > 1.5 && vStamm < 2.5, holz = vStamm > 0.5 && vStamm < 1.5, kern = vStamm > 2.5;
 #ifndef OHNE_LOCH
   if (vKahl > 0.0 && !holz && fract(52.9829189 * fract(dot(gl_FragCoord.yx + 19.0, vec2(0.06711056, 0.00583715)))) < vKahl * 0.62) discard;     // kahle Krone: durchsichtiges Astwerk
 #endif
-  vec3 tex = vec3(0.5);
+  vec3 tex = vec3(0.5); vec2 neig = vec2(0.0); bool laubKarte = karte && vUv.x < 0.5, nadelKarte = karte && !laubKarte;
   if (karte) {
     vec4 t = texture2D(blatt, vUv);
 #ifndef OHNE_LOCH
     if (t.a * (1.0 + 0.25 * stufe) < 0.5) discard;
 #endif
-    tex = t.rgb;
+    // Textur: r Helligkeit, g und b Neigung des einzelnen Blatts (rechts, oben); daraus auch der Farbton: manche Blätter gelber, manche blauer
+    tex = laubKarte ? t.r * mix(vec3(0.86, 1.0, 0.80), vec3(1.08, 1.02, 0.70), t.g) : t.r * mix(vec3(1.06, 1.02, 0.78), vec3(1.22, 1.08, 0.66), smoothstep(0.4, 0.8, t.r)); neig = t.gb * 2.0 - 1.0;
   }
   vec3 n = normalize(vN);
   if (!gl_FrontFacing && !karte) n = -n;                          // Blattbüschel: Kugelnormale der Krone, beide Seiten gleich
+  if (karte) { vec3 zur = normalize(cameraPosition - vWp), re = normalize(cross(vec3(0.0, 1.0, 0.0), zur) + vec3(1e-4, 0.0, 0.0)); n = normalize(n + (re * neig.x + cross(zur, re) * neig.y) * 1.1 * (1.0 - smoothstep(150.0, 500.0, d))); }
   // Kronen streuen das Licht (Nadeln/Blätter): weiches Lambert; unten und innen dunkler (Eigenschatten)
   float lw = clamp(dot(n, sonneRichtung) * 0.6 + 0.4, 0.0, 1.0);
   // Schlagschatten: Blätter und Nadeln streuen Licht in den Schatten hinein (nie ganz dunkel); 1,3 m Abstand, sonst wäre die Außenhaut fleckig
@@ -169,7 +197,7 @@ ${tiefeFrag}
   float ao = mix(0.5, 1.12, smoothstep(0.1, 1.0, vRel));
   // Fichtenkegel (stamm 0): angedeutete Astetagen – unter jeder Etage dunkler, oben heller
   float etage = vStamm < 0.5 ? 0.8 + 0.3 * smoothstep(0.0, 0.75, fract(vRel * 6.5)) : 1.0;
-  vec3 alb = holz ? vec3(0.07, 0.05, 0.035) : vFarbe * 1.12 * ao * (tex * 2.0) * (kern ? mix(0.42, 0.8, smoothstep(60.0, 300.0, d)) : 1.0) * etage;   // Kern: Schatten im Kroneninneren
+  vec3 alb = holz ? vec3(0.07, 0.05, 0.035) : vFarbe * 1.12 * ao * (tex * 2.0) * (kern ? mix(laub > 0.5 ? 0.42 : 0.2, laub > 0.5 ? 0.8 : 0.6, smoothstep(60.0, 300.0, d)) : 1.0) * (laubKarte ? 0.62 + 0.72 * smoothstep(-0.7, 0.9, n.y) : nadelKarte ? 0.7 + 0.75 * smoothstep(-0.6, 0.9, n.y) : 1.0) * etage;   // Kern: Schatten im Kroneninneren
   vec3 c = alb * licht * hell;
   // Blatt- und Nadelbüschel: hell/dunkel gefleckt, nur nah (fern wäre es Flimmern)
   float fleck = 1.0 - smoothstep(50.0, 170.0, d);
@@ -204,18 +232,19 @@ void main() {
 
 // ---- Grundformen (Einheitsbaum: Höhe 1, Kronenradius 1); Zahlenfelder werden geteilt, Attribute je Kachel neu
 function form(teile) {
-  const pos = [], nor = [], stm = [], uv = [];
+  const pos = [], nor = [], stm = [], uv = [], kar = [];
+  for (const t of teile) for (let i = 0; i < t.pos.length / 3; i++) kar.push(t.karte ? t.karte[2 * i] : 0, t.karte ? t.karte[2 * i + 1] : 0);
   for (const t of teile) for (let i = 0; i < t.pos.length; i++) { pos.push(t.pos[i]); nor.push(t.nor[i]); }
   for (const t of teile) for (let i = 0; i < t.pos.length / 3; i++) { stm.push(t.art ?? (t.stamm ? 1 : 0)); uv.push(t.uv ? t.uv[2 * i] : 0, t.uv ? t.uv[2 * i + 1] : 0); }
   // gleiche Eckpunkte (Ort, Normale, Art, uv) nur einmal → ein Drittel bis drei Viertel weniger Rechnung im Vertex-Shader
-  const P = [], N = [], T = [], U = [], idx = [], da = new Map();
+  const P = [], N = [], T = [], U = [], K = [], idx = [], da = new Map();
   for (let i = 0; i < stm.length; i++) {
-    const w = [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2], nor[3 * i], nor[3 * i + 1], nor[3 * i + 2], stm[i], uv[2 * i], uv[2 * i + 1]], key = w.map((v) => Math.round(v * 1e4)).join();
+    const w = [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2], nor[3 * i], nor[3 * i + 1], nor[3 * i + 2], stm[i], uv[2 * i], uv[2 * i + 1], kar[2 * i], kar[2 * i + 1]], key = w.map((v) => Math.round(v * 1e4)).join();
     let j = da.get(key);
-    if (j === undefined) { j = T.length; da.set(key, j); P.push(w[0], w[1], w[2]); N.push(w[3], w[4], w[5]); T.push(w[6]); U.push(w[7], w[8]); }
+    if (j === undefined) { j = T.length; da.set(key, j); P.push(w[0], w[1], w[2]); N.push(w[3], w[4], w[5]); T.push(w[6]); U.push(w[7], w[8]); K.push(w[9], w[10]); }
     idx.push(j);
   }
-  return { pos: new Float32Array(P), nor: new Float32Array(N), stamm: new Float32Array(T), uv: new Float32Array(U), index: new Uint16Array(idx), dreiecke: idx.length / 3 };
+  return { pos: new Float32Array(P), nor: new Float32Array(N), stamm: new Float32Array(T), uv: new Float32Array(U), karte: new Float32Array(K), index: new Uint16Array(idx), dreiecke: idx.length / 3 };
 }
 // Blattbüschel: Karten (Quadrate mit Blatttextur) auf den Kronenballen, zufällig gedreht. Einheitsbaum ist senkrecht um
 // h/kr ≈ VERH gestreckt → senkrechte Maße hier durch VERH teilen. Normale = Kugelnormale des Ballens (weiches Kronenlicht).
@@ -248,7 +277,7 @@ function buescheln(ballenListe, anzahl, groesse, seed, verh = VERH, u0 = 0) {
     const ecken = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
     for (const i of [0, 1, 2, 0, 2, 3]) {
       const q = ecken[i];
-      pos.push(...q); uv.push(u0 + uvs[i][0] * 0.5, uvs[i][1]);
+      pos.push(...q); uv.push(u0 + uvs[i][0] * 0.5, u0 ? 0.5 + uvs[i][1] * 0.5 : uvs[i][1]);
       // Kugelnormale so ablegen, dass sie nach der Umrechnung im Shader (÷ kr, ÷ h) metrisch stimmt
       const nx = q[0] - cx, ny = (q[1] - cy) * verh * verh, nz = q[2] - cz, nl = Math.hypot(nx, ny, nz) || 1;
       nor.push(nx / nl, ny / nl, nz / nl);
@@ -256,45 +285,36 @@ function buescheln(ballenListe, anzahl, groesse, seed, verh = VERH, u0 = 0) {
   }
   return { pos, nor, uv, art: 2 };
 }
-// Fichte aus Nadelzweigen (Fichtenzweig der Textur, u = 0 am Stamm, u = 1 an der Zweigspitze).
-// Je Etage ein hängender Astschirm: rundum Keile, jeder trägt einen Zweig vom Stamm bis zum Etagenrand; die Keile überlappen
-// und liegen abwechselnd etwas höher und tiefer, die Spitzen geben den gezackten, gestuften Umriss. Dazwischen auf der
-// Außenhaut hängende Zweige. Etagenradius nimmt nach oben ab (Kegel).
+// Laub (seit 29.12.2026, Alex: „sieht aus wie ein großer Kräutergarten“): Zweigbüschel auf der Außenhaut der Ballen, die sich im Vertex-Shader zum Betrachter drehen. Bis dahin
+// waren es feste Karten von 5 bis 6 m Breite mit rundem Umriss; schräg gesehen wirkte jede wie ein einzelnes Riesenblatt. Gleichmäßig verteilt (Fibonacci-Kugel), im Inneren anderer Ballen keine
+function laubwerk(ballenListe, anzahl, groesse, seed, verh = VERH) {
+  let a = seed >>> 0; const r = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+  const pos = [], nor = [], uv = [], karte = [], flaechen = ballenListe.map(([, , , rr, hy]) => rr * (rr + hy * verh)), summe = flaechen.reduce((p, q) => p + q, 0);
+  const orte = (dichte) => { const O = []; ballenListe.forEach(([cx, cy, cz, rr, hy], b) => { const n = Math.max(3, Math.round(dichte * flaechen[b] / summe)); for (let i = 0; i < n; i++) {
+    const uy = 1 - 1.72 * (i + 0.5) / n, s = Math.sqrt(1 - uy * uy), ph = i * 2.39996 + b * 1.7 + (r() - 0.5) * 0.7, t = 0.8 + 0.22 * r(), ux = Math.cos(ph) * s, uz = Math.sin(ph) * s, m = [cx + ux * rr * t, cy + uy * hy * t, cz + uz * rr * t];
+    if (ballenListe.some(([x, y, z, q, h], j) => j !== b && ((m[0] - x) / q) ** 2 + ((m[1] - y) / h) ** 2 + ((m[2] - z) / q) ** 2 < 0.55)) continue; O.push([m, [ux, uy, uz]]); } }); return O; };
+  let O = [], dichte = anzahl; for (let v = 0; v < 6 && O.length < anzahl; v++, dichte *= 1.2) O = orte(dichte);
+  for (const [m, u] of O) {
+    const g = groesse * (0.8 + 0.45 * r()), neig = (0.25 + 0.7 * r()) * (r() < 0.5 ? -1 : 1), ny = u[1] * verh, nl = Math.hypot(u[0], ny, u[2]);      // Normale wie bei buescheln: stimmt nach der Umrechnung im Shader
+    for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { pos.push(...m); nor.push(u[0] / nl, ny / nl, u[2] / nl); uv.push(x * 0.5, y); karte.push(g, neig); }
+  }
+  return { pos, nor, uv, karte, art: 2 };
+}
+// Fichte: Quirle aus hängenden Ästen, unten lang, zur Spitze kurz. Jeder Ast ist eine Karte, die der Vertex-Shader je nach Blick als Ast von der Seite oder als Fächer von vorn
+// zeigt (seit 29.12.2026; vorher feste Keile mit einem drei bis vier Meter langen Zweig je Karte, aus der Nähe wie Farnblätter aus Blech).
 // Rechnung in „runden“ Einheiten (Kronenradius 1 in alle Richtungen), y wird erst beim Ablegen durch verh = h/kr geteilt.
-function fichtenZweige(seed, verh = 5.8, { ETAGEN = 8, keile = [9, 7, 5], haut = 4, dick = 1, spitz = false } = {}) {
-  let a = seed >>> 0;
-  const r = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
-  const pos = [], nor = [], uv = [];
-  const nrm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
-  // Viereck aus vier Punkten (y in runden Einheiten) mit uv, Lichtnormale nm (rund)
-  const viereck = (P, U, nm) => {
-    const nu = nrm([nm[0], nm[1] * verh, nm[2]]);
-    for (const i of P.length === 3 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]) { pos.push(P[i][0], P[i][1] / verh, P[i][2]); uv.push(0.5 + U[i][0] * 0.5, U[i][1]); nor.push(...nu); }
-  };
-  const y0 = 0.11, y1 = 0.9, rEt = (y) => 1.0 - 0.82 * (y - y0) / (y1 - y0);
+function fichtenAeste(seed, { ETAGEN = 17, je = [3, 4.2], gross = 1, verh = 5.8 } = {}) {
+  let a = seed >>> 0; const r = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+  const pos = [], nor = [], uv = [], karte = [];
   for (let e = 0; e < ETAGEN; e++) {
-    const y = (y0 + (y1 - y0) * (e + 0.25 * (r() - 0.5)) / (ETAGEN - 1)) * verh, rr = rEt(y / verh);
-    const S = rr > 0.5 ? keile[0] : rr > 0.3 ? keile[1] : keile[2], off = r() * 6.283, breit = 1.6 * Math.PI / S;
-    for (let k = 0; k < S; k++) {
-      const w = off + 2 * Math.PI * (k + 0.3 * (r() - 0.5)) / S, len = rr * (0.85 + 0.3 * r()) * dick;
-      const hang = 0.32 + 0.3 * r(), yi = y + (k % 2 ? 0.05 : 0), ya = yi - len * hang;
-      const w0 = w - breit, w1 = w + breit, ri = 0.05;
-      if (spitz) viereck([[0, yi, 0], [Math.cos(w0) * len, ya, Math.sin(w0) * len], [Math.cos(w1) * len, ya, Math.sin(w1) * len]],   // Dreieck: halb so teuer, von Weitem gleich
-        [[0, 0.5], [1, 0.12], [1, 0.88]], [Math.cos(w), 0.9, Math.sin(w)]);
-      else viereck([[Math.cos(w0) * ri, yi, Math.sin(w0) * ri], [Math.cos(w0) * len, ya, Math.sin(w0) * len],
-               [Math.cos(w1) * len, ya, Math.sin(w1) * len], [Math.cos(w1) * ri, yi, Math.sin(w1) * ri]],
-              [[0, 0.17], [1, 0.17], [1, 0.83], [0, 0.83]], [Math.cos(w), 0.9, Math.sin(w)]);
-    }
-    if (e < ETAGEN - 1) for (let k = 0; k < haut; k++) {
-      // Außenhaut: zur nächsten Etage hin hängende Zweige, Karte liegt in der Kegelfläche
-      const w = off + 2 * Math.PI / haut * (k + 0.5 + 0.4 * r()), c = Math.cos(w), sn = Math.sin(w);
-      const ym = y + (y1 - y0) / (ETAGEN - 1) * verh * 0.5, rm = rEt(ym / verh) * 0.85, e1 = nrm([c * 0.5, -1, sn * 0.5]), e2 = [-sn, 0, c];
-      const m = [c * rm, ym, sn * rm], g1 = 0.45, g2 = rm * 0.55;
-      const P = (s1, s2) => [m[0] + e1[0] * s1 * g1 + e2[0] * s2 * g2, m[1] + e1[1] * s1 * g1, m[2] + e1[2] * s1 * g1 + e2[2] * s2 * g2];
-      viereck([P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], [[0, 0], [1, 0], [1, 1], [0, 1]], [c, 0.6, sn]);
+    const t = 1 - (1 - e / (ETAGEN - 1)) ** 1.4, y = 0.13 + 0.855 * t, rr = (0.05 + 0.95 * (1 - t) ** 0.88) * (0.9 + 0.2 * r()), n = Math.round(je[0] + je[1] * rr + (t > 0.45 ? 1 : 0)), off = e * 2.39996;
+    for (let k = 0; k < n; k++) {
+      const w = off + 2 * Math.PI * (k + 0.5 * (r() - 0.5)) / n, len = rr * (0.82 + 0.36 * r()), g = Math.max(0.12, 0.58 * len) * gross, m = [Math.cos(w) * len * 0.56, y - 0.1 * len / verh + (r() - 0.5) * 0.035, Math.sin(w) * len * 0.56];
+      const N = [Math.cos(w), 0.55, Math.sin(w)], ny = N[1] * verh, nl = Math.hypot(N[0], ny, N[2]), art = 2 + 0.98 * r();
+      for (const [x, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { pos.push(...m); nor.push(N[0] / nl, ny / nl, N[2] / nl); uv.push(0.5 + x * 0.5, v); karte.push(g, art); }
     }
   }
-  return { pos, nor, uv, art: 2 };
+  return { pos, nor, uv, karte, art: 2 };
 }
 // Kegelmantel mit gezackter Unterkante (Astspitzen hängen leicht), seg gerade
 function zackKegel(r, y0, y1, seg, unten = false) {
@@ -343,7 +363,7 @@ function ballen(geo, cx, cy, cz, r, hy, art = 0) {
 }
 const IKO = () => new THREE.IcosahedronGeometry(1, 0), OKT = () => new THREE.OctahedronGeometry(1, 0);
 const LATSCHE_BALLEN = [[0, 0.45, 0, 0.72, 0.5], [0.5, 0.32, 0.22, 0.5, 0.36], [-0.42, 0.34, -0.3, 0.52, 0.38]];
-const LAUB_BALLEN = [[0, 0.6, 0, 0.78, 0.3], [0.46, 0.5, 0.16, 0.52, 0.22], [-0.36, 0.54, 0.36, 0.5, 0.22], [-0.08, 0.5, -0.47, 0.5, 0.2], [0.06, 0.8, -0.06, 0.46, 0.17]];
+const LAUB_BALLEN = [[0, 0.6, 0, 0.7, 0.29], [0.48, 0.52, 0.16, 0.44, 0.17], [-0.4, 0.57, 0.36, 0.42, 0.16], [-0.1, 0.5, -0.5, 0.44, 0.16], [0.1, 0.83, -0.06, 0.4, 0.14], [0.36, 0.72, -0.34, 0.32, 0.12], [-0.42, 0.74, -0.2, 0.32, 0.12], [0.16, 0.68, 0.46, 0.34, 0.12]];
 // Hauptast: dünnes Prisma vom Stamm schräg in die Krone (Ende bei Richtung (dx, dz), Höhe y1)
 function ast(r, y0, dx, y1, dz) {
   const pos = [], nor = [], seg = 3, A = [0, y0, 0], B = [dx * 0.55, y1, dz * 0.55];
@@ -358,18 +378,18 @@ function ast(r, y0, dx, y1, dz) {
   return { pos, nor, stamm: true };
 }
 const FORMEN = {
-  // nah: schmaler dunkler Kern, darum Etagen aus Nadelzweigen (fransiger Umriss, dunkle Lücken wie bei echten Fichten)
-  nadelNah: form([{ ...zackKegel(0.62, 0.12, 0.5, 6), art: 3 }, { ...zackKegel(0.45, 0.4, 0.75, 6), art: 3 }, { ...kegel(0.28, 0.66, 1.0, 5), art: 3 }, stammForm(0.07, -0.06, 0.2, 3), fichtenZweige(3)]),
-  // mittel: gleiche Bauart mit weniger und größeren Zweigen
-  nadelMittel: form([{ ...zackKegel(0.6, 0.12, 1.0, 6), art: 3 }, fichtenZweige(5, 5.8, { ETAGEN: 6, keile: [6, 5, 4], haut: 2, dick: 1.1, spitz: true })]),
+  // nah: schmaler dunkler Kern, darum Quirle aus hängenden Ästen (fransiger, gestufter Umriss, dunkle Lücken wie bei echten Fichten)
+  nadelNah: form([{ ...zackKegel(0.3, 0.15, 0.52, 6), art: 3 }, { ...zackKegel(0.2, 0.42, 0.78, 5), art: 3 }, { ...kegel(0.055, 0.7, 1.0, 3), art: 3 }, stammForm(0.07, -0.06, 0.2, 3), fichtenAeste(3)]),
+  // mittel: gleiche Bauart mit weniger und größeren Ästen
+  nadelMittel: form([{ ...zackKegel(0.42, 0.13, 1.0, 6), art: 3 }, fichtenAeste(5, { ETAGEN: 8, je: [2.2, 2.8], gross: 1.15 })]),
   nadelWeit: form([zackKegel(0.85, 0.15, 1.0, 6)]),
   // Laubbaum (Buche/Ahorn): Hauptballen und drei Nebenballen → unregelmäßiger Umriss statt Kugel auf Stiel
   // nah: dichter Kern (verkleinerte Ballen) und Blattbüschel darauf → fransiger, lockerer Umriss
   laubNah: form([ballen(IKO(), 0, 0.6, 0, 0.5, 0.2, 3), ballen(OKT(), 0.36, 0.5, 0.12, 0.3, 0.13, 3), ballen(OKT(), -0.27, 0.54, 0.27, 0.28, 0.13, 3),
-    buescheln(LAUB_BALLEN, 60, 0.34, 7), stammForm(0.055, -0.05, 0.45, 5), ast(0.03, 0.3, 0.38, 0.5, 0.55), ast(0.03, 0.32, -0.35, 0.52, 0.5)]),
+    laubwerk(LAUB_BALLEN, 120, 0.23, 7), stammForm(0.055, -0.05, 0.45, 5), ast(0.03, 0.3, 0.38, 0.5, 0.55), ast(0.03, 0.32, -0.35, 0.52, 0.5)]),
   // mittel: Kern und wenige große Büschel – gleicher Eindruck wie nah, kein eckiger Klumpen
-  laubMittel: form([ballen(OKT(), 0, 0.6, 0, 0.6, 0.24, 3), buescheln(LAUB_BALLEN, 16, 0.5, 11), stammForm(0.06, -0.05, 0.42, 3)]),
-  laubWeit: form([ballen(OKT(), 0, 0.58, 0, 0.8, 0.31, 3), buescheln(LAUB_BALLEN, 5, 0.6, 13), stammForm(0.06, -0.05, 0.36, 3)]),
+  laubMittel: form([ballen(OKT(), 0, 0.6, 0, 0.6, 0.24, 3), laubwerk(LAUB_BALLEN.slice(0, 5), 30, 0.38, 11), stammForm(0.06, -0.05, 0.42, 3)]),
+  laubWeit: form([ballen(OKT(), 0, 0.58, 0, 0.8, 0.31, 3), laubwerk(LAUB_BALLEN.slice(0, 1), 6, 0.62, 13), stammForm(0.06, -0.05, 0.36, 3)]),
   // Latsche (Bergkiefer): niedriges, breites Polster; dunkler Kern mit Nadelbüscheln, kein sichtbarer Stamm
   latscheNah: form([ballen(IKO(), 0, 0.34, 0, 0.28, 0.24, 3), buescheln(LATSCHE_BALLEN, 24, 0.38, 5, 0.67, 0.5)]),
   latscheMittel: form([ballen(OKT(), 0, 0.42, 0, 0.62, 0.42, 3), buescheln(LATSCHE_BALLEN, 7, 0.5, 9, 0.67, 0.5)]),
@@ -383,56 +403,59 @@ const faktor = (art) => (art === "latsche" ? F_LATSCHE : F_BAUM);
 // Sammelgruppen: Neuaufbau nach so viel Kamerabewegung (m), so viel weiter wird gesammelt
 const GRUPPEN = { nah: { weg: 15, rand: 20, cap: { nadel: 3000, laub: 1000, latsche: 3000 } }, mittel: { weg: 30, rand: 36, cap: { nadel: 6000, laub: 2000, latsche: 6000 } } };
 
-// Büscheltextur (selbst gezeichnet), Graustufen um 0,5 (der Shader färbt mit dem Luftbild): links ein runder Büschel aus ≈ 450
-// Blättern, rechts Nadelzweige (Fichte, Latsche)
+// Büscheltextur (selbst gezeichnet): links ein Zweigbüschel aus ≈ 1300 Blättern, rechts Nadelzweige (Fichte, Latsche). Kanäle: r Helligkeit um 0,5 (der Shader färbt mit dem Luftbild),
+// g und b Neigung des einzelnen Blatts nach rechts und oben (0,5 = keine)
 function blattTextur() {
-  const N = 256, c = typeof document !== "undefined" ? document.createElement("canvas") : new OffscreenCanvas(2 * N, N);
+  const N = 512, c = typeof document !== "undefined" ? document.createElement("canvas") : new OffscreenCanvas(2 * N, N);
   c.width = 2 * N; c.height = N;
-  const g = c.getContext("2d");
+  const g = c.getContext("2d", { willReadFrequently: true });
   let a = 12345;
   const r = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
-  for (let i = 0; i < 450; i++) {
-    const rad = Math.sqrt(r()) * N * 0.46, w = r() * 2 * Math.PI;
-    const x = N / 2 + Math.cos(w) * rad, y = N / 2 + Math.sin(w) * rad;
-    const l = 6 + 6 * r(), b = l * (0.42 + 0.16 * r());
-    const v = Math.round(255 * (0.3 + 0.42 * r()));
-    g.fillStyle = `rgb(${Math.round(v * 0.96)},${v},${Math.round(v * 0.82)})`;
-    g.save(); g.translate(x, y); g.rotate(r() * Math.PI * 2);
-    g.beginPath(); g.ellipse(0, 0, l, b, 0, 0, 2 * Math.PI); g.fill();
-    g.restore();
+  const k8 = (x) => Math.max(0, Math.min(255, Math.round(255 * x)));
+  // spitzes Blatt mit hellerer Mittelrippe
+  const einBlatt = (x, y, w, l, v, nx, ny) => {
+    const b = l * (0.34 + 0.16 * r()), farbe = (q) => `rgb(${k8(q)},${k8(0.5 + 0.5 * nx)},${k8(0.5 + 0.5 * ny)})`;
+    g.save(); g.translate(x, y); g.rotate(w); g.fillStyle = farbe(v); g.beginPath(); g.moveTo(-l, 0); g.quadraticCurveTo(-0.1 * l, -1.9 * b, l, 0); g.quadraticCurveTo(-0.1 * l, 1.9 * b, -l, 0); g.fill();
+    g.strokeStyle = farbe(v * 1.16); g.lineWidth = 1; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l * 0.8, 0); g.stroke(); g.restore();
+  };
+  // Zwölf kleine Zweige, von hinten (dunkel) nach vorn (hell); jeder ist für sich ein lockerer Ballen mit hellem Rücken. Am Rand stehen Blätter einzeln: kein runder Umriss
+  const zweige = []; for (let i = 0; i < 15; i++) { const f = i / 14, w = i * 2.39996 + r(), q = N * (0.33 - 0.2 * f) * (0.75 + 0.45 * r()); zweige.push([N / 2 + Math.cos(w) * q, N / 2 + Math.sin(w) * q * 0.9 + N * 0.03, N * (0.12 + 0.05 * r()), f]); }
+  for (const [zx, zy, zr, f] of zweige) for (let i = 0; i < 86; i++) {
+    const t = Math.pow(r(), 0.62) * (r() < 0.16 ? 1.42 : 1), w = r() * 2 * Math.PI, x = zx + Math.cos(w) * zr * t, y = zy + Math.sin(w) * zr * t * 0.86; if (Math.hypot(x - N / 2, y - N / 2) > N * 0.485) continue;
+    const oben = -Math.sin(w) * t, v = 0.2 + 0.2 * f + 0.17 * oben + 0.24 * (i / 86) + 0.16 * (r() - 0.5);      // spätere Blätter liegen obenauf
+    einBlatt(x, y, w + (r() - 0.5) * 1.8, 8.5 + 6 * r(), Math.max(0.1, v), 0.55 * Math.cos(w) * t + 0.8 * (r() - 0.5), 0.55 * oben + 0.8 * (r() - 0.5));
   }
-  // Rechte Hälfte: Fichtenzweig. Hauptast von links (u = 0, am Stamm) nach rechts (Spitze), Seitenzweige schräg nach vorn,
-  // rundum benadelt wie eine Flaschenbürste. Umriss am breitesten im inneren Drittel, zur Spitze schmal.
-  g.save(); g.beginPath(); g.rect(N + 2, 2, N - 4, N - 4); g.clip();
+  // Rechte Hälfte, je 512 × 256: oben ein Fichtenast von der Seite (u = 0 am Stamm, Spitze rechts), daran dicht hängende Zweige; unten derselbe Ast von vorn als hängender Fächer
   g.lineCap = "round";
-  const nadeln = (x0, y0, x1, y1, abstand, nl, breite) => {
-    const L = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / L, dy = (y1 - y0) / L, w0 = Math.atan2(dy, dx);
-    g.strokeStyle = "rgb(58,48,36)"; g.lineWidth = breite;
-    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-    g.lineWidth = 2.1;
-    for (let t = 0; t < L; t += abstand) for (const sg of [1, -1]) {
-      const wn = w0 + sg * (0.55 + 0.5 * r()), l = nl * (0.75 + 0.45 * r()) * (1 - 0.45 * t / L);
-      const px = x0 + dx * t, py = y0 + dy * t, v = Math.round(255 * (0.24 + 0.4 * r()));
-      g.strokeStyle = `rgb(${Math.round(v * 0.86)},${v},${Math.round(v * 0.84)})`;
-      g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(wn) * l, py + Math.sin(wn) * l); g.stroke();
+  // benadelter Zweig entlang eines Bogens (quadratisch, Punkte a, b, c): Achse und Nadeln schräg nach vorn; v Helligkeit am Ansatz, u an der Spitze
+  const zweig = (ax, ay, bx, by, cx, cy, nl, v, u) => {
+    const L = Math.hypot(bx - ax, by - ay) + Math.hypot(cx - bx, cy - by), n = Math.max(3, Math.round(L / 3.4));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = (1 - t) ** 2 * ax + 2 * t * (1 - t) * bx + t * t * cx, y = (1 - t) ** 2 * ay + 2 * t * (1 - t) * by + t * t * cy, w0 = Math.atan2((1 - t) * (by - ay) + t * (cy - by), (1 - t) * (bx - ax) + t * (cx - bx));
+      for (const sg of [1, -1]) { const w = w0 + sg * (0.45 + 0.45 * r()), l = nl * (0.7 + 0.5 * r()) * (1 - 0.35 * t), hoch = -Math.sin(w), q = Math.max(0.1, v + (u - v) * t + 0.13 * hoch + 0.2 * (r() - 0.5));
+        g.strokeStyle = `rgb(${k8(q)},${k8(0.5 + 0.3 * Math.cos(w))},${k8(0.5 + 0.35 * hoch)})`; g.lineWidth = 3.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(w) * l, y + Math.sin(w) * l); g.stroke(); }
     }
   };
-  const ax = (u) => [N + 6 + u * (N - 16), N / 2 + 6 * u * u];
-  nadeln(...ax(0), ...ax(1), 1.6, 9, 3);
-  for (let i = 0, u = 0.06; u < 0.96; i++, u += 0.04 + 0.012 * r()) {
-    const sg = i % 2 ? 1 : -1, [x0, y0] = ax(u);
-    const len = N * 0.47 * Math.pow(1 - u, 0.75) * Math.min(1, (u + 0.08) * 3.2) * (0.8 + 0.3 * r());
-    const w = sg * (0.75 + 0.25 * r()), x1 = x0 + Math.cos(w) * len, y1 = y0 + Math.sin(w) * len;
-    nadeln(x0, y0, x1, y1, 1.8, 8, 1.6);
-    if (len > 40) for (const f of [0.35, 0.65]) {   // kleine Seitenzweige zweiter Ordnung
-      const qx = x0 + (x1 - x0) * f, qy = y0 + (y1 - y0) * f, w2 = w - sg * (0.9 + 0.3 * r()), l2 = len * 0.32;
-      nadeln(qx, qy, qx + Math.cos(w2) * l2, qy + Math.sin(w2) * l2, 1.9, 6, 1.2);
-    }
+  g.save(); g.beginPath(); g.rect(N + 2, 2, N - 4, N / 2 - 4); g.clip();
+  // Seite: Der Ast hängt durch und hebt die Spitze; hinten zuerst die dunklen, langen Zweige, vorn die helleren kurzen. Längen und Lücken sehr ungleich, sonst wirkt er wie ein Schlauch
+  const astY = (u) => 40 + 78 * u ** 0.9 - 90 * Math.max(0, u - 0.7) ** 1.3, astX = (u) => N + 6 + u * 480, laune = Array.from({ length: 24 }, () => 0.45 + 0.85 * r());
+  for (const [lage, v] of [[0, 0.3], [1, 0.38], [2, 0.46]]) for (let u = 0.02 + 0.01 * lage; u < 0.97; u += 0.022 + 0.03 * r()) {
+    const x = astX(u), y = astY(u), l = (lage === 2 ? 74 : 158) * Math.min(1, 0.45 + u * 2.2) * (1 - 0.68 * u * u) * laune[(u * 13 + lage * 7) | 0] * (0.75 + 0.4 * r()), vor = (r() < 0.25 ? -14 : 12) + 34 * r(), h = v + 0.12 * (r() - 0.5);
+    zweig(x, y, x + vor * 0.9, y + l * 0.4, x + vor * (0.7 + 0.7 * r()), Math.min(N / 2 - 14, y + l), 12, h, h - 0.04);
+  }
+  zweig(astX(0), astY(0), astX(0.5), astY(0.45) - 2, astX(0.985), astY(0.985), 11, 0.4, 0.55);
+  for (let u = 0.08; u < 0.96; u += 0.03 + 0.04 * r()) { const auf = r() < 0.4 ? -16 * r() : 8 + 26 * r(), h = 0.42 + 0.16 * r(); zweig(astX(u), astY(u), astX(u) + 16, astY(u) + auf * 0.5, astX(u) + (26 + 30 * r()) * (1 - 0.4 * u), astY(u) + auf, 11, h, h + 0.08); }
+  g.restore(); g.save(); g.beginPath(); g.rect(N + 2, N / 2 + 2, N - 4, N / 2 - 4); g.clip();
+  // vorn: Zweige fallen von der Mitte nach beiden Seiten und nach unten
+  const mx = N + N / 2, my = N / 2 + 26;
+  for (const [lage, v] of [[0, 0.3], [1, 0.38], [2, 0.47]]) for (let i = 0; i < 19 - 3 * lage; i++) {
+    const m = 19 - 3 * lage, q = -1 + 2 * (i + 0.5 + 0.9 * (r() - 0.5)) / m, breit = 236 - 60 * lage, l = (214 - 62 * lage) * (0.55 + 0.45 * (1 - q * q)) * (0.6 + 0.55 * r()), h = v + 0.13 * (r() - 0.5), x1 = mx + q * breit * 0.6, y1 = my + 6 + Math.abs(q) * 24, x2 = mx + q * breit * (0.85 + 0.15 * r()), y2 = Math.min(N - 14, my + l * (0.6 + 0.4 * (1 - Math.abs(q))) + 40 * Math.abs(q));
+    zweig(mx + q * 30, my + 10 * lage + 10 * r(), x1, y1, x2, y2, 14, h, h + 0.04);
   }
   g.restore();
-  // Durchsichtige Stellen bekommen ein mittleres Grün (Alpha bleibt 0) – sonst mischen die Mipmaps Schwarz an die Blattränder
+  // Durchsichtige Stellen bekommen mittlere Werte (Alpha bleibt 0) – sonst mischen die Mipmaps Schwarz an die Blattränder
   const bild = g.getImageData(0, 0, 2 * N, N), d = bild.data;
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 128) { const k = d[i + 3] / 128; d[i] = d[i] * k + 112 * (1 - k); d[i + 1] = d[i + 1] * k + 120 * (1 - k); d[i + 2] = d[i + 2] * k + 98 * (1 - k); }
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 128) { const k = d[i + 3] / 128; d[i] = d[i] * k + 112 * (1 - k); d[i + 1] = d[i + 1] * k + 128 * (1 - k); d[i + 2] = d[i + 2] * k + 128 * (1 - k); }
   const t = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), 2 * N, N);
   t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
   t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
@@ -448,6 +471,7 @@ function grundform(F) {
   geo.setAttribute("normal", new THREE.BufferAttribute(F.nor, 3));
   geo.setAttribute("stamm", new THREE.BufferAttribute(F.stamm, 1));
   geo.setAttribute("uv", new THREE.BufferAttribute(F.uv, 2));
+  geo.setAttribute("karte", new THREE.BufferAttribute(F.karte, 2));
   geo.setIndex(new THREE.BufferAttribute(F.index, 1));
   return geo;
 }

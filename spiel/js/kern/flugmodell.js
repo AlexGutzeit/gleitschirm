@@ -240,7 +240,7 @@ function bStallProfil(pol, alpha, k) {
 // Verhängtes Ohr [A]: Tuch zwischen den Leinen, halb gefüllt und quer im Wind – mehr Widerstand als frei wehendes. Ein breites liegt mehrfach gefaltet, seine
 // Stirnfläche wächst kaum mit der Breite (falt). Der Sack füllt sich in auf Sekunden. Geeicht: ⅙ der Halbspannweite hält man mit Gewicht, ab ¼ geht es ohne
 // Eingreifen in die Spirale (Kurvenradius unter V²/g), bei der Hälfte in ein stehendes Trudeln mit 10–12 m/s.
-const KRAWATTE = { cd: 0.05, falt: 0.16, max: 0.7, auf: 1.5, kipp: 0.6 };
+const KRAWATTE = { cd: 0.05, falt: 0.16, max: 0.7, auf: 1.5, kipp: 0.49 };
 function krawatte(S, z, ein, dt, pumpL, pumpR) {
   const dreh = Math.abs(z.om.y), W = z.krawatte;
   if (!W) {

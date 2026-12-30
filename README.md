@@ -12,7 +12,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Es kann schiefgehen.** Im Lee und in harter Thermik klappt der Schirm, reißt ab oder verhängt sich in den eigenen Leinen. Auch Zusammenstöße mit
   anderen Schirmen sind möglich. Im Notfall bleibt der Rettungsschirm
 - **Mit Freunden.** Bis zu 16 Leute in einer Runde, dazu auf Wunsch andere Schirme. Alle fliegen in derselben Luft: Kreist jemand und steigt, dann steigt es
-  dort auch für dich. Einladen geht per Link, einsteigen auch mitten im Flug
+  dort auch für dich. Einladen geht per Link, einsteigen auch mitten im Flug. Namensschilder und
+  Pfeile am Bildrand zeigen, wo die anderen gerade sind
 - **21 Schirme von EN A bis CCC.** Je heißer, desto schneller, und desto mehr passiert, wenn es klappt
 - **Luft, die sich selbst erklärt.** Sonne und Boden heizen, Hangwind und Bärte saugen Luft an, der Talwind strömt nach. Dazu Lee,
   Turbulenz und Wolken mit der passenden Basis
@@ -23,8 +24,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Leitungen und Seilbahnen.** Freileitungen, Lifte, Gondeln und Materialseilbahnen stehen, wo sie hingehören, und wer hineinfliegt, hat Pech
 - **Bäume und Häuser sind Hindernisse.** Jeder gezeichnete Baum und jedes Dach zählt, auch für Autopilot und Mitflieger: Sie suchen sich eine freie
   Landewiese und fliegen den Anflug voraus
-- **3D-Karte.** Alle Gebiete als schwebende Insel zum Drehen, Schieben und Zoomen. Fähnchen zeigen die Plätze, Antippen wählt den Start.
-  Die Suche kennt 47.000 Orte, Berge, Seen, Täler, Pässe, Hütten und Burgen und schwenkt die Kamera hin
+- **3D-Karte.** Alle Gebiete als schwebende Insel zum Drehen, Schieben und Zoomen. Von Weitem stehen nur die Gebiete da: Antippen fliegt hin und
+  zeigt die Startplätze, Landeplätze lassen sich zuschalten. Die Suche kennt 47.000 Orte, Berge, Seen, Täler, Pässe, Hütten und Burgen und schwenkt die Kamera hin
 - **Grafik nach Gerät.** Fünf Stufen oder Automatik: vom sparsamen Flug am alten Laptop bis zu Schlagschatten, weitem Wald und Sonnenstrahlen
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario

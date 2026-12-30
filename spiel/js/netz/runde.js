@@ -1,8 +1,8 @@
 // runde.js – mit Freunden fliegen: Runden finden und eröffnen, Anfragen, Mitfliegerliste, Namensschilder, Funk; meldet den eigenen Schirm und den eigenen Anteil
 // der übrigen Piloten an die anderen Rechner. Verbindung: funkstrecke.js, Schirme der anderen: mitpiloten.js, gemeinsame Luft: kern/atmosphaere.js.
-import * as THREE from "../../vendor/three.module.js";
 import { Funkstrecke, dienstAdresse } from "./funkstrecke.js";
 import { Mitpiloten, schreibe, EINTRAG } from "./mitpiloten.js";
+import { MitZeiger } from "./mitzeiger.js";
 import { dreh } from "../kern/mathe.js";
 
 const SPRUECHE = ["Hier steigt’s!", "Ich warte auf dich", "Flieg weiter, ich komme nach", "Hier geht nichts", "Ich lande", "Schöner Flug!"], NAME = "gleitschirm.name", BEITRITT = "gleitschirm.beitritt";
@@ -14,7 +14,7 @@ export class Runde {
   /** w: { gebiet, gebiete, H, touch, test, wetter(): eigene Menü-Einstellungen, ort(): Name des Startplatzes, wechsle(): Runde betreten oder verlassen (Menü anpassen),
    *       stellen(L): neue Ablösestellen, notiz(text, s), waehleGebiet(g) } */
   constructor(w) {
-    this.w = w; this.mit = new Mitpiloten(); this.stellen = new Map(); this.liste = []; this.piloten = []; this.leiter = null; this.anfragen = []; this.bots = new Map(); this.unterwegs = []; this.flug = null; this.anteil = 0; this.akku = 0; this.nr = 0; this.tHud = 0; this._v = new THREE.Vector3(); this.schilder = new Map(); this.fassung = null;
+    this.w = w; this.mit = new Mitpiloten(); this.stellen = new Map(); this.liste = []; this.piloten = []; this.leiter = null; this.anfragen = []; this.bots = new Map(); this.unterwegs = []; this.flug = null; this.anteil = 0; this.akku = 0; this.nr = 0; this.tHud = 0; this.zeiger = new MitZeiger(this.q("#mitNamen"), (x, zz) => { const h = w.H.hoehe(x, zz); return h > -400 ? h : -1e9; }); this.fassung = null;
     this.funk = new Funkstrecke({ adresse: dienstAdresse(), hoere: { nachricht: (n) => this.nimm(n), lagen: (d) => this.mit.nimm(d, this.ms()), stand: () => this.zeige() } }); this.funk.kraft = w.touch ? 1 : 2;
     this.baue(); const g = this.funk.gemerkt(), b = this.beitritt(); if (g && g.gebiet !== w.gebiet) this.funk.vergiss(); if (b || (g && g.gebiet === w.gebiet)) { if (b) this.oeffne(); this.funk.oeffne(); }
   }
@@ -69,14 +69,10 @@ export class Runde {
   }
 
   // ---------------------------------------------------------------- Anzeige im Flug
-  /** Liste der Freunde und Namensschilder; kam: Kamera, z: eigener Zustand, kurs: eigener Kurs (°) */
+  /** Liste der Freunde, dazu Namensschilder und Randpfeile (mitzeiger.js); kam: Kamera, z: eigener Zustand, kurs: eigener Kurs (°) */
   hud(jetzt, kam, z, kurs, sichtbar) {
-    const L = sichtbar && this.fassung ? this.mit.piloten() : [], P = this.q("#mitNamen"); const da = new Set();
-    for (const a of L) {
-      const p = this._v.set(a.p.x, a.p.y + (a.gelandet ? 2 : 5), a.p.z), d = p.distanceTo(kam.position); p.project(kam); da.add(a); let s = this.schilder.get(a); if (!s) { s = el("span"); s.style.color = a.kennfarbe; P.append(s); this.schilder.set(a, s); }
-      const an = p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && d < 12000 && d > 6; s.hidden = !an; if (an) { s.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight - 8).toFixed(1)}px) translate(-50%, -100%)`; const t = d < 250 ? a.name : `${a.name} · ${weit(d)}`; if (s.textContent !== t) s.textContent = t; s.style.opacity = d < 3000 ? 1 : 0.7; }
-    }
-    for (const [a, s] of this.schilder) if (!da.has(a)) { s.remove(); this.schilder.delete(a); }
+    const L = sichtbar && this.fassung ? this.mit.piloten() : [], unten = (q) => { const e = this.q(q); return e && !e.hidden ? e.getBoundingClientRect().bottom : 0; }; if (jetzt >= this.tHud) this.hudOben = { l: Math.max(unten("#werte"), L.length ? unten("#mitListe") : 0), r: Math.max(unten("#windfeld"), unten("#knoepfe")) };
+    this.zeiger.zeige(L, kam, z.p, jetzt, this.hudOben);
     if (jetzt < this.tHud) return; this.tHud = jetzt + 250; const M = this.q("#mitListe"); M.hidden = !L.length; if (!L.length) return;
     const R = L.map((a) => ({ a, d: Math.hypot(a.p.x - z.p.x, a.p.z - z.p.z) })).sort((a, b) => a.d - b.d).slice(0, this.w.touch ? 4 : 7); while (M.children.length < R.length) { const e = el("div"); e.append(el("i"), el("b"), el("span"), el("em")); M.append(e); } while (M.children.length > R.length) M.lastChild.remove();
     R.forEach(({ a, d }, i) => {

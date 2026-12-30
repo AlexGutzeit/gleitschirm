@@ -114,7 +114,7 @@ export const STANDARD_SCHIRM = "codexL";
 
 export const PILOT = {
   startgewicht: 110,        // kg gesamt (Pilot + Ausrüstung + Schirm) – [A], im Menü einstellbar
-  gewichtVerlagerung: 0.13, // m seitlicher Ausschlag des Piloten bei vollem Gewicht [A]
+  gewichtVerlagerung: 0.16, // m seitlicher Ausschlag des Piloten bei vollem Gewicht [A] (30.12.2026: 0,13 → 0,16, Wunsch Alex; EN C damit 13° Schräglage und ≈ 51 s je Kreis nur mit Gewicht)
 };
 // Pilot für einen Schirm: Startgewicht im zugelassenen Bereich halten
 export function pilotFuer(d, startgewicht = PILOT.startgewicht) {

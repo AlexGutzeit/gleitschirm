@@ -10,7 +10,7 @@ import { abruf } from "./welt/abruf.js";
 import { KartenSuche } from "./kartensuche.js";
 
 const G2R = Math.PI / 180, klemme = (v, a, b) => Math.min(b, Math.max(a, v)), glatt = (a, b, x) => { const t = klemme((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const NAH = 7000, FERN = 900000, ROSE = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
+const NAH = 7000, ROSE = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
 // Zur Orientierung (Lage auf wenige hundert Meter genau, aus der Karte abgelesen)
 const ORTE = [["München", 48.137, 11.575], ["Salzburg", 47.8, 13.045], ["Innsbruck", 47.268, 11.393], ["Bozen", 46.498, 11.354], ["Trient", 46.067, 11.121], ["Lienz", 46.83, 12.769], ["Belluno", 46.14, 12.217], ["Bassano", 45.767, 11.734],
   ["Udine", 46.064, 13.236], ["Venedig", 45.437, 12.335], ["Kufstein", 47.583, 12.166], ["Füssen", 47.571, 10.701], ["Bruneck", 46.796, 11.936], ["Cortina", 46.54, 12.135], ["Villach", 46.614, 13.846], ["Feltre", 46.017, 11.907]];
@@ -23,7 +23,7 @@ export async function vorschauPunkt(knopf, punkt, gebiet, start) {
   const b = knopf.clientWidth, h = knopf.clientHeight, k = Math.max(b / v.breite, h / v.hoehe);                                  // wie background-size: cover, mittig
   punkt.style.left = `${b / 2 + (p[0] - 0.5) * v.breite * k}px`; punkt.style.top = `${h / 2 + (p[1] - 0.5) * v.hoehe * k}px`;
 }
-const AUSWEICHEN = [[0, 0], [-0.4, 0], [0.4, 0], [0, -1], [-0.7, 0], [0.7, 0], [-0.4, -1], [0.4, -1], [0, 1], [0, -2]];      // Gebietsnamen: Breiten zur Seite, Zeilen nach unten
+const AUSWEICHEN = [0, -1, 1, -2, 2, -3, 3].flatMap((v) => [0, -0.2, 0.2, -0.4, 0.4, -0.6, 0.6, -0.8, 0.8, -1, 1].map((u) => [u, v]));      // Gebietsnamen: Breiten zur Seite, Zeilen nach unten
 export class Karte3D {
   /** wahl: { feld (das Overlay), renderer, nachbild, verbund, touch, gebiet, start: () => Nummer, tag: () => { sonne, schnee, gruen }, nimm(gebiet, nr) } */
   constructor(w) {
@@ -33,9 +33,14 @@ export class Karte3D {
     this.ist = { x: 0, z: 0, y: 0, a: 6e5, g: 0, n: 0.6 }; this.soll = { ...this.ist };
     const q = (s) => this.feld.querySelector(s); this.q = q;
     q("#kZu").onclick = () => this.schliesse(); q("#kAlles").onclick = () => this.ganz(); q("#kStarten").onclick = () => this.fund ? this.geheZu(this.fund.start) : this.uebernimm(); q("#kKarteZu").onclick = () => this.zeigePlatz(-1);
+    // Landeplätze nur auf Wunsch (Alex, 30.12.2026); im Flug und im Flugbuch hat die Karte keinen Schalter, dort erscheinen sie beim Heranzoomen
+    try { this.landeAn = localStorage.getItem("gleitschirm.karteLande") === "1"; } catch { this.landeAn = false; }
+    const lk = q("#kLande"), zeig = () => lk.setAttribute("aria-pressed", this.landeAn); zeig();
+    lk.onclick = () => { this.landeAn = !this.landeAn; zeig(); try { localStorage.setItem("gleitschirm.karteLande", this.landeAn ? "1" : "0"); } catch { /* privates Fenster */ } if (this.landeAn && this.soll.a * this.schmal > 1.6e5) this.wort("Landeplätze erscheinen beim Hineinzoomen"); else this.wort(""); };
     this.bindeEingabe(); this.suche = new KartenSuche(this);
   }
 
+  wort(t) { const h = this.q("#kartenwort"); h.textContent = t; h.hidden = !t; h.style.bottom = ""; clearTimeout(this.tWort); if (t) { this.q("#karteHinweis").hidden = true; this.tWort = setTimeout(() => { h.hidden = true; }, 5000); } }
   /** Ist etwas zu sehen? (im Flug bleibt bis dahin der Blick aus dem Cockpit) */
   get bereit() { return this.offen && !!this.insel?.fertig; }
   async oeffne(aufsatz = null) {
@@ -63,14 +68,23 @@ export class Karte3D {
   // ---- Kamera
   /** ganze Insel ins Bild; mitFahrt: von weiter weg heranschweben */
   ganz(mitFahrt = false) {
-    const s = this.soll, h = Math.tan(this.kam.fov * G2R / 2), asp = innerWidth / innerHeight, I = this.insel;
-    s.x = 0; s.z = 26000; s.g = Math.round(this.ist.g / (2 * Math.PI)) * 2 * Math.PI + 0.32; s.n = 0.66; s.a = klemme(Math.max(I.halbX * 1.0 / (h * asp), I.halbZ * 0.84 / h), 3e5, FERN);
-    if (mitFahrt) { Object.assign(this.ist, s); this.ist.a = Math.min(FERN * 1.3, s.a * 1.7); this.ist.g = s.g - 0.7; this.ist.n = 0.35; }
+    const s = this.soll, hoch = innerHeight > innerWidth;      // hochkant steiler von oben: die Insel füllt sonst nur einen schmalen Streifen
+    s.x = 0; s.z = hoch ? 0 : 12000; s.g = Math.round(this.ist.g / (2 * Math.PI)) * 2 * Math.PI + (hoch ? 0.12 : 0.32); s.n = hoch ? 1.02 : 0.7; s.a = Math.max(3e5, this.ganzAbstand(s.x, s.z, s.g, s.n));
+    if (mitFahrt) { Object.assign(this.ist, s); this.ist.a = Math.min(3.4e6, s.a * 1.7); this.ist.g = s.g - 0.7; this.ist.n = 0.35; }
+  }
+  /** Hochkant ist das Bild schmal: Dort gelten alle Zoomstufen erst aus größerer Entfernung (1 im Querformat) */
+  get schmal() { return Math.min(1, innerWidth / innerHeight); }
+  /** Abstand, aus dem der ganze Inselrand ins Bild passt (unter der Kopfzeile, mit etwas Luft) */
+  ganzAbstand(x, z, g, n) {
+    const I = this.insel, h = Math.tan(this.kam.fov * G2R / 2), asp = innerWidth / innerHeight, cg = Math.cos(g), sg = Math.sin(g), cn = Math.cos(n), sn = Math.sin(n), oben = 1 - 2 * (this.q("#karteSuche").getBoundingClientRect().bottom + 26) / innerHeight; let a = 0;
+    for (let i = 0; i < 96; i++) { const t = i / 96 * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), r = I.randBei(c, s), vx = c * r - x, vz = s * r - z, tief = -(vx * sg + vz * cg) * cn, re = vx * cg - vz * sg, ho = -(vx * sg + vz * cg) * sn; a = Math.max(a, Math.abs(re) / (0.95 * h * asp) - tief, (ho > 0 ? ho / oben : -ho / 0.93) / h - tief); }
+    return a;
   }
   fliegeZu(x, z, abstand, neigung = null) { const s = this.soll; s.x = x; s.z = z; s.a = abstand; if (neigung != null) s.n = neigung; }
   ueberhoehung(a) { return 1.25 + 1.65 * glatt(30000, 380000, a); }
   begrenze() {
-    const s = this.soll, I = this.insel; s.a = klemme(s.a, this.aufsatz ? 2200 : NAH, FERN);
+    const s = this.soll, I = this.insel; if (this.fernFuer !== innerWidth / innerHeight) { this.fernFuer = innerWidth / innerHeight; this.fern = Math.min(3e6, Math.max(9e5, 1.35 * this.ganzAbstand(0, 26000, 0.32, 0.66))); }      // immer noch ein Stück weiter hinaus als „ganze Insel“
+    s.a = klemme(s.a, this.aufsatz ? 2200 : NAH, this.fern);
     const r = Math.hypot(s.x, s.z), R = I.randBei(s.x, s.z) * 0.98; if (r > R && !this.aufsatz?.frei) { s.x *= R / r; s.z *= R / r; }
     s.n = klemme(s.n, (5 - 19 * glatt(260000, 420000, s.a - r)) * G2R, 89.4 * G2R);              // von weit draußen auch ein Stück von unten, nie auf dem Kopf
   }
@@ -103,7 +117,7 @@ export class Karte3D {
   }
   /** f < 1 = näher; der Punkt unter dem Zeiger bleibt stehen */
   zoome(f, px, py) {
-    const s = this.soll, a = klemme(s.a * f, this.aufsatz ? 2200 : NAH, FERN), k = 1 - a / s.a, p = this.treffer(px, py); if (p) { s.x += (p.x - s.x) * k; s.z += (p.z - s.z) * k; } s.a = a;
+    const s = this.soll, a = klemme(s.a * f, this.aufsatz ? 2200 : NAH, this.fern), k = 1 - a / s.a, p = this.treffer(px, py); if (p) { s.x += (p.x - s.x) * k; s.z += (p.z - s.z) * k; } s.a = a;
   }
 
   // ---- Eingabe
@@ -143,7 +157,7 @@ export class Karte3D {
     for (const s of this.schilder) {
       if (!s.vorn) continue; const inSchild = s.an && px >= s.lx - 4 && px <= s.lx + s.b + 4 && py >= s.ly - 4 && py <= s.ly + s.h + 4;
       if (s.art === "gebiet" && inSchild) return s;
-      if (s.nr == null) continue; const g = this.gross * (s.p.art === "start" ? 1 : 0.74), ex = Math.max(0, s.sx - 4 - px, px - (s.sx + g * 0.66)), ey = Math.max(0, s.sy - g - py, py - s.sy - 4), d = Math.hypot(ex, ey);
+      if (s.nr == null || s.p.k < 0.4) continue; const g = this.gross * (s.p.art === "start" ? 1 : 0.74), ex = Math.max(0, s.sx - 4 - px, px - (s.sx + g * 0.66)), ey = Math.max(0, s.sy - g - py, py - s.sy - 4), d = Math.hypot(ex, ey);
       if (inSchild || d <= rand) { const w = (inSchild ? 0 : 1 + Math.hypot(px - s.sx - g * 0.3, py - s.sy + g * 0.6)) + (s.verdeckt ? 60 : 0) + (s.p.art === "start" ? 0 : 6); if (w < wert) { wert = w; best = s; } }
     }
     return best === -1 ? null : best;
@@ -151,7 +165,7 @@ export class Karte3D {
   schwebe(px, py) { const s = this.unter(px, py), n = s?.nr ?? -1; this.q("#karteFang").style.cursor = s ? "pointer" : "grab"; this.ueber = n; }
   tippe(px, py) {
     const s = this.unter(px, py); if (this.aufsatz?.tippe?.(px, py, s)) return; if (!s) return;
-    if (s.art === "gebiet") { this.fliegeZu(s.x, s.z, s.weit, 0.62); return; }
+    if (s.art === "gebiet") { this.fliegeZu(s.x, s.z, s.weit / this.schmal, 0.62); return; }
     this.geheZu(s.nr);
   }
   /** Platz auswählen und heranfliegen */
@@ -192,14 +206,23 @@ export class Karte3D {
 
   // ---- Beschriftung: HTML über dem Bild; was sich überdeckt, blendet nach Wichtigkeit aus
   beschrifte() {
-    const wirt = this.q("#schilder"), I = this.insel; wirt.textContent = ""; this.schilder = [];
+    const wirt = this.q("#schilder"), I = this.insel; wirt.textContent = ""; this.schilder = []; this.zonen = new Map();
     const neu = (text, art, x, z, y, mehr) => { const e = document.createElement("span"); e.textContent = text; e.className = art; wirt.append(e); this.schilder.push({ e, art, x, z, y, b: e.offsetWidth, h: e.offsetHeight, an: false, ...mehr }); };
     for (const g of I.d.gebiete) {
       const P = I.plaetze.filter((p) => p.gebiet === g.id), x0 = Math.min(...P.map((p) => p.x)), x1 = Math.max(...P.map((p) => p.x)), z0 = Math.min(...P.map((p) => p.z)), z1 = Math.max(...P.map((p) => p.z)), x = (x0 + x1) / 2, z = (z0 + z1) / 2;
-      neu(g.name, "gebiet", x, z, I.hoehe(x, z), { weit: klemme(Math.hypot(x1 - x0, z1 - z0) * 1.35 + 22000, 38000, 2.4e5) });
+      const n = P.filter((p) => p.art === "start").length, weit = klemme(Math.hypot(x1 - x0, z1 - z0) * 1.35 + 22000, 38000, 1.45e5);      // höchstens so weit weg, dass die Startplätze schon stehen (stufeFahnen)
+      neu(g.name, "gebiet", x, z, I.hoehe(x, z), { weit, id: g.id, name: g.name }); const s = this.schilder.at(-1), e = document.createElement("small"); e.textContent = n; e.append(Object.assign(document.createElement("i"), { textContent: n === 1 ? " Startplatz" : " Startplätze" })); s.e.append(e); s.b = s.e.offsetWidth; s.h = s.e.offsetHeight;
+      this.zonen.set(g.id, { x, z, k: 0 });
     }
     I.plaetze.forEach((p, nr) => neu(p.name, p.art, p.x, p.z, p.y, { p, nr }));
     for (const [l, art] of [[GIPFEL, "gipfel"], [ORTE, "ort"]]) for (const [n, la, lo] of l) { const o = I.geoZuOrt(la, lo); neu(n, art, o.x, o.z, I.hoehe(o.x, o.z), {}); }
+  }
+  /** Von weitem nur Gebiete, beim Heranzoomen wachsen die Startplätze heraus, Landeplätze nur mit dem Schalter (Alex, 30.12.2026). Was weit hinter dem angesehenen Ausschnitt liegt,
+   *  bleibt Gebiet; Gewähltes steht immer */
+  stufeFahnen() {
+    const o = this.kam.position, a = this.ist.a, e = a * this.schmal, start = 1 - glatt(1.5e5, 1.75e5, e), lande = this.aufsatz ? 1 - glatt(7.2e4, 9e4, e) : this.landeAn ? start : 0, fern = (x, z) => 1 - glatt(1.35 * a, 1.6 * a, Math.hypot(o.x - x, o.y, o.z - z));
+    for (const g of this.zonen.values()) g.k = start * fern(g.x, g.z);
+    this.insel.groessen((p, nr) => p.k = nr === this.gewaehlt ? 1 : (p.art === "start" ? start : lande) * fern(p.x, p.z));
   }
   sichtbar(s) {                                                                 // steht ein Berg davor?
     const I = this.insel, u = I.u.ueb.value, o = this.kam.position, y = s.y * u + 250; for (let i = 1; i < 40; i++) { const t = i / 40 * 0.985, x = s.x + (o.x - s.x) * t, z = s.z + (o.z - s.z) * t, h = y + (o.y - I.gruppe.position.y - y) * t; if (h > 4200 * u) return true; if (h < I.hoehe(x, z) * u && Math.hypot(x, z) < I.randBei(x, z)) return false; } return true;
@@ -211,18 +234,21 @@ export class Karte3D {
       if (s.nr != null) { const g = this.gross * (s.p.art === "start" ? 1 : 0.74) * (s.nr === this.gewaehlt ? 1.35 : 1); s.lx = s.sx + g * 0.7 + 3; s.ly = s.sy - g * 0.8 - s.h / 2; } else if (s.art === "gebiet") { const w = s.weg || [0, 0]; s.lx = s.sx - s.b / 2 + w[0] * s.b; s.ly = s.sy - this.gross * 1.9 - s.h + w[1] * (s.h + 7); } else { s.lx = s.sx - s.b / 2; s.ly = s.sy - s.h / 2; }
     }
     if (neuOrdnen) {
-      this.tOrdnen = jetzt + 140; const belegt = [];
-      const rang = (s) => s.nr === this.gewaehlt ? 0 : s.nr != null && s.nr === this.ueber ? 1 : s.art === "gebiet" ? 2 : s.art === "start" ? 3 : s.art === "lande" ? 4 : 5, darf = (s) => s.nr === this.gewaehlt || s.nr != null && s.nr === this.ueber || (s.art === "gebiet" ? a > 130000 : s.art === "start" ? a < 300000 : s.art === "lande" ? a < 75000 : a > 24000);
+      this.tOrdnen = jetzt + 140; const belegt = [], kopf = this.q("#karteSuche").getBoundingClientRect().bottom + 3;      // unter der Kopfzeile steht kein Name
+      const rang = (s) => s.nr === this.gewaehlt ? 0 : s.nr != null && s.nr === this.ueber ? 1 : s.art === "gebiet" ? 2 : s.art === "start" ? 3 : s.art === "lande" ? 4 : 5, darf = (s) => s.nr === this.gewaehlt || s.nr != null && s.nr === this.ueber || (s.art === "gebiet" ? this.zonen.get(s.id).k < 0.5 : s.art === "start" ? s.p.k > 0.6 : s.art === "lande" ? s.p.k > 0.6 && a * this.schmal < 75000 : a > 24000);
       for (const s of this.schilder) if (s.nr != null) s.verdeckt = s.vorn && !this.sichtbar(s);
       // Fähnchen selbst bleiben frei von fremden Namen
-      for (const s of this.schilder) if (s.nr != null && s.vorn && a < 160000) belegt.push([s.sx - 3, s.sy - this.gross * (s.p.art === "start" ? 1 : 0.74), s.sx + this.gross * 0.6, s.sy, s]);
+      for (const s of this.schilder) if (s.nr != null && s.vorn && s.p.k > 0.4 && (a * this.schmal < 160000 || s.nr === this.gewaehlt)) belegt.push([s.sx - 3, s.sy - this.gross * (s.p.art === "start" ? 1 : 0.74), s.sx + this.gross * 0.6, s.sy, s]);
       for (const m of this.marken.values()) if (m.frei && m.da) { const x = m.sx - m.b * m.mitte[0], y = m.sy - m.h * m.mitte[1]; belegt.push([x, y, x + m.voll, y + m.h, m]); }
       for (const s of [...this.schilder].sort((p, q) => rang(p) - rang(q) || p.w - q.w)) {
         let an = s.vorn && darf(s) && s.sx > -40 && s.sx < W + 40 && s.sy > -20 && s.sy < H + 40 && !(s.verdeckt && rang(s) > 1);
-        const stoert = () => belegt.some(([x0, y0, x1, y1, wer]) => wer !== s && s.lx < x1 + 4 && s.lx + s.b > x0 - 4 && s.ly < y1 + 1 && s.ly + s.h > y0 - 1);
+        const stoert = () => s.ly < kopf || belegt.some(([x0, y0, x1, y1, wer]) => wer !== s && s.lx < x1 + 4 && s.lx + s.b > x0 - 4 && s.ly < y1 + 1 && s.ly + s.h > y0 - 1);
         if (an && s.art === "gebiet") {      // Gebietsnamen weichen ein Stück zur Seite, nach oben oder unten aus, statt zu verschwinden (Nachbargebiete liegen dicht beieinander)
           const h = s.h + 7, w = s.weg || [0, 0], x = s.lx - w[0] * s.b, y = s.ly - w[1] * h; an = false;
-          for (const weg of AUSWEICHEN) { s.lx = x + weg[0] * s.b; s.ly = y + weg[1] * h; if (s.ly > 0 && !stoert()) { s.weg = weg; an = true; break; } }
+          let bester = 1e9, wo = null; for (const weg of AUSWEICHEN) {      // freie Stelle mit dem kürzesten Weg; die bisherige bekommt einen Vorsprung, sonst springen die Schilder beim Drehen
+            s.lx = klemme(x + weg[0] * s.b, 4, Math.max(4, W - s.b - 4)); s.ly = Math.max(kopf, y + weg[1] * h); const kosten = Math.hypot(s.lx - x, (s.ly - y) * 1.3) - (weg === s.platz ? 26 : 0);
+            if (kosten < bester && !stoert()) { bester = kosten; wo = [weg, s.lx, s.ly]; } }
+          if (wo) { [s.platz, s.lx, s.ly] = wo; s.weg = [(s.lx - x) / s.b, (s.ly - y) / h]; an = true; }
           if (!an) { s.weg = null; s.lx = x; s.ly = y; }
         } else if (an && rang(s) > 0) an = !stoert();
         if (an) belegt.push([s.lx, s.ly, s.lx + s.b, s.ly + s.h, s]); if (an !== s.an) { s.an = an; s.e.classList.toggle("an", an); }
@@ -236,7 +262,7 @@ export class Karte3D {
     if (!this.insel?.fertig || !this.q("#karteLaden").hidden) return; this.uhr += dt; this.tastatur(dt); this.setzeKamera(dt);
     this.gross = (this.w.touch ? 30 : 32) * (1.25 - 0.45 * glatt(60000, 500000, this.ist.a));
     this.aufsatz?.bild?.(dt, jetzt); const ruhig = Math.abs(this.soll.a / this.ist.a - 1) < 0.5; if (ruhig) this.insel.fein(this.kam, jetzt, this.w.touch ? { hoechstens: 44, nah: 17000, mittel: 58000 } : { hoechstens: 72, nah: 24000, mittel: 78000 });
-    this.insel.vorZeichnen(this.kam, innerWidth, innerHeight, this.uhr, this.gross);
+    this.stufeFahnen(); this.insel.vorZeichnen(this.kam, innerWidth, innerHeight, this.uhr, this.gross);
     this.w.nachbild.zeichne(this.insel.szene, this.kam); this.schreibe(jetzt); this.schreibeMarken();
   }
 }

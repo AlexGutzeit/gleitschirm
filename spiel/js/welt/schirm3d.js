@@ -196,6 +196,7 @@ function zwischen(mesh, a, b) {
   mesh.scale.set(1, l, 1);
 }
 
+const GURT_KIPP = 2.73;      // rad je m Gewichtsverlagerung: voll belastet (0,16 m) 25° Neigung des Gurtzeugs [A] (bis 30.12.2026 15°, laut Alex zu wenig)
 // Maße des Piloten (m), Ursprung = Mitte zwischen den Karabinern; Oberkörper um 32° zurückgelehnt (Liegegurtzeug)
 const KARABINER_X = 0.21, GURT_LAENGE = 0.53;
 const STEH_GURT = new THREE.BoxGeometry(0.013, 1, 0.003); let STEH_STOFF = null;      // Tragegurte der Gelandeten, für alle dieselben
@@ -398,7 +399,7 @@ export class Schirm3D {
   /** Mitflieger zeichnen: d = Abstand zur Kamera, px = Winkel eines Bildpunkts, formNeu: Kappe neu formen (Bremse, Klapper) */
   aktualisiereMitflieger(z, p, d, px, formNeu, sicht = 7 * px, blende = 1) {
     this.gruppe.position.set(p.x, p.y, p.z); this.gruppe.quaternion.set(z.qq.x, z.qq.y, z.qq.z, z.qq.w);
-    this.figur.rotation.set(z.pilot?.nick || 0, z.pilot?.gier || 0, -2 * (z.ws || 0) * this.S.wsMax, "YXZ");
+    this.figur.rotation.set(z.pilot?.nick || 0, z.pilot?.gier || 0, -GURT_KIPP * (z.ws || 0) * this.S.wsMax, "YXZ");
     if (formNeu) for (const k in this.ziele) this.ziele[k].forEach((v, i) => v.copy(this.vorlage.ziele[k][i]).applyEuler(this.figur.rotation).add(this.K0));      // Gurtenden drehen mit
     if (formNeu) this.griffe.forEach((v, i) => v.copy(this.vorlage.griffe[i]).applyEuler(this.figur.rotation).add(this.K0));
     // Sichthilfe [A]: Das Auge löst rund fünfmal feiner auf als ein Bildschirm (≈ 0,3 gegen 1,5 Tausendstel) und findet einen Schirm in 3 km. Damit das
@@ -573,9 +574,9 @@ export class Schirm3D {
     // Gewicht verlagern: Pilot rückt zur Seite, das Gurtzeug neigt sich zur belasteten Seite, der Oberkörper noch etwas mehr
     // Eigenes Pendeln und Verdrehen gegenüber der Kappe um die Karabinermitte
     const pn = z.pilot?.nick || 0, pg = z.pilot?.gier || 0;
-    this.pilot.position.set(K0.x + 0.8 * ws * Math.cos(pg), K0.y, K0.z - 0.8 * ws * Math.sin(pg));
-    this.pilot.rotation.set(pn, pg, -2 * ws, "YXZ");      // ws = Verlagerung in m; das Gurtzeug kippt voll belastet um gut 15°
-    this.oben.rotation.z = -1.2 * ws;
+    this.pilot.position.set(K0.x + 0.9 * ws * Math.cos(pg), K0.y, K0.z - 0.9 * ws * Math.sin(pg));
+    this.pilot.rotation.set(pn, pg, -GURT_KIPP * ws, "YXZ");      // ws = Verlagerung in m; das Gurtzeug kippt voll belastet um 25°
+    this.oben.rotation.z = -1.0 * ws;
     this.pilot.updateMatrix(); this.oben.updateMatrix();
     const mP = this.pilot.matrix, mO = this._m.multiplyMatrices(mP, this.oben.matrix);
     // Figur: Sitz, Rumpf und Kopf. Der Kopf schaut in die Kurve und hält sich dabei etwas aufrecht

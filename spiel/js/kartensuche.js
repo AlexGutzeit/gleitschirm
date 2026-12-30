@@ -61,7 +61,7 @@ export class KartenSuche {
     const I = this.K.insel; if (!I || this.fuer === I) return; this.fuer = I;
     const drauf = (x, z) => Math.hypot(x, z) < I.randBei(x, z) * 0.985, neu = (name, art, x, z, w, mehr) => ({ name, art, x, z, w, s: einfach(name), ...mehr });
     const L = this.liste = I.plaetze.map((p, nr) => neu(p.name, p.art === "start" ? "Startplatz" : "Landeplatz", p.x, p.z, p.art === "start" ? 78 : 55, { nr, hoehe: p.hoehe, s2: [einfach(p.gebietName)], ab: 34 }));
-    for (const s of this.K.schilder) if (s.art === "gebiet") L.push(neu(s.e.textContent, "Fluggebiet", s.x, s.z, 95, { weit: s.weit, s2: [einfach(I.d.gebiete.find((g) => g.name === s.e.textContent)?.untertitel || "")], ab: 34 }));
+    for (const s of this.K.schilder) if (s.art === "gebiet") L.push(neu(s.name, "Fluggebiet", s.x, s.z, 95, { weit: s.weit, s2: [einfach(I.d.gebiete.find((g) => g.name === s.e.textContent)?.untertitel || "")], ab: 34 }));
     try {
       this.namen ??= abruf("kacheln/uebersicht/suche.gz", "arrayBuffer").then(entpacke).then((b) => JSON.parse(new TextDecoder().decode(b)));
       const d = await this.namen; if (this.fuer !== I) return; this.fehlt = false;
@@ -99,7 +99,7 @@ export class KartenSuche {
   /** Hinschwenken; im Menü dazu die Karteikarte unten */
   nimm(e) {
     const K = this.K; const name = this.name(e); this.feld.value = name; this.q("#kSucheLeer").hidden = false; this.feld.blur(); this.q("#kTreffer").hidden = true; K.geschoben = true; K.zeigePlatz(e.nr ?? -1);
-    const weit = { Startplatz: 17000, Landeplatz: 13000, Fluggebiet: e.weit, Ort: 9000 + 1900 * (e.mass || 3), Berg: 15000, Gebirge: klemme((e.mass || 25) * 1700, 32000, 260000), See: klemme(9000 + (e.mass || 1) * 2300, 11000, 90000), Tal: klemme(12000 + (e.mass || 6) * 1500, 16000, 110000), Pass: 13000, "Hütte": 12000, Burg: 11000, Gegend: 13000 }[e.art] || 16000;
+    const weit = { Startplatz: 17000, Landeplatz: 13000, Fluggebiet: e.weit / this.K.schmal, Ort: 9000 + 1900 * (e.mass || 3), Berg: 15000, Gebirge: klemme((e.mass || 25) * 1700, 32000, 260000), See: klemme(9000 + (e.mass || 1) * 2300, 11000, 90000), Tal: klemme(12000 + (e.mass || 6) * 1500, 16000, 110000), Pass: 13000, "Hütte": 12000, Burg: 11000, Gegend: 13000 }[e.art] || 16000;
     K.fliegeZu(e.x, e.z, weit, weit > 60000 ? 0.62 : 0.5); if (e.nr != null && !K.aufsatz || e.art === "Fluggebiet") return;
     const m = document.createElement("div"), s = document.createElement("span"); m.className = "marke pin fund"; s.textContent = name; m.append(document.createElement("i"), s); K.setzeMarke("fund", m, e.x, e.z, K.insel.hoehe(e.x, e.z), { mitte: [0, 1], frei: true });
     if (!K.aufsatz) K.zeigeFund(name, this.text(e), e.x, e.z);
