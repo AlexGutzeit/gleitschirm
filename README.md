@@ -208,6 +208,7 @@ node test/manoever.mjs       # Fullstall, Klapper mit und ohne Gegensteuern
 node test/zusammenstoss.mjs  # Rettungsschirm, Zusammenstöße, Wirbelschleppe
 node test/harte_luft.mjs     # wie oft es im Lee und in kräftiger Thermik klappt, mit und ohne Reaktion
 node test/klassen.mjs        # alle Schirme: Leistung, Klapper, Spirale, Trudeln (mit --schreiben neu eichen)
+node test/front.mjs          # Wann klappt die ganze Vorderkante? Abwindkanten je Schirm und Gas, dazu die Meldung im Flug
 node test/luft.mjs           # Massenerhalt des Windfelds und Testflüge mit einem Regel-Piloten
 node test/abstieg.mjs        # Ohren, B-Stall und Steilspirale mit allen Schirmen
 node test/schauer.mjs        # Schauer: Massenerhalt, Ablauf der Böenfront, Zahl der Zellen je Wetterlage

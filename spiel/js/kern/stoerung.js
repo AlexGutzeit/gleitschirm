@@ -1,4 +1,5 @@
 // stoerung.js – was ein Pilot tut, wenn die Kappe klappt, abreißt oder sich verhängt. Für Autopilot und Mitflieger, ohne three.js.
+//   Dazu klapperArt(): Front- oder Seitenklapper, für die Meldung im Flug.
 //   fange(S, z, ein, F, dt, agl): ein = was er sonst gerade steuern würde, F = sein Gedächtnis ({}, bleibt über den Flug), agl = Höhe über Grund (m).
 //   Rückgabe: Steuerung für schritt(), solange etwas zu retten ist, sonst null. retter: true = er zieht den Rettungsschirm.
 // Reihenfolge wie im Sicherheitstraining: Kurs halten (Gewicht und dosierte Bremse auf der offenen Seite), dann öffnen (pumpen, Stabiloleine). Beim Abriss
@@ -36,4 +37,18 @@ export function fange(S, z, ein, F, dt, agl = 999) {
   F.takt = (F.takt || 0) + dt; const pumpt = F.seit > 1.4 && hin < 0.5 && !W ? Math.max(0, Math.sin(F.takt * 2 * Math.PI / 1.1)) * 0.65 : 0;
   const raus = { gewicht: -s, beschleuniger: 0, bremseL: s < 0 ? pumpt : gegen, bremseR: s < 0 ? gegen : pumpt }; if (W && F.seit > 1.2) raus.ohren = 1;
   return raus;
+}
+
+/**
+ * Welche Art Klapper ist das? Für die Meldung im Flug. F = Gedächtnis ({}): Entschieden wird im ersten Drittel einer Sekunde, danach bleibt es dabei, bis
+ * die Kappe wieder steht (sonst wechselte die Meldung beim Aufgehen oder bei einem Gegenklapper). Gewollt angelegte Ohren zählen nicht.
+ * Rückgabe: "" (keiner), "front" (beide Seiten ähnlich weit, die Mitte am meisten), "beide" (nur beide Enden), "links" oder "rechts".
+ */
+export function klapperArt(S, z, F) {
+  if (!z._ohrHalt || !(z.geklappt - (z.ohrNach ? 0.3 : 0) > (F.art ? 0.06 : 0.12))) { F.art = ""; return ""; }
+  if (F.art && z.t - F.von > 0.35) return F.art;
+  let l = 0, r = 0, mitte = 0, breit = 0, ganz = 0;
+  for (let i = 0; i < S.N; i++) { const s = S.stuecke[i], zu = Math.max(0, 1 - z.f[i] - z._ohrHalt[i]) * s.S; ganz += s.S; if (s.seite < 0) l += zu; else r += zu; if (Math.abs(s.u) < 0.35) { mitte += zu; breit += s.S; } }
+  if (!F.art) F.von = z.t;
+  return F.art = Math.abs(l - r) > 0.4 * Math.max(l, r) ? (l > r ? "links" : "rechts") : mitte / breit > 0.8 * (l + r) / ganz ? "front" : "beide";
 }

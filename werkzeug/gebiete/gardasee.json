@@ -271,6 +271,72 @@
    "lat": 45.80628,
    "lon": 10.52844,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Dimaro (Val di Sole)",
+   "lat": 46.32251,
+   "lon": 10.85588,
+   "quelle": "trentino.com, Paragliding Val di Sole (30.12.2026): Landung Dimaro; Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft, Lage ANNAHME"
+  },
+  {
+   "name": "Pellizzano (Val di Sole)",
+   "lat": 46.3081,
+   "lon": 10.7515,
+   "quelle": "trentino.com, Paragliding Val di Sole (30.12.2026): Landung Pellizzano; Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft, Lage ANNAHME"
+  },
+  {
+   "name": "Cogolo (Val di Peio)",
+   "lat": 46.35957,
+   "lon": 10.6886,
+   "quelle": "Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft (ANNAHME)"
+  },
+  {
+   "name": "Carisolo (Val Rendena)",
+   "lat": 46.16507,
+   "lon": 10.7541,
+   "quelle": "gulliver.it, Volo libero (Stand 2008): Ebene von Carisolo, ≈ 800 m, 300 m lang, Windsack; Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft, Lage ANNAHME"
+  },
+  {
+   "name": "Andalo",
+   "lat": 46.17233,
+   "lon": 11.01436,
+   "quelle": "Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft (ANNAHME)"
+  },
+  {
+   "name": "Fai della Paganella",
+   "lat": 46.1861,
+   "lon": 11.0772,
+   "quelle": "Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft (ANNAHME)"
+  },
+  {
+   "name": "Margone (Monte Gazza)",
+   "lat": 46.06725,
+   "lon": 10.96417,
+   "quelle": "freedome.it (30.12.2026): Landung nahe Margone; Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft, Lage ANNAHME"
+  },
+  {
+   "name": "Ranzo (Valle dei Laghi)",
+   "lat": 46.06003,
+   "lon": 10.94208,
+   "quelle": "Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft (ANNAHME)"
+  },
+  {
+   "name": "Lagolo",
+   "lat": 46.0385,
+   "lon": 11.0062,
+   "quelle": "Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft (ANNAHME)"
+  },
+  {
+   "name": "Kalterer See Süd",
+   "lat": 46.3695,
+   "lon": 11.2612,
+   "quelle": "kalterersee.com (30.12.2026): südliches Ufer des Kalterer Sees; Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft, Lage ANNAHME"
+  },
+  {
+   "name": "Graun (Kurtatsch)",
+   "lat": 46.33286,
+   "lon": 11.22394,
+   "quelle": "Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft (ANNAHME)"
   }
  ]
 }

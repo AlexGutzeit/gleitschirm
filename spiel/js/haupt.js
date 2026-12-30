@@ -18,7 +18,7 @@ import { Himmel } from "./welt/himmel.js";
 import { Schirm3D } from "./welt/schirm3d.js";
 import { ladeFigur } from "./welt/pilotfigur.js";
 import { baueMitflieger } from "./kern/mitflieger.js";
-import { baueAutopilot } from "./kern/autopilot.js";
+import { baueAutopilot } from "./kern/autopilot.js"; import { klapperArt } from "./kern/stoerung.js";
 import { Mitflieger3D } from "./welt/mitflieger3d.js";
 import { Wald } from "./welt/wald.js";
 import { vonVorn } from "./welt/tiefe.js";
@@ -816,7 +816,8 @@ function anzeige(m, hb) {
   // Am Rechner mit Zahl und eingestelltem Wert (Strich): Der Schirm folgt dem Rad erst nach einem Augenblick
   if (!istTouch) { const g = flug.auto ? z.bar : steuerung.ein.beschleuniger; $("gasText").textContent = `Gas ${Math.round(g * 100)} %`; $("gasSoll").style.left = `${g * 100}%`; $("gas").classList.toggle("neu", performance.now() - (steuerung.gasNeu ?? -1e9) < 1300); }
   const not = !flug.gelandet && !z.rettung && !flug.auto && inNot(); $("kRetter").hidden = !not; if (not) $("kRetter").textContent = istTouch ? "Rettung ziehen" : "Rettung ziehen: Taste F";
-  const meld = z.rettung ? (z.rettung.offen < 1 ? "Rettung öffnet" : "") : z.verhaengt?.seil ? `Verhängt${flug.verhaengtMit ? ` mit ${flug.verhaengtMit}` : ""}!` : flug.krawatte ? `Verhänger ${flug.krawatte}!${flug.auto ? "" : ` ${flug.krawatte === "links" ? "Rechts" : "Links"} gegenhalten, Stabilo${istTouch ? "" : " (O)"}`}` : z.geklappt - (z.ohrNach ? 0.3 : 0) > 0.15 ? "Klapper!" : z.bStall > 0 || z.bNach > 0 ? "" : z.abrissAnteil > 0.3 ? (z.ohren > 0 ? "Sackflug! Ohren auf, Gas" : "Strömungsabriss!") : "";
+  const klapp = klapperArt(S, z, flug.klapper ??= {});
+  const meld = z.rettung ? (z.rettung.offen < 1 ? "Rettung öffnet" : "") : z.verhaengt?.seil ? `Verhängt${flug.verhaengtMit ? ` mit ${flug.verhaengtMit}` : ""}!` : flug.krawatte ? `Verhänger ${flug.krawatte}!${flug.auto ? "" : ` ${flug.krawatte === "links" ? "Rechts" : "Links"} gegenhalten, Stabilo${istTouch ? "" : " (O)"}`}` : klapp ? (klapp === "front" ? "Frontklapper!" : klapp === "beide" ? "Klapper beidseitig!" : `Klapper ${klapp}!`) : z.bStall > 0 || z.bNach > 0 ? "" : z.abrissAnteil > 0.3 ? (z.ohren > 0 ? "Sackflug! Ohren auf, Gas" : "Strömungsabriss!") : "";
   const hilfe = !flug.auto && !flug.gelandet && !z.rettung; $("kOhren").hidden = !hilfe || (!istTouch && !steuerung.ein.ohren && !flug.krawatte); $("kOhren").textContent = flug.krawatte ? "Stabilo" : "Ohren"; $("kBStall").hidden = !hilfe || S.d.leinen <= 2 || (!istTouch && !steuerung.ein.bStall);
   $("kOhren").classList.toggle("an", !!steuerung.ein.ohren); $("kBStall").classList.toggle("an", !!steuerung.ein.bStall);
   $("meldung").hidden = !meld; $("meldung").textContent = meld; $("meldung").classList.toggle("lang", meld.length > 26);
