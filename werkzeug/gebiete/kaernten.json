@@ -125,8 +125,8 @@
   },
   {
    "name": "Kanzelhöhe (Gerlitzen)",
-   "lat": 46.67364,
-   "lon": 13.89618,
+   "lat": 46.67353,
+   "lon": 13.89681,
    "richtung": "SO",
    "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
@@ -139,10 +139,10 @@
   },
   {
    "name": "Radsberg (Ebenthal)",
-   "lat": 46.57232,
-   "lon": 14.40193,
+   "lat": 46.57243,
+   "lon": 14.40224,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), auch Drachen; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
+   "quelle": "OSM (Auszug 28.–30.12.2026), auch Drachen; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME); am Luftbild geprüft"
   },
   {
    "name": "Grpišca (Kranjska Gora)",
@@ -160,24 +160,24 @@
   },
   {
    "name": "Kaiserburg (Bad Kleinkirchheim)",
-   "lat": 46.78892,
-   "lon": 13.83075,
+   "lat": 46.79039,
+   "lon": 13.8304,
    "richtung": "W",
-   "quelle": "Tandemflüge laut checkyeti.com (30.12.2026): Start 2055 m, Landung bei der Kaiserburgbahn 1087 m. Stelle aus den Höhen gesucht, am Luftbild noch zu prüfen (ANNAHME)"
+   "quelle": "Tandemflüge laut checkyeti.com (30.12.2026): Start 2055 m, Landung bei der Kaiserburgbahn 1087 m. Stelle aus den Höhen gesucht (ANNAHME); am Luftbild geprüft: Weide nördlich des Speicherteichs, 1966 m"
   },
   {
    "name": "Priedröf (Bad Kleinkirchheim)",
-   "lat": 46.81913,
-   "lon": 13.74284,
+   "lat": 46.81934,
+   "lon": 13.743,
    "richtung": "O",
-   "quelle": "flyappi.org (30.12.2026): O, S, W, im Osten am besten. Stelle aus den Höhen gesucht, am Luftbild noch zu prüfen (ANNAHME)"
+   "quelle": "flyappi.org (30.12.2026): O, S, W, im Osten am besten. Stelle aus den Höhen gesucht (ANNAHME); am Luftbild geprüft"
   },
   {
    "name": "Dreiländereck (Arnoldstein)",
-   "lat": 46.52345,
-   "lon": 13.71638,
+   "lat": 46.52323,
+   "lon": 13.7145,
    "richtung": "N",
-   "quelle": "als Fluggebiet genannt (Tandemanbieter, 30.12.2026). Stelle aus den Höhen gesucht, am Luftbild noch zu prüfen (ANNAHME)"
+   "quelle": "als Fluggebiet genannt (Tandemanbieter, 30.12.2026). Stelle aus den Höhen gesucht (ANNAHME); am Luftbild geprüft: Bergwiese neben der Bergstation, 1500 m"
   }
  ],
  "landeplaetze": [
@@ -222,6 +222,24 @@
    "lat": 47.10416,
    "lon": 14.10497,
    "quelle": "Flugschule Aufwind, Fluggebiete Murtal (aufwind.at, 30.12.2026): 790 m"
+  },
+  {
+   "name": "Bad Kleinkirchheim (Kaiserburgbahn)",
+   "lat": 46.81243,
+   "lon": 13.80054,
+   "quelle": "ANNAHME: Wiese neben der Talstation der Kaiserburgbahn (Tandemflüge landen laut checkyeti.com „bei der Kaiserburgbahn“), Stelle am Luftbild gewählt"
+  },
+  {
+   "name": "Seltschach (Arnoldstein)",
+   "lat": 46.54011,
+   "lon": 13.71036,
+   "quelle": "ANNAHME: Wiese bei der Talstation der Dreiländereck-Bahn, am Luftbild gewählt"
+  },
+  {
+   "name": "Kranjska Gora",
+   "lat": 46.48865,
+   "lon": 13.78688,
+   "quelle": "ANNAHME: Wiese am Ortsrand, am Luftbild gewählt"
   }
  ]
 }

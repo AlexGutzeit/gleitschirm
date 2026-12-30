@@ -8,7 +8,7 @@ neutraler Fels; die Höhen dafür kommen aus hoehe.gz), sonst stünde dort ein b
 bleiben im Zwischenspeicher.
 """
 import sys, array, gzip, importlib.util, io, json, os, time, urllib.request
-from PIL import Image
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
     sys.exit("ABBRUCH: Rohdaten sind nicht eingebunden (./rohdaten.sh an)")      # sonst hielte das Werkzeug alles für fehlend, siehe rohdaten.mjs
@@ -76,6 +76,7 @@ def luecke(x, y):
 
 
 bild, geholt = Image.new("RGB", (d["nx"] * T, d["ny"] * T)), 0
+fertig = Image.new("L", bild.size)             # wo die Kacheln eines Gebiets liegen
 for j in range(d["ny"]):
     for i in range(d["nx"]):
         x, y = d["x"] + i, d["y"] + j
@@ -86,5 +87,31 @@ for j in range(d["ny"]):
             k = luecke(x, y)
             geholt += 1
         bild.paste(k.resize((T, T), Image.LANCZOS), (i * T, j * T))
+        if p:
+            fertig.paste(255, (i * T, j * T, (i + 1) * T, (j + 1) * T))
+
+
+def meer_gleich(bild, fertig):
+    """Offenes Meer einheitlich: Die Satellitenquelle hat weit draußen eine leere Fläche, und die Lückenkacheln sind blauer als die fertigen. Ab
+    ≈ 3 km vor der Küste gilt überall die mittlere Meeresfarbe der fertigen Kacheln, zum Ufer hin bleibt das Bild."""
+    tief = Image.new("L", (W, H)); tief.putdata([255 if h <= 0 else 0 for h in hoehen])
+    tief = tief.resize(bild.size, Image.BILINEAR).point(lambda v: 255 if v > 127 else 0)
+    r, _, b = bild.split()
+    blau = ImageChops.subtract(b, r).point(lambda v: 255 if v > 12 else 0)      # Marschland unter Meereshöhe bleibt draußen
+    see = ImageChops.multiply(tief, blau).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(24))
+    see = see.point(lambda v: round(255 * (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (v / 255 - 0.72) / 0.26)))))
+    # tiefblaues Wasser der Lückenkacheln bis ans Ufer mitnehmen (türkise Flachwasser bleiben)
+    g = bild.getchannel("G"); satt = ImageChops.multiply(ImageChops.subtract(b, g).point(lambda v: 255 if v > 22 else 0), ImageChops.invert(fertig))
+    satt = ImageChops.multiply(satt, tief.filter(ImageFilter.MaxFilter(5))).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.GaussianBlur(1))
+    see = ImageChops.lighter(see, satt)
+    probe = ImageChops.multiply(see, fertig).point(lambda v: 255 if v > 240 else 0)
+    if not probe.getbbox():
+        return bild
+    farbe_meer = tuple(round(v) for v in ImageStat.Stat(bild, probe).median)
+    print("Meeresfarbe", farbe_meer)
+    return Image.composite(Image.new("RGB", bild.size, farbe_meer), bild, see)
+
+
+bild = meer_gleich(bild, fertig)
 bild.save(f"{K}/uebersicht/bild.jpg", quality=84, optimize=True, progressive=True)
 print(f"{bild.width} × {bild.height}, {geholt} Lückenkacheln, {os.path.getsize(f'{K}/uebersicht/bild.jpg') / 1e6:.2f} MB")

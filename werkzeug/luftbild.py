@@ -208,10 +208,13 @@ def grenzmaske(quelle, z, x, y):
     x0, y1 = -math.pi * R + x * w, math.pi * R - y * w
     m = Image.new("L", (512, 512), 0)
     zeichnen = ImageDraw.Draw(m)
-    for rolle, p, (a, b, c, e) in sorted((r for n in namen for r in _grenzen[n]), key=lambda r: r[0] != "outer"):
+    rnd = w / 64
+    for rolle, stuecke, (a, b, c, e) in sorted((r for n in namen for r in _grenzen[n]), key=lambda r: r[0] != "outer"):
         if c < x0 or a > x0 + w or e < y1 - w or b > y1:
             continue
-        zeichnen.polygon([((px - x0) / w * 512, (y1 - py) / w * 512) for px, py in p], fill=255 if rolle == "outer" else 0)
+        # nur Grenzstücke an der Kachel Punkt für Punkt; ein Stück, dessen Umriss die Kachel nicht berührt, darf eine gerade Strecke sein (Füllung bleibt gleich)
+        zug = [q for u, v, m1, n1, q0 in stuecke for q in (q0 if u <= x0 + w + rnd and m1 >= x0 - rnd and v <= y1 + rnd and n1 >= y1 - w - rnd else q0[:1])]
+        zeichnen.polygon([((px - x0) / w * 512, (y1 - py) / w * 512) for px, py in zug], fill=255 if rolle == "outer" else 0)
     return m.filter(ImageFilter.MinFilter(3) if rand < 0 else ImageFilter.MaxFilter(3))
 
 
@@ -225,7 +228,10 @@ def _lies_grenze(name):
         for r in d["ringe"]:
             p = [(lon * math.pi / 180 * R, R * math.log(math.tan(math.pi / 4 + lat * math.pi / 360))) for lon, lat in r["punkte"]]
             xs, ys = [q[0] for q in p], [q[1] for q in p]
-            _grenzen[name].append((r["rolle"], p, (min(xs), min(ys), max(xs), max(ys))))
+            stuecke = []                                    # je 64 Punkte mit Umriss, der den ersten Punkt des nächsten Stücks einschließt
+            for i in range(0, len(p), 64):
+                q = p[i:i + 64]; k = q + [p[(i + 64) % len(p)] if i + 64 < len(p) else p[0]]; stuecke.append((min(e[0] for e in k), min(e[1] for e in k), max(e[0] for e in k), max(e[1] for e in k), q))
+            _grenzen[name].append((r["rolle"], stuecke, (min(xs), min(ys), max(xs), max(ys))))
 
 
 def beruehrt(quelle, z, x, y):
@@ -420,6 +426,26 @@ def feinbild(z, x, y, art, luts, lut_s2):
     return bild
 
 
+GROSSBILD = ("slowenien",)      # WMS, die ein z13-Feld in einem Stück (2048²) schneller liefern als eine einzelne 512er-Kachel (30.12.2026: 3 s gegen bis zu 35 s; Bild gleich)
+
+
+def grossbild(q, bx, by_, kacheln):
+    """fehlende WMS-Bilder eines z13-Felds aus EINER Anfrage schneiden und als Einzelkacheln in den Zwischenspeicher legen; klappt es nicht, holt wms() sie einzeln"""
+    fehlt = [(k, wms_ziel(q, *k)[1]) for k in kacheln]; fehlt = [(k, p) for k, p in fehlt if not os.path.exists(p)]
+    if len(fehlt) < 3:
+        return
+    url, pfad = wms_ziel(q, 13, bx, by_); url = url.replace("WIDTH=512&HEIGHT=512", "WIDTH=2048&HEIGHT=2048"); pfad = pfad.replace("/13/", "/13gross/"); daten = holen(url, pfad)
+    try:
+        g = Image.open(io.BytesIO(daten)).convert("RGB"); assert g.size == (2048, 2048)
+        for (z, x, y), p in fehlt:
+            n = 2048 >> (z - 13); i, j = (x - (bx << (z - 13))) * n, (y - (by_ << (z - 13))) * n; s = g.crop((i, j, i + n, j + n)); s = s if n == 512 else s.resize((512, 512), Image.BOX)
+            os.makedirs(os.path.dirname(p), exist_ok=True); s.save(p + ".teil", "JPEG", quality=95); os.replace(p + ".teil", p)
+    except Exception as f:
+        print(f"  Großbild {q} {bx}/{by_}: {f.__class__.__name__}, hole einzeln", flush=True)
+    if os.path.exists(pfad):
+        os.remove(pfad)
+
+
 def ergaenzen():
     """fehlende feine Kacheln blockweise holen, zusammensetzen, Rohdaten der Blöcke wieder löschen"""
     t0 = time.time(); luts = json.load(open(f"{KACHELN}/farbangleich.json")); lut_s2 = luts.pop("sentinel2", None)
@@ -439,6 +465,9 @@ def ergaenzen():
             if z > 13:                                  # z13 bleibt liegen: die Quellen mit Vorrang werden dort nachgeschlagen
                 weg.update(p for _, p in ziele)
         # acht Blöcke nebeneinander; der Takt je Dienst (≤ 4 Anfragen/s) gilt für alle zusammen
+        for q in GROSSBILD:
+            if q in QUELLEN:
+                grossbild(q, bx, by_, [(z, x, y) for z, x, y, art in liste if z > 13 and art != "a" and beruehrt(q, z, x, y)])
         for z, x, y, art in liste:
             bild = feinbild(z, x, y, art, luts, lut_s2)
             if zaehler["fehler"] > fehler:              # lieber fehlen lassen und beim nächsten Lauf neu versuchen als ein Loch speichern

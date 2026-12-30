@@ -44,6 +44,11 @@ x0, x1, y0, y1 = min(k[0] for k in ort), max(k[0] for k in ort), min(k[1] for k 
 
 
 def roh(z, x, y):
+    """Rohbild wie in farbe.rohbild(), nur ohne Kantenausgleich"""
+    b = roh_bild(z, x, y); return b and farbe.entdunsten(b, z, x, y)
+
+
+def roh_bild(z, x, y):
     teil = 2 ** (z - 13); g = ort.get((x // teil, y // teil))
     for p in (f"{g}/bild-schneefrei/{z}/{x}/{y}.jpg", f"{g}/bild-roh/{z}/{x}/{y}.jpg") if g else ():
         if os.path.exists(p):
@@ -363,10 +368,10 @@ def treppen(L):
     for h in H["treppen"]:
         if not any((math.floor(x), math.floor(y)) in ort for x, y in h["punkte"]):
             continue
-        print(f"Treppe {h['name']}", flush=True); P = treppe_messen(h["punkte"]); a = {"richtung": "s", "treppe": P, "von": P[0][1], "bis": P[-1][1], "stuecke": len(P) - 1, "guete": 0,
+        print(f"Treppe {h['name']}", flush=True); P = h["punkte"] if h.get("genau") else treppe_messen(h["punkte"]); r = h.get("richtung", "s"); l = 0 if r == "w" else 1; a = {"richtung": r, "treppe": P, "von": P[0][l], "bis": P[-1][l], "stuecke": len(P) - 1, "guete": 0,
             "von_an": None, "bis_an": None, "von_ecke": False, "bis_ecke": False, "knoten": {}}
         for n in range(math.floor(a["von"]) - 2, math.ceil(a["bis"]) + 2):       # Lage je Kachelzeile (für Kanten, die hier enden)
-            m = min(max(n + 0.5, a["von"]), a["bis"]); a["knoten"][n] = next(((p[0] + q[0]) / 2 for p, q in zip(P, P[1:]) if min(p[1], q[1]) <= m <= max(p[1], q[1]) and abs(p[1] - q[1]) > abs(p[0] - q[0])), P[0][0])
+            m = min(max(n + 0.5, a["von"]), a["bis"]); a["knoten"][n] = next(((p[1 - l] + q[1 - l]) / 2 for p, q in zip(P, P[1:]) if min(p[l], q[l]) <= m <= max(p[l], q[l]) and abs(p[l] - q[l]) > abs(p[1 - l] - q[1 - l])), P[0][1 - l])
         L.append(a)
         for v in h.get("anschluss", []):
             k = min((b for b in L if b["richtung"] == "w" and not b.get("treppe")), key=lambda b: abs(farbe.kantenlage(b, v["bei"]) - v["lage"]))
@@ -402,14 +407,17 @@ def kennlinien(hA, hB):
 def messen(auftrag):
     """Verteilungen beiderseits der Kante i in Kachel n (schon ausgeglichene kürzere Kanten eingerechnet): je Kanal zwei Histogramme"""
     i, n = auftrag; a = farbe.BLOECKE[i]
-    if a.get("treppe"):                          # Zeile n: alle Kacheln, durch die der Linienzug dort läuft; Streifen 2–16 Punkte beiderseits
-        aus = [[0] * 768, [0] * 768]; X = [p[0] for p in a["treppe"]]
-        for x in range(math.floor(min(X) - 0.04), math.floor(max(X) + 0.04) + 1):
-            b = roh(13, x, n)
+    if a.get("treppe"):                          # Zeile (Spalte) n: alle Kacheln, durch die der Linienzug dort läuft; Streifen 2–16 Punkte beiderseits, ohne Seen
+        aus = [[0] * 768, [0] * 768]; X = [p[1 if a["richtung"] == "w" else 0] for p in a["treppe"]]
+        for j in range(math.floor(min(X) - 0.04), math.floor(max(X) + 0.04) + 1):
+            x, y = (n, j) if a["richtung"] == "w" else (j, n); b = roh(13, x, y)
             if b:
-                ab, seite = farbe.treppe_lage(a, 13, x, n)
+                ab, seite = farbe.treppe_lage(a, 13, x, y)
                 if ab.getextrema()[0] < 16 / 512:
-                    b = farbe.bloecke_ausgleichen(b, 13, x, n, range(i)); nah = ab.point(lambda v: v * 512).convert("L").point([255 if 2 <= v < 16 else 0 for v in range(256)])
+                    b = farbe.bloecke_ausgleichen(b, 13, x, y, range(i)); nah = ab.point(lambda v: v * 512).convert("L").point([255 if 2 <= v < 16 else 0 for v in range(256)])
+                    see = f"{ort[(x, y)]}/wasser/13/{x}/{y}.png"
+                    if os.path.exists(see):
+                        nah = ImageChops.subtract(nah, Image.open(see).convert("L").resize((512, 512)).point(lambda v: 255 if v else 0))
                     for s, m in enumerate((seite.point(lambda v: v * -255 + 255), seite.point(lambda v: v * 255))):
                         aus[s] = [p + q for p, q in zip(aus[s], b.histogram(ImageChops.darker(nah, m.convert("L").point([255 if v == 255 else 0 for v in range(256)]))))]
         return i, n, [[h[256 * q:256 * q + 256] for h in aus] for q in range(3)] if min(map(sum, aus)) > 3000 else None

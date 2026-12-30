@@ -11,7 +11,8 @@
 #   255 ≙ ≥ 30 m, B = fließendes Wasser 0…255), dazu wasser/index.json: "z/x/y" → [Wasserspiegel, p10, p90, Wasseranteil]
 #   (Pegel = Median der Geländehöhe unter dem Wasser, in m; Anteil 0…1 der Kachelfläche).
 # Flächen: natural=water, waterway=riverbank, landuse=reservoir (Wege und Multipolygone, Ringe zusammengesetzt).
-# Flüsse nur als Linie (waterway=river/canal ohne Fläche): mit Breite aus dem Tag width, sonst 12 m bzw. 6 m.
+# Flüsse nur als Linie (waterway=river/canal ohne Fläche): mit Breite aus dem Tag width, sonst 12 m bzw. 6 m. Unglaubwürdige Breiten zählen nicht (ein Kanal bei Riva
+#   trug width=13759 und setzte das Sarcatal unter Wasser). Unterirdisches (tunnel, covered: Druckstollen, Verrohrungen) wird nicht gezeichnet (30.12.2026).
 import json, math, os, sys, time, urllib.request, urllib.parse, array
 from PIL import Image, ImageDraw, ImageChops, ImageFilter
 
@@ -182,6 +183,9 @@ def zahl(t):
     try: return float(str(t).replace(",", ".").split()[0])
     except Exception: return None
 
+def unterirdisch(t):
+    return t.get("tunnel", "no") != "no" or t.get("covered") == "yes" or t.get("location") == "underground"
+
 def merkmale(teile):
     schon = set()
     flaechen, linien = [], []        # flaechen: (aussen[], innen[], bbox, fläche, fluss); linien: (punkte, breite_m, bbox)
@@ -189,9 +193,13 @@ def merkmale(teile):
         if (e["type"], e["id"]) in schon: continue       # Felder überlappen
         schon.add((e["type"], e["id"]))
         t = e.get("tags", {})
+        if unterirdisch(t):
+            continue
         if e["type"] == "way" and t.get("waterway") in ("river", "canal"):
-            p = merk(e["geometry"])
-            b = zahl(t.get("width")) or (12.0 if t["waterway"] == "river" else 6.0)
+            p = merk(e["geometry"]); fluss = t["waterway"] == "river"
+            b = zahl(t.get("width")) or 0.0
+            if not 0.5 <= b <= (600.0 if fluss else 150.0):
+                b = 12.0 if fluss else 6.0
             linien.append((p, b, (min(x for x, _ in p), min(y for _, y in p), max(x for x, _ in p), max(y for _, y in p))))
             continue
         if t.get("intermittent") == "yes" or t.get("water") in ("wastewater",):
@@ -294,12 +302,18 @@ def main():
                 if not e: continue
                 rgb, pegel = e
                 os.makedirs(f"{AUS}/{z}/{x}", exist_ok=True)
-                rgb.save(f"{AUS}/{z}/{x}/{y}.png", optimize=True)
+                rgb.save(f"{AUS}/{z}/{x}/{y}.png.neu", "PNG", optimize=True); os.replace(f"{AUS}/{z}/{x}/{y}.png.neu", f"{AUS}/{z}/{x}/{y}.png")
                 index[f"{z}/{x}/{y}"] = pegel
                 n += 1
         print(f"  Stufe {z}: {n} Kacheln mit Wasser")
     json.dump({"q": "OSM-Mitwirkende (ODbL)", "k": index}, open(f"{AUS}/index.json", "w"), separators=(",", ":"))
-    print(f"fertig: {len(index)} Kacheln → {AUS}")
+    weg = 0                                      # Kacheln eines früheren Laufs, die kein Wasser mehr haben (farbe.py, schatten.py und das Hochladen gehen nach den Dateien)
+    for st in gebiet["stufen"]:
+        for x in range(st["x"][0], st["x"][1] + 1):
+            for y in range(st["y"][0], st["y"][1] + 1):
+                if f"{st['z']}/{x}/{y}" not in index and os.path.exists(f"{AUS}/{st['z']}/{x}/{y}.png"):
+                    os.remove(f"{AUS}/{st['z']}/{x}/{y}.png"); weg += 1
+    print(f"fertig: {len(index)} Kacheln → {AUS}" + (f", {weg} alte ohne Wasser entfernt" if weg else ""))
 
 if __name__ == "__main__":
     main()

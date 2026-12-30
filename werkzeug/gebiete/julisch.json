@@ -118,13 +118,6 @@
  ],
  "startplaetze": [
   {
-   "name": "Monte Scalutta (Attimis)",
-   "lat": 46.18402,
-   "lon": 13.33276,
-   "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
-  },
-  {
    "name": "Stol (Kobarid)",
    "lat": 46.27305,
    "lon": 13.47334,
@@ -135,6 +128,13 @@
    "name": "Stol unten (Kobarid)",
    "lat": 46.27114,
    "lon": 13.45901,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
+  },
+  {
+   "name": "Monte Scalutta (Attimis)",
+   "lat": 46.18402,
+   "lon": 13.33276,
    "richtung": "S",
    "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
@@ -154,10 +154,10 @@
   },
   {
    "name": "Mangart-Sattel (Mangrtsko sedlo)",
-   "lat": 46.43333,
-   "lon": 13.6405,
-   "richtung": "S",
-   "quelle": "soca-valley.com, Paragliding (abgerufen 30.12.2026), 1990 m, Richtung SW, S, SO, O, W; starker Talwind"
+   "lat": 46.43219,
+   "lon": 13.63878,
+   "richtung": "SW",
+   "quelle": "soca-valley.com, Paragliding (abgerufen 30.12.2026), 1990 m, Richtung SW, S, SO, O, W; starker Talwind; am Luftbild und Höhenmodell auf den Grashang südwestlich des Sattels gelegt (1978 m)"
   },
   {
    "name": "Matajur – Srednji vrh (Kobarid)",
@@ -168,10 +168,10 @@
   },
   {
    "name": "Ozben (Kobarid)",
-   "lat": 46.24959,
-   "lon": 13.60409,
+   "lat": 46.24937,
+   "lon": 13.60393,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 750 m, Richtung SW"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 750 m, Richtung SW; am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Kuk (Livek)",
@@ -193,13 +193,6 @@
    "lon": 13.72378,
    "richtung": "SW",
    "quelle": "OSM (Auszug 28.–30.12.2026), Richtung SE-SW"
-  },
-  {
-   "name": "Kopitnik (Vitovlje)",
-   "lat": 45.94556,
-   "lon": 13.77649,
-   "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
    "name": "Kobala (Tolmin)",
@@ -224,17 +217,17 @@
   },
   {
    "name": "Vogar (Bohinj)",
-   "lat": 46.2946,
-   "lon": 13.87542,
+   "lat": 46.29438,
+   "lon": 13.8756,
    "richtung": "SO",
-   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell; am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Studor (Bohinj)",
-   "lat": 46.29541,
-   "lon": 13.89999,
+   "lat": 46.29508,
+   "lon": 13.89969,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell; am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Kovk (Ajdovščina)",
@@ -245,10 +238,10 @@
   },
   {
    "name": "Galetovec (Bohinjska Bela)",
-   "lat": 46.33215,
-   "lon": 14.03821,
+   "lat": 46.33094,
+   "lon": 14.03808,
    "richtung": "NO",
-   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME); am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Mežakla (Jesenice)",
@@ -287,17 +280,17 @@
   },
   {
    "name": "Dobrča (Tržič)",
-   "lat": 46.37154,
-   "lon": 14.26229,
+   "lat": 46.37057,
+   "lon": 14.26104,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1230 m, Richtung E-SW"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1230 m, Richtung E-SW; am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Gozd (Tržič)",
-   "lat": 46.33907,
-   "lon": 14.33196,
+   "lat": 46.33927,
+   "lon": 14.33113,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 925 m, Richtung SE-SW; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 925 m, Richtung SE-SW; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME); am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Kriška gora (Tržič)",
@@ -322,10 +315,10 @@
   },
   {
    "name": "Zaplata (Preddvor)",
-   "lat": 46.3281,
-   "lon": 14.44133,
+   "lat": 46.32767,
+   "lon": 14.44164,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1290 m, Richtung SE-SW"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1290 m, Richtung SE-SW; am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Potoška gora West (Preddvor)",
@@ -336,10 +329,10 @@
   },
   {
    "name": "Potoška gora Süd (Preddvor)",
-   "lat": 46.3122,
-   "lon": 14.45458,
+   "lat": 46.31198,
+   "lon": 14.45365,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1150 m, Richtung aus dem Höhenmodell"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1150 m, Richtung aus dem Höhenmodell; am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Šmarna gora (Ljubljana)",
@@ -350,10 +343,10 @@
   },
   {
    "name": "Grajski hrib (Cerklje)",
-   "lat": 46.26521,
-   "lon": 14.50141,
+   "lat": 46.26523,
+   "lon": 14.50107,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 700 m, Richtung S"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 700 m, Richtung S; am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Racna gora (Lož)",
@@ -364,10 +357,10 @@
   },
   {
    "name": "Ambrož oben (Krvavec)",
-   "lat": 46.28183,
-   "lon": 14.52482,
+   "lat": 46.28149,
+   "lon": 14.52446,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1320 m, Richtung S-W"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1320 m, Richtung S-W; am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Ambrož unten (Krvavec)",
@@ -378,10 +371,10 @@
   },
   {
    "name": "Krvavec (Cerklje)",
-   "lat": 46.29623,
-   "lon": 14.52919,
-   "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
+   "lat": 46.29591,
+   "lon": 14.5281,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell; am Luftbild auf die freie Stelle daneben gelegt"
   },
   {
    "name": "Kamniški vrh – Planjava (Kamnik)",
@@ -431,9 +424,9 @@
   },
   {
    "name": "Vitovlje – Livešče",
-   "lat": 45.94286,
-   "lon": 13.71963,
-   "quelle": "OSM (Auszug 28.–30.12.2026)"
+   "lat": 45.94338,
+   "lon": 13.71916,
+   "quelle": "OSM (Auszug 28.–30.12.2026); am Luftbild auf die freie Wiese daneben gelegt"
   },
   {
    "name": "Tolmin",
@@ -455,12 +448,12 @@
   },
   {
    "name": "Lokavec (Kovk, Čaven)",
-   "lat": 45.86765,
-   "lon": 13.93348,
-   "quelle": "OSM (Auszug 28.–30.12.2026)"
+   "lat": 45.86809,
+   "lon": 13.93385,
+   "quelle": "OSM (Auszug 28.–30.12.2026); am Luftbild auf die freie Wiese daneben gelegt"
   },
   {
-   "name": "Dobrca - zmajarska ",
+   "name": "Dobrča Drachen (Begunje)",
    "lat": 46.3681,
    "lon": 14.18559,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
@@ -485,9 +478,9 @@
   },
   {
    "name": "Slivnica (Cerknica)",
-   "lat": 45.77851,
-   "lon": 14.38575,
-   "quelle": "OSM (Auszug 28.–30.12.2026)"
+   "lat": 45.77812,
+   "lon": 14.38494,
+   "quelle": "OSM (Auszug 28.–30.12.2026); am Luftbild auf die freie Wiese daneben gelegt"
   },
   {
    "name": "Črnava (Preddvor)",
@@ -500,6 +493,97 @@
    "lat": 46.25974,
    "lon": 14.49665,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Kred (Kobarid, Stol)",
+   "lat": 46.24619,
+   "lon": 13.51699,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
+  },
+  {
+   "name": "Cesta (Čaven)",
+   "lat": 45.89006,
+   "lon": 13.8671,
+   "quelle": "ANNAHME: freie Wiese bei Cesta, am Luftbild gewählt"
+  },
+  {
+   "name": "Bohinjska Bela (Galetovec)",
+   "lat": 46.34087,
+   "lon": 14.06125,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
+  },
+  {
+   "name": "Blejska Dobrava (Mežakla)",
+   "lat": 46.41754,
+   "lon": 14.09644,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
+  },
+  {
+   "name": "Žirovnica (Zabreška planina)",
+   "lat": 46.39631,
+   "lon": 14.13531,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
+  },
+  {
+   "name": "Planinsko polje (Grmada)",
+   "lat": 45.83208,
+   "lon": 14.26133,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz geprüft; am Luftbild noch zu prüfen; am Luftbild auf die freie Wiese daneben gelegt"
+  },
+  {
+   "name": "Dobrča Süd (Tržič)",
+   "lat": 46.34764,
+   "lon": 14.24371,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
+  },
+  {
+   "name": "Cerkniško polje West (Kalun)",
+   "lat": 45.77644,
+   "lon": 14.34013,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz geprüft; am Luftbild geprüft"
+  },
+  {
+   "name": "Šmartno (Šmarna gora)",
+   "lat": 46.11872,
+   "lon": 14.48021,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
+  },
+  {
+   "name": "Loška dolina (Racna gora)",
+   "lat": 45.70411,
+   "lon": 14.49968,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz geprüft; am Luftbild geprüft"
+  },
+  {
+   "name": "Stranje (Kamnik)",
+   "lat": 46.25404,
+   "lon": 14.59852,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
+  },
+  {
+   "name": "Ribčev Laz (Vogel, Bohinj)",
+   "lat": 46.27911,
+   "lon": 13.8885,
+   "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
+  },
+  {
+   "name": "Racchiuso (Monte Scalutta)",
+   "lat": 46.15838,
+   "lon": 13.32957,
+   "quelle": "ANNAHME: Wiese am Luftbild gewählt, Gleitzahl vom Startplatz geprüft"
+  },
+  {
+   "name": "Železniki (Ratitovec)",
+   "lat": 46.22392,
+   "lon": 14.1773,
+   "quelle": "ANNAHME: Wiese am Luftbild gewählt, Gleitzahl vom Startplatz geprüft"
+  },
+  {
+   "name": "Luša (Stari vrh)",
+   "lat": 46.18428,
+   "lon": 14.21648,
+   "quelle": "ANNAHME: Wiese aus dem Umfeld gewählt; am Luftbild geprüft"
   }
- ]
+ ],
+ "kueste": true
 }

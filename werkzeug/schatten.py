@@ -30,7 +30,9 @@ JE_STUFE = 28                                    # Grauwerte je Blendenstufe
 AB, STEIGUNG, HOECHST = 0.38, 0.95, 4.2          # Schatten ab 0,38 Stufen Abstand; davon bis zu 95 % ausgleichen, höchstens 4,2 Stufen
 UNTEN = 0.8
 SONNE = (0.260, 0.558, 0.788)                    # Richtung zur Sonne beim Überflug von Sentinel-2 im Sommermittel (Ost, Süd, oben): Azimut 155°, Höhe 52°
-RAND = 8                                         # Pixel Überlappung mit den Nachbarkacheln für die Medianfilter
+RAND = 24                                        # Pixel Überlappung mit den Nachbarkacheln für alle Filter (Median 7 + 5, Maximum 3, Weichzeichner 3); teilbar durch 4
+Q = 512 + 2 * RAND
+KERN = (RAND, RAND, RAND + 512, RAND + 512)      # die Kachel selbst; bis 30.12.2026 filterten die letzten Schritte ohne Überlappung, Schattenkanten sprangen am Kachelrand
 GRUPPE = {10: 0, 20: 1, 30: 1, 40: 1, 90: 1, 100: 1}      # WorldCover: 0 Wald, 1 Grün, sonst 2 Offenes (Fels, Schutt, Ort; auch „Wasser“: das ist oft nur Schatten, echtes kommt aus OSM)
 LOG = [round(min(255.0, max(0.0, 255.0 + JE_STUFE * math.log2(max(farbe.lin(float(v)), 0.0018))))) for v in range(256)]
 UNLOG = [round(farbe.srgb(2.0 ** ((v - 255.0) / JE_STUFE))) for v in range(256)]
@@ -66,7 +68,7 @@ def logbilder(x, y):
 
 def mit_rand(x, y, k):
     """Bild k (0 Ortho, 1 Sentinel) samt RAND aus den Nachbarn; am Gebietsrand gespiegelt durch Verschieben des eigenen Bildes"""
-    q = 512 + 2 * RAND; b = Image.new("L", (q, q)); eigen = logbilder(x, y)[k]
+    q = Q; b = Image.new("L", (q, q)); eigen = logbilder(x, y)[k]
     b.paste(eigen.resize((q, q)), (0, 0))
     for j in (-1, 0, 1):
         for i in (-1, 0, 1):
@@ -81,10 +83,19 @@ def gruppen(x, y, groesse):
     return b.resize((groesse, groesse), Image.NEAREST)
 
 
+def gruppen_rand(x, y):
+    """Bodengruppen der Kachel samt RAND; wo es keine Nachbarkachel gibt, das eigene Bild gestreckt"""
+    b = gruppen(x, y, Q)
+    for j in (-1, 0, 1):
+        for i in (-1, 0, 1):
+            if (x + i, y + j) in alle:
+                b.paste(gruppen(x + i, y + j, 512), (RAND + 512 * i, RAND + 512 * j))
+    return b
+
+
 def medianbilder(x, y):
     o = mit_rand(x, y, 0).filter(ImageFilter.MedianFilter(7)); s = mit_rand(x, y, 1).filter(ImageFilter.MedianFilter(5))
-    k = (RAND, RAND, RAND + 512, RAND + 512)
-    return o.crop(k), s.crop(k)
+    return o, s
 
 
 GEBIETE = [K] + sorted(p for p in (f"{lb.DATEN}/kacheln/{g}" for g in os.listdir(f"{lb.DATEN}/kacheln")) if p != K and os.path.isdir(f"{p}/h/14"))
@@ -123,7 +134,7 @@ def weite14(y):
 
 
 def sonnenlage(x, y):
-    """512²-Bild der z13-Kachel: 255 = für Sentinel-2 im Schatten. Eigenschatten aus lage14, dazu Schlagschatten: Höhen Schritt für Schritt aus der
+    """Bild der z13-Kachel samt RAND: 255 = für Sentinel-2 im Schatten. Eigenschatten aus lage14, dazu Schlagschatten: Höhen Schritt für Schritt aus der
     Richtung der Sonne heranschieben, bis 1,3 km weit (eine 1600 m hohe Wand)"""
     b, H = Image.new("L", (256, 256)), Image.new("F", (256, 256), -9999.0)
     for j in range(4):
@@ -134,7 +145,7 @@ def sonnenlage(x, y):
         v = H.transform((256, 256), Image.AFFINE, (1, 0, ox * k, 0, 1, oy * k), Image.NEAREST, fillcolor=-9999.0)
         S = farbe.ImageMath.lambda_eval(lambda e: e["max"](e["s"], e["v"] - e["d"]), s=S, v=v, d=steil * k)
     wurf = farbe.ImageMath.lambda_eval(lambda e: e["min"](e["max"]((e["s"] - e["h"]) * 12.0, 0.0), 255.0), s=S, h=H).convert("L")
-    return ImageChops.lighter(b, wurf).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1)).resize((512, 512), Image.BILINEAR, box=(64, 64, 192, 192))
+    return ImageChops.lighter(b, wurf).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1)).resize((Q, Q), Image.BILINEAR, box=(64 - RAND / 4, 64 - RAND / 4, 192 + RAND / 4, 192 + RAND / 4))
 
 
 def zaehlen(kachel):
@@ -150,31 +161,42 @@ def seemaske(pfad):
     return ImageChops.subtract(r, b.point(lambda v: 255 if v > 90 else 0)).resize((512, 512), Image.BILINEAR).filter(ImageFilter.MaxFilter(3)).point(lambda v: 0 if v > 60 else 255)
 
 
+def seen_rand(x, y):
+    """seemaske der Kachel samt RAND; None, wenn hier und ringsum kein Wasser liegt"""
+    b = None
+    for j in (-1, 0, 1):
+        for i in (-1, 0, 1):
+            p = f"{K}/wasser/13/{x + i}/{y + j}.png"
+            if os.path.exists(p):
+                b = b or Image.new("L", (Q, Q), 255); b.paste(seemaske(p), (RAND + 512 * i, RAND + 512 * j))
+    return b
+
+
 def felder(kachel):
-    """Durchgang 2: Anhebung und Sonnenhelligkeit"""
-    x, y = kachel; o, s = medianbilder(x, y); g = gruppen(x, y, 512).filter(ImageFilter.ModeFilter(5)); d = ImageChops.subtract(s, o, 1, 128)
-    d0 = Image.new("L", (512, 512), 128); n0 = Image.new("L", (512, 512), 0)
+    """Durchgang 2: Anhebung und Sonnenhelligkeit; alles samt RAND gerechnet, erst zum Schluss zugeschnitten"""
+    x, y = kachel; o, s = medianbilder(x, y); g = gruppen_rand(x, y).filter(ImageFilter.ModeFilter(5)); d = ImageChops.subtract(s, o, 1, 128)
+    d0 = Image.new("L", (Q, Q), 128); n0 = Image.new("L", (Q, Q), 0); r = RAND / 512
     for k in range(3):                           # Bezugswerte weich zwischen den Kachelmitten
-        q = ((x - x0), (y - y0), (x - x0) + 1, (y - y0) + 1); m = g.point([255 if v == k else 0 for v in range(256)])
-        d0.paste(BEZUG[k][0].transform((512, 512), Image.EXTENT, q, Image.BILINEAR), (0, 0), m); n0.paste(BEZUG[k][1].transform((512, 512), Image.EXTENT, q, Image.BILINEAR), (0, 0), m)
+        q = (x - x0 + 1 - r, y - y0 + 1 - r, x - x0 + 2 + r, y - y0 + 2 + r); m = g.point([255 if v == k else 0 for v in range(256)])
+        d0.paste(BEZUG[k][0].transform((Q, Q), Image.EXTENT, q, Image.BILINEAR), (0, 0), m); n0.paste(BEZUG[k][1].transform((Q, Q), Image.EXTENT, q, Image.BILINEAR), (0, 0), m)
     a1 = ImageChops.subtract(d, d0)              # so viel dunkler als üblich gegenüber Sentinel-2
     a2 = ImageChops.subtract(n0, o)              # so viel dunkler als besonnter Boden dieser Gruppe
     lage = sonnenlage(x, y); st = round(UNTEN * JE_STUFE)
-    a1 = ImageChops.lighter(a1, Image.composite(a2.point(lambda v: max(0, v - st)), Image.new("L", (512, 512)), lage))
+    a1 = ImageChops.lighter(a1, Image.composite(a2.point(lambda v: max(0, v - st)), Image.new("L", (Q, Q)), lage))
     a = ImageChops.darker(a1, a2).point([round(60 * min(HOECHST, STEIGUNG * max(0.0, v / JE_STUFE - AB) * (1 + AB / max(v / JE_STUFE, AB)))) for v in range(256)])
-    w = f"{K}/wasser/13/{x}/{y}.png"
-    if os.path.exists(w):
-        a = ImageChops.multiply(a, seemaske(w))
-    a = a.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.0))
+    w = seen_rand(x, y)
+    if w:
+        a = ImageChops.multiply(a, w)
+    a = a.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.0)).crop(KERN)
     ziel = f"{K}/schatten-neu/13/{x}/{y}.png"; anteil = sum(a.histogram()[18:]) / 512 / 512
     if anteil > 0.0005:
         os.makedirs(os.path.dirname(ziel), exist_ok=True)
         sonne = ImageChops.subtract(s, d0, 1, 128); sonne = Image.composite(ImageChops.lighter(sonne, n0.point(lambda v: max(0, v - st))), sonne, lage)
         # Bewachsenes, das in der Sonne deutlich heller wäre als Wiese oder Wald ringsum, ist in Wahrheit Schutt oder Fels (Bedeckungskarte zu grob)
-        kahl = Image.composite(Image.new("L", (512, 512), 255), ImageChops.subtract(sonne, n0).point(lambda v: min(255, max(0, v - 8) * 18)), g.point([255 if v == 2 else 0 for v in range(256)]))
+        kahl = Image.composite(Image.new("L", (Q, Q), 255), ImageChops.subtract(sonne, n0).point(lambda v: min(255, max(0, v - 8) * 18)), g.point([255 if v == 2 else 0 for v in range(256)]))
         sonne = ImageChops.darker(sonne, Image.composite(n0.point(lambda v: min(255, v + JE_STUFE // 2)), n0, kahl))
         # weich: die Grenzen der Bedeckungskarte sind im Schatten unsicher und stünden sonst als scharfe Vielecke im Hang
-        Image.merge("RGB", (a, sonne.filter(ImageFilter.GaussianBlur(3)).point(UNLOG), kahl.filter(ImageFilter.GaussianBlur(3)))).save(ziel, optimize=True)      # Sonnenhelligkeit = Sentinel, auf das Ortho umgerechnet
+        Image.merge("RGB", (a, sonne.filter(ImageFilter.GaussianBlur(3)).crop(KERN).point(UNLOG), kahl.filter(ImageFilter.GaussianBlur(3)).crop(KERN))).save(ziel, optimize=True)      # Sonnenhelligkeit = Sentinel, auf das Ortho umgerechnet
     return anteil
 
 
@@ -200,7 +222,7 @@ def main():
                 u = [hist[n][k][art] for i in range(-2, 3) for j in range(-2, 3) if (n := (x + i, y + j)) in hist]; h = [sum(z) for z in zip(*u)]
                 n = sum(h); t = min(1.0, n / 12000.0)
                 b.putpixel((x - x0, y - y0), round(region + (farbe.perzentil(h, anteil) - region) * t) if n else region)
-            paar.append(b.filter(ImageFilter.BoxBlur(1)))
+            b = b.filter(ImageFilter.BoxBlur(1)); w = Image.new("L", (nx + 2, ny + 2)); [w.paste(b, o) for o in ((0, 0), (2, 0), (0, 2), (2, 2), (1, 0), (1, 2), (0, 1), (2, 1), (1, 1))]; paar.append(w)      # eine Kachel Rand, gleiche Werte
         BEZUG.append(paar)
         print("Gruppe", ("Wald", "Grün", "Offenes")[k], "Abstand", paar[0].getextrema(), "besonnt", paar[1].getextrema(), flush=True)
     shutil.rmtree(f"{K}/schatten-neu", ignore_errors=True)

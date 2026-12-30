@@ -8,6 +8,7 @@ Aufruf:  python3 -I werkzeug/farbe.py koessen      (nach luftbild.py; liest bild
          python3 -I werkzeug/farbe.py allgaeu --nur-fein      (ohne Fernsicht z11/z12)
          python3 -I werkzeug/farbe.py allgaeu --weiter --nur-see      (nur Kacheln mit Seen, nach seefarbe.py; danach fernsicht.py)
          python3 -I werkzeug/farbe.py allgaeu --nur-z13 --ordner=bild-probe      (Probe: nur z13, anderer Zielordner)
+         python3 -I werkzeug/farbe.py allgaeu --weiter --nur-anders=schatten-alt      (nur Kacheln, in denen das Schattenfeld sich gegen den alten Ordner geändert hat)
          python3 -I werkzeug/farbe.py pustertal --nur-dunst   (schreibt nur dunst.json, Bezug für Nachbarregionen)
 
 Problem: Orthofotos stammen aus verschiedenen Flugjahren und Jahreszeiten (Bayern fleckig, Tirol heller als Salzburg,
@@ -274,16 +275,22 @@ def kantenlage(a, u):
 
 
 def treppe_lage(a, z, x, y):
-    """Treppenkante (Grenze zweier Befliegungen, Blatt für Blatt versetzt): Abstand zum Linienzug a["treppe"] in z13-Kacheln und Seite (1 = östlich), beides 512² F.
-    Der Linienzug läuft von Norden nach Süden; Punkte in z13-Kacheln"""
+    """Treppenkante (Grenze zweier Befliegungen, Blatt für Blatt versetzt): Abstand zum Linienzug a["treppe"] in z13-Kacheln und Seite (1 = östlich, bei richtung "w"
+    südlich), beides 512² F. Der Linienzug läuft von Norden nach Süden, bei richtung "w" von Westen nach Osten; Punkte in z13-Kacheln"""
     teil = 2 ** (z - 13); px = 512 * teil; x0, y0 = x / teil, y / teil; P = a["treppe"]; ab = None
     X = _reihe([(k + 0.5) / px for k in range(512)]).resize((512, 512), Image.NEAREST); Y = _reihe([(k + 0.5) / px for k in range(512)]).transpose(Image.TRANSPOSE).resize((512, 512), Image.NEAREST)
-    for (ax, ay), (bx, by) in zip(P, P[1:]):
+    # genau vermessene Ränder haben über hundert Stücke: rechnen nur mit denen, die der Kachel am nächsten sein können
+    S = [(max(min(ax, bx) - x0 - 1 / teil, x0 - max(ax, bx), 0.0), max(min(ay, by) - y0 - 1 / teil, y0 - max(ay, by), 0.0), ax, ay, bx, by) for (ax, ay), (bx, by) in zip(P, P[1:])]
+    weit = min((u * u + v * v) ** 0.5 for u, v, *_ in S) + 2 ** 0.5 / teil + max(((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2) ** 0.5 for p, q in zip(P, P[1:]))
+    for u, v, ax, ay, bx, by in S:
+        if (u * u + v * v) ** 0.5 > weit:
+            continue
         dx, dy = bx - ax, by - ay; q = dx * dx + dy * dy; ax -= x0; ay -= y0
         t = ImageMath.lambda_eval(lambda e: e["max"](e["min"](((e["x"] - ax) * dx + (e["y"] - ay) * dy) / q, 1.0), 0.0), x=X, y=Y)
         d = ImageMath.lambda_eval(lambda e: ((e["x"] - ax - e["t"] * dx) * (e["x"] - ax - e["t"] * dx) + (e["y"] - ay - e["t"] * dy) * (e["y"] - ay - e["t"] * dy)) ** 0.5, x=X, y=Y, t=t)
         ab = d if ab is None else ImageMath.lambda_eval(lambda e: e["min"](e["a"], e["d"]), a=ab, d=d)
-    R = [(P[0][0], y0 - 9), *P, (P[-1][0], y0 + 9), (x0 + 9, y0 + 9), (x0 + 9, y0 - 9)]; m = Image.new("L", (2048, 2048))
+    R = [(x0 - 9, P[0][1]), *P, (x0 + 9, P[-1][1]), (x0 + 9, y0 + 9), (x0 - 9, y0 + 9)] if a["richtung"] == "w" else [(P[0][0], y0 - 9), *P, (P[-1][0], y0 + 9), (x0 + 9, y0 + 9), (x0 + 9, y0 - 9)]
+    m = Image.new("L", (2048, 2048))
     ImageDraw.Draw(m).polygon([((u - x0) * px * 4 - 0.5, (v - y0) * px * 4 - 0.5) for u, v in R], fill=255)
     return ab, ImageMath.lambda_eval(lambda e: e["m"] / 255.0, m=m.resize((512, 512), Image.BOX).convert("F"))
 
@@ -299,7 +306,7 @@ def bloecke_ausgleichen(bild, z, x, y, welche=None):
         a = L[i]; w = a["richtung"] == "w"; u0, v0 = (x / teil, y / teil) if w else (y / teil, x / teil); u1 = u0 + 1 / teil
         if not a["kennlinien"] or u1 < a["von"] - REICHWEITE or u0 > a["bis"] + REICHWEITE:
             continue
-        T = a.get("treppe"); lagen = [p[0] for p in T] if T else [kantenlage(a, u0)]
+        T = a.get("treppe"); lagen = [p[1 if w else 0] for p in T] if T else [kantenlage(a, u0)]
         if not (min(lagen) < v0 + 1 / teil + REICHWEITE and max(lagen) > v0 - REICHWEITE):
             continue
         U = [u0 + (j + 0.5) / px for j in range(512)]; quer = zeile([(j + 0.5) / px for j in range(512)], not w)
@@ -364,10 +371,41 @@ def ganz(p, seit):
         return False
 
 
+DUNSTFELD = None
+
+
+def entdunsten(bild, z, x, y):
+    """Örtlichen Dunst einer Bildquelle abziehen (dunstfeld.py): linear je Kanal, zwischen den Kachelmitten weich, nur innerhalb der Grenze der Quelle; sonst unverändert"""
+    global DUNSTFELD
+    if DUNSTFELD is None:
+        p = f"{lb.DATEN}/kacheln/dunstfeld.json"; DUNSTFELD = json.load(open(p)) if os.path.exists(p) else {}
+    teil = 2 ** (z - 13)
+    for q, F in DUNSTFELD.items():
+        if f"{x // teil}/{y // teil}" not in F:
+            continue
+        m = lb.grenzmaske(q, z, x, y)
+        if m.getextrema()[1] == 0:
+            continue
+
+        def wert(u, v, c):                       # Feld an der Stelle u, v (z13-Kacheln)
+            u -= 0.5; v -= 0.5; i, j = math.floor(u), math.floor(v); a, b = u - i, v - j; g = [(F.get(f"{i + k}/{j + l}"), (a if k else 1 - a) * (b if l else 1 - b)) for k in (0, 1) for l in (0, 1)]
+            n = sum(w for f, w in g if f); return sum(f[c] * w for f, w in g if f) / n if n else 0.0
+        neu = []
+        for c, k in enumerate(bild.split()):
+            d = [wert((x + i / 2) / teil, (y + j / 2) / teil, c) for j in range(3) for i in range(3)]; lo, hi = min(d), max(d)
+            tab = lambda t: [round(srgb((lin(float(v)) - t) / (1.0 - t))) for v in range(256)]
+            if hi - lo < 1e-5:
+                neu.append(k.point(tab(lo))); continue
+            w = Image.new("L", (3, 3)); w.putdata([round(255 * (t - lo) / (hi - lo)) for t in d])
+            neu.append(Image.composite(k.point(tab(hi)), k.point(tab(lo)), w.transform((512, 512), Image.EXTENT, (0.5, 0.5, 2.5, 2.5), Image.BILINEAR)))
+        neu = Image.merge("RGB", neu); bild = neu if m.getextrema()[0] == 255 else Image.composite(neu, bild, m)
+    return bild
+
+
 def rohbild(z, x, y):
-    """Orthofoto der Kachel; wo schnee.py Altschnee entfernt hat, dessen Fassung. Stufen zwischen Befliegungsblöcken sind ausgeglichen"""
+    """Orthofoto der Kachel; wo schnee.py Altschnee entfernt hat, dessen Fassung. Örtlicher Dunst ist abgezogen, Stufen zwischen Befliegungsblöcken sind ausgeglichen"""
     p = f"{K}/bild-schneefrei/{z}/{x}/{y}.jpg"
-    return bloecke_ausgleichen(lies(p if os.path.exists(p) else f"{K}/bild-roh/{z}/{x}/{y}.jpg"), z, x, y)
+    return bloecke_ausgleichen(entdunsten(lies(p if os.path.exists(p) else f"{K}/bild-roh/{z}/{x}/{y}.jpg"), z, x, y), z, x, y)
 
 
 def kacheln(z):
@@ -481,6 +519,19 @@ FELS_SONNE = (1.03, 1.0, 0.87)   # Farbton (linear, Verhältnis zu Grün) besonn
 
 ZEICHNUNG, ZEICHNUNG_VON, ZEICHNUNG_BIS = 4.4, 0.45, 1.9      # Steilheit und Grenzen der Feinzeichnung im Schattenkern (weicher Verlauf, Mitte 1; dort ≈ 1,5-facher Exponent, 2,2 wäre voller Kontrast)
 ohne_zeichnung = "--ohne-zeichnung" in sys.argv
+
+
+def schatten_anders(alt, z, x, y):
+    """Hat sich das Schattenfeld in dieser Kachel gegen den Ordner alt sichtbar geändert? (Anhebung um mehr als 0,13 Blendenstufen, oder Fels gegen Bewuchs im Schatten, auf über 0,3 % der Fläche)"""
+    teil = 2 ** (z - 13); k = (x // teil, y // teil)
+    if k not in _anders:
+        q = [f"{K}/{o}/13/{k[0]}/{k[1]}.png" for o in (alt, "schatten")]; a, b = (Image.open(p).convert("RGB") if os.path.exists(p) else Image.new("RGB", (512, 512)) for p in q)
+        r, _, c = ImageChops.difference(a, b).split(); tief = ImageChops.lighter(a.getchannel(0), b.getchannel(0)).point(lambda v: 255 if v > 20 else 0)
+        _anders[k] = ImageChops.lighter(r.point(lambda v: 255 if v > 8 else 0), ImageChops.darker(tief, c.point(lambda v: 255 if v > 60 else 0)))
+    w = 512 // teil; i, j = x % teil * w, y % teil * w; return _anders[k].crop((i, j, i + w, j + w)).histogram()[255] > 0.003 * w * w
+
+
+_anders = {}
 
 
 def kernmittel(ortho, heb):
@@ -700,7 +751,10 @@ def main():
     nur_schnee = "--nur-schnee" in sys.argv           # nur, wo schnee.py etwas geändert hat, samt einer z13-Kachel ringsum (so weit reicht das Farbfeld)
     if nur_schnee:
         d = f"{K}/bild-schneefrei/13"; um = {(int(a) + i, int(b[:-4]) + j) for a in os.listdir(d) for b in os.listdir(f"{d}/{a}") for i in (-1, 0, 1) for j in (-1, 0, 1)}
-    soll = sollbilder(bed); n = 0 if nur or nur_wasser or nur_see or nur_kern or nur_schnee or "--nur-fein" in sys.argv or "--nur-z13" in sys.argv else grobe_stufen(dunst_s, lut, t0)
+    anders = next((a[13:] for a in sys.argv if a.startswith("--nur-anders=")), None)
+    if anders and not os.path.isdir(f"{K}/{anders}/13"):
+        sys.exit(f"ABBRUCH: {K}/{anders} fehlt")
+    soll = sollbilder(bed); n = 0 if nur or anders or nur_wasser or nur_see or nur_kern or nur_schnee or "--nur-fein" in sys.argv or "--nur-z13" in sys.argv else grobe_stufen(dunst_s, lut, t0)
 
     def feine(auftrag):
         z, x, y = auftrag; teil = 2 ** (z - 13); fx, fy, w = (x / teil - x0) * G, (y / teil - y0) * G, G / teil
@@ -748,6 +802,8 @@ def main():
                 continue
             if nur and not (nur[0] <= x // teil <= nur[1] and nur[2] <= y // teil <= nur[3]):
                 continue
+            if anders and not schatten_anders(anders, z, x, y):
+                continue
             if nur_see and not hat_see(z, x, y):
                 continue
             if nur_kern and not hat_kern(z, x, y):
@@ -765,7 +821,7 @@ def main():
         if gleich:
             ret.update({k: summe(k) for k in gleich}); json.dump(ret, open(rp + ".neu", "w")); os.replace(rp + ".neu", rp)
         print(f"  z{z} fertig, {n} Kacheln  ({time.time() - t0:.0f} s)", flush=True)
-    if ORDNER == "bild" and mittel and (nur_kern or n and not (nur or nur_see or nur_wasser or nur_schnee or "--nur-z13" in sys.argv)):
+    if ORDNER == "bild" and mittel and (nur_kern or n and not (nur or anders or nur_see or nur_wasser or nur_schnee or "--nur-z13" in sys.argv)):
         json.dump({"am": time.strftime("%Y-%m-%d %H:%M"), "kacheln": n}, open(merk, "w"))
 
 

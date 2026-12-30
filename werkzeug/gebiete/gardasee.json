@@ -86,6 +86,20 @@
  ],
  "startplaetze": [
   {
+   "name": "Monte Baldo Colma (Malcesine)",
+   "lat": 45.78064,
+   "lon": 10.86263,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.–30.12.2026); visitmalcesine.com, funiviedelbaldo.it (30.12.2026): ≈ 1760 m, West oder Ost, knapp 1 km von der Bergstation"
+  },
+  {
+   "name": "Monte Baldo Süd (Caprino)",
+   "lat": 45.65363,
+   "lon": 10.81506,
+   "richtung": "S",
+   "quelle": "freedome.it (30.12.2026): Start ≈ 1300 m am Monte Baldo Süd, Landung Costermano; Lage am Hang aus Höhenmodell und Luftbild gesucht (ANNAHME)"
+  },
+  {
    "name": "Vetriolo Terme (Levico)",
    "lat": 46.04172,
    "lon": 11.31694,
@@ -136,10 +150,10 @@
   },
   {
    "name": "Monte Creino (Nago)",
-   "lat": 45.90245,
-   "lon": 10.97749,
-   "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026)"
+   "lat": 45.88754,
+   "lon": 10.92623,
+   "richtung": "W",
+   "quelle": "ANNAHME: Wiese an der Gipfelkante über Nago (Gipfel 1290 m, Luftbild 2023); der OSM-Punkt 45.90245, 10.97749 liegt 4 km östlich hinter einer flachen Mulde, von dort kommt man nicht weg"
   },
   {
    "name": "Monte Alpo (Idrosee)",
@@ -147,13 +161,6 @@
    "lon": 10.57629,
    "richtung": "S",
    "quelle": "OSM (Auszug 28.–30.12.2026): 1650 m, Süd, offiziell; trentino.com: Malga Alpo"
-  },
-  {
-   "name": "Monte Baldo Colma (Malcesine)",
-   "lat": 45.78064,
-   "lon": 10.86263,
-   "richtung": "W",
-   "quelle": "OSM (Auszug 28.–30.12.2026); visitmalcesine.com, funiviedelbaldo.it (30.12.2026): ≈ 1760 m, West oder Ost, knapp 1 km von der Bergstation"
   },
   {
    "name": "Doss del Sabion (Pinzolo)",
@@ -171,8 +178,8 @@
   },
   {
    "name": "Monte Gazza (Vezzano)",
-   "lat": 46.09297,
-   "lon": 10.97863,
+   "lat": 46.09329,
+   "lon": 10.97693,
    "richtung": "SO",
    "quelle": "trentino.com, Paragliding Monte Bondone und Valle dei Laghi (30.12.2026): 1500 m, SO, Zugang von Margone; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
   },
@@ -184,53 +191,46 @@
    "quelle": "kalterersee.com (30.12.2026): Lavinaspitz/Monte Lira 1363 m, zwischen Mendelpass und Roen; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
   },
   {
-   "name": "Monte Baldo Süd (Caprino)",
-   "lat": 45.6519,
-   "lon": 10.8194,
-   "richtung": "S",
-   "quelle": "freedome.it (30.12.2026): Start ≈ 1300 m am Monte Baldo Süd, Landung Costermano; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
-  },
-  {
    "name": "Ortisè (Val di Sole)",
-   "lat": 46.33906,
-   "lon": 10.80402,
+   "lat": 46.34,
+   "lon": 10.8042,
    "richtung": "S",
    "quelle": "trentino.com, Paragliding Val di Sole (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
   },
   {
    "name": "Malga alta di Bolentina (Val di Sole)",
-   "lat": 46.35331,
-   "lon": 10.86829,
+   "lat": 46.3545,
+   "lon": 10.872,
    "richtung": "S",
    "quelle": "trentino.com, Paragliding Val di Sole (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
   },
   {
    "name": "Peio (Val di Sole)",
-   "lat": 46.37247,
-   "lon": 10.67149,
+   "lat": 46.3753,
+   "lon": 10.6687,
    "richtung": "S",
    "quelle": "trentino.com, Paragliding Val di Sole (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
   },
   {
    "name": "Passo Tremalzo (Ledro)",
-   "lat": 45.83596,
-   "lon": 10.71047,
-   "richtung": "O",
-   "quelle": "trentino.com, Paragliding Valle di Ledro (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+   "lat": 45.84089,
+   "lon": 10.6973,
+   "richtung": "S",
+   "quelle": "trentino.com, Paragliding Valle di Ledro (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus Höhenmodell und Luftbild gesucht (ANNAHME)"
   },
   {
    "name": "Bocca di Trat (Ledro)",
-   "lat": 45.93386,
-   "lon": 10.77381,
+   "lat": 45.93598,
+   "lon": 10.77485,
    "richtung": "S",
-   "quelle": "trentino.com, Paragliding Valle di Ledro (30.12.2026): „Passo Trat“, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+   "quelle": "trentino.com, Paragliding Valle di Ledro (30.12.2026): „Passo Trat“, ohne Richtung; Lage am Hang aus Höhenmodell und Luftbild gesucht (ANNAHME)"
   },
   {
    "name": "Casali (Bondone, Idrosee)",
-   "lat": 45.80733,
-   "lon": 10.56354,
+   "lat": 45.80658,
+   "lon": 10.56044,
    "richtung": "SW",
-   "quelle": "trentino.com, Paragliding Valli Giudicarie (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+   "quelle": "trentino.com, Paragliding Valli Giudicarie (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus Höhenmodell und Luftbild gesucht (ANNAHME)"
   },
   {
    "name": "Monte Stivo (Arco)",
@@ -337,6 +337,48 @@
    "lat": 46.33286,
    "lon": 11.22394,
    "quelle": "Wiese am Luftbild (AGEA 2023) und auf Hindernisse geprüft (ANNAHME)"
+  },
+  {
+   "name": "Pieve di Ledro",
+   "lat": 45.8911,
+   "lon": 10.7261,
+   "quelle": "Landung am Ledrosee bei Pieve di Ledro nach Tandemanbietern (30.12.2026); Lage: Wiese am Luftbild ausgesucht (ANNAHME)"
+  },
+  {
+   "name": "Costermano",
+   "lat": 45.5914,
+   "lon": 10.7505,
+   "quelle": "freedome.it (30.12.2026): Landung Costermano genannt; Lage: Wiese am Luftbild ausgesucht, kein offizieller Landeplatz (ANNAHME)"
+  },
+  {
+   "name": "Caprino Veronese",
+   "lat": 45.59855,
+   "lon": 10.78895,
+   "quelle": "Wiese am Luftbild ausgesucht, kein offizieller Landeplatz (ANNAHME)"
+  },
+  {
+   "name": "Folgaria",
+   "lat": 45.90997,
+   "lon": 11.1812,
+   "quelle": "Wiese am Luftbild ausgesucht, kein offizieller Landeplatz (ANNAHME)"
+  },
+  {
+   "name": "Arco",
+   "lat": 45.90425,
+   "lon": 10.8702,
+   "quelle": "Wiese am Luftbild ausgesucht, kein offizieller Landeplatz (ANNAHME)"
+  },
+  {
+   "name": "Torbole (Sarca)",
+   "lat": 45.8759,
+   "lon": 10.8738,
+   "quelle": "Wiese am Luftbild ausgesucht, kein offizieller Landeplatz (ANNAHME)"
+  },
+  {
+   "name": "Villa Lagarina (Etschtal)",
+   "lat": 45.92111,
+   "lon": 11.03285,
+   "quelle": "Sportplatz am Luftbild ausgesucht, im Etschtal sonst fast nur Obst und Wein; kein offizieller Landeplatz (ANNAHME)"
   }
  ]
 }
