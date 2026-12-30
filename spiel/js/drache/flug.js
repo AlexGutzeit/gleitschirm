@@ -1,5 +1,5 @@
 // flug.js – Flug des Drachen, aus der Drachenwacht übernommen (Tempo, Rolle, Salto, Sturzflug, Schubhebel unverändert). Angepasst an die Alpen: keine Höhengrenze bei
-// 200 m, kein Weltrand, Boden und Hindernisse kommen vom Gelände des Gleitschirm-Spiels (drachenflug.js).
+// 200 m, kein Weltrand, Boden und Hindernisse kommen vom Gelände des Gleitschirm-Spiels (drachenflug.js). Seit 30.12.2026 trägt ihn die Luft: Wind, Thermik, Abwind (siehe SEGEL).
 // Arcadige Flugphysik des Wasserdrachen.
 // Immer Vorwärtsfahrt; Nicken/Kurven mit Schräglage; Fassrolle als
 // Ausweichmanöver; Boost mit Ausdauer; Kollisionen mit Boden, Wasser
@@ -43,6 +43,13 @@ export const SCHUB_SCHWEBEN = 0.15, SCHUB_BOOST = 0.88, SCHUB_REISE = 0.8;
 const SCHWEBE_TEMPO = 7;             // Tempo am oberen Ende des Schwebebereichs
 const SCHWEBE_KOSTEN = 1 / 10;       // Ausdauer/s beim Schweben (volle Ausdauer reicht 10 s)
 const NICK_UNTEN_STAND = THREE.MathUtils.degToRad(70);
+
+// Die Luft trägt ihn (Alex 30.12.2026: „Der Wind hat scheinbar keine Auswirkung auf die Geschwindigkeit des Drachen“, „wie ein Adler in der Thermik drehen“). tempo ist sein Tempo
+// gegenüber der Luft; die Luft selbst bewegt sich und nimmt ihn mit: Gegenwind bremst über Grund, Aufwind hebt, Abwind drückt.
+// Waagrecht zu fliegen kostet ihn Kraft, weil er mit stillen Flügeln sinkt (SINKEN, [A] angelehnt an Adler: ≈ 0,4 m/s langsam, 0,6 m/s im Reiseflug, im Kreis bis zum 1,4fachen).
+// Trägt die Luft, spart er sich diese Arbeit nach und nach; ab dem 1,6fachen seines Sinkens (GANZ) liegen die Flügel still, er steigt mit dem Rest und sammelt Ausdauer.
+// Kreist er länger im Aufwind, wird er ruhiger: 40 % langsamer und ebenso viel weniger Drehung, der Radius bleibt also derselbe.
+export const SEGEL = { SINKEN: (v, w) => (0.25 + 0.35 * (v / 25) ** 2) * Math.min(1.4, (1 + (v * w / 9.81) ** 2) ** 0.75), GANZ: 1.6, TRAEGE: 1.2, TRAEGE_HOCH: 0.35, RUHE: 0.4, HALTEN: 10, FLUEGEL: 6.5 };
 function schubZuTempo(s) {
   if (s < SCHUB_SCHWEBEN) return SCHWEBE_TEMPO * (s / SCHUB_SCHWEBEN);
   if (s < SCHUB_BOOST) return SCHWEBE_TEMPO + (NORMAL_TEMPO - SCHWEBE_TEMPO) * Math.min(1, (s - SCHUB_SCHWEBEN) / (SCHUB_REISE - SCHUB_SCHWEBEN));
@@ -84,6 +91,9 @@ export function erzeugeFlug({ hohen, stadt, startPos, startYaw = 0 }) {
   let loopWunsch = false;            // letzter looping-Wunsch (Flanke-Erkennung)
   let loopVerweigert = null;         // "ausdauer" | "hoehe" (dieser Schritt)
   let rolleVerweigert = false;       // Rolle ohne Ausdauer gewünscht (dieser Schritt)
+
+  // Luft um ihn herum (geglättet: ein großer Körper folgt einer Böe nicht sofort)
+  const wind = new THREE.Vector3(), traegt = new THREE.Vector3(); let windDa = false, hubLang = 0, segelt = false, segelnd = 1, kreis = 0, luftRoll = 0, luftNick = 0;
 
   let erschuetterung = 0;            // Kamerawackeln 0..1
   let letzteKollision = -10;
@@ -141,8 +151,13 @@ export function erzeugeFlug({ hohen, stadt, startPos, startYaw = 0 }) {
   /**
    * @param {number} dt fester Zeitschritt
    * @param {object} eingabe {nicken, kurve, rolle, boost, spucken}
+   * @param {object} luft {x, y, z, links, rechts}: Bewegung der Luft am Körper (m/s), dazu ihr Steigen an den beiden Flügeln; fehlt sie, steht die Luft still
    */
-  function aktualisiere(dt, eingabe) {
+  function aktualisiere(dt, eingabe, luft = null) {
+    if (luft && Number.isFinite(luft.x + luft.y + luft.z)) {
+      const kf = windDa ? 1 - Math.exp(-dt / SEGEL.TRAEGE) : 1, kh = windDa ? 1 - Math.exp(-dt / SEGEL.TRAEGE_HOCH) : 1; windDa = true;
+      wind.x += (luft.x - wind.x) * kf; wind.z += (luft.z - wind.z) * kf; wind.y += (luft.y - wind.y) * kh; hubLang += (luft.y - hubLang) * Math.min(1, dt / 0.9);
+    }
     // ---- Schubhebel (falls die Eingabe einen Hebelwert bringt)
     schubModus = typeof eingabe.schub === "number";
     const schub = schubModus ? THREE.MathUtils.clamp(eingabe.schub, 0, 1) : null;
@@ -160,7 +175,7 @@ export function erzeugeFlug({ hohen, stadt, startPos, startYaw = 0 }) {
       boost = Math.max(0, boost - dt / 3.2);       // ~3,2 s Vollboost
       if (boost <= 0.02) { boostGedraengt = true; if (schubModus) schubZurueck = SCHUB_REISE; }
     } else {
-      const holung = boostGedraengt ? 0.16 : 0.28; // langsamerholung nach Entleerung
+      const holung = (boostGedraengt ? 0.16 : 0.28) * (segelt ? 1.5 : 1); // langsamerholung nach Entleerung; mit stillen Flügeln im Aufwind schneller
       boost = Math.min(1, boost + dt * holung);
       if (boost > 0.35) boostGedraengt = false;
     }
@@ -176,7 +191,7 @@ export function erzeugeFlug({ hohen, stadt, startPos, startYaw = 0 }) {
       sturzSeit = will ? sturzSeit + dt : 0; if (sturzSeit >= STURZ.WARTEN) { sturzAn = true; geknallt = false; schwung = 0; }
     } else if (sturzAn) {
       if (nickE > -0.4 || loopAktiv || ohneBoost || eingabe.sturz) endeSturz(STURZ.NACH);
-      else if (pos.y + fangTiefe() < grundVoraus() + STURZ.LUFT) { endeSturz(STURZ.NACH_SELBST); sturzFang = 2; }
+      else if (pos.y + fangTiefe() + Math.min(0, wind.y) * 1.2 < grundVoraus() + STURZ.LUFT) { endeSturz(STURZ.NACH_SELBST); sturzFang = 2; }
     }
     if (sturzFang > 0) { sturzFang -= dt; if (nickE > -0.4 && pitch > -0.05 || loopAktiv) sturzFang = 0; }      // bis er den Hebel loslässt (höchstens 2 s) bleibt er oben, statt gleich wieder in den Boden zu drücken
     const schnellNick = sturzAn || schwung > 0;
@@ -190,8 +205,9 @@ export function erzeugeFlug({ hohen, stadt, startPos, startYaw = 0 }) {
     // ---- Kurve: kurve=+1 (A/←) = Linkskurve (Schnauze zum eigenen linken Flügel)
     //      Im Looping gesperrt.
     const kurve = loopAktiv ? 0 : (eingabe.kurve || 0);
+    kreis = THREE.MathUtils.clamp(kreis + (segelt && Math.abs(kurve) > 0.15 && !boostAktiv ? dt / 2.5 : -dt / 0.6), 0, 1); const ruhe = 1 - SEGEL.RUHE * kreis * kreis * (3 - 2 * kreis), drehung = kurve * KURV_RATE * ruhe;
     if (!loopAktiv) {
-      yaw += kurve * KURV_RATE * dt;
+      yaw += drehung * dt;
       yaw = (yaw + Math.PI * 4) % (Math.PI * 2);
     }
 
@@ -210,7 +226,7 @@ export function erzeugeFlug({ hohen, stadt, startPos, startYaw = 0 }) {
       ziel -= Math.sin(pitch) * (boostAktiv ? 14 : 22); // Steigen kostet, Sinken gibt
       ziel = THREE.MathUtils.clamp(ziel, MIN_TEMPO * 0.8, BOOST_TEMPO);
     }
-    ziel *= tempoFaktor;                     // z. B. Ei-Träger 0,85 (setzeTraeger)
+    ziel *= tempoFaktor * ruhe;              // z. B. Ei-Träger 0,85 (setzeTraeger)
     if (sturzAn) {      // im freien Fall: je steiler, desto schneller
       const vor = tempo; tempo = Math.min(STURZ.MAX, tempo + Math.max(0, -Math.sin(pitch)) * STURZ.ZIEHEN * dt);
       if (vor < STURZ.KNALL && tempo >= STURZ.KNALL && !geknallt) { knall = geknallt = true; erschuetterung = Math.min(1, erschuetterung + 0.6); }
@@ -318,6 +334,21 @@ export function erzeugeFlug({ hohen, stadt, startPos, startYaw = 0 }) {
       pos.addScaledVector(dir, tempo * dt);
     }
 
+    // ---- Luft: nimmt ihn mit. Wer steigt, boostet, schwebt oder Kunstflug macht, schlägt mit den Flügeln (segelnd → 0) und bekommt den Aufwind ganz dazu
+    const schwebt = schubModus && tempo < 6; traegt.set(0, 0, 0);
+    if (windDa) {
+      const flach = !boostAktiv && !schwebt && !sturzAn && !loopAktiv && !rolleAktiv && surf <= 0 && tempo > 6; segelnd += ((flach ? 1 - THREE.MathUtils.smoothstep(pitch, 0.02, 0.10) : 0) - segelnd) * Math.min(1, dt * 2.5);
+      const sinken = SEGEL.SINKEN(tempo, drehung); segelt = segelnd > 0.5 && hubLang > sinken * (segelt ? 0.6 : 1.3) + (segelt ? 0 : 0.2);
+      const spart = Math.max(0, sinken + Math.min(0, tempo * Math.sin(pitch))) * THREE.MathUtils.clamp(wind.y / (SEGEL.GANZ * sinken), 0, 1) * segelnd;      // Nase unten: das Sinken steckt schon in der Bahn
+      // Im Schweben hält er seinen Platz über dem Boden wie ein rüttelnder Falke, bis der Wind stärker ist als er
+      const w = Math.hypot(wind.x, wind.z), haelt = schubModus && !loopAktiv && !sturzAn ? 1 - THREE.MathUtils.smoothstep(tempo, 3.5, 7) : 0, rest = w > 0.01 ? 1 - haelt * Math.min(1, SEGEL.HALTEN / w) : 1;
+      traegt.set(wind.x * rest, wind.y - spart, wind.z * rest); pos.addScaledVector(traegt, dt);
+      // Der Flügel im stärkeren Aufwind geht hoch, die Nase bei einer Böe von unten auch: So spürt man, wo der Bart steht
+      const quer = Number.isFinite(luft?.links + luft?.rechts) ? luft.rechts - luft.links : 0;
+      luftRoll += (THREE.MathUtils.clamp(-quer * 0.07, -0.16, 0.16) * (loopAktiv ? 0 : 1) - luftRoll) * Math.min(1, dt * 2.5); luftNick += (THREE.MathUtils.clamp(((luft?.y ?? wind.y) - wind.y) * 0.04, -0.07, 0.07) * (loopAktiv ? 0 : 1) - luftNick) * Math.min(1, dt * 3);
+      rollwinkel += luftRoll;
+    }
+
     // ---- Druckwelle: trägt den Drachen nach außen und wirft ihn auf die Seite bzw. den Kopf hoch, je nachdem, von wo sie kommt
     const stossStark = stoss.lengthSq() > 0.04, surft = surf > 0; surf -= dt; surfSperre -= dt; if (surft) erschuetterung = Math.max(erschuetterung, 0.14);
     lenkt = Math.abs(eingabe.kurve || 0);
@@ -374,12 +405,14 @@ export function erzeugeFlug({ hohen, stadt, startPos, startYaw = 0 }) {
     erschuetterung = Math.max(0, erschuetterung - dt * 1.4);
 
     // Darstellung beim langsamen Fliegen: Körper neigt sich nur halb, den Rest des Zielens übernimmt der Kopf
-    const pitchKoerper = (loopAktiv ? pitch : pitch * (1 - 0.5 * langsam)) + kippNick;
+    const pitchKoerper = (loopAktiv ? pitch : pitch * (1 - 0.5 * langsam)) + kippNick + luftNick, vor = tempo * Math.cos(pitch);
     return {
-      pitchKoerper, kopfExtra: pitch + kippNick - pitchKoerper, stoss: stossStark ? stoss.length() : 0, stossV: stossStark ? stoss : null, surft, schwebt: schubModus && tempo < 6, schubZurueck,
+      pitchKoerper, kopfExtra: pitch + kippNick - pitchKoerper,
+      wind: traegt, luft: wind, segelt, steigen: tempo * Math.sin(pitch) + traegt.y, vx: Math.sin(yaw) * vor + traegt.x, vz: Math.cos(yaw) * vor + traegt.z, netto: windDa ? hubLang - SEGEL.SINKEN(tempo, drehung) : -1,      // Tempo über Grund; netto: so stiege er mit stillen Flügeln
+      stoss: stossStark ? stoss.length() : 0, stossV: stossStark ? stoss : null, surft, schwebt, schubZurueck,
       pos, yaw, pitch, tempo, rollwinkel, schräglage, boost,
       erschuetterung,
-      steigt: pitch > 0.08 && !loopAktiv && !(schubModus && tempo < 6),
+      steigt: pitch > 0.08 && !loopAktiv && !schwebt,
       boostAktiv, rolleGeloest, sturz: sturzAn, schwung: schwung > 0, knall,
       rolleRichtung: rolleAktiv ? rolleRichtung : 0,
       loopGeloest,
@@ -422,7 +455,7 @@ export function erzeugeFlug({ hohen, stadt, startPos, startYaw = 0 }) {
     }
     pitch = n !== undefined ? n : 0.05;
     tempo = t !== undefined ? t : NORMAL_TEMPO;   // z. B. kräftiger Start aus dem Nest
-    rollwinkel = 0; schräglage = 0; stoss.set(0, 0, 0); kippRoll = kippNick = surf = surfSperre = 0;
+    rollwinkel = 0; schräglage = 0; stoss.set(0, 0, 0); kippRoll = kippNick = surf = surfSperre = 0; windDa = segelt = false; wind.set(0, 0, 0); hubLang = kreis = luftRoll = luftNick = 0;
     rolleAktiv = false; rolleAbkling = 0;
     loopAktiv = false; loopWunsch = false; sturzAn = false; sturzFang = schwung = sturzSeit = 0;
   }

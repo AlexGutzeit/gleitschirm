@@ -179,7 +179,7 @@ const DRACHEN = { "drache-feuer": { name: "Feuerdrache", art: "feuer", speit: "s
 let meinGewicht = +$("wGewicht").value, meinSchirm = SCHIRME[einst.gleiter] ? einst.gleiter : STANDARD_SCHIRM;      // meinSchirm: der letzte Gleitschirm, falls gerade ein Drache gewählt ist
 function zeigeSchirm() {
   const D = DRACHEN[$("wSchirm").value]; $("wGewicht").disabled = $("wStrecke").disabled = !!D; if (!$("losfliegen").disabled) $("zuschauen").disabled = !!D; if (!D) meinSchirm = $("wSchirm").value;
-  if (D) { $("gewichtText").textContent = "–"; $("schirmInfo").innerHTML = `<b>${D.name}</b> · fliegt aus eigener Kraft, bis 345 km/h · ${D.speit}<br>braucht weder Aufwind noch Landeplatz<span class="grau">Kein Autopilot, kein Vario, kein Eintrag im Flugbuch. Bedienung unten unter „Steuerung“.</span>`; return; }
+  if (D) { $("gewichtText").textContent = "–"; $("schirmInfo").innerHTML = `<b>${D.name}</b> · fliegt aus eigener Kraft, bis 345 km/h · ${D.speit}<br>Der Wind versetzt ihn, im Aufwind kreist er mit stillen Flügeln wie ein Adler<span class="grau">Kein Autopilot, kein Eintrag im Flugbuch. Bedienung unten unter „Steuerung“.</span>`; return; }
   const d = SCHIRME[$("wSchirm").value], r = $("wGewicht"), g = pilotFuer(d, meinGewicht).startgewicht;
   [r.min, r.max] = d.startgewicht; r.value = g; $("gewichtText").textContent = `${g} kg`;
   const z = (x, n = 1) => x.toFixed(n).replace(".", ",");
@@ -452,10 +452,10 @@ function fliegeDrache(dt) {
   const f = flug, z = f.z, D = f.drache, B = drachenSteuerung;
   // Karte offen: Der Drache fliegt ruhig geradeaus und steigt über das, was vor ihm liegt
   const ruhig = () => { const q = D.fz, sx = Math.sin(q.yaw), sz = Math.cos(q.yaw); let hoch = -1e9; for (const w of [0, 80, 180, 320, 500]) hoch = Math.max(hoch, D.boden(q.pos.x + sx * w, q.pos.z + sz * w) - w * 0.25); return { nicken: Math.max(-0.1, Math.min(1, (hoch + 90 - q.pos.y) / 60)), kurve: 0, rolle: 0, looping: false, spucken: false, schub: 0.8 }; };
-  D.fliege(dt, () => (pausiert ? ruhig() : B.lies()), (q) => B.erledigt(q)); const q = D.lage(z); z.t += dt; f.atmo.verwalten(z.p, z.t);
+  D.fliege(dt, () => (pausiert ? ruhig() : B.lies()), (q) => B.erledigt(q), f.luft || f.atmo.luft, z.t); const q = D.lage(z); z.t += dt; f.atmo.verwalten(z.p, z.t);
   if (f.schwarm) { f.schwarmZeit ??= z.t; if (z.t - f.schwarmZeit > 1e-6) f.schwarm.schritt(z, null, z.t - f.schwarmZeit); f.schwarmZeit = z.t; }
-  const hb = H.hoehe(z.p.x, z.p.z), agl = hb > -400 ? Math.max(0, z.p.y - hb) : 9999, kurs = (540 - q.yaw * 180 / Math.PI) % 360, flach = q.tempo * Math.cos(q.pitch), m = f.m = { vario: q.tempo * Math.sin(q.pitch), fahrt: q.tempo, grund: Math.abs(flach), kurs }; f.hb = hb; f.vario = m.vario; f.hMax = Math.max(f.hMax, z.p.y);
-  f.schrieb.nimm(z.t, z.p, { vario: m.vario, agl, fahrt: m.fahrt, grund: m.grund, spur: kurs, kurs, wind: f.wind, bremseL: 0, bremseR: 0, gas: 0, klapp: 0, auto: false }, false);
+  const hb = H.hoehe(z.p.x, z.p.z), agl = hb > -400 ? Math.max(0, z.p.y - hb) : 9999, kurs = (540 - q.yaw * 180 / Math.PI) % 360, m = f.m = { vario: q.steigen, fahrt: q.tempo, grund: Math.hypot(q.vx, q.vz), kurs, spur: (Math.atan2(q.vx, -q.vz) * 180 / Math.PI + 360) % 360 }; f.hb = hb; f.vario += (m.vario - f.vario) * Math.min(1, dt / 0.4); f.hMax = Math.max(f.hMax, z.p.y);
+  f.schrieb.nimm(z.t, z.p, { vario: m.vario, agl, fahrt: m.fahrt, grund: m.grund, spur: m.spur, kurs, wind: f.wind, bremseL: 0, bremseR: 0, gas: 0, klapp: 0, auto: false }, false);
   f.nachladen -= dt; if (f.nachladen < 0) {      // bis 96 m/s schnell: öfter und voraus laden
     f.nachladen = 1; const w = q.tempo * 8, x = z.p.x + Math.sin(q.yaw) * w, zz = z.p.z + Math.cos(q.yaw) * w, zf = H.feinsteStufe(x, zz); leitungen.ladeUm(z.p.x, z.p.z, 4200); H.ladeUm(x, zz, 1300, zf); H.ladeUm(x, zz, 3000, Math.max(H.zMin, zf - 1)); f.vergessen = (f.vergessen || 0) + 1; if (f.vergessen % 30 === 0) H.vergiss(z.p.x, z.p.z); }
   f.tonZeit = (f.tonZeit || 0) - dt; if (f.tonZeit < 0) { f.tonZeit = 0.25; warneRand(z); const tl = f.atmo.teile(z.p, z.t), k = z.t < 1 ? 1 : 0.12; f.sigma = 0; f.wind.x += (tl.wind.x - f.wind.x) * k; f.wind.z += (tl.wind.z - f.wind.z) * k; if (hb > -400) f.bodenwind = f.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind; }
@@ -604,7 +604,7 @@ function karteFrei() {
 function klinge(dt) {
   if (!laeuft || flug.gelandet || !flug.m) return; const DR = flug.drache; if (DR) DR.klang.schritt(DR.modell.schlag(), !!DR.ein.spucken, DR.fz);
   const z = flug.z, tw = flug.tonWerte || (flug.tonWerte = { ohr: new THREE.Vector3(), rechts: new THREE.Vector3() });
-  tw.vario = DR ? -1 : (flug.auto ? flug.raffer : 1) > 2 ? 0 : flug.m.vario; tw.fahrt = DR ? 7 + Math.min(9, flug.m.fahrt * 0.1) : flug.m.fahrt;      /* der Drache trägt kein Vario */ tw.sigma = flug.sigma || 0;
+  /* Beim Drachen piept, was die Luft hergibt: so stiege er mit stillen Flügeln (eigenes Steigen piept nicht), der Sinkton kommt erst bei kräftigem Abwind */ tw.vario = DR ? (DR.fz.luft.y < -2.5 ? DR.fz.luft.y : Math.max(-1, DR.fz.schwebt || DR.fz.sturz ? -1 : DR.fz.netto)) : (flug.auto ? flug.raffer : 1) > 2 ? 0 : flug.m.vario; tw.fahrt = DR ? 7 + Math.min(9, flug.m.fahrt * 0.1) : flug.m.fahrt; tw.sigma = flug.sigma || 0;
   tw.bremse = Math.max(z.bL, z.bR); tw.abriss = z.abrissAnteil; tw.geklappt = z.geklappt - 0.75 * z.ohrFlaeche;
   tw.p = z.p; tw.agl = flug.hb > -100 ? z.p.y - flug.hb : 999;
   tw.ohr.copy(kamera.kam.position); tw.rechts.setFromMatrixColumn(kamera.kam.matrixWorld, 0);
@@ -776,11 +776,11 @@ function anzeige(m, hb) {
   nord.left = `${50 + 50 * Math.sin(nordW)}%`; nord.top = `${50 - 50 * Math.cos(nordW)}%`;
   $("windtext").textContent = ws > 0.3 ? `${Math.round(ws * 3.6)} km/h aus ${himmelsrichtung(wohin + 180)}` : "windstill";
   // Bordcomputer: Anzeige im Cockpit (nur wenn man sie sieht) und Thermikassistent unter der Windrose
-  bord.nimm({ t: z.t, p: z.p, vario: flug.vario, fahrt: m.fahrt, grund: m.grund, kurs: m.kurs, wind: w, agl: hb > -100 ? z.p.y - hb : 9999, uhrText: uhr(flug.e.zeit + z.t / 3600),
+  bord.nimm({ t: z.t, p: z.p, vario: flug.drache ? flug.drache.fz.netto : flug.vario, fahrt: m.fahrt, grund: m.grund, kurs: m.kurs, wind: w, agl: hb > -100 ? z.p.y - hb : 9999, uhrText: uhr(flug.e.zeit + z.t / 3600),
     landeplatz: flug.landeplatz, trimm: S.d.ziel.trimm / 3.6, besteGz: S.d.ziel.gleiten });
   if (++flug.anzeigeNr % 2 === 0) {
     if (kamera.modus === "ego" && !flug.drache) { bord.zeichne(schirm3d.varioBild); schirm3d.varioTex.needsUpdate = true; }
-    $("thermikkreis").hidden = !bord.kreist || !!flug.drache; if (bord.kreist) bord.zeichneRund($("thermikkreis"));
+    $("thermikkreis").hidden = !bord.kreist; if (bord.kreist) bord.zeichneRund($("thermikkreis"));
   }
   const P = flug.plan; let n = null, wende = flug.auto?.lotse.zustand.wendeNeu ?? null;
   if (P.da || wende) {

@@ -434,15 +434,15 @@
   },
   {
    "name": "Schleis (Watles)",
-   "lat": 46.69157,
-   "lon": 10.52963,
-   "quelle": "OSM (Auszug 28.–30.12.2026)"
+   "lat": 46.69236,
+   "lon": 10.531,
+   "quelle": "OSM (Auszug 28.–30.12.2026) (OSM-Punkt liegt am Straßenrand, 140 m auf die offene Wiese gerückt; Luftbild 30.12.2026)"
   },
   {
    "name": "Schluderns",
-   "lat": 46.66181,
-   "lon": 10.57301,
-   "quelle": "OSM (Auszug 28.–30.12.2026)"
+   "lat": 46.66118,
+   "lon": 10.57359,
+   "quelle": "OSM (Auszug 28.–30.12.2026) (OSM-Punkt liegt auf dem Weg, 85 m auf die Wiese gerückt; Luftbild 30.12.2026)"
   },
   {
    "name": "Kuppelwies (Ulten)",
@@ -488,21 +488,21 @@
   },
   {
    "name": "Naturns",
-   "lat": 46.64378,
-   "lon": 10.99843,
-   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+   "lat": 46.64348,
+   "lon": 10.9988,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME; am Luftbild geprüft"
   },
   {
    "name": "Rabland (Giggelberg)",
-   "lat": 46.66304,
-   "lon": 11.06581,
-   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+   "lat": 46.66273,
+   "lon": 11.0666,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME; am Luftbild geprüft"
   },
   {
    "name": "Algund (Hochmuth)",
-   "lat": 46.67612,
-   "lon": 11.13613,
-   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+   "lat": 46.6758,
+   "lon": 11.13574,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME; am Luftbild geprüft, rundum Obstgärten"
   },
   {
    "name": "Riffian (Taser, Meran 2000)",
@@ -524,9 +524,9 @@
   },
   {
    "name": "Davos Dorf (Pischa)",
-   "lat": 46.80798,
-   "lon": 9.84101,
-   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+   "lat": 46.81097,
+   "lon": 9.84849,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME; am Luftbild geprüft (Wiese am Ortsrand Richtung Flüelatal)"
   }
  ]
 }

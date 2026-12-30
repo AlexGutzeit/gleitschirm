@@ -1,10 +1,11 @@
 // klang.js (Drache) – Flügelschläge, Feuer- oder Wasserstrahl und der Ruf beim Losfliegen; hängt am Umgebungsregler von ton.js. Herkunft der Aufnahmen: QUELLEN (alle CC0 oder selbst erzeugt)
+import { nahtlos } from "../ton.js";
 const NAMEN = ["fluegel-1", "fluegel-2", "fluegel-3", "fluegel-4", "gleiten-1", "gleiten-2"];
 export class Drachenklang {
   constructor(ton, art = "feuer") { this.ton = ton; this.strahlName = art + "strahl"; this.rufName = "ruf-" + art; this.B = null; this.phase = 0; this.feuer = null; this.nr = 0; this.ruf = true; }
   async lade() {
     const T = this.ton; if (!T.ctx || this.B || this.laedt) return; this.laedt = true; const B = {};
-    await Promise.all([...NAMEN, this.strahlName, this.rufName].map(async (n) => { try { const a = await fetch(new URL(`../../modelle/drache/klang/${n}.mp3`, import.meta.url)); if (a.ok) B[n] = await T.ctx.decodeAudioData(await a.arrayBuffer()); } catch (e) { console.warn("Drachenklang", n, e); } })); this.B = B;
+    await Promise.all([...NAMEN, this.strahlName, this.rufName].map(async (n) => { try { const a = await fetch(new URL(`../../modelle/drache/klang/${n}.mp3`, import.meta.url)); if (a.ok) B[n] = await T.ctx.decodeAudioData(await a.arrayBuffer()); } catch (e) { console.warn("Drachenklang", n, e); } })); if (B[this.strahlName]) B[this.strahlName] = nahtlos(T.ctx, B[this.strahlName]);      /* der Strahl läuft als Schleife */ this.B = B;
   }
   /** s: modell.schlag(); speit: Feuer an; f: Flugzustand */
   schritt(s, speit, f) {

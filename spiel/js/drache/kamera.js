@@ -77,6 +77,8 @@ export function erzeugeKamera({ kamera, hohen }) {
 
     // Druckwelle: Die Kamera wird größtenteils mitgetragen, sonst flöge ihr der Drache bei über 100 m/s davon
     if (zustand.stossV && init) { kamera.position.addScaledVector(zustand.stossV, dt * 0.8); blick.addScaledVector(zustand.stossV, dt * 0.8); }
+    // Mit dem Wind treibt sie wie der Drache selbst, sonst hinge sie bei Rückenwind zurück und rückte ihm bei Gegenwind auf den Leib
+    if (zustand.wind && init) { kamera.position.addScaledVector(zustand.wind, dt); blick.addScaledVector(zustand.wind, dt); }
     // Überschall-Sturzflug: bei doppeltem Tempo hinge sie sonst 20 m weiter zurück
     if (zustand.tempo > 50 && init && !loop) { const v = (zustand.tempo - 50) * 0.7 * dt; kamera.position.addScaledVector(richtung, v); blick.addScaledVector(richtung, v); }
     if (!init && weich) {

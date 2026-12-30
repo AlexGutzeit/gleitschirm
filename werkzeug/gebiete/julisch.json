@@ -118,332 +118,270 @@
  ],
  "startplaetze": [
   {
-   "name": "Monte Scalutta",
+   "name": "Monte Scalutta (Attimis)",
    "lat": 46.18402,
    "lon": 13.33276,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "164 Monte Scalutta 707, 1060 Zuc Peschiaris 374, 1174 Borgo Mattielig hamlet"
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Stol takeoff 2",
-   "lat": 46.27114,
-   "lon": 13.45901,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "898 Stol 1673, 1133 Šija 764, 1239 Hrib 734"
-  },
-  {
-   "name": "Stol takeoff",
-   "lat": 46.2727,
-   "lon": 13.47321,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "789 Mali vrh 1405, 1223 Šija 764, 1611 Stol 1673"
-  },
-  {
-   "name": "Vzletišče Stol",
+   "name": "Stol (Kobarid)",
    "lat": 46.27305,
    "lon": 13.47334,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1400 m, Richtung SE-SW, auch Drachen",
-   "nah": "777 Mali vrh 1405, 1263 Šija 764, 1606 Stol 1673"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1400 m, Richtung SE-SW, auch Drachen"
   },
   {
-   "name": "Vzletišče Kanin - Skripi",
+   "name": "Stol unten (Kobarid)",
+   "lat": 46.27114,
+   "lon": 13.45901,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
+  },
+  {
+   "name": "Kanin – Skripi (Bovec)",
    "lat": 46.35217,
    "lon": 13.48874,
    "richtung": "SO",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1717 m, Richtung E-SE",
-   "nah": "656 Mali Skedenj 2115, 656 Mali Skedenj 2115, 657 Gorenji prehodi 1584"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1717 m, Richtung E-SE"
   },
   {
-   "name": "Vzletišče Srednji vrh - Matajur",
-   "lat": 46.20892,
-   "lon": 13.56556,
-   "richtung": "O",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1320 m, Richtung NE-E",
-   "nah": "2 Srednji vrh 1323, 2 Srednji vrh 1323, 267 Mrzli vrh 1358"
+   "name": "Matajur – Srednji vrh (Kobarid)",
+   "lat": 46.2087,
+   "lon": 13.56686,
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1320 m, Richtung NE-E; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
   },
   {
-   "name": "Ozben - vzletišče",
+   "name": "Ozben (Kobarid)",
    "lat": 46.24959,
    "lon": 13.60409,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 750 m, Richtung SW",
-   "nah": "233 Ozben 794, 372 Ladrski vrh 650, 429 Volnik 755"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 750 m, Richtung SW"
   },
   {
-   "name": "Vzletišče Kuk",
+   "name": "Kuk (Livek)",
    "lat": 46.19527,
    "lon": 13.61995,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1230 m, Richtung S-SW",
-   "nah": "16 Kuk 1243, 16 Kuk 1243, 342 Livške Ravne 1068.6"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1230 m, Richtung S-SW"
   },
   {
-   "name": "Vzletišče Brestovica",
+   "name": "Brestovica (Karst)",
    "lat": 45.81902,
    "lon": 13.62503,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "167 Strlokva 276, 483 Brestovica village, 636 Sela na Krasu 230.9"
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Vzletišče Lijak",
+   "name": "Lijak (Nova Gorica)",
    "lat": 45.96337,
    "lon": 13.72378,
-   "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung SE-SW",
-   "nah": "1142 Soline hamlet, 1172 Zverinec 793, 1374 Lokvica hamlet"
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung SE-SW"
   },
   {
-   "name": "Kopitnik",
+   "name": "Kopitnik (Vitovlje)",
    "lat": 45.94556,
    "lon": 13.77649,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "853 Vitovski hrib 604, 919 Jančerijski vrh 1155, 1424 Sekulak 888"
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Kobala takeoff",
+   "name": "Kobala (Tolmin)",
    "lat": 46.18099,
    "lon": 13.77928,
-   "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1080 m, Richtung E;SE;SW;W",
-   "nah": "29 Kobala 1080, 1051 Šprinca 1247, 1199 Poljubinske Ravne hamlet"
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1080 m, Richtung E;SE;SW;W"
   },
   {
-   "name": "Orlove glave",
+   "name": "Orlove glave (Vogel, Bohinj)",
    "lat": 46.25227,
    "lon": 13.84002,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "298 Orlove glave 1682, 500 Križ 1620, 646 Zavitar 1750"
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Vzletišče Čaven",
-   "lat": 45.9289,
-   "lon": 13.8585,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "405 Mali Modrasovec 1306, 946 Mala gora 1032, 1007 Veliki Modrasovec 1355"
+   "name": "Čaven (Ajdovščina)",
+   "lat": 45.92845,
+   "lon": 13.85785,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
   },
   {
-   "name": "Vzletišče Vogar",
+   "name": "Vogar (Bohinj)",
    "lat": 46.2946,
    "lon": 13.87542,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "552 Klanica 717, 848 Obla gorica 652, 1368 Medvedov vrh 1178"
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Studor",
+   "name": "Studor (Bohinj)",
    "lat": 46.29541,
    "lon": 13.89999,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "578 Studor 1002, 669 Kamen 1028, 964 Stara Fužina village"
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Vzletišče Kovk",
+   "name": "Kovk (Ajdovščina)",
    "lat": 45.88663,
    "lon": 13.95911,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "274 Sončnica 867, 393 Zeleni grič 870, 703 Pirjevše 896"
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Domače gore",
-   "lat": 45.69908,
-   "lon": 14.02605,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "554 Domače gore 851, 753 Strmec 754, 1272 Čemparjev vrh 892"
-  },
-  {
-   "name": "Galetovec",
-   "lat": 46.33148,
-   "lon": 14.03886,
+   "name": "Galetovec (Bohinjska Bela)",
+   "lat": 46.33215,
+   "lon": 14.03821,
    "richtung": "NO",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "141 Galetovec 1265, 443 Veliki Pršavec 1154, 684 Ilovec 1305"
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
   },
   {
-   "name": "Vzletišče Mežakla",
+   "name": "Mežakla (Jesenice)",
    "lat": 46.41682,
    "lon": 14.07211,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1031 m",
-   "nah": "578 Baba (Kres) 889, 708 Kočna village, 728 Obranca 1035"
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1031 m, Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Vzletišče Ratitovec",
+   "name": "Ratitovec (Železniki)",
    "lat": 46.23623,
    "lon": 14.09404,
-   "richtung": "SO",
-   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung NE;E;S;SW",
-   "nah": "233 Gladki vrh 1667, 870 Altemaver 1679, 919 Kosmati vrh 1643"
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung NE;E;S;SW"
   },
   {
-   "name": "Zabreška planina",
+   "name": "Zabreška planina (Žirovnica)",
    "lat": 46.4191,
    "lon": 14.16347,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "750 Vragovec 1103, 1232 Srnjek (Matuhovec) 1038, 1240 Veriše 917"
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Vzletišče Stari vrh",
+   "name": "Stari vrh (Škofja Loka)",
    "lat": 46.17024,
    "lon": 14.18042,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "356 Stari vrh 1217, 500 Četena Ravan village, 737 Zapreval hamlet"
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Ženček",
-   "lat": 45.90593,
-   "lon": 14.21661,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "450 Ženček 571, 512 Tičnica 539, 660 Sekirica 545"
-  },
-  {
-   "name": "Grmada",
+   "name": "Grmada (Planina)",
    "lat": 45.83927,
    "lon": 14.24055,
    "richtung": "O",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "143 Grmada 873, 283 Kolk 862, 1040 Junet 561"
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Vzletišče Dobrča",
+   "name": "Dobrča (Tržič)",
    "lat": 46.37154,
    "lon": 14.26229,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1230 m, Richtung E-SW",
-   "nah": "58 Breška gora 1216, 1037 Vaško 1040, 1212 Hudi Graben village"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1230 m, Richtung E-SW"
   },
   {
-   "name": "Vzletišče Gozd",
-   "lat": 46.33952,
-   "lon": 14.33131,
+   "name": "Gozd (Tržič)",
+   "lat": 46.33907,
+   "lon": 14.33196,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 925 m, Richtung SE-SW",
-   "nah": "82 Planica 926, 304 Gozd village, 962 Spodnje Vetrno village"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 925 m, Richtung SE-SW; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
   },
   {
-   "name": "Kriška gora",
-   "lat": 46.35159,
+   "name": "Kriška gora (Tržič)",
+   "lat": 46.35114,
    "lon": 14.33252,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1470 m, Richtung SE-SW",
-   "nah": "17 Kriška gora 1472, 801 Vrh Vrata 1591, 961 Veliki turn 1183"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1470 m, Richtung SE-SW; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
   },
   {
-   "name": "Kalun",
+   "name": "Kalun (Javorniki)",
    "lat": 45.76027,
    "lon": 14.3341,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "691 Kalun 1106, 761 Čela 1036, 927 Ušiva loka 653"
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Vzletišče Slivnica",
+   "name": "Slivnica (Cerknica)",
    "lat": 45.78883,
    "lon": 14.40656,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "184 Velika Slivnica 1114, 1083 Debeli vrh 959, 1339 Martinjak village"
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Zaplata takeoff",
+   "name": "Zaplata (Preddvor)",
    "lat": 46.3281,
    "lon": 14.44133,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1290 m, Richtung SE-SW",
-   "nah": "858 Vrh Zaplate 1820, 1268 Kozjek 1097, 1274 Srednji vrh 1853"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1290 m, Richtung SE-SW"
   },
   {
-   "name": "Potoška gora (zahod) takeoff",
+   "name": "Potoška gora West (Preddvor)",
    "lat": 46.31496,
    "lon": 14.44708,
    "richtung": "W",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1100 m",
-   "nah": "425 Sv. Jakob 961, 501 Potoška gora 1283, 1205 Potoče village"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1100 m, Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Potoška gora takeoff",
+   "name": "Potoška gora Süd (Preddvor)",
    "lat": 46.3122,
    "lon": 14.45458,
-   "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1150 m",
-   "nah": "390 Potoška gora 1283, 697 Baba 1119, 1054 Sv. Jakob 961"
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1150 m, Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Šmarna gora",
+   "name": "Šmarna gora (Ljubljana)",
    "lat": 46.12945,
    "lon": 14.46408,
    "richtung": "SO",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "43 Šmarna gora 669, 492 Kudrovski vrh 450, 713 Grmada 676"
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Grajski hrib - vzletišče",
+   "name": "Grajski hrib (Cerklje)",
    "lat": 46.26521,
    "lon": 14.50141,
-   "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 700 m, Richtung S",
-   "nah": "292 Grajski hrib 770, 308 Vrh bukovja 725, 654 Stiški hrib 751"
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026), 700 m, Richtung S"
   },
   {
-   "name": "Vzletišče Raca (Racna gora)",
+   "name": "Racna gora (Lož)",
    "lat": 45.70653,
    "lon": 14.51847,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "853 Racna gora 1140, 1003 Vrhnika pri Ložu village, 1193 Svinjski hrib 1078"
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Ambrož, zgornja poseka",
+   "name": "Ambrož oben (Krvavec)",
    "lat": 46.28183,
    "lon": 14.52482,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1320 m, Richtung S-W",
-   "nah": "217 Viženski vrh 1382, 669 Požeg 1076, 714 Planina Jezerca hamlet"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1320 m, Richtung S-W"
   },
   {
-   "name": "Vzletišče Ambrož pri Slatnerju",
+   "name": "Ambrož unten (Krvavec)",
    "lat": 46.27468,
    "lon": 14.52894,
-   "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1070 m, Richtung SE-SW",
-   "nah": "186 Ambrož pod Krvavcem village, 683 Bošt 1033, 698 Pri Gozdu village"
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1070 m, Richtung SE-SW"
   },
   {
-   "name": "Krvavec",
+   "name": "Krvavec (Cerklje)",
    "lat": 46.29623,
    "lon": 14.52919,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "538 Kriška planina hamlet, 697 Krvavec 1853, 717 Gospinec 1479"
-  },
-  {
-   "name": "Vzletišče Kamniški vrh Planjava",
-   "lat": 46.28809,
-   "lon": 14.57206,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1240 m, Richtung E-W",
-   "nah": "13 Planjava 1247, 596 Kamniški vrh 1259, 831 Črvivec 950"
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Vzletišče Velika Planina - Gradišče",
+   "name": "Kamniški vrh – Planjava (Kamnik)",
+   "lat": 46.28764,
+   "lon": 14.57141,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1240 m, Richtung E-W; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
+  },
+  {
+   "name": "Velika planina – Gradišče (Kamnik)",
    "lat": 46.29769,
    "lon": 14.64327,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026), 1630 m, Richtung SE-W",
-   "nah": "64 Gradišče (Njivica) 1667, 258 Planjava 1647, 472 Zeleni rob 1622"
+   "quelle": "OSM (Auszug 28.–30.12.2026), 1630 m, Richtung SE-W"
   }
  ],
  "landeplaetze": [
@@ -454,43 +392,43 @@
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Pristanek za jadralne padalce Brestovica",
+   "name": "Brestovica (Karst)",
    "lat": 45.81521,
    "lon": 13.61945,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Lijak landing",
+   "name": "Lijak (Nova Gorica)",
    "lat": 45.94773,
    "lon": 13.71229,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Livešče",
+   "name": "Vitovlje – Livešče",
    "lat": 45.94286,
    "lon": 13.71963,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Pristajališče Tolmin",
+   "name": "Tolmin",
    "lat": 46.18482,
    "lon": 13.7222,
    "quelle": "OSM (Auszug 28.–30.12.2026), 160 m"
   },
   {
-   "name": "Pristanek Podljubin",
+   "name": "Podljubinj (Tolmin)",
    "lat": 46.17964,
    "lon": 13.74585,
    "quelle": "OSM (Auszug 28.–30.12.2026), 200 m"
   },
   {
-   "name": "Vogar",
+   "name": "Bohinj – Stara Fužina (Vogar)",
    "lat": 46.28213,
    "lon": 13.8817,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Pristajališče za jadralne padalce in zmaje",
+   "name": "Lokavec (Kovk, Čaven)",
    "lat": 45.86765,
    "lon": 13.93348,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
@@ -502,37 +440,37 @@
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Dobrca",
+   "name": "Dobrča 1 (Begunje)",
    "lat": 46.37652,
    "lon": 14.18772,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Dobrca 2",
+   "name": "Dobrča 2 (Begunje)",
    "lat": 46.37388,
    "lon": 14.19691,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Senično",
+   "name": "Senično (Tržič)",
    "lat": 46.32471,
    "lon": 14.31894,
    "quelle": "OSM (Auszug 28.–30.12.2026), 460 m"
   },
   {
-   "name": "Slivnica Landeplatz",
+   "name": "Slivnica (Cerknica)",
    "lat": 45.77851,
    "lon": 14.38575,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Črnava - pristanek",
+   "name": "Črnava (Preddvor)",
    "lat": 46.30429,
    "lon": 14.42403,
    "quelle": "OSM (Auszug 28.–30.12.2026), 485 m"
   },
   {
-   "name": "Grad",
+   "name": "Grad (Cerklje, Krvavec)",
    "lat": 46.25974,
    "lon": 14.49665,
    "quelle": "OSM (Auszug 28.–30.12.2026)"

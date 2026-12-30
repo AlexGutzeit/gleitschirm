@@ -1,7 +1,8 @@
 // drachenflug.js – verbindet den Drachen aus der Drachenwacht (flug.js, drache.js, kamera.js, strahlbild.js) mit der Welt des Gleitschirm-Spiels. Ein Spaß neben der
-// Simulation: Tempo, Rolle, Salto, Sturzflug und Schubhebel sind die der Drachenwacht, Wind und Thermik wirken nicht auf ihn. Wird erst geladen, wenn man ihn wählt.
+// Simulation: Tempo, Rolle, Salto, Sturzflug und Schubhebel sind die der Drachenwacht; Wind, Thermik und Abwind sind dieselben wie beim Gleitschirm und tragen ihn mit (flug.js, SEGEL).
+// Wird erst geladen, wenn man ihn wählt.
 import * as THREE from "../../vendor/three.module.js";
-import { erzeugeFlug } from "./flug.js";
+import { erzeugeFlug, SEGEL } from "./flug.js";
 import { erzeugeDrache } from "./drache.js";
 import { erzeugeKamera } from "./kamera.js";
 import { erzeugeStrahlbild } from "./strahlbild.js";
@@ -29,20 +30,25 @@ export class Drachenflug {
     const yaw = Math.PI - kurs * Math.PI / 180; this.flug = erzeugeFlug({ hohen: this.hohen, stadt: this.stadt, startPos: new THREE.Vector3(p.x, p.y, p.z), startYaw: yaw }); this.flug.setzeFluegelQuelle(() => this.modell.fluegelPunkte());
     this.gruppe.position.set(p.x, p.y, p.z); this.gruppe.rotation.set(0, yaw, 0); this.zeit = this.akku = 0; this.kamera.zuruecksetzen(false); this.schritt({ nicken: 0, kurve: 0, rolle: 0, schub: 0.8 }); this.vorher.copy(this.gruppe.position); this.qVor.copy(this.gruppe.quaternion);
   }
+  /** Luft am Körper und an beiden Flügeln, aus derselben Atmosphäre wie beim Gleitschirm */
+  fuehle() {
+    if (!this.luft) return null; const p = this.gruppe.position, y = this.fz?.yaw ?? 0, t = this.luftUhr += DT, a = Math.cos(y) * SEGEL.FLUEGEL, b = -Math.sin(y) * SEGEL.FLUEGEL, m = this.luft(p, t);
+    return { x: m.x, y: m.y, z: m.z, links: this.luft({ x: p.x + a, y: p.y, z: p.z + b }, t).y, rechts: this.luft({ x: p.x - a, y: p.y, z: p.z - b }, t).y };
+  }
   schritt(ein) {
-    this.zeit += DT; this.flug.setzeSimZeit(this.zeit); this.vorher.copy(this.gruppe.position); this.qVor.copy(this.gruppe.quaternion); const f = this.fz = this.flug.aktualisiere(DT, ein), g = this.gruppe, E = this.ereignis; this.ein = ein;
+    this.zeit += DT; this.flug.setzeSimZeit(this.zeit); this.vorher.copy(this.gruppe.position); this.qVor.copy(this.gruppe.quaternion); const f = this.fz = this.flug.aktualisiere(DT, ein, this.fuehle()), g = this.gruppe, E = this.ereignis; this.ein = ein;
     g.position.copy(f.pos); g.rotation.set(-f.pitchKoerper, f.yaw, f.rollwinkel);
-    this.modell.aktualisiere(DT, { tempo: f.tempo, nicken: ein.nicken || 0, boost: f.boostAktiv, steigt: f.steigt, pitch: f.pitch, yaw: f.yaw, rolleRichtung: f.rolleRichtung, spucken: ein.spucken, schwebt: f.schwebt, sturz: f.sturz, kopfExtra: f.kopfExtra });
+    this.modell.aktualisiere(DT, { tempo: f.tempo, nicken: ein.nicken || 0, boost: f.boostAktiv, steigt: f.steigt, pitch: f.pitch, yaw: f.yaw, rolleRichtung: f.rolleRichtung, spucken: ein.spucken, schwebt: f.schwebt, segelt: f.segelt, sturz: f.sturz, kopfExtra: f.kopfExtra });
     if (f.knall) E.knall = true; if (f.rolleGeloest || f.loopGeloest) E.manoever = true; if (f.loopVerweigert || f.rolleVerweigert) E.nein = f.loopVerweigert === "hoehe" ? "hoehe" : "ausdauer";
     return f;
   }
-  /** so viel Zeit fliegen, wie das Bild gedauert hat; lies() liefert die Eingabe, erledigt(f) meldet zurück */
-  fliege(dt, lies, erledigt) { this.akku += Math.min(dt, 0.1); while (this.akku >= DT) { this.akku -= DT; erledigt?.(this.schritt(lies())); } return this.fz; }
+  /** so viel Zeit fliegen, wie das Bild gedauert hat; lies() liefert die Eingabe, erledigt(f) meldet zurück; luft(p, t) = Bewegung der Luft, t = Flugzeit */
+  fliege(dt, lies, erledigt, luft = null, t = 0) { this.luft = luft; if (!(Math.abs((this.luftUhr ?? 1e9) - t) < 0.3)) this.luftUhr = t; this.akku += Math.min(dt, 0.1); while (this.akku >= DT) { this.akku -= DT; erledigt?.(this.schritt(lies())); } return this.fz; }
   /** einmal je Bild nach fliege(): Zwischenlage, Kamera, Feuer */
   bild(dt, ego) {
     const g = this.gruppe, f = this.fz, a = this.akku / DT, p = g.position.clone(); this.qJetzt.copy(g.quaternion); this.modell.zier(); g.position.lerpVectors(this.vorher, p, a); g.quaternion.slerpQuaternions(this.qVor, this.qJetzt, a); g.updateMatrixWorld(true);
     this.kamera.setzeEgo(ego); const ort = g.position.clone(); this.kamera.aktualisiere(dt, { ...f, pos: ort, spuckt: !!this.ein.spucken }, g, this.modell.auge(true)); const e = this.kamera.egoWert(); this.strahl.setzeEgo(e); if (this.modell.maulSchein && e > 0.6) this.modell.maulSchein.visible = false;
-    const q = this.quelle; q.aktiv = !!this.ein.spucken; q.tempo = f.tempo; this.maul.updateWorldMatrix(true, false); this.maul.getWorldPosition(q.pos); this.maul.getWorldDirection(q.richtung); q.vel.set(Math.sin(f.yaw) * Math.cos(f.pitch), Math.sin(f.pitch), Math.cos(f.yaw) * Math.cos(f.pitch)).multiplyScalar(f.tempo); this.strahl.aktualisiere(dt, [q], this.kam);
+    const q = this.quelle; q.aktiv = !!this.ein.spucken; q.tempo = f.tempo; this.maul.updateWorldMatrix(true, false); this.maul.getWorldPosition(q.pos); this.maul.getWorldDirection(q.richtung); q.vel.set(Math.sin(f.yaw) * Math.cos(f.pitch), Math.sin(f.pitch), Math.cos(f.yaw) * Math.cos(f.pitch)).multiplyScalar(f.tempo).add(f.wind); this.strahl.aktualisiere(dt, [q], this.kam);
     this.nachZeichnen = () => { g.position.copy(p); g.quaternion.copy(this.qJetzt); this.nachZeichnen = null; };      // nach dem Zeichnen zurück auf den Rechenstand
   }
   licht(richtung, farbe, kraft) { setzeSonne(richtung, farbe, kraft); }

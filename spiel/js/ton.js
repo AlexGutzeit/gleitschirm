@@ -33,6 +33,15 @@ function puffer(ctx, sek, fuelle, spitze = 0.9) {
   for (let i = 0; i < n; i++) d[i] *= k * (i > aus ? (n - i) / (n - aus) : 1);
   return b;
 }
+// Dauerrauschen: läuft als Schleife, darf also am Ende NICHT ausklingen wie die Einzelklänge aus puffer() – sonst hört man bei jedem Umlauf ein Loch (Alex 30.12.2026).
+// Weißes Rauschen hat keine Naht: Jeder Wert ist vom vorigen unabhängig, auch der erste vom letzten.
+function rauschband(ctx, sek, rnd) { const n = Math.ceil(sek * ctx.sampleRate), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = rnd() * 2 - 1; return b; }
+/** Aufnahme nahtlos machen: weg s vorn und hinten abschneiden (MP3 hat dort Stille), das Ende ueber s lang in den Anfang blenden (gleiche Leistung) */
+export function nahtlos(ctx, buf, weg = 0.06, ueber = 0.35) {
+  const sr = buf.sampleRate, a = Math.floor(weg * sr), u = Math.floor(ueber * sr), n = buf.length - 2 * a - u; if (n < 4 * u) return buf; const b = ctx.createBuffer(buf.numberOfChannels, n, sr);
+  for (let k = 0; k < buf.numberOfChannels; k++) { const q = buf.getChannelData(k), d = b.getChannelData(k); for (let i = 0; i < n; i++) d[i] = q[a + i]; for (let i = 0; i < u; i++) { const w = (i + 0.5) / u * Math.PI / 2; d[i] = q[a + i] * Math.sin(w) + q[a + n + i] * Math.cos(w); } }
+  return b;
+}
 // Summe abklingender Teiltöne [Frequenz, Amplitude, Zeitkonstante], per Drehung statt Math.sin (schnell)
 function teiltoene(d, sr, teile) {
   for (const [f, a, tau] of teile) {
@@ -140,8 +149,8 @@ function raschel(ctx, rnd) {
 
 // Tropfen auf gespanntem Tuch und Helmschale: kurze, gedämpfte Klicks in zufälliger Folge, nahtlos umlaufend
 function prasseln(ctx, rnd) {
-  const sr = ctx.sampleRate, n = Math.floor(3.1 * sr), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); let m = 0;
-  for (let k = 0; k < 1500; k++) { const i0 = Math.floor(rnd() * n), f = 900 * 6 ** rnd(), a = 0.15 + 0.85 * rnd() ** 4, tau = (0.0012 + 0.003 * rnd()) * sr, w = 2 * Math.PI * f / sr; for (let i = 0; i < 5 * tau; i++) d[(i0 + i) % n] += a * Math.exp(-i / tau) * Math.sin(w * i); }
+  const sr = ctx.sampleRate, n = Math.floor(11 * sr), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); let m = 0;
+  for (let k = 0; k < 5320; k++) { const i0 = Math.floor(rnd() * n), f = 900 * 6 ** rnd(), a = 0.15 + 0.85 * rnd() ** 4, tau = (0.0012 + 0.003 * rnd()) * sr, w = 2 * Math.PI * f / sr; for (let i = 0; i < 5 * tau; i++) d[(i0 + i) % n] += a * Math.exp(-i / tau) * Math.sin(w * i); }
   for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= 0.9 / m;
   return b;
 }
@@ -236,8 +245,9 @@ export class Ton {
     const filter = (typ, f, q) => { const b = ctx.createBiquadFilter(); b.type = typ; b.frequency.value = f; b.Q.value = q; return b; };
     this.varioBus = bus(this.pegel.vario); this.umgebungBus = bus(this.pegel.umgebung);   // die beiden Regler
     this.windBus = bus(1, this.umgebungBus); this.schirmBus = bus(1, this.umgebungBus); this.umweltBus = bus(1, this.umgebungBus);
-    this.weiss = puffer(ctx, 4, (d) => { for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1; }, 1);
-    const quelle = (versatz) => { const s = ctx.createBufferSource(); s.buffer = this.weiss; s.loop = true; s.start(0, versatz); return s; };
+    // zwei lange Bänder verschiedener Länge, abwechselnd benutzt: Das Gemisch wiederholt sich erst nach Minuten
+    this.weiss = [rauschband(ctx, 19, rnd), rauschband(ctx, 23.7, rnd)]; let band = 0;
+    const quelle = (versatz) => { const s = ctx.createBufferSource(); s.buffer = this.weiss[band++ % 2]; s.loop = true; s.start(0, versatz * 5); return s; };
     const welle = (obertoene) => ctx.createPeriodicWave(new Float32Array(obertoene.length + 1), Float32Array.from([0, ...obertoene]));
 
     // Vario: Piezo-ähnlich (ungerade Obertöne kräftig), eigener Oszillator für den Sinkton

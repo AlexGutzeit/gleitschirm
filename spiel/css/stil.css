@@ -244,7 +244,7 @@ body.karteImFlug #mitListe, body.karteImFlug #mitNamen, body.karteImFlug #mitFun
 
 /* Als Drache fliegen (js/drache/): eigene Bedienung, die des Gleitschirms verschwindet */
 #drachenfeld { display: none; } body.drache #drachenfeld { display: block; } body.drache.karteImFlug #drachenfeld { display: none; }
-body.drache :is(#varioZeile, .balken, #gas, #thermikkreis, #kRetter, #daumenHinweis, #kSelbst, #kRaffer, #pAuto, #pBuch, #pDatei) { display: none !important; }
+body.drache :is(.balken, #gas, #kRetter, #daumenHinweis, #kSelbst, #kRaffer, #pAuto, #pBuch, #pDatei) { display: none !important; }
 #dKraftfeld { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; font-size: 13px; }
 #dKraftfeld div { width: 160px; height: 10px; border: 1px solid rgba(255,255,255,.6); border-radius: 5px; overflow: hidden; background: rgba(0,0,0,.25); } #dKraft { display: block; height: 100%; width: 100%; background: #ffb057; } #dKraft.leer { background: #d9543a; }
 #dSchub { position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: 16px; width: 50px; height: min(230px, 56vh); border-radius: 25px; background: rgba(0,0,0,.3); border: 2px solid rgba(255,255,255,.5); pointer-events: auto; touch-action: none; }
@@ -257,6 +257,7 @@ body.drache :is(#varioZeile, .balken, #gas, #thermikkreis, #kRetter, #daumenHinw
 .dKnopf { color: #fff; background: rgba(0,0,0,.32); border: 2px solid rgba(255,255,255,.5); border-radius: 50%; font: inherit; font-size: 12px; line-height: 1.1; padding: 0; width: 64px; height: 64px; } .dKnopf.an { background: rgba(255,190,110,.6); }
 body.wasserdrache #dFeuer { background: rgba(20,110,150,.6) !important; } #dFeuer { right: calc(88px + env(safe-area-inset-right)); bottom: 16px; width: 112px; height: 62px; border-radius: 31px; font-size: 16px; font-weight: 700; background: rgba(190,60,20,.55); } #dRolleR { right: calc(86px + env(safe-area-inset-right)); bottom: 90px; } #dRolleL { right: calc(160px + env(safe-area-inset-right)); bottom: 90px; } #dSalto { right: calc(123px + env(safe-area-inset-right)); bottom: 164px; }
 body.touch #dKraftfeld { bottom: calc(10px + env(safe-area-inset-bottom)); } body.touch #dKraftfeld div { width: 110px; } body.touch #dSchub span { display: none; }
+@media (max-height: 520px) { body.drache.touch #thermikkreis { position: absolute; right: 122px; top: -4px; margin: 0; } }      /* Handy quer: neben die Windrose, darunter liegt der Schubhebel */
 /* Neue Fassung verfügbar (js/aktuell.js): unten, damit „Losfliegen“ frei bleibt */
 #aktuell { position: fixed; z-index: 20; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 10px; width: max-content; max-width: min(92vw, 600px); box-sizing: border-box;
   background: rgb(22, 32, 44); border: 1px solid #ff9a3c; border-radius: 12px; padding: 9px 12px; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.45); } #aktuell[hidden] { display: none; } #aktuell b { font-weight: 600; }

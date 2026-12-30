@@ -117,82 +117,111 @@
  ],
  "startplaetze": [
   {
-   "name": "Gschriet",
-   "lat": 46.76353,
-   "lon": 13.6641,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "204 Gschriet hamlet, 1114 Glanz hamlet, 1794 Döbriach village"
+   "name": "Gerlitzen Gipfel Süd",
+   "lat": 46.69175,
+   "lon": 13.914,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026); gerlitzen.com (30.12.2026): Start am Gipfel, 1911 m. Stelle aus den Höhen gesucht, am Luftbild noch zu prüfen (ANNAHME)"
   },
   {
-   "name": "Vzletišče Grpišca",
-   "lat": 46.50399,
-   "lon": 13.79579,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "173 Nizka Bavha 1642, 173 Nizka Bavha 1642, 368 Grpišca 1676"
-  },
-  {
-   "name": "Kanzelhöhe",
+   "name": "Kanzelhöhe (Gerlitzen)",
    "lat": 46.67364,
    "lon": 13.89618,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "236 Kanzelhöhe hamlet, 568 Kanzelhöhe 1524, 610 Kanzel 1492"
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Gerlitzen",
-   "lat": 46.69306,
-   "lon": 13.91403,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026)",
-   "nah": "190 Gerlitzen 1909, 949 Schönfeldsiedlung hamlet, 2016 Kanzelhöhe 1524"
+   "name": "Gschriet (Döbriach)",
+   "lat": 46.76353,
+   "lon": 13.6641,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
   },
   {
-   "name": "Startplatz Radsberg",
-   "lat": 46.57344,
-   "lon": 14.40324,
-   "richtung": "?",
-   "quelle": "OSM (Auszug 28.–30.12.2026), auch Drachen",
-   "nah": "572 Kreuth/Rute village, 694 Oberkreuth hamlet, 1244 Schwarz/Dvorec village"
+   "name": "Radsberg (Ebenthal)",
+   "lat": 46.57232,
+   "lon": 14.40193,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026), auch Drachen; OSM-Punkt liegt auf der flachen Kuppe, Startwiese daneben aus den Höhen gesucht (ANNAHME)"
+  },
+  {
+   "name": "Grpišca (Kranjska Gora)",
+   "lat": 46.50399,
+   "lon": 13.79579,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026), Richtung aus dem Höhenmodell"
+  },
+  {
+   "name": "Kramerkogel (St. Georgen ob Murau)",
+   "lat": 47.11439,
+   "lon": 14.10039,
+   "richtung": "S",
+   "quelle": "Flugschule Aufwind, Fluggebiete Murtal (aufwind.at, 30.12.2026): 1250 m, SO–SW, Landung 790 m; nur mit Erlaubnis der Flugschule, Kontrollzone Zeltweg"
+  },
+  {
+   "name": "Kaiserburg (Bad Kleinkirchheim)",
+   "lat": 46.78892,
+   "lon": 13.83075,
+   "richtung": "W",
+   "quelle": "Tandemflüge laut checkyeti.com (30.12.2026): Start 2055 m, Landung bei der Kaiserburgbahn 1087 m. Stelle aus den Höhen gesucht, am Luftbild noch zu prüfen (ANNAHME)"
+  },
+  {
+   "name": "Priedröf (Bad Kleinkirchheim)",
+   "lat": 46.81913,
+   "lon": 13.74284,
+   "richtung": "O",
+   "quelle": "flyappi.org (30.12.2026): O, S, W, im Osten am besten. Stelle aus den Höhen gesucht, am Luftbild noch zu prüfen (ANNAHME)"
+  },
+  {
+   "name": "Dreiländereck (Arnoldstein)",
+   "lat": 46.52345,
+   "lon": 13.71638,
+   "richtung": "N",
+   "quelle": "als Fluggebiet genannt (Tandemanbieter, 30.12.2026). Stelle aus den Höhen gesucht, am Luftbild noch zu prüfen (ANNAHME)"
   }
  ],
  "landeplaetze": [
   {
-   "name": "Gleitschirm Landeplatz Döbriach",
+   "name": "Döbriach",
    "lat": 46.77466,
    "lon": 13.64907,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Tandemlandeplatz",
+   "name": "Annenheim Tandem (Gerlitzen)",
    "lat": 46.65508,
    "lon": 13.88054,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "DGFC Landeplatz",
+   "name": "Annenheim DGFC (Gerlitzen)",
    "lat": 46.65392,
    "lon": 13.88928,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Landeplatz Flieger Base",
+   "name": "Annenheim Flieger Base (Gerlitzen)",
    "lat": 46.65465,
    "lon": 13.88936,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Flugschullandeplatz",
+   "name": "Annenheim Flugschule (Gerlitzen)",
    "lat": 46.65284,
    "lon": 13.89071,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Landeplatz Radsberg Hängegleiter",
+   "name": "Radsberg",
    "lat": 46.55945,
    "lon": 14.40859,
    "quelle": "OSM (Auszug 28.–30.12.2026), auch Drachen"
+  },
+  {
+   "name": "St. Georgen ob Murau (Kramerkogel)",
+   "lat": 47.10416,
+   "lon": 14.10497,
+   "quelle": "Flugschule Aufwind, Fluggebiete Murtal (aufwind.at, 30.12.2026): 790 m"
   }
  ]
 }

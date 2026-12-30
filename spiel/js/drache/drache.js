@@ -178,7 +178,7 @@ export function erzeugeDrache({ art = "wasser" } = {}) {
     zurückgesetzt.clear();
     const pitch = z.pitch || 0;
     // Schweben: nie gleiten, kräftig schlagen (Schubhebel-Steuerung)
-    const gleite = poseFix ? poseFix === "gleiten" : (z.surft || (!z.schwebt && !z.boost && !z.steigt && pitch < -0.045));      // auf der Druckwelle: Flügel aus und tragen lassen
+    const gleite = poseFix ? poseFix === "gleiten" : (z.surft || z.segelt || (!z.schwebt && !z.boost && !z.steigt && pitch < -0.045));      // auf der Druckwelle und im Aufwind: Flügel aus und tragen lassen
     gleitAnteil += ((gleite ? 1 : 0) - gleitAnteil) * Math.min(1, dt * (poseFix ? 8 : z.surft ? 6 : 2.2));
 
     // Schlagfrequenz eines großen Tiers: Reiseflug ~0,85–1,2 Hz, Boost/Steigen ~1,6 Hz

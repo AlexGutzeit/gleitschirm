@@ -29,7 +29,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Grafik nach Gerät.** Fünf Stufen oder Automatik: vom sparsamen Flug am alten Laptop bis zu Schlagschatten, weitem Wald und Sonnenstrahlen
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
-- **Und zum Spaß ein Drache.** Feuer- oder Wasserdrache mit Rolle, Salto, Sturzflug und Strahl: quer durch die Alpen ohne eine Ahnung von Thermik.
+- **Und zum Spaß ein Drache.** Feuer- oder Wasserdrache mit Rolle, Salto, Sturzflug und Strahl: quer durch die Alpen ohne eine Ahnung von Thermik. Wer sie hat, kreist mit stillen Flügeln wie ein Adler: Wind, Aufwind und Abwind tragen auch ihn.
   Die Simulation bleibt davon unberührt
 - **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt. Nur für gemeinsame Flüge braucht es einen kleinen Vermittlungsdienst
 
@@ -213,6 +213,8 @@ node test/gemeinsam.mjs      # Mehrspieler: Fliegen zwei Rechner in derselben Lu
 node test/netz.mjs           # … und wie ruhig sieht man die anderen über eine schlechte Leitung?
 node server/probe.mjs        # der Vermittlungsdienst (vorher npm install in server/)
 node test/flugdatei.mjs      # IGC schreiben und lesen, Auswertung
+node test/drachenluft.mjs    # Tragen Wind, Auf- und Abwind den Drachen, und kreist er im Bart?
+node test/rauschen.mjs       # Dauergeräusche ohne Loch und Naht (Testbrowser)
 npm install playwright && npx playwright install chromium
 node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, karte, bordkarte, flugbuch, leitungen_bild, grafik, zuschauen, runde, wald, …
 ```
