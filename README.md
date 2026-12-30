@@ -126,7 +126,7 @@ Wie Schirm und Luft gerechnet werden, welche Werte belegt und welche geschätzt 
 
 ## 🚀 Selbst betreiben
 
-Das Spiel besteht nur aus statischen Dateien. Die **Geländekacheln liegen nicht im Repository** (zusammen rund 5,5 GB), man
+Das Spiel besteht nur aus statischen Dateien. Die **Geländekacheln liegen nicht im Repository** (zusammen rund 9 GB), man
 erzeugt sie einmal selbst aus den frei verfügbaren Quellen. Nötig sind Node ab Version 20 und Python 3 mit Pillow.
 
 Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, fertige Kacheln in `kacheln/<gebiet>/`.
@@ -139,6 +139,7 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    (cd werkzeug && npm install)
    node --max-old-space-size=1500 werkzeug/hoehen.mjs koessen   # Höhen
    python3 -I werkzeug/luftbild.py koessen                      # Luftbilder (rund 20 min, mit Pausen für den Dienst)
+   python3 -I werkzeug/luftloch.py vorarlberg                   # weiße Fehlstellen im See füllen (nur Gebiete mit "loecher")
    node werkzeug/bedeckung.mjs koessen                          # Bodenbedeckung
    python3 -I werkzeug/wasser.py koessen                        # Seen und Flüsse (vor farbe.py)
    python3 -I werkzeug/schnee.py allgaeu                        # Altschnee aus Sommerluftbildern nehmen (nur Gebiete mit "schnee", vor farbe.py)
@@ -148,7 +149,7 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/wald.mjs koessen                               # Baumanteil
    node werkzeug/bauwerke.mjs allgaeu                           # nur wo die Gebietsdatei Schlösser oder Brücken nennt (vor haeuser.mjs)
    node werkzeug/haeuser.mjs koessen                            # Gebäude aus OpenStreetMap
-   python3 -I werkzeug/haeuser_bild.py koessen                  # Dachfarben, Häuser aus dem Luftbild nehmen
+   python3 -I werkzeug/haeuser_bild.py koessen                  # Dachfarben, Dächer im Luftbild durch Garten und Pflaster ersetzen
    python3 -I werkzeug/naht.py pustertal                        # nur wo naehte.json Kanten im Luftbild nennt
    python3 -I werkzeug/fernsicht.py koessen                     # Fernsicht aus den fertigen feinen Bildern, Umland im selben Farbton (zuletzt)
    node werkzeug/leitungen_holen.mjs koessen                    # Leitungen, Seilbahnen, Zäune, Gipfel holen
@@ -172,7 +173,10 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    Die Region `allgaeu` braucht vor `hoehen.mjs` das bayerische Geländemodell: `bayern_dgm.mjs holen allgaeu`, danach `bayern_dgm.mjs gitter allgaeu`; `koessen` ebenso für seine bayerische Seite.
    Die Region `pustertal` braucht vor `hoehen.mjs` noch `suedtirol_dgm.mjs`, `trentino_dgm.mjs` und einmal
    `grenze.py trentino 45756`, die Regionen `pustertal` und `grappa` außerdem
-   `tinitaly_dgm.mjs` für das übrige Italien. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`
+   `tinitaly_dgm.mjs` für das übrige Italien. Die Region `vorarlberg` braucht die Landesgrenzen (`grenze_auszug.mjs switzerland schweiz 51701`,
+   `grenze_auszug.mjs liechtenstein liechtenstein 1155955`), danach `schweiz_dgm.mjs vorarlberg` und `bayern_dgm.mjs gitter vorarlberg`; die Schweizer Bilder holt
+   `luftbild.py` selbst. `tauern` braucht `suedtirol_dgm.mjs tauern`, `meran` dazu `schweiz_dgm.mjs meran` und `tinitaly_dgm.mjs meran`.
+   Solange ein Gebiet noch entsteht, lässt `OHNE=<gebiet>` (Umgebungsvariable) es in allen Werkzeugen und Prüfungen aus. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`
    (`spiel/js/haupt.js`).
 3. Starten: `node werkzeug/dienst.mjs`, dann <http://127.0.0.1:8765/>.
 
@@ -219,9 +223,10 @@ Der Code steht unter der [MIT-Lizenz](LICENSE). Die Daten gehören ihren Herausg
 Nennungen stehen in [QUELLEN.md](QUELLEN.md) und im Spiel unter „Quellen“.
 
 - Gelände: geoland.at / Land Kärnten, Provincia Autonoma di Trento (CC BY 4.0), Autonome Provinz Bozen – Südtirol (CC0),
-  TINITALY 1.1 (INGV, CC BY 4.0), Copernicus DEM
+  TINITALY 1.1 (INGV, CC BY 4.0), swissALTIRegio ©swisstopo, Copernicus DEM
 - Luftbilder (auch in den Bildern oben): [basemap.at](https://basemap.at), [Bayerische Vermessungsverwaltung](https://www.geodaten.bayern.de),
   Autonome Provinz Bozen – Südtirol, Provincia Autonoma di Trento, AgEA Ortofoto 2023/2024 (alle CC BY 4.0, Farbe angeglichen),
+  SWISSIMAGE ©swisstopo, Orthofoto Liechtenstein: Liechtensteinische Landesverwaltung (dieses nur für nicht kommerzielle Zwecke frei),
   [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)
 - Wald und Bodenbedeckung: © ESA WorldCover project 2021 (CC BY 4.0)
 - Gebäude, Gewässer, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze, Namen in der Kartensuche: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)

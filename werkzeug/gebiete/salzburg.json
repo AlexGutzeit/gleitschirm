@@ -386,6 +386,27 @@
    "lon": 13.89462,
    "richtung": "NO",
    "quelle": "OSM (Auszug 28.12.2026), Startplatz Michaelerberg Knollhof, NO, Sky Club Austria"
+  },
+  {
+   "name": "Fulseck Nordwest (Dorfgastein)",
+   "lat": 47.23606,
+   "lon": 13.14631,
+   "richtung": "NW",
+   "quelle": "gastein.com, Dorfgasteiner Bergbahnen (GPS der Bergstation 47°14'08.0\"N 13°08'50.8\"E): Sommerstart ≈ 100 m nordwestlich"
+  },
+  {
+   "name": "Fulseck Nordost (Dorfgastein)",
+   "lat": 47.23652,
+   "lon": 13.14885,
+   "richtung": "NO",
+   "quelle": "gastein.com, Dorfgasteiner Bergbahnen (GPS der Bergstation 47°14'08.0\"N 13°08'50.8\"E): Sommerstart ≈ 150 m nordöstlich"
+  },
+  {
+   "name": "Königsleiten",
+   "lat": 47.25904,
+   "lon": 12.09203,
+   "richtung": "S",
+   "quelle": "zillertalarena.com: Sommerflüge von der Königsleitenspitze (2315 m); Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs), 2210 m; Lage ANNAHME"
   }
  ],
  "landeplaetze": [
@@ -550,6 +571,24 @@
    "lat": 47.3269,
    "lon": 13.18048,
    "quelle": "ANNAHME: ebene, freie Wiese, aus OSM-Karte und Höhenmodell ausgesucht (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Dorfgastein Clubhütte (Fulseck)",
+   "lat": 47.22494,
+   "lon": 13.10942,
+   "quelle": "gastein.com (GPS), Hauptlandeplatz"
+  },
+  {
+   "name": "Dorfgastein Talstation (Fulseck)",
+   "lat": 47.24489,
+   "lon": 13.10858,
+   "quelle": "gastein.com (GPS), nur für Erfahrene"
+  },
+  {
+   "name": "Königsleiten",
+   "lat": 47.24105,
+   "lon": 12.1155,
+   "quelle": "zillertalarena.com nennt die Landung in Königsleiten; Lage ANNAHME: freie Wiese am Durlaßboden (1475 m), nach Luftbild und Höhenmodell gewählt"
   }
  ]
 }

@@ -1,0 +1,532 @@
+{
+ "name": "Davos bis Meran",
+ "untertitel": "Klosters · Davos · Scuol · Watles · Ötztal · Vigiljoch · Hirzer · Sterzing",
+ "ursprung": {
+  "lat": 46.78,
+  "lon": 10.4,
+  "hinweis": "Mitte der Region (Reschen)"
+ },
+ "wolkenbasisPlus": 400,
+ "wolkenbasisHinweis": "ANNAHME: inneralpine Trockentäler (Engadin, Vinschgau, Ötztal), Basis so hoch wie im Hochpustertal (+400)",
+ "schneegrenzePlus": 200,
+ "schneegrenzeHinweis": "ANNAHME: inneralpin trocken wie die Dolomiten (+200)",
+ "luftbildAusland": [
+  "suedtirol",
+  "schweiz",
+  "agea2024",
+  "agea2023"
+ ],
+ "hoehenAusland": [
+  "suedtirol",
+  "schweiz",
+  "tinitaly"
+ ],
+ "schweizFein": {
+  "lon": [
+   9.3,
+   10.56
+  ],
+  "hinweis": "Graubünden bis zum Dreiländereck am Reschen"
+ },
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    45.95,
+    47.5
+   ],
+   "lon": [
+    8.45,
+    12.0
+   ],
+   "hinweis": "Fernsicht: Glarner Alpen, Bernina, Ortler, Adamello, Brenta, Ötztaler, Stubaier, Dolomiten West"
+  },
+  {
+   "z": 12,
+   "lat": [
+    46.3,
+    47.15
+   ],
+   "lon": [
+    9.1,
+    11.65
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    46.6804,
+    47.0394
+   ],
+   "lon": [
+    9.3172,
+    10.5461
+   ],
+   "hinweis": "x 4308–4335, y 2880–2891: Prättigau, Davos, Unterengadin, Samnaun, Reschen West; schließt südlich an Vorarlberg an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    46.6804,
+    47.0394
+   ],
+   "lon": [
+    10.5477,
+    11.425
+   ],
+   "hinweis": "x 4336–4355, y 2880–2891: Nauders, Ötztal, Passeier, Meran Nord, Sterzing; schließt südlich an Innsbruck–Gastein, westlich an Pustertal an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    46.4689,
+    46.6788
+   ],
+   "lon": [
+    10.1961,
+    11.425
+   ],
+   "hinweis": "x 4328–4355, y 2892–2898: Münstertal, Vinschgau, Ortler, Ultental, Meran, Lana"
+  },
+  {
+   "z": 14,
+   "lat": [
+    46.6804,
+    47.0394
+   ],
+   "lon": [
+    9.3172,
+    10.5461
+   ],
+   "hinweis": "x 4308–4335, y 2880–2891: Prättigau, Davos, Unterengadin, Samnaun, Reschen West; schließt südlich an Vorarlberg an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    46.6804,
+    47.0394
+   ],
+   "lon": [
+    10.5477,
+    11.425
+   ],
+   "hinweis": "x 4336–4355, y 2880–2891: Nauders, Ötztal, Passeier, Meran Nord, Sterzing; schließt südlich an Innsbruck–Gastein, westlich an Pustertal an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    46.4689,
+    46.6788
+   ],
+   "lon": [
+    10.1961,
+    11.425
+   ],
+   "hinweis": "x 4328–4355, y 2892–2898: Münstertal, Vinschgau, Ortler, Ultental, Meran, Lana"
+  },
+  {
+   "z": 15,
+   "lat": [
+    46.6804,
+    47.0394
+   ],
+   "lon": [
+    9.3172,
+    10.5461
+   ],
+   "hinweis": "x 4308–4335, y 2880–2891: Prättigau, Davos, Unterengadin, Samnaun, Reschen West; schließt südlich an Vorarlberg an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    46.6804,
+    47.0394
+   ],
+   "lon": [
+    10.5477,
+    11.425
+   ],
+   "hinweis": "x 4336–4355, y 2880–2891: Nauders, Ötztal, Passeier, Meran Nord, Sterzing; schließt südlich an Innsbruck–Gastein, westlich an Pustertal an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    46.4689,
+    46.6788
+   ],
+   "lon": [
+    10.1961,
+    11.425
+   ],
+   "hinweis": "x 4328–4355, y 2892–2898: Münstertal, Vinschgau, Ortler, Ultental, Meran, Lana"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Gotschnagrat Nord (Klosters)",
+   "lat": 46.85892,
+   "lon": 9.84394,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.–30.12.2026); graubuenden.ch / davosklostersmountains.ch (30.12.2026): 2280 m, NW–NO, mittel"
+  },
+  {
+   "name": "Gotschnagrat Süd (Klosters)",
+   "lat": 46.85782,
+   "lon": 9.84724,
+   "richtung": "SO",
+   "quelle": "graubuenden.ch / davosklostersmountains.ch (30.12.2026): 2250 m, SO–S, leicht (Koordinate aus dem Wegweiser-Link)"
+  },
+  {
+   "name": "Madrisa Schaffürggli (Klosters)",
+   "lat": 46.91758,
+   "lon": 9.87054,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026); davos.ch: 2380 m, W–S, leicht"
+  },
+  {
+   "name": "Weissfluhgipfel Nord (Davos)",
+   "lat": 46.83753,
+   "lon": 9.79459,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.–30.12.2026); davos.ch: 2820 m, Nord, zu Fuß"
+  },
+  {
+   "name": "Weissfluhjoch (Davos)",
+   "lat": 46.83182,
+   "lon": 9.80518,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026); davos.ch: 2650 m, SO"
+  },
+  {
+   "name": "Höhenweg (Davos)",
+   "lat": 46.81953,
+   "lon": 9.82405,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026); graubuenden.ch / davosklostersmountains.ch (30.12.2026): 2220 m, NO–S, ideal SO"
+  },
+  {
+   "name": "Jakobshorn Gipfel (Davos)",
+   "lat": 46.77228,
+   "lon": 9.84687,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.–30.12.2026); graubuenden.ch / davosklostersmountains.ch (30.12.2026): 2560 m, SW–NW, mittel"
+  },
+  {
+   "name": "Jatzhütte (Davos)",
+   "lat": 46.76635,
+   "lon": 9.85083,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026); graubuenden.ch / davosklostersmountains.ch (30.12.2026): 2530 m, W–S, leicht"
+  },
+  {
+   "name": "Brämabüel Nord (Davos)",
+   "lat": 46.78125,
+   "lon": 9.84889,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.–30.12.2026); davos.ch: 2490 m, NW–NO, leicht, auch bei starkem Talwind"
+  },
+  {
+   "name": "Pischa (Davos)",
+   "lat": 46.81073,
+   "lon": 9.92063,
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung aus Höhenmodell",
+   "richtung": "SW"
+  },
+  {
+   "name": "Höreli (Fanas)",
+   "lat": 47.00054,
+   "lon": 9.68374,
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung aus Höhenmodell",
+   "richtung": "SO"
+  },
+  {
+   "name": "Eggli (Fanas)",
+   "lat": 46.99835,
+   "lon": 9.69075,
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung aus Höhenmodell",
+   "richtung": "S"
+  },
+  {
+   "name": "Motta Naluns Süd (Scuol)",
+   "lat": 46.80994,
+   "lon": 10.27249,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Motta Naluns Ost (Scuol)",
+   "lat": 46.81301,
+   "lon": 10.27341,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Alp Tea (Tschlin)",
+   "lat": 46.90381,
+   "lon": 10.42651,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Watles (Mals)",
+   "lat": 46.71901,
+   "lon": 10.48483,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Watles Mittelstation (Mals)",
+   "lat": 46.71195,
+   "lon": 10.49642,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Prämajur (Burgeis)",
+   "lat": 46.69908,
+   "lon": 10.50553,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Mutegg (Ulten)",
+   "lat": 46.54042,
+   "lon": 10.90453,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Schwemmalm (Ulten)",
+   "lat": 46.53519,
+   "lon": 10.91767,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Vigiljoch (Lana)",
+   "lat": 46.6246,
+   "lon": 11.1181,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026); paraglidingmap.com/regions/merano (30.12.2026): 1486 m"
+  },
+  {
+   "name": "Hirzer Prenn (Saltaus)",
+   "lat": 46.73347,
+   "lon": 11.22755,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.–30.12.2026); paraglidingmap.com/regions/merano (30.12.2026): 1386 m, steiler Wiesenstart"
+  },
+  {
+   "name": "Hirzer Klammeben (Saltaus)",
+   "lat": 46.73631,
+   "lon": 11.25001,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026); paraglidingmap.com/regions/merano (30.12.2026): 2087 m, einfache Wiese"
+  },
+  {
+   "name": "Hochmuth (Dorf Tirol)",
+   "lat": 46.70351,
+   "lon": 11.12851,
+   "richtung": "SO",
+   "quelle": "paragliding-Angaben Meran: paraglidingmap.com/regions/merano (30.12.2026): ≈ 1400 m; hier 1488 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Taser (Schenna)",
+   "lat": 46.70554,
+   "lon": 11.2213,
+   "richtung": "W",
+   "quelle": "paragliding-Angaben Meran: paraglidingmap.com/regions/merano (30.12.2026): ≈ 1450 m; hier 1425 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Giggelberg (Partschins)",
+   "lat": 46.68434,
+   "lon": 11.04622,
+   "richtung": "SO",
+   "quelle": "paragliding-Angaben Meran: paraglidingmap.com/regions/merano (30.12.2026): ≈ 1565 m; Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Unterstell (Naturns)",
+   "lat": 46.65974,
+   "lon": 10.98129,
+   "richtung": "SO",
+   "quelle": "paragliding-Angaben Meran: paraglidingmap.com/regions/merano (30.12.2026); hier 1400 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Meran 2000 (Hafling)",
+   "lat": 46.67672,
+   "lon": 11.25348,
+   "richtung": "SW",
+   "quelle": "paragliding-Angaben Meran: paraglidingmap.com/regions/merano (30.12.2026): ≈ 1880 m, im Sommer oft Lee; hier 1865 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Gaislachkogel Mittelstation (Sölden)",
+   "lat": 46.94684,
+   "lon": 10.98536,
+   "richtung": "O",
+   "quelle": "oetztal.com, Paragliding (30.12.2026); hier 2368 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Hochsölden",
+   "lat": 46.97608,
+   "lon": 10.98061,
+   "richtung": "O",
+   "quelle": "oetztal.com, Paragliding (30.12.2026); hier 2137 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Rosskopf (Sterzing)",
+   "lat": 46.91215,
+   "lon": 11.39746,
+   "richtung": "O",
+   "quelle": "bekannter Flugberg, Lage und Richtung ANNAHME; hier 1856 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Ratschings (Jaufen)",
+   "lat": 46.8505,
+   "lon": 11.31001,
+   "richtung": "N",
+   "quelle": "bekannter Flugberg, Lage und Richtung ANNAHME; hier 1814 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Bergkastel (Nauders)",
+   "lat": 46.86148,
+   "lon": 10.53963,
+   "richtung": "NW",
+   "quelle": "bekannter Flugberg, Lage und Richtung ANNAHME; hier 2161 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Haideralm (St. Valentin)",
+   "lat": 46.76176,
+   "lon": 10.50561,
+   "richtung": "O",
+   "quelle": "bekannter Flugberg, Lage und Richtung ANNAHME; hier 2132 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Klosters Sportzentrum (Gotschna)",
+   "lat": 46.86303,
+   "lon": 9.89413,
+   "quelle": "OSM (Auszug 28.–30.12.2026); davosklostersmountains.ch: Sommerlandeplatz"
+  },
+  {
+   "name": "Davos Bolgen (Jakobshorn)",
+   "lat": 46.78955,
+   "lon": 9.82155,
+   "quelle": "OSM (Auszug 28.–30.12.2026); davosklostersmountains.ch: Sommerlandeplatz"
+  },
+  {
+   "name": "Davos Carjöl (Jakobshorn)",
+   "lat": 46.78706,
+   "lon": 9.81773,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Grüsch (Fanas)",
+   "lat": 46.97881,
+   "lon": 9.65654,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Scuol (Motta Naluns)",
+   "lat": 46.79493,
+   "lon": 10.28564,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Schleis (Watles)",
+   "lat": 46.69157,
+   "lon": 10.52963,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Schluderns",
+   "lat": 46.66181,
+   "lon": 10.57301,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Kuppelwies (Ulten)",
+   "lat": 46.52877,
+   "lon": 10.95913,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Tscherms (Vigiljoch)",
+   "lat": 46.63061,
+   "lon": 11.14813,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Saltaus (Hirzer)",
+   "lat": 46.72498,
+   "lon": 11.20065,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Sölden",
+   "lat": 46.96522,
+   "lon": 11.00909,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "Nauders",
+   "lat": 46.87898,
+   "lon": 10.51063,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "Sterzing (Gasteig)",
+   "lat": 46.88156,
+   "lon": 11.39883,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "Ratschings",
+   "lat": 46.86787,
+   "lon": 11.2938,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "Naturns",
+   "lat": 46.64378,
+   "lon": 10.99843,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "Rabland (Giggelberg)",
+   "lat": 46.66304,
+   "lon": 11.06581,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "Algund (Hochmuth)",
+   "lat": 46.67612,
+   "lon": 11.13613,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "Riffian (Taser, Meran 2000)",
+   "lat": 46.70817,
+   "lon": 11.18949,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "St. Valentin (Haideralm)",
+   "lat": 46.74607,
+   "lon": 10.53848,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "Strada (Alp Tea)",
+   "lat": 46.87827,
+   "lon": 10.45697,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  },
+  {
+   "name": "Davos Dorf (Pischa)",
+   "lat": 46.80798,
+   "lon": 9.84101,
+   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
+  }
+ ]
+}

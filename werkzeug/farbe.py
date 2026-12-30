@@ -56,7 +56,7 @@ Laubwald –, darüber hinaus wird die Abweichung gestaucht (band()). Weil je Bi
 Fels, Wege und Dächer behalten ihre Farbe, nur Violett- und Blaustiche gehen weg. Messen: Streuung der Kachelmediane je Klasse (NOTIZEN.md).
 """
 import importlib.util, json, math, multiprocessing, os, struct, sys, time
-from PIL import Image, ImageFilter, ImageMath
+from PIL import Image, ImageDraw, ImageFilter, ImageMath
 
 if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
     sys.exit("ABBRUCH: Rohdaten sind nicht eingebunden (./rohdaten.sh an)")      # sonst hielte das Werkzeug alles für fehlend, siehe rohdaten.mjs
@@ -269,6 +269,21 @@ def kantenlage(a, u):
     return k[n] * (1 - t) + k[n + 1] * t
 
 
+def treppe_lage(a, z, x, y):
+    """Treppenkante (Grenze zweier Befliegungen, Blatt für Blatt versetzt): Abstand zum Linienzug a["treppe"] in z13-Kacheln und Seite (1 = östlich), beides 512² F.
+    Der Linienzug läuft von Norden nach Süden; Punkte in z13-Kacheln"""
+    teil = 2 ** (z - 13); px = 512 * teil; x0, y0 = x / teil, y / teil; P = a["treppe"]; ab = None
+    X = _reihe([(k + 0.5) / px for k in range(512)]).resize((512, 512), Image.NEAREST); Y = _reihe([(k + 0.5) / px for k in range(512)]).transpose(Image.TRANSPOSE).resize((512, 512), Image.NEAREST)
+    for (ax, ay), (bx, by) in zip(P, P[1:]):
+        dx, dy = bx - ax, by - ay; q = dx * dx + dy * dy; ax -= x0; ay -= y0
+        t = ImageMath.lambda_eval(lambda e: e["max"](e["min"](((e["x"] - ax) * dx + (e["y"] - ay) * dy) / q, 1.0), 0.0), x=X, y=Y)
+        d = ImageMath.lambda_eval(lambda e: ((e["x"] - ax - e["t"] * dx) * (e["x"] - ax - e["t"] * dx) + (e["y"] - ay - e["t"] * dy) * (e["y"] - ay - e["t"] * dy)) ** 0.5, x=X, y=Y, t=t)
+        ab = d if ab is None else ImageMath.lambda_eval(lambda e: e["min"](e["a"], e["d"]), a=ab, d=d)
+    R = [(P[0][0], y0 - 9), *P, (P[-1][0], y0 + 9), (x0 + 9, y0 + 9), (x0 + 9, y0 - 9)]; m = Image.new("L", (2048, 2048))
+    ImageDraw.Draw(m).polygon([((u - x0) * px * 4 - 0.5, (v - y0) * px * 4 - 0.5) for u, v in R], fill=255)
+    return ab, ImageMath.lambda_eval(lambda e: e["m"] / 255.0, m=m.resize((512, 512), Image.BOX).convert("F"))
+
+
 def bloecke_ausgleichen(bild, z, x, y, welche=None):
     """Farbstufen gerader Blockkanten ausgleichen: beide Seiten treffen sich an der Kante in der Mitte, mit dem Abstand läuft der Ausgleich aus.
     T-Stoß: die endende Kante wirkt nur bis zur durchlaufenden. Ecke: innen und außen je eine Kennlinie, die nähere der beiden Kanten zählt."""
@@ -278,13 +293,16 @@ def bloecke_ausgleichen(bild, z, x, y, welche=None):
     stufe = lambda e, v: e["max"](e["min"](v * px + 0.5, 1.0), 0.0)
     for i in range(len(L)) if welche is None else welche:
         a = L[i]; w = a["richtung"] == "w"; u0, v0 = (x / teil, y / teil) if w else (y / teil, x / teil); u1 = u0 + 1 / teil
-        if not a["kennlinien"] or u1 < a["von"] - REICHWEITE or u0 > a["bis"] + REICHWEITE or not v0 - REICHWEITE < kantenlage(a, u0) < v0 + 1 / teil + REICHWEITE:
+        if not a["kennlinien"] or u1 < a["von"] - REICHWEITE or u0 > a["bis"] + REICHWEITE:
+            continue
+        T = a.get("treppe"); lagen = [p[0] for p in T] if T else [kantenlage(a, u0)]
+        if not (min(lagen) < v0 + 1 / teil + REICHWEITE and max(lagen) > v0 - REICHWEITE):
             continue
         U = [u0 + (j + 0.5) / px for j in range(512)]; quer = zeile([(j + 0.5) / px for j in range(512)], not w)
-        d = rech(lambda e: e["q"] - e["l"], q=quer, l=zeile([kantenlage(a, u) - v0 for u in U], w))
+        d, seite = treppe_lage(a, z, x, y) if T else (rech(lambda e: e["q"] - e["l"], q=quer, l=zeile([kantenlage(a, u) - v0 for u in U], w)), None)
         ueber = [max(0.0, a["von"] - u, u - a["bis"]) * (8.0 if (a["von_an"] if u < a["von"] else a["bis_an"]) is None else 1.0) for u in U]      # loses Ende: rasch auslaufen
         ab = rech(lambda e: (e["d"] * e["d"] + e["o"] * e["o"]) ** 0.5, d=d, o=zeile(ueber, w))
-        plus = rech(lambda e: stufe(e, e["d"]), d=d); kraft = rech(lambda e: e["max"](1.0 - e["a"] / REICHWEITE, 0.0), a=ab); kraft = rech(lambda e: e["k"] * e["k"] * (3.0 - 2.0 * e["k"]), k=kraft)
+        plus = seite or rech(lambda e: stufe(e, e["d"]), d=d); kraft = rech(lambda e: e["max"](1.0 - e["a"] / REICHWEITE, 0.0), a=ab); kraft = rech(lambda e: e["k"] * e["k"] * (3.0 - 2.0 * e["k"]), k=kraft)
         mitte = (a["von"] + a["bis"]) / 2
         for ende, sinn in (("von", -1), ("bis", 1)):
             j = a[ende + "_an"]

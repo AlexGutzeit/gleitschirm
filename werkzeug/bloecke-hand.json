@@ -1,0 +1,10 @@
+{
+ "hinweis": "Kanten, die bloecke.py nicht selbst findet (Koordinaten: z13-Kacheln mit Bruchteilen). treppen: Linienzug von Norden nach Süden, wird nachgemessen",
+ "treppen": [
+  {
+   "name": "Vorarlberg gegen Tirol (Warth bis Silvretta)",
+   "punkte": [[4328.5, 2873.07], [4328.5, 2875.866], [4328.88, 2875.866], [4328.88, 2876.6], [4328.5, 2876.6], [4328.5, 2877.36], [4327.75, 2877.36], [4327.75, 2877.75], [4327.39, 2877.75], [4327.39, 2880.0]],
+   "anschluss": [{"lage": 2874.66, "bei": 4334, "ende": "von"}]
+  }
+ ]
+}

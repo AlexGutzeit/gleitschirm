@@ -3,7 +3,7 @@
 //   node werkzeug/wiesen.mjs start "Name;lat;lon" …                                              Höhe, Gefälle und Richtung an einem Startplatz
 //   node werkzeug/wiesen.mjs hang "Name;lat;lon;Umkreis m;Höhe von;Höhe bis;Richtung von;bis" …  geeignete Startstellen (14–32° steil, gleichmäßig) in Höhe und Richtung
 // Karte: OSM-Auszug (ODbL), Höhen: Österreich-DGM 10 m, in Bayern DGM1 (5-m-Mittel aus bayern_dgm.mjs), in der Schweiz und Liechtenstein swissALTIRegio 10 m
-// (Gitter aus schweiz_dgm.mjs). Ausgesuchte Plätze in der Gebietsdatei als ANNAHME kennzeichnen.
+// (Gitter aus schweiz_dgm.mjs), in Südtirol DTM (suedtirol_dgm.mjs). Ausgesuchte Plätze in der Gebietsdatei als ANNAHME kennzeichnen.
 import "./rohdaten.mjs";
 import { fromFile } from "geotiff";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -12,9 +12,9 @@ import { wgsZuLambert, lambertZuWgs, wgsZuUtm } from "./geo.mjs";
 const Q = `${process.env.HOME}/.local/share/gleitschirm-daten/quellen/`, OSM = process.env.OSM_ORDNER || Q + "osm/";
 const im = await (await fromFile(Q + "dhm_at_lamb_10m_2018.tif")).getImage(), [OX, OY] = im.getOrigin(), W = im.getWidth(), H = im.getHeight();
 
-/** Schweizer Gitter, erst bei Bedarf geladen: Höhe an UTM-Lage (e, n) oder NaN */
+/** Schweizer und Südtiroler Gitter, erst bei Bedarf geladen: Höhe an UTM-Lage (e, n) oder NaN */
 let CH = null; function schweiz(e, n) {
-  CH ??= (existsSync(Q + "schweiz-dgm") ? readdirSync(Q + "schweiz-dgm") : []).filter((f) => f.endsWith("-10m.json")).map((f) => { const b = readFileSync(`${Q}schweiz-dgm/${f.replace(".json", ".bin")}`); return { ...JSON.parse(readFileSync(`${Q}schweiz-dgm/${f}`)), g: new Float32Array(b.buffer, b.byteOffset, b.length / 4) }; });
+  CH ??= ["schweiz-dgm/", "suedtirol-dgm/"].flatMap((o) => (existsSync(Q + o) ? readdirSync(Q + o) : []).filter((f) => f.endsWith("-10m.json") && existsSync(Q + o + f.replace(".json", ".bin"))).map((f) => o + f)).map((f) => { const b = readFileSync(Q + f.replace(".json", ".bin")); return { ...JSON.parse(readFileSync(Q + f)), g: new Float32Array(b.buffer, b.byteOffset, b.length / 4) }; });
   for (const k of CH) {
     const x = (e - k.e0) / k.res - 0.5, y = (k.n1 - n) / k.res - 0.5, i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j; if (i < 0 || j < 0 || i >= k.breite - 1 || j >= k.hoehe - 1) continue;
     const o = j * k.breite + i, h = (k.g[o] * (1 - u) + k.g[o + 1] * u) * (1 - v) + (k.g[o + k.breite] * (1 - u) + k.g[o + k.breite + 1] * u) * v; if (h === h) return h;

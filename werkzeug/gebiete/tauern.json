@@ -1,0 +1,392 @@
+{
+ "name": "Innsbruck bis Gastein",
+ "untertitel": "Stubai · Nordkette · Zillertal · Hohe Tauern · Gastein · Lungau",
+ "ursprung": {
+  "lat": 47.17,
+  "lon": 12.3,
+  "hinweis": "Mitte der Region (Krimmler Tauern)"
+ },
+ "wolkenbasisPlus": 300,
+ "wolkenbasisHinweis": "ANNAHME: inneralpin trockener als der Nordrand (Allgäu +200), feuchter als Hochpustertal und Drautal (+400)",
+ "schneegrenzePlus": 100,
+ "schneegrenzeHinweis": "ANNAHME: zwischen Nordalpenrand (0) und Dolomiten (+200)",
+ "luftbildAusland": [
+  "suedtirol"
+ ],
+ "hoehenAusland": [
+  "suedtirol"
+ ],
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    46.55,
+    47.85
+   ],
+   "lon": [
+    10.1,
+    14.6
+   ],
+   "hinweis": "Fernsicht: Ötztaler und Stubaier Alpen, Karwendel, Zillertaler Alpen, Dolomiten, Niedere Tauern, Nockberge"
+  },
+  {
+   "z": 12,
+   "lat": [
+    46.9,
+    47.45
+   ],
+   "lon": [
+    10.5,
+    14.3
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.041,
+    47.2784
+   ],
+   "lon": [
+    10.7235,
+    11.3371
+   ],
+   "hinweis": "x 4340–4353, y 2872–2879: Imst, Pitztal, Oetz, Kühtai, Mieminger Kette Süd; schließt östlich an Vorarlberg, südlich an Allgäu an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.041,
+    47.3082
+   ],
+   "lon": [
+    11.3387,
+    12.0842
+   ],
+   "hinweis": "x 4354–4370, y 2871–2879: Innsbruck, Stubai, Wipptal, Tuxer Alpen, Zillertal, Gerlos; schließt südlich an Tegernsee, nördlich an Pustertal an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.041,
+    47.2188
+   ],
+   "lon": [
+    12.0858,
+    14.0617
+   ],
+   "hinweis": "x 4371–4415, y 2874–2879: Hohe Tauern (Venediger, Glockner), Rauris, Gastein, Radstädter Tauern, Lungau; schließt südlich an Salzburg an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.041,
+    47.2784
+   ],
+   "lon": [
+    10.7235,
+    11.3371
+   ],
+   "hinweis": "x 4340–4353, y 2872–2879: Imst, Pitztal, Oetz, Kühtai, Mieminger Kette Süd; schließt östlich an Vorarlberg, südlich an Allgäu an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.041,
+    47.3082
+   ],
+   "lon": [
+    11.3387,
+    12.0842
+   ],
+   "hinweis": "x 4354–4370, y 2871–2879: Innsbruck, Stubai, Wipptal, Tuxer Alpen, Zillertal, Gerlos; schließt südlich an Tegernsee, nördlich an Pustertal an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.041,
+    47.2188
+   ],
+   "lon": [
+    12.0858,
+    14.0617
+   ],
+   "hinweis": "x 4371–4415, y 2874–2879: Hohe Tauern (Venediger, Glockner), Rauris, Gastein, Radstädter Tauern, Lungau; schließt südlich an Salzburg an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.041,
+    47.2784
+   ],
+   "lon": [
+    10.7235,
+    11.3371
+   ],
+   "hinweis": "x 4340–4353, y 2872–2879: Imst, Pitztal, Oetz, Kühtai, Mieminger Kette Süd; schließt östlich an Vorarlberg, südlich an Allgäu an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.041,
+    47.3082
+   ],
+   "lon": [
+    11.3387,
+    12.0842
+   ],
+   "hinweis": "x 4354–4370, y 2871–2879: Innsbruck, Stubai, Wipptal, Tuxer Alpen, Zillertal, Gerlos; schließt südlich an Tegernsee, nördlich an Pustertal an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.041,
+    47.2188
+   ],
+   "lon": [
+    12.0858,
+    14.0617
+   ],
+   "hinweis": "x 4371–4415, y 2874–2879: Hohe Tauern (Venediger, Glockner), Rauris, Gastein, Radstädter Tauern, Lungau; schließt südlich an Salzburg an"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Penken Nord – Himmelsrampe (Mayrhofen)",
+   "lat": 47.17572,
+   "lon": 11.8172,
+   "richtung": "O",
+   "quelle": "Tourismusverband Mayrhofen-Hippach, Blatt „Paragliden/Drachenfliegen“ (GPS): 2010 m, Start O–N; Bergstation Kombibahn"
+  },
+  {
+   "name": "Penken Süd – Knorren (Mayrhofen)",
+   "lat": 47.17137,
+   "lon": 11.8104,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28./29.12.2026); Mayrhofen-Hippach: 2050 m, steil"
+  },
+  {
+   "name": "Penkenjoch (Finkenberg)",
+   "lat": 47.16663,
+   "lon": 11.80377,
+   "richtung": "S",
+   "quelle": "Tourismusverband Mayrhofen-Hippach, Blatt „Paragliden/Drachenfliegen“ (GPS): 2080 m, Start S–W"
+  },
+  {
+   "name": "Perler (Hippach)",
+   "lat": 47.20019,
+   "lon": 11.84639,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28./29.12.2026); Mayrhofen-Hippach: 1150 m, Start SO–NO"
+  },
+  {
+   "name": "Arbiskopf Melchboden (Hippach)",
+   "lat": 47.21888,
+   "lon": 11.82286,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28./29.12.2026); Mayrhofen-Hippach: 2015 m, Start SW–NO"
+  },
+  {
+   "name": "Melchboden Südost (Hippach)",
+   "lat": 47.21907,
+   "lon": 11.82445,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Nasenalm (Hippach)",
+   "lat": 47.21107,
+   "lon": 11.83609,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28./29.12.2026): 1680 m; Richtung ANNAHME"
+  },
+  {
+   "name": "Kreuzjoch Schlick (Fulpmes)",
+   "lat": 47.14508,
+   "lon": 11.30777,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28./29.12.2026), Startplatz des APC Stubai, NO–S"
+  },
+  {
+   "name": "Elfer (Neustift im Stubai)",
+   "lat": 47.09881,
+   "lon": 11.32428,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28./29.12.2026), Startplatz des APC Stubai, N–NO"
+  },
+  {
+   "name": "Seegrube (Innsbruck Nordkette)",
+   "lat": 47.305,
+   "lon": 11.37724,
+   "richtung": "S",
+   "quelle": "paraglidingmap.com „Nordkette 2“: 1911 m, erstes Plateau westlich der Seegrube, Süd; Lage aus OSM-Bergstation"
+  },
+  {
+   "name": "Patscherkofel (Innsbruck)",
+   "lat": 47.2085,
+   "lon": 11.4597,
+   "richtung": "W",
+   "quelle": "paraglidingmap.com: 2236 m, bevorzugt W/SW; Lage aus OSM-Gipfel"
+  },
+  {
+   "name": "Largotz (Tulfes)",
+   "lat": 47.24222,
+   "lon": 11.59306,
+   "richtung": "NO",
+   "quelle": "paraglidingmap.com (GPS): 2157 m, N–NW"
+  },
+  {
+   "name": "Rauhenkopf (Hippach)",
+   "lat": 47.2261,
+   "lon": 11.81747,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Rosenalm (Zell am Ziller)",
+   "lat": 47.24767,
+   "lon": 11.93863,
+   "richtung": "W",
+   "quelle": "Zillertal Arena nennt Flüge ab Zell; Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs), 1690 m; Lage ANNAHME"
+  },
+  {
+   "name": "Isskogel (Gerlos)",
+   "lat": 47.24832,
+   "lon": 12.0132,
+   "richtung": "S",
+   "quelle": "Zillertal Arena nennt Flüge ab Gerlos; Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs), 2250 m; Lage ANNAHME"
+  },
+  {
+   "name": "Stubnerkogel (Bad Gastein)",
+   "lat": 47.11319,
+   "lon": 13.09926,
+   "richtung": "O",
+   "quelle": "paraglidingmap.com: 2209–2242 m, NO–O–N am Sendemast; Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Speiereck (Lungau)",
+   "lat": 47.12075,
+   "lon": 13.64074,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28./29.12.2026); flyappi.org: ≈ 2000 m, Sommerstartplatz"
+  },
+  {
+   "name": "Aineck (St. Margarethen im Lungau)",
+   "lat": 47.05621,
+   "lon": 13.6425,
+   "richtung": "O",
+   "quelle": "lungau.at nennt Aineck über St. Margarethen; Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs), 2170 m; Lage ANNAHME"
+  },
+  {
+   "name": "Hochoetz (Oetz)",
+   "lat": 47.2123,
+   "lon": 10.92836,
+   "richtung": "SW",
+   "quelle": "oetztal.com nennt Hochoetz als Startplatz (Acherkogelbahn); Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs), 1975 m; Lage ANNAHME"
+  },
+  {
+   "name": "Bichl Niederthai (Umhausen)",
+   "lat": 47.13162,
+   "lon": 10.94948,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28./29.12.2026), „Startplatz MAGIX Bichl“"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Edenlehen (Mayrhofen)",
+   "lat": 47.162,
+   "lon": 11.85429,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Hollenzen Bruggerstube (Mayrhofen)",
+   "lat": 47.18114,
+   "lon": 11.86997,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Sidan (Schwendau)",
+   "lat": 47.18849,
+   "lon": 11.8646,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Laimach (Hippach)",
+   "lat": 47.2197,
+   "lon": 11.86311,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Finkenberg",
+   "lat": 47.15762,
+   "lon": 11.82527,
+   "quelle": "tux.at (GPS): 880 m, nur für Geübte"
+  },
+  {
+   "name": "Neustift im Stubai",
+   "lat": 47.11247,
+   "lon": 11.3158,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Fulpmes",
+   "lat": 47.14833,
+   "lon": 11.34516,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Umhausen",
+   "lat": 47.13353,
+   "lon": 10.93176,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Oetz",
+   "lat": 47.20415,
+   "lon": 10.89003,
+   "quelle": "OSM (Auszug 28./29.12.2026)"
+  },
+  {
+   "name": "Rum (Innsbruck Nordkette)",
+   "lat": 47.29848,
+   "lon": 11.4444,
+   "quelle": "ANNAHME, ebene freie Wiese aus Höhenmodell und OSM (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Patsch (Patscherkofel)",
+   "lat": 47.21174,
+   "lon": 11.411,
+   "quelle": "ANNAHME, ebene freie Wiese aus Höhenmodell und OSM (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Tulfes (Largotz)",
+   "lat": 47.2603,
+   "lon": 11.52848,
+   "quelle": "ANNAHME, ebene freie Wiese aus Höhenmodell und OSM (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Zell am Ziller",
+   "lat": 47.23975,
+   "lon": 11.89587,
+   "quelle": "ANNAHME, ebene freie Wiese aus Höhenmodell und OSM (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Gerlos",
+   "lat": 47.22804,
+   "lon": 12.0524,
+   "quelle": "ANNAHME, ebene freie Wiese aus Höhenmodell und OSM (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Bad Hofgastein (Stubnerkogel)",
+   "lat": 47.15556,
+   "lon": 13.11245,
+   "quelle": "ANNAHME, ebene freie Wiese aus Höhenmodell und OSM (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Mauterndorf (Speiereck)",
+   "lat": 47.13881,
+   "lon": 13.69827,
+   "quelle": "ANNAHME, ebene freie Wiese aus Höhenmodell und OSM (werkzeug/wiesen.mjs)"
+  }
+ ]
+}

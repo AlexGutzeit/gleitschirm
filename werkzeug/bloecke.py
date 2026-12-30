@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gerade Kanten zwischen Befliegungsblöcken im Rohbild finden und ausmessen (Claude 29.12.2026).
 
-Aufruf:  python3 -I werkzeug/bloecke.py <gebiet>        (nach luftbild/schnee, vor schatten.py und farbe.py; rechnet immer über alle Gebiete)
+Aufruf:  python3 -I werkzeug/bloecke.py <gebiet> [--dazu]        (nach luftbild/schnee, vor schatten.py und farbe.py; rechnet immer über alle Gebiete)
 
 Die Orthofotos sind aus Blöcken zusammengesetzt, jeder mit eigenem Farbstich und eigener Sonne. Wo zwei aneinanderstoßen, bleibt eine schnurgerade
 Stufe, oft über 50 km (Dachstein: bläulich gegen oliv, 40 % Helligkeit). Der weiche Farbausgleich in farbe.py kann eine scharfe Kante nicht treffen.
@@ -13,11 +13,15 @@ Stufe, oft über 50 km (Dachstein: bläulich gegen oliv, 40 % Helligkeit). Der w
 2. Messen: Direkt beiderseits der Kante liegt derselbe Boden. Die Verteilungen der Grauwerte müssen also gleich sein; der Ausgleich bildet beide auf
    ihre Mitte ab (je Kanal eine Kennlinie, denn dunkler Wald ist anders verfärbt als heller Fels). Kurze Kanten zuerst, sie enden an langen.
 Ergebnis: kacheln/bloecke.json (gemeinsam, weil Kanten über Gebietsgrenzen laufen); farbe.rohbild() wendet es auf 13–15 an (bloecke_ausgleichen).
+3. Von Hand (bloecke-hand.json): Treppenkanten. Wo zwei Befliegungen Blatt für Blatt versetzt aneinanderstoßen (Vorarlberg gegen Tirol), ist jedes Stück kürzer als drei
+   Kacheln, der Sucher sieht sie nicht. Dort steht der ungefähre Linienzug von Norden nach Süden; die genaue Lage wird auf Stufe 15 nachgemessen (treppe_messen).
+   "anschluss" nennt Kanten, die an einer Treppe enden. Mit --dazu bleiben alle vorhandenen Kanten unverändert, nur neue oder verlängerte kommen hinzu: So passt ein
+   neues Gebiet zu den schon gerechneten, ohne dass die noch einmal durch farbe.py müssen.
 Geschwungene Montagelinien (Italien) und Landesgrenzen sind nicht gemeint.
 """
 import importlib.util, json, math, multiprocessing, os, sys, time
 from array import array
-from PIL import Image
+from PIL import Image, ImageChops
 
 spec = importlib.util.spec_from_file_location("farbe", os.path.join(os.path.dirname(os.path.abspath(__file__)), "farbe.py"))
 farbe = importlib.util.module_from_spec(spec); spec.loader.exec_module(farbe)
@@ -249,6 +253,131 @@ def anschluesse(linien, pool):
     return L
 
 
+def feinmessen(auftrag):
+    """Lage der Kante i an der Laufkoordinate u (1/8 Kachel lang) auf Stufe 15: (i, u-Mitte, Abweichung von der bisherigen Lage, Güte)"""
+    i, u = auftrag; a = farbe.BLOECKE[i]; w = a["richtung"] == "w"; lage = farbe.kantenlage(a, u + 1 / 16); b = Image.new("RGB", (256, 288)); l0 = round(lage * 2048) - 144; o = round(u * 2048)
+    for kq in range(l0 // 512, (l0 + 287) // 512 + 1):
+        for kl in range(o // 512, (o + 255) // 512 + 1):
+            t = roh(15, *((kl, kq) if w else (kq, kl)))
+            if t:
+                b.paste(t if w else t.transpose(Image.TRANSPOSE), (kl * 512 - o, kq * 512 - l0))
+    D = spruenge([b.resize((16, 288), Image.BOX)]); g, r = max((bewerten(D, r, [0] * 16)[0], r) for r in range(24 + T, 288 - 25 - T))
+    return i, u + 1 / 16, (l0 + r + 0.5) / 2048 - lage, g
+
+
+def feinlage(L, pool):
+    """Knoten nachziehen: Die Kette kennt je Kachel nur eine Lage; ist die am Ende falsch, läuft die Gerade bis 60 Punkte (Stufe 15) neben der Kante her (Lechtal, 30.12.)"""
+    E = pool.map(feinmessen, [(i, a["von"] + 0.03 + k / 4) for i, a in enumerate(L) if not a.get("treppe") and not a.get("fest") for k in range(int((a["bis"] - a["von"] - 0.18) * 4) + 1)], 4)
+    for i, a in enumerate(L):
+        e = [(u, d, g) for j, u, d, g in E if j == i and g > 4]
+        if len(e) < 5:
+            continue
+        neu = {}
+        for n in a["knoten"]:
+            um = sorted(e, key=lambda q: abs(q[0] - n - 0.5))[:28]
+            for _ in range(6):
+                W = sum(q[2] for q in um); mu = sum(q[2] * q[0] for q in um) / W; md = sum(q[2] * q[1] for q in um) / W; v = sum(q[2] * (q[0] - mu) ** 2 for q in um)
+                b = sum(q[2] * (q[0] - mu) * (q[1] - md) for q in um) / v if v > 1e-3 else 0.0; rest = sorted(abs(q[1] - md - b * (q[0] - mu)) for q in um)
+                gut = [q for q in um if abs(q[1] - md - b * (q[0] - mu)) <= max(0.0015, 2.5 * rest[len(rest) // 2])]
+                if len(gut) == len(um) or len(gut) < 5:
+                    break
+                um = gut
+            neu[n] = a["knoten"][n] + md + b * (n + 0.5 - mu)
+        m = max(abs(neu[n] - a["knoten"][n]) for n in neu if a["von"] - 1 < n < a["bis"]) * 2048
+        if m > 3:
+            print(f"   Kante {i}: Lage um bis zu {m:.0f} Punkte (Stufe 15) berichtigt, {len(e)} Messungen", flush=True)
+        a["knoten"] = neu
+
+
+def gegenprobe(auftrag):
+    """Sprung quer zur Kante i in der Halbkachel k (Stufe 14), Punktpaare 3–8 Punkte beiderseits: Median je Kanal (vorher, nachher). None: nicht messbar"""
+    i, k = auftrag; a = farbe.BLOECKE[i]; w = a["richtung"] == "w"; u = (k + 0.5) / 2
+    if not a["von"] + 0.2 < u < a["bis"] - 0.2:
+        return None
+    lage = farbe.kantenlage(a, u) * 2; q = math.floor(lage); o = round((lage - q) * 512); x, y = (k, q) if w else (q, k); r = roh(14, x, y)
+    if o < 9 or o > 502 or r is None:
+        return None
+    def sprung(b):
+        b = b if w else b.transpose(Image.TRANSPOSE); aus = []
+        for c in b.split():
+            d = sorted(p - s for p, s in zip(c.crop((0, o + 3, 512, o + 8)).resize((128, 1), Image.BOX).tobytes(), c.crop((0, o - 8, 512, o - 3)).resize((128, 1), Image.BOX).tobytes())); aus.append(d[64])
+        return aus
+    return i, k, sprung(farbe.bloecke_ausgleichen(r, 14, x, y, range(i))), sprung(farbe.bloecke_ausgleichen(r, 14, x, y, range(i + 1)))
+
+
+def pruefen(i, pool):
+    """Gibt es die Kante wirklich? Ohne echten Sprung würde der Ausgleich selbst eine Stufe malen: ganz streichen oder ein Ende ohne Sprung kürzen"""
+    a = farbe.BLOECKE[i]; e = [q for q in pool.map(gegenprobe, [(i, k) for k in range(math.floor(a["von"] * 2), math.ceil(a["bis"] * 2))], 1) if q]
+    if not e or a.get("treppe"):
+        return
+    med = lambda w: sorted(w)[len(w) // 2]; mitte = lambda E, s: max(abs(med([q[s][c] for q in E])) for c in range(3)); print(f"      Gegenprobe: Sprung {mitte(e, 2)} → {mitte(e, 3)}", flush=True)
+    if mitte(e, 2) < 4 and mitte(e, 3) >= mitte(e, 2):
+        print("      kein echter Sprung: Kante gestrichen", flush=True); a["kennlinien"] = {}; return
+    for ende, sinn in (("von", 1), ("bis", -1)):
+        while a["bis"] - a["von"] > 2:
+            rand = [q for q in e if (0 < q[1] / 2 + 0.25 - a["von"] < 1.6 if sinn > 0 else 0 < a["bis"] - q[1] / 2 - 0.25 < 1.6)]
+            if len(rand) < 2 or not (mitte(rand, 2) < 6 and mitte(rand, 3) > mitte(rand, 2) + 1):
+                break
+            a[ende] = a[ende] + sinn; a["gekuerzt"] = True; a[ende + "_an"], a[ende + "_ecke"] = None, False; print(f"      {ende}: ohne echten Sprung, gekürzt auf {a[ende]:.2f}", flush=True)
+    a["kennlinien"] = {k: v for k, v in a["kennlinien"].items() if a["von"] - 1 < k < a["bis"]}
+
+
+def treppe_messen(P):
+    """Linienzug nachmessen: je Stück die Lage der Kante alle 1/8 Kachel auf Stufe 15, Ausgleichsgerade, Ecken = Schnittpunkte"""
+    geraden = []
+    for (ax, ay), (bx, by) in zip(P, P[1:]):
+        w = abs(bx - ax) > abs(by - ay); u0, u1 = sorted((ax, bx) if w else (ay, by)); lage = (ay + by) / 2 if w else (ax + bx) / 2; werte = []; n = max(1, round((u1 - u0 - 0.08) * 8))
+        for i in range(n):
+            u = u0 + 0.04 + (u1 - u0 - 0.08) * i / n; b = Image.new("RGB", (256, 288)); l0 = round(lage * 2048) - 144; o = round(u * 2048)
+            for kq in range(l0 // 512, (l0 + 287) // 512 + 1):
+                for kl in range(o // 512, (o + 255) // 512 + 1):
+                    t = roh(15, *((kl, kq) if w else (kq, kl)))
+                    if t:
+                        b.paste(t if w else t.transpose(Image.TRANSPOSE), (kl * 512 - o, kq * 512 - l0))
+            D = spruenge([b.resize((16, 288), Image.BOX)]); g, r = max((bewerten(D, r, [0] * 16)[0], r) for r in range(24 + T, 288 - 25 - T))
+            werte.append((u + 1 / 16, (l0 + r + 0.5) / 2048, g))
+        gut = [q for q in werte if q[2] > 2.5] or werte
+        for _ in range(6):                      # Gerade mit Güte als Gewicht, Ausreißer raus
+            W = sum(q[2] for q in gut); mu = sum(q[2] * q[0] for q in gut) / W; ml = sum(q[2] * q[1] for q in gut) / W; v = sum(q[2] * (q[0] - mu) ** 2 for q in gut)
+            b = sum(q[2] * (q[0] - mu) * (q[1] - ml) for q in gut) / v if v > 1e-3 else 0.0; b = b if abs(b) < 0.02 else 0.0
+            rest = sorted(abs(q[1] - ml - b * (q[0] - mu)) for q in gut); neu = [q for q in gut if abs(q[1] - ml - b * (q[0] - mu)) <= max(0.0015, 2.5 * rest[len(rest) // 2])]
+            if len(neu) == len(gut) or len(neu) < 2:
+                break
+            gut = neu
+        print(f"   Stück {'waagrecht' if w else 'senkrecht'} {u0:.2f}–{u1:.2f}: Lage {ml:.4f} (geschätzt {lage:.3f}), Neigung {b:+.4f}, {len(gut)} von {len(werte)} Messungen, Streuung {rest[len(rest) // 2] * 2048:.1f} Punkte (Stufe 15)", flush=True)
+        if rest[len(rest) // 2] * 2048 > 5:
+            print("     streut zu sehr, es gilt die geschätzte Lage"); ml, b = lage, 0.0
+        geraden.append((w, ml - b * mu, b))
+    def punkt(g, u):
+        return (u, g[1] + g[2] * u) if g[0] else (g[1] + g[2] * u, u)
+    aus = [punkt(geraden[0], P[0][0] if geraden[0][0] else P[0][1])]
+    for g, h in zip(geraden, geraden[1:]):
+        q, z_ = (g, h) if g[0] else (h, g); x = (z_[1] + z_[2] * q[1]) / (1 - z_[2] * q[2]); aus.append((x, q[1] + q[2] * x))
+    aus.append(punkt(geraden[-1], P[-1][0] if geraden[-1][0] else P[-1][1]))
+    return [[round(x, 5), round(y, 5)] for x, y in aus]
+
+
+def treppen(L):
+    """Handkanten (bloecke-hand.json) anhängen; sie kommen zuletzt, sehen also die anderen schon ausgeglichen"""
+    H = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "bloecke-hand.json")))
+    for h in H["treppen"]:
+        if not any((math.floor(x), math.floor(y)) in ort for x, y in h["punkte"]):
+            continue
+        print(f"Treppe {h['name']}", flush=True); P = treppe_messen(h["punkte"]); a = {"richtung": "s", "treppe": P, "von": P[0][1], "bis": P[-1][1], "stuecke": len(P) - 1, "guete": 0,
+            "von_an": None, "bis_an": None, "von_ecke": False, "bis_ecke": False, "knoten": {}}
+        for n in range(math.floor(a["von"]) - 2, math.ceil(a["bis"]) + 2):       # Lage je Kachelzeile (für Kanten, die hier enden)
+            m = min(max(n + 0.5, a["von"]), a["bis"]); a["knoten"][n] = next(((p[0] + q[0]) / 2 for p, q in zip(P, P[1:]) if min(p[1], q[1]) <= m <= max(p[1], q[1]) and abs(p[1] - q[1]) > abs(p[0] - q[0])), P[0][0])
+        L.append(a)
+        for v in h.get("anschluss", []):
+            k = min((b for b in L if b["richtung"] == "w" and not b.get("treppe")), key=lambda b: abs(farbe.kantenlage(b, v["bei"]) - v["lage"]))
+            if abs(farbe.kantenlage(k, v["bei"]) - v["lage"]) > 0.05:
+                print(f"   ACHTUNG: keine Kante bei {v['lage']}", flush=True); continue
+            e = v["ende"]; k[e], k[e + "_an"], k[e + "_ecke"] = farbe.kantenlage(a, farbe.kantenlage(k, v["bei"])), len(L) - 1, False
+            for n in range(math.floor(k["von"]) - 2, min(k["knoten"])):          # Knoten bis zum neuen Ende verlängern
+                g = sorted(k["knoten"]); k["knoten"][n] = k["knoten"][g[0]] + (k["knoten"][g[-1]] - k["knoten"][g[0]]) / (g[-1] - g[0]) * (n - g[0])
+    return L
+
+
 def kennlinien(hA, hB):
     """Beide Seiten auf ihre Mitte: 2 × 256 Verschiebungen (Grauwerte). Gleicher Rang in beiden Verteilungen = gleicher Boden"""
     aus = []
@@ -272,7 +401,19 @@ def kennlinien(hA, hB):
 
 def messen(auftrag):
     """Verteilungen beiderseits der Kante i in Kachel n (schon ausgeglichene kürzere Kanten eingerechnet): je Kanal zwei Histogramme"""
-    i, n = auftrag; a = farbe.BLOECKE[i]; w = a["richtung"] == "w"; lage = farbe.kantenlage(a, n + 0.5); c = math.floor(lage); m = Image.new("RGB", (512, 1536)); voll = True
+    i, n = auftrag; a = farbe.BLOECKE[i]
+    if a.get("treppe"):                          # Zeile n: alle Kacheln, durch die der Linienzug dort läuft; Streifen 2–16 Punkte beiderseits
+        aus = [[0] * 768, [0] * 768]; X = [p[0] for p in a["treppe"]]
+        for x in range(math.floor(min(X) - 0.04), math.floor(max(X) + 0.04) + 1):
+            b = roh(13, x, n)
+            if b:
+                ab, seite = farbe.treppe_lage(a, 13, x, n)
+                if ab.getextrema()[0] < 16 / 512:
+                    b = farbe.bloecke_ausgleichen(b, 13, x, n, range(i)); nah = ab.point(lambda v: v * 512).convert("L").point([255 if 2 <= v < 16 else 0 for v in range(256)])
+                    for s, m in enumerate((seite.point(lambda v: v * -255 + 255), seite.point(lambda v: v * 255))):
+                        aus[s] = [p + q for p, q in zip(aus[s], b.histogram(ImageChops.darker(nah, m.convert("L").point([255 if v == 255 else 0 for v in range(256)]))))]
+        return i, n, [[h[256 * q:256 * q + 256] for h in aus] for q in range(3)] if min(map(sum, aus)) > 3000 else None
+    w = a["richtung"] == "w"; lage = farbe.kantenlage(a, n + 0.5); c = math.floor(lage); m = Image.new("RGB", (512, 1536)); voll = True
     for q in (-1, 0, 1):
         k = (n, c + q) if w else (c + q, n); b = roh(13, *k)
         if b is None:
@@ -298,9 +439,22 @@ def main():
         f = {(i, k[1]): e[2] for (i, k), e in zip([(i, k) for i, (r, l) in enumerate(linien) for k in l], p.imap(nachmessen, [(r, k[1], k[2] + 0.5, k[3]) for r, l in linien for k in l], 2)) if e}
     linien = [(r, [(*k[:2], f[i, k[1]][1], k[3], k[4] + f[i, k[1]][0], k[5]) if (i, k[1]) in f else (*k[:2], k[2] + 0.5, k[3], k[4] * 0.1, k[5]) for k in l]) for i, (r, l) in enumerate(linien)]
     with pool(PROZESSE) as p:
-        L = farbe.BLOECKE = anschluesse(linien, p)
+        L = farbe.BLOECKE = treppen(anschluesse(linien, p))
+    if "--dazu" in sys.argv:                     # vorhandene Kanten behalten, wie sie sind (ihre Gebiete sind damit schon gerechnet)
+        for v in json.load(open(os.environ.get("ALT", f"{ALLE}/bloecke.json"))):
+            gleich = lambda b: 0.0 if b["richtung"] != v["richtung"] or bool(b.get("treppe")) != bool(v.get("treppe")) or b.get("fest") or not v.get("treppe") and abs(farbe.kantenlage(b, (v["von"] + v["bis"]) / 2) - {int(k): w for k, w in v["knoten"].items()}[math.floor((v["von"] + v["bis"]) / 2)]) > 0.05 else min(b["bis"], v["bis"]) - max(b["von"], v["von"])
+            i = max(range(len(L)), key=lambda i: gleich(L[i])); b = L[i]
+            if gleich(b) <= 0:
+                print(f"   ACHTUNG: alte Kante {v['richtung']} {v['von']:.2f}–{v['bis']:.2f} nicht wiedergefunden, entfällt"); continue
+            if v["kennlinien"] and not v.get("gekuerzt") and (v["von"] - b["von"] > 0.5 or b["bis"] - v["bis"] > 0.5):
+                print(f"   verlängert: {v['richtung']} {v['von']:.2f}–{v['bis']:.2f} → {b['von']:.2f}–{b['bis']:.2f}"); continue
+            L[i] = {**v, "fest": True, "knoten": {int(k): w for k, w in v["knoten"].items()}, "kennlinien": {int(k): w for k, w in v["kennlinien"].items()}, **{k + e: b[k + e] if abs(b[k] - v[k]) < 0.5 else w for k in ("von", "bis") for e, w in (("_an", None), ("_ecke", False))}}
+    with pool(PROZESSE) as p:
+        feinlage(L, p)
     print(f"Lage auf Stufe 15 nachgemessen: {len(f)} von {sum(len(l) for _, l in linien)} Stellen ({time.time() - t0:.0f} s)", flush=True)
     for i, a in enumerate(L):                    # der Reihe nach: jede Kante sieht die kürzeren schon ausgeglichen
+        if a.pop("fest", None):
+            continue
         a["kennlinien"] = {}; n = range(math.floor(a["von"]), math.ceil(a["bis"]))
         with pool(PROZESSE) as p:
             h = {e[1]: e[2] for e in p.imap(messen, [(i, k) for k in n], 1) if e[2]}
@@ -309,9 +463,12 @@ def main():
             if um:
                 a["kennlinien"][k] = [kennlinien(*[[sum(g * e[c][s][v] for g, e in um) for v in range(256)] for s in (0, 1)]) for c in range(3)]
         m = [max(abs(q[c][0][v]) for q in a["kennlinien"].values() for v in (40, 80, 120, 180)) for c in range(3)] if a["kennlinien"] else [0, 0, 0]
-        print(f"{i:3d} {'waagrecht' if a['richtung'] == 'w' else 'senkrecht'} {a['von']:.2f}–{a['bis']:.2f} ({a['stuecke']} Kacheln) bei {farbe.kantenlage(a, a['von']):.3f} … {farbe.kantenlage(a, a['bis']):.3f}, Güte {a['guete']}, "
+        print(f"{i:3d} {'waagrecht' if a['richtung'] == 'w' else 'senkrecht'} {a['von']:.2f}–{a['bis']:.2f} ({a['stuecke']} Kacheln) bei {farbe.kantenlage(a, a['von']):.3f} … {farbe.kantenlage(a, a['bis']):.3f}{' (Treppe)' if a.get('treppe') else ''}, Güte {a['guete']}, "
               f"größte Verschiebung R/G/B {m[0]:.0f}/{m[1]:.0f}/{m[2]:.0f}, Enden an {a['von_an']}{' Ecke' * a['von_ecke']} / {a['bis_an']}{' Ecke' * a['bis_ecke']}", flush=True)
-    json.dump(L, open(f"{ALLE}/bloecke.json.neu", "w"), separators=(",", ":")); os.replace(f"{ALLE}/bloecke.json.neu", f"{ALLE}/bloecke.json")
+        with pool(PROZESSE) as p:
+            pruefen(i, p)
+    ziel = os.environ.get("ZIEL", f"{ALLE}/bloecke.json")   # ZIEL=andere Datei: erst vergleichen, solange eine farbe.py läuft
+    json.dump(L, open(f"{ziel}.neu", "w"), separators=(",", ":")); os.replace(f"{ziel}.neu", ziel)
     print(f"fertig ({time.time() - t0:.0f} s)")
 
 

@@ -26,6 +26,20 @@
   ],
   "hinweis": "östlich davon deckt das Österreich-DGM alles; ausgewertet nur innerhalb der Schweiz und Liechtensteins"
  },
+ "loecher": [
+  [
+   4314.25,
+   2863.8,
+   4314.7,
+   2864.4
+  ],
+  [
+   4314.7,
+   2863.8,
+   4315.0,
+   2864.0
+  ]
+ ],
  "stufen": [
   {
    "z": 11,
@@ -421,15 +435,21 @@
   },
   {
    "name": "Flums Süd (Palfries)",
-   "lat": 47.0531,
-   "lon": 9.42206,
-   "quelle": "ANNAHME: ebene, freie Wiese, aus OSM-Karte und Höhenmodell ausgesucht (werkzeug/wiesen.mjs)"
+   "lat": 47.05498,
+   "lon": 9.40879,
+   "quelle": "ANNAHME: ebene, freie Felder südlich des Gewerbegebiets, nach Luftbild und Höhenmodell gewählt"
   },
   {
    "name": "Jakobsbad (Kronberg)",
    "lat": 47.31905,
    "lon": 9.33165,
    "quelle": "ANNAHME: freie Wiese südlich der Talstation, am Luftbild (swisstopo) und Höhenmodell ausgesucht, 29.12.2026"
+  },
+  {
+   "name": "Riefensberg (Kojenstein)",
+   "lat": 47.50569,
+   "lon": 9.95801,
+   "quelle": "ANNAHME: ebene Wiese am Ortsrand, am Höhenmodell ausgesucht, 30.12.2026"
   }
  ]
 }
