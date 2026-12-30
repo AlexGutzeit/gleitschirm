@@ -12,7 +12,10 @@ PROBE=(); [ "${1:-}" = "--probe" ] && PROBE=(--dry-run --itemize-changes)
 AUSWAHL=(--include /gebiet.json --include /stufen.json --include /bauwerke.json --include '/h/***' --include '/bild/***' --include '/wald/***' --include '/haus/***' --include '/wasser/***' --include '/leitung/***' --include '/luft/***' --exclude '*')
 for G in "${GEBIETE[@]}"; do rsync -a --delete "${PROBE[@]}" "${AUSWAHL[@]}" "$KACHELN/$G/" "$M:$WEB/kacheln/$G/"; done
 rsync -a "${PROBE[@]}" "$KACHELN/uebersicht/" "$M:$WEB/kacheln/uebersicht/"      # 3D-Karte im Menü
+[ ${#PROBE[@]} -gt 0 ] || node "$Q/werkzeug/dateien.mjs"      # Dateiliste für den Start ohne Netz (spiel/sw.js)
 rsync -a --delete "${PROBE[@]}" --exclude /kacheln/ --exclude /fassung.json "$Q/spiel/" "$M:$WEB/"
+# Kennungen der Kacheln: Daran merken Geräte, ob ihr geladenes Gelände noch aktuell ist (darf fehlen, dann fragen sie nach sieben Tagen nach)
+[ ${#PROBE[@]} -gt 0 ] || ssh "$M" "python3 - $WEB/kacheln" < "$Q/werkzeug/stand.py"
 # Zum Schluss, wenn alles liegt: fassung.json. Offene Spiele merken daran, dass es etwas Neues gibt, und laden sich im Hauptmenü selbst neu (spiel/js/aktuell.js).
 # Wer die Datei weglässt, verliert nichts: Dann kommt das Neue wie sonst beim nächsten Öffnen.
 [ ${#PROBE[@]} -gt 0 ] || ssh "$M" "printf '{\"fassung\":\"%s\"}\n' $(cd "$Q/spiel" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16) > $WEB/fassung.json"

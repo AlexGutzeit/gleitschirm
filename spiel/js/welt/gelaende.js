@@ -350,6 +350,11 @@ export class Gelaende {
     const t = new THREE.DataTexture(d, b, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
     return { randBild: { value: t }, randLage: { value: new THREE.Vector4(e.x, e.z, 1 / (g * b), 1 / (g * h)) } };
   }
+  /** Der Kartenrand liegt jetzt woanders (Netz weg oder wieder da): Karte des Rands neu, und Kacheln, die nun am Rand liegen oder nicht mehr, neu bauen */
+  randNeu() {
+    const n = this.randKarte(this.H), U = this.bodenU; U.randBild.value.dispose(); U.randBild.value = n.randBild.value; U.randLage.value = n.randLage.value;
+    for (const k of this.kacheln.values()) { if (k.mesh && k.amRand !== this.amKartenrand(k.z, k.x, k.y)) this.entsorgen(k); else if (!k.mesh) k.sperre = 0; }
+  }
   /** Liegt die Kachel im äußersten Ring der Karte? Nur dort läuft das Gelände in den Dunst aus */
   amKartenrand(z, x, y) { const k = z - this.H.zMin, a = x >> k, b = y >> k; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (!this.H.gibt(this.H.zMin, a + i, b + j)) return true; return false; }
 
@@ -469,7 +474,7 @@ export class Gelaende {
       wtex.onUpdate = () => wbild.close();
       wtex.needsUpdate = true;
     }
-    const rand = this.amKartenrand(k.z, k.x, k.y) ? { KARTENRAND: 1 } : null, mach = (defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: { ...defines, ...(this.schlag && { SCHLAG: 1 }), ...rand }, uniforms });
+    k.amRand = this.amKartenrand(k.z, k.x, k.y); const rand = k.amRand ? { KARTENRAND: 1 } : null, mach = (defines) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: { ...defines, ...(this.schlag && { SCHLAG: 1 }), ...rand }, uniforms });
     const uniforms = { ...this.licht, ...this.wasserU, ...this.bodenU, karte: { value: tex || Gelaende.grau() },
         wasser: { value: wtex || Gelaende.grau() }, wasserAn: { value: wtex ? 1 : 0 }, schuerzeTiefe: { value: tiefe }, feldGroesse: { value: groesse } };
     k.mach = mach; k.matNah = mach({}); k.matFern = mach({ TIEFE_ECKE: 1 });   // je nach Abstand: Tiefe je Bildpunkt oder je Eckpunkt

@@ -11,22 +11,25 @@
 <canvas id="flaeche"></canvas>
 
 <div id="anzeige" hidden>
-  <div id="werte">
-    <div id="varioZeile"><span id="vario">0,0</span><small>m/s</small></div>
-    <div>Höhe <b id="hoehe">–</b> m <span class="grau">· über Grund <b id="agl">–</b> m</span></div>
-    <div>Fahrt <b id="fahrt">–</b> <span class="grau">· Grund <b id="grund">–</b> km/h</span></div>
-    <div class="grau">Flugzeit <b id="zeit">0:00</b></div>
-    <div id="bildrate" class="grau" hidden></div>
+  <div id="spalte">
+    <div id="werte">
+      <div id="varioZeile"><span id="vario">0,0</span><small>m/s</small></div>
+      <div>Höhe <b id="hoehe">–</b> m <span class="grau">· über Grund <b id="agl">–</b> m</span></div>
+      <div>Fahrt <b id="fahrt">–</b> <span class="grau">· Grund <b id="grund">–</b> km/h</span></div>
+      <div class="grau">Flugzeit <b id="zeit">0:00</b></div>
+      <div id="bildrate" class="grau" hidden></div>
+    </div>
+    <div id="kompass"><span id="kurs">–</span></div>
+    <div id="mitteOben"><button id="kSelbst" title="Steuerung übernehmen (T)" hidden>Autopilot · selbst fliegen</button><button id="kRaffer" title="Zeitraffer (Z)" hidden>1×</button></div>
+    <div id="streckenzeile" hidden><i id="zielpfeil"></i><span id="zieltext"></span></div>
+    <div id="mitListe" hidden></div>
+    <div id="notiz" hidden></div>
   </div>
   <div id="windfeld"><div id="windrose"><div id="windnord">N</div><div id="windpfeil"></div></div><div id="windtext">–</div><canvas id="thermikkreis" width="220" height="220" hidden></canvas></div>
-  <div id="kompass"><span id="kurs">–</span></div>
-  <div id="mitteOben"><button id="kSelbst" title="Steuerung übernehmen (T)" hidden>Autopilot · selbst fliegen</button><button id="kRaffer" title="Zeitraffer (Z)" hidden>1×</button></div>
-  <div id="streckenzeile" hidden><i id="zielpfeil"></i><span id="zieltext"></span></div>
-  <div id="notiz" hidden></div>
   <div class="balken links"><div id="bremseL"></div></div>
   <div class="balken rechts"><div id="bremseR"></div></div>
   <div id="gas"><button id="kOhren" title="Ohren anlegen und wieder öffnen (O)" hidden>Ohren</button><span id="gasText">Gas</span><div id="gasRahmen" title="Beschleuniger: Mausrad oder W und S"><div id="gasWert"></div><i id="gasSoll"></i></div><button id="kBStall" title="B-Stall ziehen und loslassen (X)" hidden>B-Stall</button></div>
-  <div id="knoepfe"><button id="kKamera" title="Sicht wechseln (C)">Sicht</button><button id="kPause" title="Karte, Strecke, Einstellungen (P)">Karte</button></div>
+  <div id="knoepfe"><button data-vollbild class="vbKnopf"></button><button id="kKamera" title="Sicht wechseln (C)">Sicht</button><button id="kPause" title="Karte, Strecke, Einstellungen (P)">Karte</button></div>
   <div id="meldung" hidden></div>
   <div id="drachenfeld">
     <div id="dKraftfeld"><span>Ausdauer</span><div><i id="dKraft"></i></div></div>
@@ -35,7 +38,6 @@
     <div id="dSchub" title="Schubhebel: Umschalt und Strg oder Mausrad"><i class="boost"></i><i class="schweben"></i><i class="kerbe"></i><span>Boost</span><span>Schweben</span><b id="dSchubGriff"></b></div>
   </div>
   <button id="kRetter" title="Rettungsschirm ziehen (F)" hidden>Rettung ziehen</button>
-  <div id="mitListe" hidden></div>
   <div id="mitNamen"></div>
   <div id="mitFunk"></div>
   <div id="daumenHinweis" hidden>Daumen nach unten = bremsen · loslassen = Hände hoch · Gas: unten in der Mitte schieben (bleibt stehen) · oben wischen = umschauen</div>
@@ -46,14 +48,18 @@
 <div id="menue" class="tafel">
   <header>
     <h1>Gleitschirm <span id="gebietTitel"></span></h1>
+    <button data-vollbild class="vbKnopf"></button>
     <button id="zuschauen" disabled title="Der Autopilot fliegt, du schaust zu und kannst jederzeit übernehmen">Zuschauen</button>
     <button id="losfliegen" disabled>Gelände lädt …</button>
   </header>
   <div id="rundenband" hidden><b id="rbText"></b><span id="rbZahl"></span><button id="rbAuf">Runde</button><button id="rbVerlassen" title="Runde verlassen und wieder allein fliegen">Verlassen</button></div>
+  <div id="netzband" role="status" hidden></div>
   <div class="spalten">
     <div class="raster">
       <button id="karteAuf" class="breit" title="Alle Gebiete von oben ansehen und den Startplatz dort wählen"><span id="karteAufPunkt" hidden></span><b>3D-Karte</b><small>Alle Gebiete von oben, Startplatz antippen</small></button>
       <button id="buchAuf" class="breit" title="Gespeicherte Flüge und IGC-Dateien ansehen und vergleichen"><b>Flugbuch</b><small id="buchZahl">Flüge ansehen und vergleichen, IGC-Dateien laden</small></button>
+      <details id="gelaendeAuf" class="breit"><summary title="Was schon auf diesem Gerät liegt: ansehen, schützen, löschen"><b>Geladene Gelände</b><small id="gelaendeZahl">Einmal Geladenes geht auch ohne Netz</small></summary>
+        <div id="platzMenue"><p></p><ul></ul><button data-gelaende hidden>Alle löschen</button><button data-buch hidden>Flugbuch öffnen</button></div></details>
       <button id="rundeAuf" class="breit" title="Eine Runde eröffnen oder bei einer mitfliegen"><b>Mit Freunden fliegen</b><small>Zusammen in derselben Luft, dazu auf Wunsch andere Schirme</small></button>
       <label class="breit">Gebiet <select id="wGebiet"></select></label>
       <label class="breit">Startplatz <select id="wStart"></select></label>
@@ -89,10 +95,6 @@
     <div id="tonMenue" class="tonfeld"></div>
   </details>
   <details>
-    <summary>Speicher auf diesem Gerät</summary>
-    <div id="platzMenue"><p></p><button data-gelaende hidden>Gelände löschen</button><button data-buch hidden>Flugbuch öffnen</button></div>
-  </details>
-  <details>
     <summary>Steuerung und Empfindlichkeit</summary>
     <div id="steuerMenue" class="tonfeld"></div>
     <p><b>Maus:</b> ins Bild klicken (fängt die Maus ein). Maus nach hinten = beide Bremsen, nach links oder rechts = diese Leine dazu. Reißt der Schirm zu leicht ab, den Regler oben weiter nach links stellen.
@@ -105,6 +107,7 @@
     <p><b>Als Drache</b> (bei den Schirmen ganz unten)<b>:</b> Maus oder W/S und A/D = Nase und Kurve, Q/E = Rolle, R oder rechte Maustaste = Salto, Leertaste oder linke Maustaste = Feuer oder Wasser speien, Umschalt/Strg oder
       Mausrad = Schubhebel (ganz vorn Boost, ganz hinten Schweben, beides kostet Ausdauer), V = mit eigenen Augen, P = Karte. Mit Boost die Nase ganz nach unten: Sturzflug.
       Handy: links der Knüppel, rechts Schubhebel und Knöpfe. Der Wind versetzt ihn, Abwind drückt ihn hinunter. Im Aufwind hält er die Flügel still und steigt: hineindrehen und kreisen wie ein Adler, das Vario piept dazu, und die Ausdauer kommt schneller zurück. Der Flug kommt nicht ins Flugbuch.</p>
+    <p><b>Vollbild:</b> der Knopf mit den vier Ecken, noch einmal drücken führt zurück zur normalen Browseransicht (am Rechner geht auch F11).</p>
     <p><b>Karte im Flug:</b> Eine Pause gibt es nicht, der Schirm fliegt weiter (Hände oben, geradeaus). Die Karte zeigt deinen Ort, deine Spur und die
       anderen. Antippen setzt Zwischenziele, ein Tipp auf das Fähnchen nimmt es wieder weg; der Rechner sucht dazwischen den Weg, der am besten trägt.</p>
     <p><b>Zuschauen:</b> Der Autopilot plant eine Strecke, sucht sich Bärte und landet auch. Ziehen mit Maus oder Finger dreht den Blick, 1× schaltet den
@@ -151,7 +154,7 @@
 </div>
 
 <div id="pausemenue" class="bordtafel" hidden>
-  <div class="btKopf"><h2 id="pauseTitel">Im Flug</h2><span id="btUhr"></span><button id="pWeiter">Zurück</button></div>
+  <div class="btKopf"><h2 id="pauseTitel">Im Flug</h2><span id="btUhr"></span><button data-vollbild class="vbKnopf"></button><button id="pWeiter">Zurück</button></div>
   <div class="btImFlug">
     <div id="btWarnung" hidden></div>
     <div id="btWerte"><div><b id="btHoehe">–</b><small>m Höhe</small></div><div><b id="btAgl">–</b><small>m über Grund</small></div><div><b id="btVario">–</b><small>m/s</small></div><div><b id="btFahrt">–</b><small>km/h Grund</small></div></div>
@@ -216,6 +219,7 @@
   <div id="marken"></div>
   <div id="karteKopf"><b>3D-Karte</b><span class="fahne start">Start</span><button id="kLande" class="fahne lande" type="button" aria-pressed="false" title="Landeplätze ein- und ausblenden">Landung</button>
     <button id="kAlles">Ganze Insel</button><button id="kZu" title="Zurück zum Menü (Esc)">✕</button></div>
+  <button id="kGeladen" type="button" aria-pressed="true" title="Umrandet, was schon auf diesem Gerät liegt: Dort fliegst du ohne neue Daten, auch ohne Netz" hidden>Geladen</button>
   <div id="karteSuche"><input id="kSuche" type="text" inputmode="search" enterkeyhint="search" placeholder="Suchen: Ort, Berg, Startplatz …" aria-label="Auf der Karte suchen" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="kSucheLeer" title="Suche leeren" hidden>✕</button><ul id="kTreffer" hidden></ul></div>
   <div id="karteNordFeld" title="Norden"><div id="karteNord"><i></i><b>N</b></div></div>
   <div id="platzkarte" hidden><div><b id="platzName"></b><span id="platzText"></span></div><button id="kStarten">Hier starten</button><button id="kKarteZu" title="Auswahl schließen">✕</button></div>

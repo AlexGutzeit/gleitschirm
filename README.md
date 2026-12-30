@@ -31,6 +31,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Zwei Ansichten.** Hinter dem Piloten oder mit eigenen Augen, mit Cockpit und Vario
 - **Und zum Spaß ein Drache.** Feuer- oder Wasserdrache mit Rolle, Salto, Sturzflug und Strahl: quer durch die Alpen ohne eine Ahnung von Thermik. Wer sie hat, kreist mit stillen Flügeln wie ein Adler: Wind, Aufwind und Abwind tragen auch ihn.
   Die Simulation bleibt davon unberührt
+- **Auch ohne Netz.** Einmal geladenes Gelände bleibt auf dem Gerät: Dort fliegt man ohne neue Daten und auch im Funkloch. Die 3D-Karte umrandet es, im Menü lässt es sich je
+  Gebiet schützen oder löschen. Wo nichts geladen ist, läuft das Land in den Dunst aus
 - **Läuft als reine Webseite.** JavaScript und three.js, kein Bauschritt. Nur für gemeinsame Flüge braucht es einen kleinen Vermittlungsdienst
 
 **Ausprobieren:** <https://apps.gutzeit.xyz/spielerei/gleitschirm/>
@@ -185,6 +187,10 @@ Auf einem Webserver genügt es, `spiel/` zu kopieren und die Kacheln als `kachel
 `fassung.json` (schreibt das Beispielskript als Letztes), bemerken schon geöffnete Spiele eine neue Fassung: Im Hauptmenü laden sie sich nach
 kurzem Zähler selbst neu, während eines Flugs nie. Ohne die Datei ruht das.
 
+Geladenes Gelände hebt das Spiel selbst auf (IndexedDB, `spiel/js/welt/vorrat.js`), das geht auf jedem Webserver. `python3 werkzeug/stand.py <Ordner kacheln>` schreibt dort nach dem
+Kopieren `kacheln/stand.json`: Daran merken die Geräte, welche Kachelarten neu gerechnet wurden, und fragen nur diese nach. Fehlt die Datei, fragen sie nach sieben Tagen nach. Damit auch
+die Seite selbst ohne Netz startet, braucht der Browser https (oder `127.0.0.1`) und eine aktuelle `spiel/dateien.json`: nach Änderungen am Spiel `node werkzeug/dateien.mjs` aufrufen.
+
 **Gemeinsame Flüge** brauchen zusätzlich den Dienst aus `server/`: `cd server && npm install && node rundendienst.mjs`. Der Webserver muss `…/ws` neben der Seite
 dorthin weiterreichen, siehe [server/PROTOKOLL.md](server/PROTOKOLL.md). Ohne ihn läuft alles andere wie gewohnt.
 
@@ -215,7 +221,10 @@ node server/probe.mjs        # der Vermittlungsdienst (vorher npm install in ser
 node test/flugdatei.mjs      # IGC schreiben und lesen, Auswertung
 node test/drachenluft.mjs    # Tragen Wind, Auf- und Abwind den Drachen, und kreist er im Bart?
 node test/rauschen.mjs       # Dauergeräusche ohne Loch und Naht (Testbrowser)
-node test/platz.mjs          # Hinweis bei knappem Speicher, Gelände löschen (Testbrowser)
+node test/platz.mjs          # Hinweis bei knappem Speicher, Gebiete einzeln schützen und löschen (Testbrowser)
+node test/ohnenetz.mjs       # geladenes Gelände ohne Datenverbrauch, Start und Flug ohne Netz, Rand des Geladenen (Testbrowser)
+node test/vollbild.mjs       # Vollbild an und zurück, im Menü, im Flug und auf der Karte (Testbrowser)
+node test/anzeige.mjs        # im Flug liegt keine Anzeige über einer anderen, Handy hochkant und quer, Laptop, Drache (Testbrowser)
 npm install playwright && npx playwright install chromium
 node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, karte, bordkarte, flugbuch, leitungen_bild, grafik, zuschauen, runde, wald, …
 ```

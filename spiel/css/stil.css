@@ -76,7 +76,7 @@ body.touch #gasRahmen { width: 34vw; max-width: 260px; height: 22px; border-radi
 /* Startmenü: Kopf mit „Losfliegen“ bleibt immer sichtbar; quer zwei Spalten (Einstellungen | Wetter), hochkant eine */
 #menue { width: min(97vw, 980px); padding-top: 0; }
 #menue header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -18px 8px; padding: 10px 18px;
-  background: rgba(22, 32, 44, .97); border-bottom: 1px solid rgba(255,255,255,.12); }
+  background: rgb(24, 34, 47); border-bottom: 1px solid rgba(255,255,255,.12); }
 #menue header h1 { margin: 0; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menue header button { flex: none; }
 .spalten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 6px 18px; align-items: start; }
@@ -90,7 +90,7 @@ body.touch #gasRahmen { width: 34vw; max-width: 260px; height: 22px; border-radi
 #schirmInfo .grau { display: block; }
 @media (max-width: 700px) { .spalten { grid-template-columns: minmax(0, 1fr); } }
 /* Schmales Handy: Überschrift und beide Knöpfe passen ganz nebeneinander */
-@media (max-width: 480px) { #menue header { gap: 8px; } #menue header h1 { font-size: 17px; } #menue header h1 span { display: none; } #menue header button { padding: 12px 9px; font-size: 14px; } }
+@media (max-width: 480px) { #menue header { gap: 6px; } #menue header h1 { font-size: 16px; } #menue header h1 span { display: none; } #menue header button { padding: 12px 9px; font-size: 14px; } }
 @media (max-height: 480px) { .tafel { max-height: 98vh; padding-bottom: 10px; } #menue header { padding-top: 7px; padding-bottom: 7px; } #menue header button { padding: 7px 18px; } #tagbild { height: 140px !important; } }
 select { background: #2a3a4b; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 5px 6px; }
 input[type=range] { width: 100%; }
@@ -111,7 +111,7 @@ a { color: #9fd0ff; }
 
 /* 3D-Karte (karte3d.js): schwebende Insel mit Fähnchen */
 #karteAuf { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; height: 88px; padding: 8px 12px; overflow: hidden; text-align: left; font: inherit; color: #fff; cursor: pointer;
-  border: 1px solid rgba(255,255,255,.3); border-radius: 12px; background: #46627c url("../kacheln/uebersicht/vorschau.jpg") center / cover; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
+  border: 1px solid rgba(255,255,255,.3); border-radius: 12px; background: #46627c var(--vorschau, none) center / cover; text-shadow: 0 1px 4px rgba(0,0,0,.9); }
 #karteAuf::before { content: ""; position: absolute; inset: 0 45% 0 0; background: linear-gradient(90deg, rgba(18,28,40,.8), rgba(18,28,40,0)); } #karteAuf b, #karteAuf small { position: relative; }
 #karteAuf b { font-size: 17px; } #karteAuf small { font-size: 12.5px; opacity: .95; max-width: 40%; } #karteAuf:hover { border-color: #ffd27a; }
 #karteAufPunkt { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #ff6a14; border: 2px solid #fff; box-shadow: 0 0 0 4px rgba(255,106,20,.35), 0 1px 4px rgba(0,0,0,.6); }
@@ -122,11 +122,15 @@ body.inKarte #menue { visibility: hidden; } #karte { position: fixed; inset: 0; 
 #schilder .gebiet { font-size: 15px; font-weight: 700; padding: 3px 10px; background: rgba(18,28,40,.72); border: 1px solid rgba(255,255,255,.35); border-radius: 12px; text-shadow: none; text-align: center; } #schilder .gebiet small { display: block; font-size: 11.5px; font-weight: 500; opacity: .85; } #schilder .gebiet i { font-style: normal; }
 #schilder .gebiet .kurz { display: none; } @media (max-width: 520px) { #schilder .gebiet .kurz { display: inline; } #schilder .gebiet .lang { display: none; } }
 #schilder .gebiet small::before { content: ""; display: inline-block; width: 9px; height: 8px; margin-right: 4px; background: #ff6a14; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+#schilder .gebiet.geladen { border-color: #7dffcf; box-shadow: 0 0 0 1px #7dffcf; }
 @media (max-height: 520px), (max-width: 520px) { #schilder .gebiet { font-size: 13px; padding: 2px 8px; } #schilder .gebiet small { display: inline; margin-left: 7px; } #schilder .gebiet i { display: none; } }
 #schilder .ort { font-size: 11.5px; opacity: 0; color: #f3efe2; } #schilder .ort.an { opacity: .82; } #schilder .gipfel { font-size: 11.5px; font-style: italic; color: #fff; } #schilder .gipfel.an { opacity: .8; } #schilder .gipfel::before { content: "▲ "; font-size: 8px; }
 #karteKopf { position: absolute; left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); top: 10px; display: flex; align-items: center; gap: 12px; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
 #karteKopf > b { font-size: 18px; } #karteKopf button { pointer-events: auto; } #kAlles { margin-left: auto; }
 #karte button { font: inherit; font-size: 14px; color: #fff; background: rgba(18,28,40,.72); border: 1px solid rgba(255,255,255,.4); border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+#karte #kGeladen { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: 54px; z-index: 3; padding: 5px 11px; border-radius: 16px; font-size: 13.5px; opacity: .8; } #kGeladen::before { content: ""; display: inline-block; width: 11px; height: 11px; margin: 0 6px -1px 0; border: 2px solid #7dffcf; border-radius: 3px; box-sizing: border-box; }
+#karte #kGeladen[aria-pressed="true"] { opacity: 1; background: #0e5a47; border-color: #7dffcf; } #kGeladen[aria-pressed="true"]::before { background: rgba(125,255,207,.45); } #karte:not([data-art="wahl"]) #kGeladen, #karte #kGeladen[hidden] { display: none; }
+@media (max-width: 760px) { #karte #kGeladen { top: 108px; } } @media (max-height: 520px) and (min-width: 761px) { #karte #kGeladen { top: 50px; } }
 #karteKopf #kLande { padding: 5px 11px; border-radius: 16px; font: inherit; font-size: 13.5px; opacity: .8; } #karteKopf #kLande::before { background: none; box-shadow: inset 0 0 0 1.5px #8fc3ff; }
 #karteKopf #kLande[aria-pressed="true"] { opacity: 1; background: #1565b8; border-color: #9fd0ff; } #karteKopf #kLande[aria-pressed="true"]::before { background: #fff; box-shadow: none; }
 .fahne::before { content: ""; display: inline-block; width: 13px; height: 10px; margin-right: 5px; background: #1f8fff; border-left: 2px solid #fff; } .fahne.start::before { background: #ff6a14; clip-path: polygon(0 0, 100% 50%, 0 100%); }
@@ -159,7 +163,7 @@ body.inKarte #menue { visibility: hidden; } #karte { position: fixed; inset: 0; 
 .bordtafel { position: fixed; z-index: 6; right: calc(8px + env(safe-area-inset-right)); top: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: min(336px, 43vw); overflow: auto; background: rgba(18, 28, 40, .9); border: 1px solid rgba(255,255,255,.18); border-radius: 14px;
   padding: 10px 14px 12px; font-size: 14px; touch-action: pan-y; overscroll-behavior: contain; }
 .btKopf { display: flex; align-items: center; gap: 10px; position: sticky; top: -10px; margin: -10px -14px 6px; padding: 10px 14px 8px; background: rgba(18, 28, 40, .97); z-index: 1; }
-.btKopf h2 { margin: 0; font-size: 18px; } .btKopf span { opacity: .75; font-variant-numeric: tabular-nums; } .btKopf button { margin-left: auto; }
+.btKopf h2 { margin: 0; font-size: 18px; } .btKopf span { opacity: .75; font-variant-numeric: tabular-nums; } .btKopf button { margin-left: auto; } .btKopf .vbKnopf:not([hidden]) + button { margin-left: 0; }
 .bordtafel button { font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: #3c5166; border: 0; border-radius: 10px; padding: 8px 12px; cursor: pointer; } .bordtafel #pWeiter, .bordtafel.gelandet #pBuch { background: #e8a33a; color: #1d1d1d; }
 .bordtafel .reihe { gap: 7px; margin-top: 10px; } .bordtafel .reihe button { font-size: 14px; padding: 8px 12px; border-radius: 10px; background: #3c5166; color: #fff; } .bordtafel .reihe.klein button { font-size: 13px; padding: 6px 10px; background: rgba(255,255,255,.12); }
 #beenden { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(8, 13, 20, .62); } #beenden[hidden] { display: none; }
@@ -222,6 +226,9 @@ body.karteImFlug :is(#mitteOben, #notiz) { left: calc((100vw - min(336px, 43vw))
 @media (max-width: 640px) { #fbLeiste { flex-wrap: wrap; } #fbSchluessel { order: 9; flex-basis: 100%; } #fbKopf > b { display: none; } #fbKopf button { padding: 6px 8px !important; font-size: 12.5px !important; } }
 
 /* Mit Freunden fliegen (netz/runde.js) */
+#gelaendeAuf { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.3); border-radius: 12px; margin: 0; } #gelaendeAuf summary { display: flex; align-items: baseline; gap: 10px; padding: 9px 12px; cursor: pointer; list-style: none; font-weight: 400; } #gelaendeAuf summary::-webkit-details-marker { display: none; }
+#gelaendeAuf summary::after { content: "▾"; margin-left: auto; opacity: .7; } #gelaendeAuf[open] summary::after { content: "▴"; } #gelaendeAuf:hover { border-color: #ffd27a; } #gelaendeAuf b { font-size: 16px; } #gelaendeAuf summary b { white-space: nowrap; } #gelaendeAuf small { font-size: 12.5px; opacity: .85; } #gelaendeAuf #platzMenue { padding: 0 12px 10px; font-size: 14px; } #gelaendeAuf #platzMenue b { font-size: 14px; }
+#netzband { margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; background: rgba(232,163,58,.2); border: 1px solid rgba(232,163,58,.65); font-size: 14px; line-height: 1.4; } #netzband[hidden] { display: none; }
 #rundeAuf { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; font: inherit; color: #fff; text-align: left; background: rgba(232,163,58,.16); border: 1px solid rgba(232,163,58,.55); border-radius: 12px; padding: 8px 12px; cursor: pointer; }
 #rundeAuf small { font-size: 12.5px; opacity: .85; } #rundeAuf:hover { border-color: #ffd27a; } body.runde #rundeAuf { display: none; }
 #rundenband { display: flex; align-items: center; gap: 10px; background: rgba(232,163,58,.16); border: 1px solid rgba(232,163,58,.55); border-radius: 12px; padding: 6px 8px 6px 12px; margin-bottom: 9px; font-size: 14px; } #rundenband[hidden] { display: none; }
@@ -260,9 +267,28 @@ body.drache :is(.balken, #gas, #kRetter, #daumenHinweis, #kSelbst, #kRaffer, #pA
 body.wasserdrache #dFeuer { background: rgba(20,110,150,.6) !important; } #dFeuer { right: calc(88px + env(safe-area-inset-right)); bottom: 16px; width: 112px; height: 62px; border-radius: 31px; font-size: 16px; font-weight: 700; background: rgba(190,60,20,.55); } #dRolleR { right: calc(86px + env(safe-area-inset-right)); bottom: 90px; } #dRolleL { right: calc(160px + env(safe-area-inset-right)); bottom: 90px; } #dSalto { right: calc(123px + env(safe-area-inset-right)); bottom: 164px; }
 body.touch #dKraftfeld { bottom: calc(10px + env(safe-area-inset-bottom)); } body.touch #dKraftfeld div { width: 110px; } body.touch #dSchub span { display: none; }
 @media (max-height: 520px) { body.drache.touch #thermikkreis { position: absolute; right: 122px; top: -4px; margin: 0; } }      /* Handy quer: neben die Windrose, darunter liegt der Schubhebel */
+/* Vollbild (js/vollbild.js) */
+.vbKnopf svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .vbKnopf[hidden] { display: none; }
+#menue header .vbKnopf, .btKopf .vbKnopf { flex: none; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 12px; padding: 9px 11px; cursor: pointer; } #knoepfe .vbKnopf { padding: 5px 9px; cursor: pointer; }
+@media (max-width: 480px) { #menue header .vbKnopf { padding: 11px 7px; } #menue header .vbKnopf svg { width: 18px; height: 18px; } }
+@media (max-width: 390px) { #menue header { gap: 5px; } #menue header h1 { font-size: 15px; } #menue header button:not(.vbKnopf) { padding: 12px 7px; } }
 /* Neue Fassung verfügbar (js/aktuell.js), Speicher wird knapp (js/platz.js): unten, damit „Losfliegen“ frei bleibt */
 :is(#aktuell, #platz) { position: fixed; z-index: 20; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 10px; width: max-content; max-width: min(92vw, 600px); box-sizing: border-box;
   background: rgb(22, 32, 44); border: 1px solid #ff9a3c; border-radius: 12px; padding: 9px 12px; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.45); } :is(#aktuell, #platz)[hidden] { display: none; } :is(#aktuell, #platz) b { font-weight: 600; }
 :is(#aktuell, #platz) button { font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.25); border-radius: 9px; padding: 8px 14px; } :is(#aktuell, #platz) button[data-jetzt] { background: #f0a030; border-color: transparent; color: #1a1206; font-weight: 600; }
 @media (max-width: 520px) { :is(#aktuell, #platz) b { flex-basis: 100%; text-align: center; } } :is(#aktuell, #platz) [hidden] { display: none; }
-#platzMenue p { margin: 4px 0 10px; line-height: 1.6; } #platzMenue button { font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 9px; padding: 8px 14px; margin: 0 8px 6px 0; cursor: pointer; } #platzMenue button[hidden] { display: none; }
+#platzMenue ul { list-style: none; margin: 0 0 12px; padding: 0; } #platzMenue li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.14); } #platzMenue li div { flex: 1; min-width: 0; } #platzMenue li b { display: block; font-weight: 600; } #platzMenue li span { font-size: 13px; opacity: .8; }
+#platzMenue li button { flex: none; margin: 0; padding: 9px 10px; } #platzMenue li button[aria-pressed=true] { background: rgba(120, 220, 140, .22); border-color: rgba(140, 235, 160, .7); } #platzMenue button:disabled { opacity: .4; cursor: default; }
+@media (max-width: 480px) { #platzMenue li { flex-wrap: wrap; } #platzMenue li div { flex-basis: 100%; } }
+#platzMenue p span { font-size: 13px; opacity: .8; } #platzMenue p { margin: 4px 0 10px; line-height: 1.6; } #platzMenue button { font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 9px; padding: 8px 14px; margin: 0 8px 6px 0; cursor: pointer; } #platzMenue button[hidden] { display: none; }
+
+/* Anzeige im Flug: Hochkant ist oben neben den Knöpfen kein Platz für eine Mitte. Dort steht alles links untereinander, was fehlt, rückt auf; der Wind bleibt rechts (test/anzeige.mjs misst nach) */
+#spalte { display: contents; }
+@media (max-width: 600px) and (orientation: portrait) {
+  body:not(.karteImFlug) #spalte { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: 10px; max-width: calc(100vw - 134px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  body:not(.karteImFlug) #spalte > * { position: static; transform: none; } body:not(.karteImFlug) #spalte > [hidden], body:not(.karteImFlug) #mitteOben:not(:has(> :not([hidden]))) { display: none; }
+  #werte > div { white-space: nowrap; } #kompass { font-size: 16px; padding: 2px 11px; } #kSelbst, #kRaffer { padding: 6px 10px; } body:not(.karteImFlug) #streckenzeile { max-width: 100%; white-space: normal; } body:not(.karteImFlug) #notiz { max-width: 100%; box-sizing: border-box; text-align: left; font-size: 14px; padding: 5px 11px; }
+  body.drache.touch #dKraftfeld { left: calc(20px + env(safe-area-inset-left)); bottom: calc(158px + env(safe-area-inset-bottom)); transform: none; flex-direction: column; align-items: flex-start; gap: 4px; } body.drache.touch #dKnueppel { width: min(130px, 30vw); height: min(130px, 30vw); }
+  body:not(.karteImFlug) #mitListe { margin-left: 0; } body.touch #gasRahmen { width: 27vw; } body.touch #gas button { padding: 9px 10px; } #gas #kOhren { margin-right: 4px; } #gas #kBStall { margin-left: 4px; }
+}
+@media (max-height: 400px) { #thermikkreis { width: 88px; height: 88px; } body.drache.touch #thermikkreis { width: 72px; height: 72px; } body.drache:not(.karteImFlug) #notiz { max-width: 42vw; } }

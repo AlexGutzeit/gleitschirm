@@ -71,7 +71,7 @@ export class Runde {
   // ---------------------------------------------------------------- Anzeige im Flug
   /** Liste der Freunde, dazu Namensschilder und Randpfeile (mitzeiger.js); kam: Kamera, z: eigener Zustand, kurs: eigener Kurs (°) */
   hud(jetzt, kam, z, kurs, sichtbar) {
-    const L = sichtbar && this.fassung ? this.mit.piloten() : [], unten = (q) => { const e = this.q(q); return e && !e.hidden ? e.getBoundingClientRect().bottom : 0; }; if (jetzt >= this.tHud) this.hudOben = { l: Math.max(unten("#werte"), L.length ? unten("#mitListe") : 0), r: Math.max(unten("#windfeld"), unten("#knoepfe")) };
+    const L = sichtbar && this.fassung ? this.mit.piloten() : [], unten = (q) => { const e = this.q(q); return e && !e.hidden ? e.getBoundingClientRect().bottom : 0; }; if (jetzt >= this.tHud) this.hudOben = { l: Math.max(unten("#spalte"), unten("#werte"), L.length ? unten("#mitListe") : 0), r: Math.max(unten("#windfeld"), unten("#knoepfe")) };
     this.zeiger.zeige(L, kam, z.p, jetzt, this.hudOben);
     if (jetzt < this.tHud) return; this.tHud = jetzt + 250; const M = this.q("#mitListe"); M.hidden = !L.length; if (!L.length) return;
     const R = L.map((a) => ({ a, d: Math.hypot(a.p.x - z.p.x, a.p.z - z.p.z) })).sort((a, b) => a.d - b.d).slice(0, this.w.touch ? 4 : 7); while (M.children.length < R.length) { const e = el("div"); e.append(el("i"), el("b"), el("span"), el("em")); M.append(e); } while (M.children.length > R.length) M.lastChild.remove();

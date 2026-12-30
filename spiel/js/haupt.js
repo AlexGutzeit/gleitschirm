@@ -10,7 +10,9 @@ import { SCHIRME, STANDARD_SCHIRM, pilotFuer } from "./kern/schirm-daten.js";
 import { baueSchirm, startZustand, schritt, messwerte, naesse } from "./kern/flugmodell.js";
 import { wirfRetter } from "./kern/rettung.js";
 import { lageWinkel, dreh, drehZurueck, v } from "./kern/mathe.js";
-import { abruf, setzeWeiche } from "./welt/abruf.js";
+import { abruf, netz, setzeWeiche } from "./welt/abruf.js";
+import { vorrat } from "./welt/vorrat.js";
+import { Geladen, installiereOhneNetz, richteStartOhneNetzEin } from "./ohnenetz.js";
 import { Gelaende } from "./welt/gelaende.js";
 import { Himmel } from "./welt/himmel.js";
 import { Schirm3D } from "./welt/schirm3d.js";
@@ -51,6 +53,7 @@ import { Flugspeicher, dateiname, ladeHerunter } from "./flugspeicher.js";
 import { Runde } from "./netz/runde.js";
 import { installiereAktuell } from "./aktuell.js";
 import { installierePlatz, istVoll } from "./platz.js";
+import { installiereVollbild } from "./vollbild.js";
 import { zeichneTag, kennzeiten, steigwert, wolkenArt } from "./wetterbericht.js";
 
 const $ = (id) => document.getElementById(id);
@@ -111,7 +114,7 @@ const verbund = new Verbund([{ ordner: BASIS, gebiet }, ...nachbarn.filter(Boole
 setzeWeiche((url) => verbund.weiche(url));
 const wasser = verbund.wasserIndex((url) => abruf(url, "json"));
 const holen = (pfad) => abruf(BASIS + pfad).then((b) => { if (!b) throw Object.assign(new Error(`${pfad} gibt es nicht`), { gibtEsNicht: true }); return b; });
-const H = new Hoehen({ ...gebiet, stufen: verbund.stufen }, holen);
+const H = new Hoehen({ ...gebiet, stufen: verbund.stufen }, holen), geladen = new Geladen(H, BASIS);
 const luftdaten = new Luftdaten(H, holen, verbund.gebiete.map((g) => (pfad) => abruf(g.ordner + pfad)));     // Bodenwärme und Talachsen für die Luft
 const figurBereit = ladeFigur();                                    // Pilotenfigur (0,4 MB) läuft nebenher; gebraucht wird sie erst beim Losfliegen
 const gelaende = new Gelaende(szene, H, renderer, himmel.licht, { basis: BASIS, wasser });
@@ -200,7 +203,7 @@ $("wGebiet").addEventListener("change", () => {
   location.href = u.href;
 });
 // 3D-Karte: alle Gebiete als schwebende Insel; ein Platz in einem anderen Gebiet lädt dieses gleich mit dem gewählten Start
-const karte = new Karte3D({ feld: $("karte"), renderer, nachbild, verbund, touch: istTouch, gebiet: GEBIET, start: () => +$("wStart").value || 0,
+const karte = new Karte3D({ feld: $("karte"), renderer, nachbild, verbund, geladen, touch: istTouch, gebiet: GEBIET, start: () => +$("wStart").value || 0,
   tag: () => { const { sonne, schnee } = wetterAus(leseMenue()); return { sonne, schnee, gruen: vegetation(+$("wMonat").value) }; },
   nimm: (g, nr) => {
     if (g === GEBIET) { $("wStart").value = nr; $("wStart").dispatchEvent(new Event("input", { bubbles: true })); return; }
@@ -373,7 +376,7 @@ async function starteFlug(auto = false) {
   const { sonne, schnee } = wetterAus(e);
   himmel.setzeSonne(sonne.richtung, sonne.hoehe);
   setzeJahreszeit(e.monat, schnee);
-  const sp = startplaetze[e.start];
+  const sp = startplaetze[e.start]; if (!ohneNetz.darf(sp)) return notizMenue(`Ohne Netz geht es hier nicht los: Das Gelände um ${sp.name} ist noch nicht geladen.`, 7);
   beendeFlug(); karte.entferne();
   await figurBereit; nimmSchirm(e.schirm, e.gewicht); if (alsDrache) auto = false;
   if (alsDrache) { $("laden").hidden = false; $("ladeText").textContent = "Der Drache wacht auf …"; }
@@ -584,6 +587,10 @@ steuerung.beiTaste = (code) => {
 document.addEventListener("pointerlockchange", () => { if (!TEST && flug && laeuft && !pausiert && !flug.gelandet && !flug.auto && !document.pointerLockElement && !istTouch) pause(true); });
 document.addEventListener("visibilitychange", () => { if (!TEST && document.hidden && flug && !pausiert) pause(true); });
 
+// Ohne Netz: nur über geladenem Gelände (ohnenetz.js)
+const ohneNetz = installiereOhneNetz({ H, gelaende, geladen, band: $("netzband"), start: $("wStart"), gebiet: $("wGebiet"), hinweis: (t) => notiz(t, 8), imFlug: () => !!flug && !flug.gelandet,
+  plaetze: (id) => id ? verbund.gebiete.find((g) => g.ordner === `kacheln/${id}/`)?.gebiet.startplaetze ?? [] : startplaetze });
+
 // Neue Fassung auf dem Server (aktuell.js): im Hauptmenü lädt sie sich nach kurzem Zähler selbst, nie während eines Flugs. Vorher sind Flug und Einstellungen gesichert
 const aktuell = installiereAktuell({ ort: $("aktuell"),
   frei: () => flug ? "flug" : !$("laden").hidden || betrachter.offen || !$("beenden").hidden || runde?.offenTafel || platz.wartet ? "warten" : karte.offen ? "karte" : runde?.drin ? "runde" : "ja",
@@ -591,8 +598,13 @@ const aktuell = installiereAktuell({ ort: $("aktuell"),
   imFlug: () => notiz("Neue Fassung verfügbar. Sie lädt sich nach dem Flug im Hauptmenü.", 7) });
 
 // Speicherplatz auf dem Gerät (platz.js): keine Begrenzung, aber ein Hinweis im Hauptmenü, wenn es eng wird
-const platz = installierePlatz({ ort: $("platz"), feld: $("platzMenue"), speicher, buch: () => $("buchAuf").click(), frei: () => !flug && $("laden").hidden && !betrachter.offen && !karte.offen && $("beenden").hidden && !runde?.offenTafel && $("aktuell").hidden });
+const platz = installierePlatz({ ort: $("platz"), feld: $("platzMenue"), liste: $("platzMenue").querySelector("ul"), zahl: $("gelaendeZahl"), flaechen: () => geladen.flaechen(), speicher,
+  gebiete: () => Object.entries(GEBIETE).map(([id, n]) => ({ id, name: n.split(" (")[0], orte: verbund.gebiete.filter((g) => g.ordner === `kacheln/${id}/`).flatMap((g) => (g.gebiet.startplaetze || []).map((o) => o.name)) })), buch: () => $("buchAuf").click(), frei: () => !flug && $("laden").hidden && !betrachter.offen && !karte.offen && $("beenden").hidden && !runde?.offenTafel && $("aktuell").hidden });
 setTimeout(() => platz.pruefe(), 6000);
+
+richteStartOhneNetzEin();
+
+const vollbild = installiereVollbild();
 
 // ------------------------------------------------------------------ Hauptschleife
 let tAlt = performance.now(), hudZeit = 0, fpsZaehler = 0, fpsZeit = 0, fps = 0;
@@ -625,9 +637,10 @@ function warneSchauer(z) {
 }
 // Kartenrand: bei 10, 5 und 2 km melden, jenseits davon den Weg zurück nennen
 function warneRand(z) {
+  if (netz.weg) { const g = H.weltZuGeo(z.p.x, z.p.z); ohneNetz.pruefe(g.lat, g.lon, flug); }
   const f = flug, R = H.rand(z.p.x, z.p.z), d = R ? R.abstand / 1000 : 99, wo = R ? `${himmelsrichtung(Math.atan2(R.x, -R.z) * 180 / Math.PI)}en` : ""; f.randStufe ??= 99;
-  if (d < 0) { if (f.randStufe || z.t > f.randZeit + 45) { notiz(`Hier endet die Karte. Zurück geht es nach ${wo}.`, 10); f.randStufe = 0; f.randZeit = z.t; } return; }
-  const stufe = [2, 5, 10].find((s) => d < s) ?? 99; if (stufe < f.randStufe) notiz(`Die Karte endet in ${Math.max(1, Math.round(d))} km im ${wo}`, 8);
+  if (d < 0) { if (f.randStufe || z.t > f.randZeit + 45) { notiz(`${netz.weg ? "Hier endet das geladene Gelände." : "Hier endet die Karte."} Zurück geht es nach ${wo}.`, 10); f.randStufe = 0; f.randZeit = z.t; } return; }
+  const stufe = [2, 5, 10].find((s) => d < s) ?? 99; if (stufe < f.randStufe) notiz(`${netz.weg ? "Das geladene Gelände" : "Die Karte"} endet in ${Math.max(1, Math.round(d))} km im ${wo}`, 8);
   if (stufe < f.randStufe || d > f.randStufe + 2) f.randStufe = stufe;
 }
 const HAENDE_HOCH = { bremseL: 0, bremseR: 0, gewicht: 0, beschleuniger: 0 };
@@ -823,4 +836,4 @@ runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz,
 setInterval(() => { if (runde.drin && !flug && bereit) briefing(); }, 60000);
 
 // für Prüfskripte
-window.__sim = { aktuell, platz, get drachenSteuerung() { return drachenSteuerung; }, wetterbild, himmel, runde, bauwerke, werke, umfeld, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };
+window.__sim = { aktuell, platz, vollbild, vorrat, netz, geladen, ohneNetz, get drachenSteuerung() { return drachenSteuerung; }, wetterbild, himmel, runde, bauwerke, werke, umfeld, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };

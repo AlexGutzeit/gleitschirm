@@ -19,6 +19,7 @@ const GIPFEL = [["Großglockner", 47.0742, 12.6947], ["Marmolada", 46.4347, 11.8
 
 /** Vorschaubild im Menü (werkzeug/uebersicht_vorschau.mjs): Punkt auf den gewählten Startplatz setzen; knopf: Schaltfläche mit dem Bild als Hintergrund */
 export async function vorschauPunkt(knopf, punkt, gebiet, start) {
+  vorschauPunkt.bild ??= abruf("kacheln/uebersicht/vorschau.jpg", "blob").then((b) => { if (b) knopf.style.setProperty("--vorschau", `url(${URL.createObjectURL(b)})`); }, () => { vorschauPunkt.bild = null; });      // aus dem Vorrat, damit es auch ohne Netz da ist
   const v = await (vorschauPunkt.daten ||= abruf("kacheln/uebersicht/vorschau.json", "json").catch(() => null)), p = v?.punkte[gebiet]?.[start]; punkt.hidden = !p; if (!p) return;
   const b = knopf.clientWidth, h = knopf.clientHeight, k = Math.max(b / v.breite, h / v.hoehe);                                  // wie background-size: cover, mittig
   punkt.style.left = `${b / 2 + (p[0] - 0.5) * v.breite * k}px`; punkt.style.top = `${h / 2 + (p[1] - 0.5) * v.hoehe * k}px`;
@@ -37,10 +38,17 @@ export class Karte3D {
     try { this.landeAn = localStorage.getItem("gleitschirm.karteLande") === "1"; } catch { this.landeAn = false; }
     const lk = q("#kLande"), zeig = () => lk.setAttribute("aria-pressed", this.landeAn); zeig();
     lk.onclick = () => { this.landeAn = !this.landeAn; zeig(); try { localStorage.setItem("gleitschirm.karteLande", this.landeAn ? "1" : "0"); } catch { /* privates Fenster */ } if (this.landeAn && this.soll.a * this.schmal > 1.6e5) this.wort("Landeplätze erscheinen beim Hineinzoomen"); else this.wort(""); };
+    // Was schon auf dem Gerät liegt, ist umrandet (Alex, 30.12.2026); der Schalter gilt auch für die Karte im Flug
+    try { this.geladenAn = localStorage.getItem("gleitschirm.karteGeladen") !== "0"; } catch { this.geladenAn = true; } const gk = q("#kGeladen"); gk.setAttribute("aria-pressed", this.geladenAn);
+    gk.onclick = () => { this.geladenAn = !this.geladenAn; gk.setAttribute("aria-pressed", this.geladenAn); try { localStorage.setItem("gleitschirm.karteGeladen", this.geladenAn ? "1" : "0"); } catch { /* privates Fenster */ } this.zeigeGeladen(); if (this.geladenAn) this.wort("Umrandet: schon auf diesem Gerät, dort fliegst du ohne neue Daten und auch ohne Netz"); };
     this.bindeEingabe(); this.suche = new KartenSuche(this);
   }
 
   wort(t) { const h = this.q("#kartenwort"); h.textContent = t; h.hidden = !t; h.style.bottom = ""; clearTimeout(this.tWort); if (t) { this.q("#karteHinweis").hidden = true; this.tWort = setTimeout(() => { h.hidden = true; }, 5000); } }
+  zeigeGeladen() {
+    if (!this.insel?.fertig || !this.w.geladen) return; const nr = this.w.geladen.nr; this.q("#kGeladen").hidden = !this.insel.zeigeGeladen(this.w.geladen, this.geladenAn);
+    if (nr === this.w.geladen.nr && this.schildAn === this.geladenAn) return; this.schildAn = this.geladenAn; const km = this.w.geladen.flaechen(); for (const s of this.schilder) if (s.art === "gebiet") s.e.classList.toggle("geladen", this.geladenAn && km.get(s.id) >= 1);
+  }
   /** Ist etwas zu sehen? (im Flug bleibt bis dahin der Blick aus dem Cockpit) */
   get bereit() { return this.offen && !!this.insel?.fertig; }
   async oeffne(aufsatz = null) {
@@ -50,7 +58,7 @@ export class Karte3D {
     }
     if (this.aufsatz !== aufsatz) return;
     if (!this.offen || !this.insel) return;                                     // inzwischen wieder zu
-    const t = this.w.tag(); this.insel.setzeTag(t.sonne, t.schnee, t.gruen);
+    this.zeigeGeladen(); const t = this.w.tag(); this.insel.setzeTag(t.sonne, t.schnee, t.gruen);
     if (aufsatz) { this.zeigePlatz(-1); this.q("#karteLaden").hidden = true; aufsatz.beiOeffnen(); return; }
     this.zeigePlatz(this.insel.plaetze.findIndex((p) => p.art === "start" && p.gebiet === this.w.gebiet && p.nr === this.w.start())); this.q("#platzkarte").hidden = true;
     this.ganz(true); this.q("#karteLaden").hidden = true; this.q("#karteHinweis").hidden = false; setTimeout(() => { this.q("#karteHinweis").hidden = true; }, 9000);
@@ -266,7 +274,7 @@ export class Karte3D {
   }
 
   zeichne(dt, jetzt) {
-    if (!this.insel?.fertig || !this.q("#karteLaden").hidden) return; this.uhr += dt; this.tastatur(dt); this.setzeKamera(dt);
+    if (!this.insel?.fertig || !this.q("#karteLaden").hidden) return; this.uhr += dt; if (jetzt > (this.tGeladen || 0)) { this.tGeladen = jetzt + 3000; this.zeigeGeladen(); } this.tastatur(dt); this.setzeKamera(dt);
     this.gross = (this.w.touch ? 30 : 32) * (1.25 - 0.45 * glatt(60000, 500000, this.ist.a));
     this.aufsatz?.bild?.(dt, jetzt); const ruhig = Math.abs(this.soll.a / this.ist.a - 1) < 0.5; if (ruhig) this.insel.fein(this.kam, jetzt, this.w.touch ? { hoechstens: 44, nah: 17000, mittel: 58000 } : { hoechstens: 72, nah: 24000, mittel: 78000 });
     this.stufeFahnen(); this.insel.vorZeichnen(this.kam, innerWidth, innerHeight, this.uhr, this.gross);

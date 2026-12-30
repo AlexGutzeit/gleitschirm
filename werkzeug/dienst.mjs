@@ -20,7 +20,8 @@ createServer((req, res) => {
   if (!datei.startsWith(basis)) { res.writeHead(403).end(); return; }
   try {
     const st = statSync(datei);
-    res.writeHead(200, { "Content-Type": ARTEN[extname(datei)] || "application/octet-stream", "Content-Length": st.size, "Cache-Control": "no-cache" });
+    const marke = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs / 1000).toString(36)}"`; if (req.headers["if-none-match"] === marke) { res.writeHead(304, { ETag: marke }).end(); return; }
+    res.writeHead(200, { ETag: marke, "Content-Type": ARTEN[extname(datei)] || "application/octet-stream", "Content-Length": st.size, "Cache-Control": "no-cache" });
     createReadStream(datei).pipe(res);
   } catch { res.writeHead(404).end("nicht gefunden"); }
 }).listen(port, adresse, () => console.log(`http://${adresse}:${port}/`));

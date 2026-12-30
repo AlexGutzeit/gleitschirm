@@ -48,7 +48,7 @@ void main() {
 }`;
 // karte: r, g Gefälle nach Ost und Süd · b Lage (dunkel = Talkessel, hell = Grat) · a Abstand zum Inselrand (0,5 = Rand)
 const LAND_F = /* glsl */`
-uniform sampler2D bild; uniform sampler2D karte; uniform sampler2D maske; uniform float ueb; uniform float stufe; uniform vec2 schnee;
+uniform sampler2D bild; uniform sampler2D karte; uniform sampler2D maske; uniform sampler2D geladen; uniform float geladenAn; uniform float ueb; uniform float stufe; uniform vec2 schnee;
 #ifdef FEIN
 uniform sampler2D hang; varying float vSaum;
 #endif
@@ -81,7 +81,11 @@ void main() {
   float Y = dot(a, vec3(0.2126, 0.7152, 0.0722)); a = max(vec3(0.0), mix(vec3(Y), a, stufe > 0.5 ? 1.06 : 1.2));                                   // von so hoch oben schluckt die Luft Farbe: etwas zurückgeben
   if (stufe > 0.5) a *= 1.12;                                    // Orthofotos sind im Wald dunkler als das Satellitenbild
   vec3 c = a * (vec3(0.8, 0.95, 1.18) * (0.35 + 0.8 * lage) * (0.6 + 0.4 * n.y) + sonneTon * s * (1.35 + 0.6 * lage));
-  gl_FragColor = vec4(mitLuft(c, vOrt), 1.0);
+  c = mitLuft(c, vOrt);
+  // Schon auf dem Gerät: heller Rand, darin ein Hauch Farbe. Von weitem ist die Fläche nur ein paar Bildpunkte groß, dort trägt die Farbe allein
+  if (geladenAn > 0.0) { float da = texture2D(geladen, vKarte).r, w = max(fwidth(da), 1e-3), innen = smoothstep(0.5 - w, 0.5 + w, da), linie = 1.0 - smoothstep(1.2 * w, 2.4 * w, abs(da - 0.5)); vec2 q = fwidth(vKarte) * vec2(textureSize(geladen, 0)); float weit = smoothstep(0.25, 1.5, max(q.x, q.y));
+    c = mix(c, vec3(0.16, 1.0, 0.62) * (0.35 + 0.65 * dot(c, vec3(0.33))), geladenAn * innen * mix(0.14, 0.55, weit)); c = mix(c, vec3(0.2, 1.0, 0.65), geladenAn * linie * 0.9 * step(0.02, da)); }
+  gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   ${tiefeFrag}
@@ -178,7 +182,7 @@ export class Insel {
     const w = (v) => ({ value: v });
     this.u = { ueb: w(2), sonne: w(new THREE.Vector3(0.3, 0.7, 0.6)), sonneTon: w(new THREE.Color(1.5, 1.4, 1.2)), dunstTon: w(new THREE.Color(0.52, 0.64, 0.76)), oben: w(new THREE.Color(0.1, 0.24, 0.47)),
       dunstWeite: w(4e5), kamera: w(new THREE.Vector3()), rahmen: w(new THREE.Vector4()), karte: w(null), maske: w(null), schnee: w(new THREE.Vector2(9000, 9000)), jahr: w(new THREE.Vector4(9000, 9000, 0, 0)),
-      uhr: w(0), punkt: w(new THREE.Vector2()), gross: w(30) };
+      uhr: w(0), punkt: w(new THREE.Vector2()), gross: w(30), geladen: w(null), geladenAn: w(0) };
     this.feine = new Map(); this.laeuft = 0; this.fertig = false; this.tFein = 0;
   }
 
@@ -233,6 +237,12 @@ export class Insel {
     const tex = new THREE.DataTexture(aus, W, Hn, THREE.RGBAFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
     this.u.karte.value = tex;
     const M = this.maske = new THREE.DataTexture(new Uint8Array(this.d.nx * 4 * this.d.ny * 4), this.d.nx * 4, this.d.ny * 4, THREE.RedFormat); M.unpackAlignment = 1; M.needsUpdate = true; this.u.maske.value = M;
+  }
+  /** Schon geladenes Gelände zeigen. geladen: js/ohnenetz.js; Rückgabe: Ist überhaupt etwas geladen? */
+  zeigeGeladen(geladen, an) {
+    const b = this.d.nx * 16, h = this.d.ny * 16; let t = this.u.geladen.value;
+    if (!t) { t = new THREE.DataTexture(new Uint8Array(b * h), b, h, THREE.RedFormat); t.unpackAlignment = 1; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.u.geladen.value = t; geladen.nr = -1; }
+    if (geladen.maske(this.d, t.image.data)) t.needsUpdate = true; this.u.geladenAn.value = an && geladen.anzahl ? 1 : 0; return geladen.anzahl > 0;
   }
   landMaterial(bild, stufe, hang = null) {
     const m = new THREE.ShaderMaterial({ vertexShader: LAND_V, fragmentShader: LAND_F, uniforms: { ...this.u, bild: { value: bild }, stufe: { value: stufe }, hang: { value: hang }, nachbar: { value: new THREE.Vector4() } } });
@@ -388,6 +398,6 @@ export class Insel {
   }
   entferne() {
     for (const f of [...this.feine.values()]) f.weg?.(); this.feine.clear();
-    this.szene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.bild?.dispose(); this.u.karte.value?.dispose(); this.maske?.dispose(); this.fertig = false;
+    this.szene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.bild?.dispose(); this.u.karte.value?.dispose(); this.maske?.dispose(); this.u.geladen.value?.dispose(); this.fertig = false;
   }
 }

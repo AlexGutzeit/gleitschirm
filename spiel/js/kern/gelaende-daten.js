@@ -40,7 +40,10 @@ export class Hoehen {
   }
   static schluessel(z, x, y) { return (z * 32768 + x) * 32768 + y; }
   stufe(z) { return this.huelle.get(z); }
-  gibt(z, x, y) { const r = this.rechtecke.get(z); return !!r && r.some((s) => x >= s.x[0] && x <= s.x[1] && y >= s.y[0] && y <= s.y[1]); }
+  /** ohne Netz: fehlt(z, x, y) → true für Kacheln, die nicht auf dem Gerät liegen (js/ohnenetz.js); sonst null */
+  fehlt = null;
+  gibt(z, x, y) { return this.vorhanden(z, x, y) && !(this.fehlt && this.fehlt(z, x, y)); }
+  vorhanden(z, x, y) { const r = this.rechtecke.get(z); return !!r && r.some((s) => x >= s.x[0] && x <= s.x[1] && y >= s.y[0] && y <= s.y[1]); }
 
   // Umrechnungen
   weltZuGeo(X, Z) { return { lat: vZuLat(this.v0 + Z / this.m), lon: uZuLon(this.u0 + X / this.m) }; }
