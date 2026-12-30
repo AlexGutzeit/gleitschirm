@@ -15,8 +15,8 @@ export const adresse = (url) => (weiche ? weiche(url) : url);
 // Gibt es gerade Netz? Der Browser weiß sicher nur, wann es keins gibt; sonst entscheidet der letzte Versuch
 const hoerer = new Set();
 export const netz = { weg: navigator.onLine === false, bei(f) { hoerer.add(f); }, setze(weg) { if (weg === netz.weg) return; netz.weg = weg; vorrat.ohneNetz = weg; for (const f of hoerer) f(weg); } };
-vorrat.beiNetz = netz.setze; addEventListener("offline", () => netz.setze(true)); addEventListener("online", () => vorrat.frageStand());
-setInterval(() => { if (netz.weg && navigator.onLine !== false) vorrat.frageStand(); }, 8000);      // Funkloch oder Server weg: regelmäßig nachsehen, denn ohne Netz fragt sonst niemand mehr
+vorrat.beiNetz = netz.setze; globalThis.addEventListener?.("offline", () => netz.setze(true)); globalThis.addEventListener?.("online", () => vorrat.frageStand());
+setInterval(() => { if (netz.weg && navigator.onLine !== false) vorrat.frageStand(); }, 8000).unref?.();      // Funkloch oder Server weg: regelmäßig nachsehen, denn ohne Netz fragt sonst niemand mehr
 
 const STILLE = 25000, STILLE_VORRAT = 6000;      // ms ohne ein einziges Byte, dann gilt die Leitung als tot; kürzer, wenn eine ältere Fassung bereitliegt
 const TYP = { jpg: "image/jpeg", png: "image/png", json: "application/json" };

@@ -457,7 +457,7 @@
    "quelle": "OSM (Auszug 28.–30.12.2026)"
   },
   {
-   "name": "Saltaus (Hirzer)",
+   "name": "Saltaus (Hirzer, Taser)",
    "lat": 46.72498,
    "lon": 11.20065,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
@@ -494,8 +494,8 @@
   },
   {
    "name": "Rabland (Giggelberg)",
-   "lat": 46.66273,
-   "lon": 11.0666,
+   "lat": 46.67008,
+   "lon": 11.05464,
    "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME; am Luftbild geprüft"
   },
   {
@@ -503,12 +503,6 @@
    "lat": 46.6758,
    "lon": 11.13574,
    "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME; am Luftbild geprüft, rundum Obstgärten"
-  },
-  {
-   "name": "Riffian (Taser, Meran 2000)",
-   "lat": 46.70817,
-   "lon": 11.18949,
-   "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME"
   },
   {
    "name": "St. Valentin (Haideralm)",

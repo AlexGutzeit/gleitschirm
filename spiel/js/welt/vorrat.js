@@ -90,4 +90,4 @@ class Vorrat {
   }
 }
 export const vorrat = new Vorrat();
-addEventListener("pagehide", () => vorrat.schreibe()); document.addEventListener("visibilitychange", () => { if (document.hidden) vorrat.schreibe(); });      // sonst ginge beim Schließen die letzte Dreiviertelsekunde verloren
+globalThis.addEventListener?.("pagehide", () => vorrat.schreibe()); globalThis.document?.addEventListener("visibilitychange", () => { if (document.hidden) vorrat.schreibe(); });      // sonst ginge beim Schließen die letzte Dreiviertelsekunde verloren

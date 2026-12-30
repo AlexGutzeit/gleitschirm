@@ -63,6 +63,7 @@ const parameter = new URLSearchParams(location.search);
 const GEBIETE = { koessen: "Kössen und Chiemgau (Unterberghorn, Hochries, Kampenwand, Hochfelln)", allgaeu: "Allgäu und Ammergau (Oberstdorf, Neunerköpfle, Tegelberg, Garmisch)",
   vorarlberg: "Vorarlberg und Alpstein (Andelsbuch, Bezau, Diedamskopf, Pfänder, Schnifis, Ebenalp, Hoher Kasten)",
   tauern: "Innsbruck bis Gastein (Nordkette, Stubai, Oetz, Zillertal, Gerlos, Gastein, Lungau)",
+  meran: "Davos bis Meran (Klosters, Unterengadin, Reschen, Vinschgau, Sölden, Passeier, Sterzing)",
   tegernsee: "Isarwinkel bis Achensee (Brauneck, Blomberg, Tegernsee, Wallberg, Sudelfeld, Rofan)",
   salzburg: "Salzburger Land bis Dachstein (Gaisberg, Bischling, Schmittenhöhe, Zwölferhorn, Loser, Krippenstein, Planai)",
   pustertal: "Dolomiten bis Drautal (Gröden, Sella, Kronplatz, Sillian, Lienz, Emberger Alm)",
