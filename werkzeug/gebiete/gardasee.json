@@ -168,6 +168,83 @@
    "lon": 11.21003,
    "richtung": "O",
    "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Monte Gazza (Vezzano)",
+   "lat": 46.09297,
+   "lon": 10.97863,
+   "richtung": "SO",
+   "quelle": "trentino.com, Paragliding Monte Bondone und Valle dei Laghi (30.12.2026): 1500 m, SO, Zugang von Margone; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Lavinaspitz (Kaltern)",
+   "lat": 46.41083,
+   "lon": 11.21235,
+   "richtung": "O",
+   "quelle": "kalterersee.com (30.12.2026): Lavinaspitz/Monte Lira 1363 m, zwischen Mendelpass und Roen; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Monte Baldo Süd (Caprino)",
+   "lat": 45.6519,
+   "lon": 10.8194,
+   "richtung": "S",
+   "quelle": "freedome.it (30.12.2026): Start ≈ 1300 m am Monte Baldo Süd, Landung Costermano; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Ortisè (Val di Sole)",
+   "lat": 46.33906,
+   "lon": 10.80402,
+   "richtung": "S",
+   "quelle": "trentino.com, Paragliding Val di Sole (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Malga alta di Bolentina (Val di Sole)",
+   "lat": 46.35331,
+   "lon": 10.86829,
+   "richtung": "S",
+   "quelle": "trentino.com, Paragliding Val di Sole (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Peio (Val di Sole)",
+   "lat": 46.37247,
+   "lon": 10.67149,
+   "richtung": "S",
+   "quelle": "trentino.com, Paragliding Val di Sole (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Passo Tremalzo (Ledro)",
+   "lat": 45.83596,
+   "lon": 10.71047,
+   "richtung": "O",
+   "quelle": "trentino.com, Paragliding Valle di Ledro (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Bocca di Trat (Ledro)",
+   "lat": 45.93386,
+   "lon": 10.77381,
+   "richtung": "S",
+   "quelle": "trentino.com, Paragliding Valle di Ledro (30.12.2026): „Passo Trat“, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Casali (Bondone, Idrosee)",
+   "lat": 45.80733,
+   "lon": 10.56354,
+   "richtung": "SW",
+   "quelle": "trentino.com, Paragliding Valli Giudicarie (30.12.2026): Startplatz genannt, ohne Richtung; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Monte Stivo (Arco)",
+   "lat": 45.92275,
+   "lon": 10.96015,
+   "richtung": "W",
+   "quelle": "Zeitungsbericht über Schirmflüge vom Monte Stivo (schwacher Beleg, 30.12.2026); Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Paganella Ost (Andalo)",
+   "lat": 46.1405,
+   "lon": 11.0413,
+   "richtung": "O",
+   "quelle": "Tandemanbieter: Paganella 2125 m (30.12.2026), Richtung nicht genannt; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
   }
  ],
  "landeplaetze": [

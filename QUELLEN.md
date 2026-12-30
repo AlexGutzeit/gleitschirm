@@ -59,6 +59,9 @@ Gebäude anhand der OSM-Umrisse herausretuschiert und ein leichter Bodenschatten
 | Region Davos bis Meran (30.12.2026, Gebiet `meran`, in Arbeit): Start- und Landeplätze (sport=free_flying), Gebäude und Gewässer aus den Länderauszügen `austria`, `switzerland`, `nord-est`. Höhen und Richtungen nach öffentlichen Seiten (30.12.2026): [graubuenden.ch](https://www.graubuenden.ch/en/attractions/gleitschirm-startplatz-hohenweg), [Davos Klosters Mountains](https://www.davosklostersmountains.ch/en/mountains/summer/summer-activities/paragliding), [Davos](https://www.davos.ch/en/activities/outdoor-adventure/paragliding), [Ötztal](https://www.oetztal.com/en/activities/summer/outdoor-adventure/paragliding/paragliding-tirol), [paraglidingmap Meran](https://www.paraglidingmap.com/regions/merano); Plätze ohne OSM-Punkt sind aus dem Höhenmodell gewählt und in der Gebietsdatei als ANNAHME gekennzeichnet | OpenStreetMap-Mitwirkende; Höhen und Bilder siehe eigene Zeilen | ODbL 1.0 | wie oben |
 | Bodentextur `spiel/texturen/boden.jpg` (nur Helligkeit, großräumig ausgeglichen; `werkzeug/bodentextur.py`) aus Poly Haven „Leafy Grass“ und „Rock Face 03“ (Kopie aus der Drachenwacht, dort seit 19.12.2026 im Einsatz) | Poly Haven | CC0 | keine Pflicht; im Spiel trotzdem genannt |
 
+Talwind-Ausnahme Malojawind (nur Richtung und Stärke, keine Texte): https://www.srf.ch/meteo/meteo-stories/wassersportmekka-engadin-malojawind-der-verlaesslichste-engadiner-kommt-aus-dem-bergell
+und wetterdienst.de (Thema des Tages 4223); Davos nach https://www.windfinder.com/windstatistics/davos (Jahresmittel, Übertragung auf den Sommernachmittag ist eine ANNAHME). Abgerufen 30.12.2026.
+
 ## Schirmdaten (technische Kennwerte)
 
 Fläche, Streckung, Zellenzahl, Gewicht und Gewichtsbereich der nachgebildeten Schirme stehen auf den Seiten der Hersteller, Angaben zum

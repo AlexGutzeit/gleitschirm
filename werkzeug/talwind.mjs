@@ -107,7 +107,26 @@ function taeler(R, minKm2 = 8) {
     const roh = W_AUS * R.einzug[k] / quer, U = U_MAX * (1 - Math.exp(-roh / U_MAX)) * glatt(150, 450, tiefe);
     liste.push({ lat: latVon(j), lon: lonVon(i), ux, uy, zf, tiefe, quer, breite, U, km2: R.einzug[k] / 1e6 });
   }
+  for (const t of liste) for (const a of VERKEHRT) {
+    const { d, s } = abstandZug(t.lat, t.lon, a.zug); if (d > a.breit) continue;
+    const u = a.kmh / 3.6 * (1 - glatt(0.75, 1, s)) * (1 - glatt(0.6, 1, d / a.breit)), alt = t.U; t.U = u - alt * (1 - (u * 3.6) / a.kmh); if (t.U < 0) { t.U = -t.U; } else { t.ux = -t.ux; t.uy = -t.uy; }
+  }
   return liste;
+}
+
+// Verkehrte Talwinde: Über einen niedrigen Pass am Talschluss schwappt tagsüber die Luft des tieferen, stärker heizenden Nachbartals herüber und
+// weht talab. Zug: Linie vom Pass talab, am Ende läuft der Wind auf den gewöhnlichen Talwind aus. Alles andere rechnet das Einzugsgebiet.
+const VERKEHRT = [
+  // Malojawind (SRF Meteo „Der verlässlichste Engadiner kommt aus dem Bergell“, wetterdienst.de 02.08.: Mittelwind 4–5 Bft an den Seen, talab über Silvaplana hinaus)
+  { name: "Maloja", kmh: 26, breit: 2500, zug: [[46.402, 9.695], [46.430, 9.760], [46.462, 9.805], [46.497, 9.845], [46.535, 9.875], [46.575, 9.920]] },
+  // ANNAHME: Davos bekommt den Prättigauer Talwind über den Wolfgangpass (Windfinder-Jahresmittel Davos: Nordost, 5 kn; das Landwasser fließt nach Südwesten)
+  { name: "Wolfgang", kmh: 13, breit: 1800, zug: [[46.835, 9.853], [46.815, 9.850], [46.795, 9.825], [46.775, 9.810], [46.750, 9.785]] },
+];
+/** Abstand eines Punkts vom Linienzug in Metern und Lage darauf 0…1 */
+function abstandZug(lat, lon, zug) {
+  const kx = 111320 * Math.cos(lat * Math.PI / 180), P = zug.map(([la, lo]) => [(lo - lon) * kx, (la - lat) * 111320]), L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  let d = Infinity, s = 0; for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], l = L[i] - L[i - 1], u = Math.max(0, Math.min(1, -(x0 * (x1 - x0) + y0 * (y1 - y0)) / (l * l))), e = Math.hypot(x0 + u * (x1 - x0), y0 + u * (y1 - y0)); if (e < d) { d = e; s = (L[i - 1] + u * l) / L.at(-1); } }
+  return { d, s };
 }
 
 // ------------------------------------------------------------------ Ausschnitt je Gebiet: Raster auf dem Kachelnetz (32 Felder je z11-Kachel ≈ 420 m)
@@ -161,7 +180,10 @@ else if (process.argv[2]) {
       "Belluno": [46.135, 12.21], "Longarone": [46.265, 12.30], "Vittorio Veneto": [45.99, 12.30], "Alpago": [46.12, 12.36], "Barcis (Cellina)": [46.19, 12.56], "Meduno": [46.215, 12.79],
       "Gemona (Tagliamento)": [46.27, 13.09], "Tolmezzo": [46.39, 13.02], "Agordo": [46.28, 12.03], "Fiera di Primiero": [46.175, 11.83],
       "Lustenau": [47.43, 9.65], "Altstätten": [47.37, 9.56], "Feldkirch": [47.25, 9.60], "Buchs": [47.165, 9.49], "Sargans": [47.05, 9.45], "Flums (Seez)": [47.10, 9.34], "Bludenz": [47.15, 9.81], "Schruns": [47.075, 9.915],
-      "Klostertal (Dalaas)": [47.125, 9.99], "Andelsbuch": [47.41, 9.89], "Bezau": [47.385, 9.905], "Au": [47.32, 9.985], "Appenzell": [47.33, 9.41], "Wildhaus": [47.205, 9.35], "Damüls": [47.28, 9.89] };
+      "Klostertal (Dalaas)": [47.125, 9.99], "Andelsbuch": [47.41, 9.89], "Bezau": [47.385, 9.905], "Au": [47.32, 9.985], "Appenzell": [47.33, 9.41], "Wildhaus": [47.205, 9.35], "Damüls": [47.28, 9.89],
+      "Klosters": [46.88, 9.88], "Davos": [46.795, 9.825], "Frauenkirch": [46.765, 9.80], "Silvaplana": [46.46, 9.795], "Samedan": [46.535, 9.875], "Zernez": [46.70, 10.09], "Scuol": [46.795, 10.295], "Nauders": [46.885, 10.50], "Reschen": [46.835, 10.515],
+      "Mals": [46.685, 10.56], "Schlanders": [46.625, 10.77], "Naturns": [46.65, 11.00], "Meran": [46.66, 11.155], "Sölden": [46.965, 11.005], "Längenfeld": [47.07, 10.97], "St. Leonhard": [46.81, 11.245], "Sterzing": [46.89, 11.435],
+      "Kaltern": [46.40, 11.255], "Trient": [46.07, 11.11], "Rovereto": [45.89, 11.035], "Torbole": [45.87, 10.875], "Dro": [45.96, 10.91], "Malcesine": [45.765, 10.805], "Levico": [46.005, 11.30], "Pinzolo": [46.155, 10.765], "Idro": [45.78, 10.52] };
     for (const [n, [la, lo]] of Object.entries(orte)) {
       const t = nah.filter((q) => Math.hypot((q.lat - la) * 111320, (q.lon - lo) * 76000) < 1600).sort((a, b) => b.km2 - a.km2)[0]; if (!t) continue;
       const aus = (Math.atan2(-t.ux, -t.uy) * 180 / Math.PI + 360) % 360;
