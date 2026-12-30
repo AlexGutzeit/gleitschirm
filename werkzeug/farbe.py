@@ -335,10 +335,35 @@ def _reihe(werte):
     b = Image.new("F", (512, 1)); b.putdata(werte); return b
 
 
+def lies(p, versuche=6):
+    """Bild ganz lesen; die Rohbilder liegen über das Netz eingebunden, ein kurzer Aussetzer soll keinen Lauf von zwei Stunden abbrechen (30.12.2026)"""
+    for i in range(versuche):
+        try:
+            with Image.open(p) as b:
+                return b.convert("RGB")
+        except FileNotFoundError:
+            raise
+        except OSError as f:
+            if i == versuche - 1:
+                raise
+            print(f"  nochmal: {p[-28:]} ({f.__class__.__name__})", flush=True); time.sleep(2 ** i)
+
+
+def ganz(p, seit):
+    """Kachel schon fertig? Nach dem Zeitpunkt geschrieben und mit Endmarke (ein Abbruch kann halbe Dateien hinterlassen)"""
+    try:
+        if os.path.getmtime(p) < seit or os.path.getsize(p) < 200:
+            return False
+        with open(p, "rb") as d:
+            d.seek(-2, 2); return d.read() == b"\xff\xd9"
+    except OSError:
+        return False
+
+
 def rohbild(z, x, y):
     """Orthofoto der Kachel; wo schnee.py Altschnee entfernt hat, dessen Fassung. Stufen zwischen Befliegungsblöcken sind ausgeglichen"""
     p = f"{K}/bild-schneefrei/{z}/{x}/{y}.jpg"
-    return bloecke_ausgleichen(Image.open(p if os.path.exists(p) else f"{K}/bild-roh/{z}/{x}/{y}.jpg").convert("RGB"), z, x, y)
+    return bloecke_ausgleichen(lies(p if os.path.exists(p) else f"{K}/bild-roh/{z}/{x}/{y}.jpg"), z, x, y)
 
 
 def kacheln(z):
@@ -575,6 +600,7 @@ def main():
         Image.merge("RGB", aus).save(ziel, "JPEG", quality=84, optimize=True)
         return 1
 
+    seit = next((float(a[7:]) for a in sys.argv if a.startswith("--seit=")), 0)      # abgebrochenen Lauf fortsetzen: Kacheln, die seit diesem Zeitpunkt (Unix-Sekunden) fertig sind, bleiben
     global _feine
     _feine = feine
     for z in (13,) if "--nur-z13" in sys.argv else (13, 14, 15):
@@ -585,6 +611,8 @@ def main():
             if nur and not (nur[0] <= x // teil <= nur[1] and nur[2] <= y // teil <= nur[3]):
                 continue
             if nur_wasser and bed_wasser.crop((int((x / teil - x0) * 256), int((y / teil - y0) * 256), int((x / teil - x0) * 256) + 256 // teil, int((y / teil - y0) * 256) + 256 // teil)).getbbox() is None:
+                continue
+            if seit and ganz(f"{K}/{ORDNER}/{z}/{x}/{y}.jpg", seit):
                 continue
             liste.append((z, x, y))
         with multiprocessing.get_context("fork").Pool(PROZESSE) as pool:        # die Prozesse erben Farbfeld und Bedeckung

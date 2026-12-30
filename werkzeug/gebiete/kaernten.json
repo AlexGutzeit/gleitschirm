@@ -1,0 +1,198 @@
+{
+ "name": "Kärnten und Karawanken",
+ "untertitel": "Gerlitzen · Ossiacher See · Wörthersee · Dobratsch · Karawanken · Petzen",
+ "ursprung": {
+  "lat": 46.65,
+  "lon": 14.1,
+  "hinweis": "Mitte der Region (Wörthersee)"
+ },
+ "wolkenbasisPlus": 200,
+ "wolkenbasisHinweis": "ANNAHME: Beckenlage südlich des Hauptkamms, trockener als der Nordrand, feuchter als das Drautal (+400)",
+ "schneegrenzePlus": 100,
+ "schneegrenzeHinweis": "ANNAHME: zwischen Nordalpenrand (0) und Dolomiten (+200)",
+ "luftbildAusland": [
+  "slowenien",
+  "agea2023"
+ ],
+ "hoehenAusland": [
+  "slowenien",
+  "tinitaly"
+ ],
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    45.95,
+    47.75
+   ],
+   "lon": [
+    12.55,
+    15.75
+   ],
+   "hinweis": "Fernsicht: Hohe Tauern Ost, Niedere Tauern, Koralpe, Steiner Alpen, Julische Alpen, Karnische Alpen"
+  },
+  {
+   "z": 12,
+   "lat": [
+    46.2,
+    47.45
+   ],
+   "lon": [
+    13.1,
+    15.2
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    46.4385,
+    47.0396
+   ],
+   "lon": [
+    13.5799,
+    14.7648
+   ],
+   "hinweis": "x 4405–4431, y 2880–2899: Villach, Klagenfurt, Wörthersee, Ossiacher See, Karawanken, Kranjska Gora; schließt östlich an Pustertal an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.0408,
+    47.219
+   ],
+   "lon": [
+    14.0633,
+    14.7648
+   ],
+   "hinweis": "x 4416–4431, y 2874–2879: Murau, Friesach, Gurktaler Alpen; schließt östlich an Innsbruck–Gastein an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    46.4385,
+    47.0396
+   ],
+   "lon": [
+    13.5799,
+    14.7648
+   ],
+   "hinweis": "x 4405–4431, y 2880–2899: Villach, Klagenfurt, Wörthersee, Ossiacher See, Karawanken, Kranjska Gora; schließt östlich an Pustertal an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.0408,
+    47.219
+   ],
+   "lon": [
+    14.0633,
+    14.7648
+   ],
+   "hinweis": "x 4416–4431, y 2874–2879: Murau, Friesach, Gurktaler Alpen; schließt östlich an Innsbruck–Gastein an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    46.4385,
+    47.0396
+   ],
+   "lon": [
+    13.5799,
+    14.7648
+   ],
+   "hinweis": "x 4405–4431, y 2880–2899: Villach, Klagenfurt, Wörthersee, Ossiacher See, Karawanken, Kranjska Gora; schließt östlich an Pustertal an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.0408,
+    47.219
+   ],
+   "lon": [
+    14.0633,
+    14.7648
+   ],
+   "hinweis": "x 4416–4431, y 2874–2879: Murau, Friesach, Gurktaler Alpen; schließt östlich an Innsbruck–Gastein an"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Gschriet",
+   "lat": 46.76353,
+   "lon": 13.6641,
+   "richtung": "?",
+   "quelle": "OSM (Auszug 28.–30.12.2026)",
+   "nah": "204 Gschriet hamlet, 1114 Glanz hamlet, 1794 Döbriach village"
+  },
+  {
+   "name": "Vzletišče Grpišca",
+   "lat": 46.50399,
+   "lon": 13.79579,
+   "richtung": "?",
+   "quelle": "OSM (Auszug 28.–30.12.2026)",
+   "nah": "173 Nizka Bavha 1642, 173 Nizka Bavha 1642, 368 Grpišca 1676"
+  },
+  {
+   "name": "Kanzelhöhe",
+   "lat": 46.67364,
+   "lon": 13.89618,
+   "richtung": "?",
+   "quelle": "OSM (Auszug 28.–30.12.2026)",
+   "nah": "236 Kanzelhöhe hamlet, 568 Kanzelhöhe 1524, 610 Kanzel 1492"
+  },
+  {
+   "name": "Gerlitzen",
+   "lat": 46.69306,
+   "lon": 13.91403,
+   "richtung": "?",
+   "quelle": "OSM (Auszug 28.–30.12.2026)",
+   "nah": "190 Gerlitzen 1909, 949 Schönfeldsiedlung hamlet, 2016 Kanzelhöhe 1524"
+  },
+  {
+   "name": "Startplatz Radsberg",
+   "lat": 46.57344,
+   "lon": 14.40324,
+   "richtung": "?",
+   "quelle": "OSM (Auszug 28.–30.12.2026), auch Drachen",
+   "nah": "572 Kreuth/Rute village, 694 Oberkreuth hamlet, 1244 Schwarz/Dvorec village"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Gleitschirm Landeplatz Döbriach",
+   "lat": 46.77466,
+   "lon": 13.64907,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Tandemlandeplatz",
+   "lat": 46.65508,
+   "lon": 13.88054,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "DGFC Landeplatz",
+   "lat": 46.65392,
+   "lon": 13.88928,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Landeplatz Flieger Base",
+   "lat": 46.65465,
+   "lon": 13.88936,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Flugschullandeplatz",
+   "lat": 46.65284,
+   "lon": 13.89071,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Landeplatz Radsberg Hängegleiter",
+   "lat": 46.55945,
+   "lon": 14.40859,
+   "quelle": "OSM (Auszug 28.–30.12.2026), auch Drachen"
+  }
+ ]
+}

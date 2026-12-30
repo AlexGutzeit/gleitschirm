@@ -11,6 +11,7 @@ Quellen (Lizenzen in daten/QUELLEN.md):
              (20 cm, laut Datenkatalog CC0, laut Beschreibung CC BY 4.0 → mit Nennung), Trentino Ortofoto PAT 2015 (20 cm, CC BY 4.0;
              außerhalb der Provinz nicht durchsichtig, sondern weißes Rauschen → Maske aus der OSM-Grenze, werkzeug/grenze.py);
              Venetien und Friaul AGEA-Orthofoto 2024 bzw. 2023 (20 cm, CC BY 4.0, Kacheldienst WMTS);
+             Slowenien GURS DOF025 (25 cm, CC BY 4.0, WMS; Maske aus der OSM-Grenze);
              Schweiz und Liechtenstein SWISSIMAGE 10 cm (swisstopo, frei mit Quellenangabe, Download-Dienst, werkzeug/swissimage.py);
              wo keine etwas hat, Sentinel-2
 
@@ -46,7 +47,7 @@ R = 6378137.0
 # den Farbton: Südtiroler Nordwände wurden kobaltblau, Schattenwald fast schwarzblau; "hell" dunkelt die Schatten bei gleichem
 # Farbanteil ab → violett (beides 27.12.2026 verglichen). Das Südtiroler Rohbild ist farbtreu, die großräumige Helligkeit
 # vereinheitlicht farbe.py ohnehin aus Sentinel-2 → "roh".
-ANGLEICH = {"bayern": "kanal", "suedtirol": "roh", "trentino": "roh", "agea2024": "roh", "agea2023": "roh", "schweiz": "roh"}
+ANGLEICH = {"bayern": "kanal", "suedtirol": "roh", "trentino": "roh", "agea2024": "roh", "agea2023": "roh", "schweiz": "roh", "slowenien": "roh"}
 AUSLAND = {
     "bayern": ("by", "https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
                      "&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=TRUE"),
@@ -55,6 +56,8 @@ AUSLAND = {
                         "&FORMAT=image/png&TRANSPARENT=TRUE"),
     "trentino": ("tn", "https://siat.provincia.tn.it/geoserver/stem/ecw-rgb-2015/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
                        "&LAYERS=ecw-rgb-2015&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg"),
+    "slowenien": ("si", "https://ipi.eprostor.gov.si/wms-si-gurs-dts/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
+                        "&LAYERS=SI.GURS.ZPDZ:DOF025_3857&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg"),
 }
 # Kacheldienste (WMTS, EPSG:3857, 256²; außerhalb der Befliegung durchsichtiges PNG). Der dynamische Bildabruf (exportImage) der AGEA liefert
 # verkleinert nur ein Schachbrett, der Kacheldienst die Bilder (28.12.2026).
@@ -67,7 +70,7 @@ KACHELDIENST = {"agea2024": ("ag24", _AGEA.format(j=2024)), "agea2023": ("ag23",
 # Dolomitfels ist ebenso weiß wie das Rauschen.
 # SWISSIMAGE: die Quadrate reichen über die Landesgrenze hinaus, frei ist nur der Teil in der Schweiz und in Liechtenstein. Hier 1 Bildpunkt nach außen,
 # sonst bliebe zwischen den Masken zweier Länder ein Strich Sentinel-2 stehen.
-GRENZMASKE = {"trentino": (("trentino",), -1), "schweiz": (("schweiz", "liechtenstein"), 1)}
+GRENZMASKE = {"trentino": (("trentino",), -1), "slowenien": (("slowenien",), 1), "schweiz": (("schweiz", "liechtenstein"), 1)}
 gebiet = json.load(open(f"{KACHELN}/gebiet.json"))
 QUELLEN = gebiet.get("luftbildAusland", ["bayern"])     # Reihenfolge = Vorrang
 stufen = json.load(open(f"{KACHELN}/stufen.json"))
@@ -93,11 +96,29 @@ GLEICHZEITIG = 5        # Vorab-Abruf: so viele Anfragen gleichzeitig (der Südt
 zaehler = {"geladen": 0, "zwischenspeicher": 0, "fehler": 0}
 
 
+def ausdauernd(tu, versuche=6):
+    """Dateizugriff mit Wiederholung: Rohbilder und Zwischenspeicher liegen über das Netz eingebunden, dort meldet ein kurzer Aussetzer „nicht erlaubt“ (30.12.2026: Lauf nach 3 h abgebrochen)"""
+    for i in range(versuche):
+        try:
+            return tu()
+        except FileNotFoundError:
+            raise
+        except OSError as f:
+            if i == versuche - 1:
+                raise
+            print(f"  nochmal: {str(f.filename)[-32:]} ({f.__class__.__name__})", flush=True); time.sleep(2 ** i)
+
+
+def _inhalt(pfad):
+    with open(pfad, "rb") as f:
+        return f.read()
+
+
 def holen(url, pfad):
     """Datei aus dem Zwischenspeicher oder vom Dienst; None, wenn der Dienst nichts liefert."""
     if os.path.exists(pfad):
         zaehler["zwischenspeicher"] += 1
-        return open(pfad, "rb").read() or None
+        return ausdauernd(lambda: _inhalt(pfad)) or None
     with _takte_sperre:
         takt = _takte.setdefault(urllib.parse.urlsplit(url).netloc, [threading.Lock(), 0.0])
     for versuch in range(4):
@@ -422,8 +443,12 @@ def ergaenzen():
             bild = feinbild(z, x, y, art, luts, lut_s2)
             if zaehler["fehler"] > fehler:              # lieber fehlen lassen und beim nächsten Lauf neu versuchen als ein Loch speichern
                 return
-            ziel = f"{KACHELN}/bild-roh/{z}/{x}/{y}.jpg"; os.makedirs(os.path.dirname(ziel), exist_ok=True)
-            bild.save(ziel + ".teil", "JPEG", quality=84, optimize=True); os.replace(ziel + ".teil", ziel)
+            ziel = f"{KACHELN}/bild-roh/{z}/{x}/{y}.jpg"
+
+            def lege(b=bild, z1=ziel):
+                os.makedirs(os.path.dirname(z1), exist_ok=True)
+                b.save(z1 + ".teil", "JPEG", quality=84, optimize=True); os.replace(z1 + ".teil", z1)
+            ausdauernd(lege)
         for p in weg:
             if os.path.exists(p):
                 os.remove(p)

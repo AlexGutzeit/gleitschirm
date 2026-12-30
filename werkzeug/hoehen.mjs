@@ -135,7 +135,7 @@ function vereine(liste) {
 }
 const AUSLAND_H = G.hoehenAusland || [];
 // Amtliche Gitter je Quelle: Datei fein, Datei grob (Südtirol: grob einmal für die ganze Provinz)
-const GITTER = { suedtirol: [`${gebiet}-10m`, "provinz-40m"], trentino: [`${gebiet}-10m`, `${gebiet}-40m`], bayern: [`${gebiet}-10m`, `${gebiet}-40m`], schweiz: [`${gebiet}-10m`, `${gebiet}-40m`] };
+const GITTER = { suedtirol: [`${gebiet}-10m`, "provinz-40m"], trentino: [`${gebiet}-10m`, `${gebiet}-40m`], bayern: [`${gebiet}-10m`, `${gebiet}-40m`], schweiz: [`${gebiet}-10m`, `${gebiet}-40m`], slowenien: [`${gebiet}-10m`, `${gebiet}-40m`] };
 const gitterQuellen = AUSLAND_H.filter((q) => GITTER[q]);
 const ST = gitterQuellen.length ? { fein: vereine(gitterQuellen.map((q) => ladeGitter(q, GITTER[q][0]))), grob: vereine(gitterQuellen.map((q) => ladeGitter(q, GITTER[q][1]))) } : null;
 /** Höhe aus Südtirol/Trentino [h, Gewicht 0…1] am Punkt; gemittelt über einen Block passend zum Punktabstand (wie beim DGM). */

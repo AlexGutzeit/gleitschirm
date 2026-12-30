@@ -49,6 +49,7 @@ import { Bordkarte } from "./bordkarte.js";
 import { Flugschreiber, schreibeIGC, werteAus } from "./kern/flugdatei.js";
 import { Flugspeicher, dateiname, ladeHerunter } from "./flugspeicher.js";
 import { Runde } from "./netz/runde.js";
+import { installiereAktuell } from "./aktuell.js";
 import { zeichneTag, kennzeiten, steigwert, wolkenArt } from "./wetterbericht.js";
 
 const $ = (id) => document.getElementById(id);
@@ -57,6 +58,7 @@ const parameter = new URLSearchParams(location.search);
 // Gebiet: ?gebiet=… oder zuletzt gewählt (Menü lädt die Seite mit dem neuen Gebiet neu)
 const GEBIETE = { koessen: "Kössen und Chiemgau (Unterberghorn, Hochries, Kampenwand, Hochfelln)", allgaeu: "Allgäu und Ammergau (Oberstdorf, Neunerköpfle, Tegelberg, Garmisch)",
   vorarlberg: "Vorarlberg und Alpstein (Andelsbuch, Bezau, Diedamskopf, Pfänder, Schnifis, Ebenalp, Hoher Kasten)",
+  tauern: "Innsbruck bis Gastein (Nordkette, Stubai, Oetz, Zillertal, Gerlos, Gastein, Lungau)",
   tegernsee: "Isarwinkel bis Achensee (Brauneck, Blomberg, Tegernsee, Wallberg, Sudelfeld, Rofan)",
   salzburg: "Salzburger Land bis Dachstein (Gaisberg, Bischling, Schmittenhöhe, Zwölferhorn, Loser, Krippenstein, Planai)",
   pustertal: "Dolomiten bis Drautal (Gröden, Sella, Kronplatz, Sillian, Lienz, Emberger Alm)",
@@ -437,7 +439,8 @@ function sichereFlug() {
   const f = flug; if (!f?.schrieb || f.drache || f.gesichert || f.schrieb.n < 60) return f?.gesichert;      /* Drachenflüge gehören nicht ins Flugbuch */ const g = f.schrieb.alsFlug();
   return f.gesichert = speicher.lege(g, schreibeIGC(g)).then((id) => { if (!flug || flug === f || flug.schrieb?.n < 60) speicher.vergissLaufend().catch(() => {}); return id; }).catch((e) => { console.warn("Flugbuch", e); return null; });
 }
-function beendeFlug() { if (!flug) return; sichereFlug(); runde?.beende(); flug.atmo.ende(); if (flug.drache) { flug.drache.klang.ruhe(); flug.drache.ende(); drachenSteuerung.schalte(false); document.body.classList.remove("drache"); } flug = null; }
+let letzteSicherung = null;
+function beendeFlug() { if (!flug) return; letzteSicherung = sichereFlug(); runde?.beende(); flug.atmo.ende(); if (flug.drache) { flug.drache.klang.ruhe(); flug.drache.ende(); drachenSteuerung.schalte(false); document.body.classList.remove("drache"); } flug = null; }
 // Als Drache fliegen: ein Spaß neben der Simulation. Modell, Steuerung und Feuer stammen aus der Drachenwacht (js/drache/) und werden erst geladen, wenn man ihn wählt
 let drachenSteuerung = null, drachenLader = null;
 function ladeDrache() {
@@ -543,7 +546,7 @@ $("pNeu").addEventListener("click", () => { ton.wecke(); $("pausemenue").hidden 
 function insMenue(ganz = false) {
   const inRunde = !!runde?.drin; laeuft = false; karte.schliesse(); pausiert = false; beendeFlug(); if (schirm3d) schirm3d.gruppe.visible = false; wolken.leeren(); wetterbild.leeren(); mitflieger3d.leeren();
   $("pausemenue").hidden = true; $("anzeige").hidden = true; $("menue").hidden = false; ton.pause(true); briefing(); zaehleFluege();
-  if (inRunde && ganz) runde.trenne(); else if (inRunde) notizMenue("Dein Schirm ist aus der Luft. Du bist noch in der Runde und kannst wieder losfliegen.", 7);
+  aktuell.wieder(); if (inRunde && ganz) runde.trenne(); else if (inRunde) notizMenue("Dein Schirm ist aus der Luft. Du bist noch in der Runde und kannst wieder losfliegen.", 7);
 }
 $("pMenue").addEventListener("click", () => insMenue()); $("pVerlassen").addEventListener("click", () => insMenue(true));
 // Zurück-Taste (zurueck.js): schließt, was offen ist; im Flug öffnet und schließt sie das Flugmenü, nach der Landung geht es ins Hauptmenü, dort kommt die Rückfrage
@@ -579,6 +582,12 @@ steuerung.beiTaste = (code) => {
 };
 document.addEventListener("pointerlockchange", () => { if (!TEST && flug && laeuft && !pausiert && !flug.gelandet && !flug.auto && !document.pointerLockElement && !istTouch) pause(true); });
 document.addEventListener("visibilitychange", () => { if (!TEST && document.hidden && flug && !pausiert) pause(true); });
+
+// Neue Fassung auf dem Server (aktuell.js): im Hauptmenü lädt sie sich nach kurzem Zähler selbst, nie während eines Flugs. Vorher sind Flug und Einstellungen gesichert
+const aktuell = installiereAktuell({ ort: $("aktuell"),
+  frei: () => flug ? "flug" : !$("laden").hidden || betrachter.offen || !$("beenden").hidden || runde?.offenTafel ? "warten" : karte.offen ? "karte" : runde?.drin ? "runde" : "ja",
+  vorher: async () => { if (flug) return; if (bereit) leseMenue(); await letzteSicherung; },
+  imFlug: () => notiz("Neue Fassung verfügbar. Sie lädt sich nach dem Flug im Hauptmenü.", 7) });
 
 // ------------------------------------------------------------------ Hauptschleife
 let tAlt = performance.now(), hudZeit = 0, fpsZaehler = 0, fpsZeit = 0, fps = 0;
@@ -807,4 +816,4 @@ runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz,
 setInterval(() => { if (runde.drin && !flug && bereit) briefing(); }, 60000);
 
 // für Prüfskripte
-window.__sim = { get drachenSteuerung() { return drachenSteuerung; }, wetterbild, himmel, runde, bauwerke, werke, umfeld, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };
+window.__sim = { aktuell, get drachenSteuerung() { return drachenSteuerung; }, wetterbild, himmel, runde, bauwerke, werke, umfeld, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };

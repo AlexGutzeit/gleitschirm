@@ -13,8 +13,10 @@ export class Flugspeicher {
   /** Flug ablegen; igc: Dateiinhalt. Rückgabe: Kennung (derselbe Flug nur einmal) */
   async lege(f, igc) {
     const k = eckwerte(f), id = `${Math.round(k.beginn / 1000)}-${Math.round(k.dauer)}-${Math.round(f.lat[0] * 1e4)}-${Math.round(f.lon[0] * 1e4)}`, daten = await packe(igc), t = (await this.db()).transaction(["kopf", "datei"], "readwrite");
-    t.objectStore("kopf").put({ id, ...k, gespeichert: Date.now() }); t.objectStore("datei").put(daten, id); await new Promise((ja, nein) => { t.oncomplete = ja; t.onerror = t.onabort = () => nein(t.error); }); return id;
+    t.objectStore("kopf").put({ id, ...k, gespeichert: Date.now() }); t.objectStore("datei").put(daten, id); await new Promise((ja, nein) => { t.oncomplete = ja; t.onerror = t.onabort = () => nein(t.error); }); this.halte(); return id;
   }
+  /** Wird der Platz am Gerät knapp, räumen Browser ganze Seiten samt Flugbuch weg. Wer einen Flug gespeichert hat, bittet deshalb um festen Speicher (Chrome entscheidet still; andere würden fragen, dort lassen wir es) */
+  halte() { if (navigator.userAgentData && !this.gehalten) { this.gehalten = true; navigator.storage?.persist?.().catch(() => {}); } }
   // Laufender Flug: roh unter „laufend-…“ bei den Dateien (die Liste kennt nur „kopf“ und zeigt ihn deshalb nicht). Eine Sperre (Web Locks) sagt anderen Fenstern, dass er noch fliegt
   async schreibe(tu) { const t = (await this.db()).transaction("datei", "readwrite"); tu(t.objectStore("datei")); await new Promise((ja, nein) => { t.oncomplete = ja; t.onerror = t.onabort = () => nein(t.error); }); }
   async merkeLaufend(f) {

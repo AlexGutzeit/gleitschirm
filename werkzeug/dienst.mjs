@@ -13,6 +13,7 @@ const ARTEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 createServer((req, res) => {
   let pfad = decodeURIComponent(new URL(req.url, "http://x").pathname);
   let basis = SPIEL;
+  if (pfad === "/fassung.json") { res.writeHead(204).end(); return; }      // schreibt erst das Einspielen (js/aktuell.js); hier ruht die Aktualisierung
   if (pfad.startsWith("/kacheln/")) { basis = KACHELN; pfad = pfad.slice(9); }
   if (pfad.endsWith("/")) pfad += "index.html";
   const datei = normalize(join(basis, pfad));

@@ -61,7 +61,7 @@ export class KartenSuche {
     const I = this.K.insel; if (!I || this.fuer === I) return; this.fuer = I;
     const drauf = (x, z) => Math.hypot(x, z) < I.randBei(x, z) * 0.985, neu = (name, art, x, z, w, mehr) => ({ name, art, x, z, w, s: einfach(name), ...mehr });
     const L = this.liste = I.plaetze.map((p, nr) => neu(p.name, p.art === "start" ? "Startplatz" : "Landeplatz", p.x, p.z, p.art === "start" ? 78 : 55, { nr, hoehe: p.hoehe, s2: [einfach(p.gebietName)], ab: 34 }));
-    for (const s of this.K.schilder) if (s.art === "gebiet") L.push(neu(s.name, "Fluggebiet", s.x, s.z, 95, { weit: s.weit, s2: [einfach(I.d.gebiete.find((g) => g.name === s.e.textContent)?.untertitel || "")], ab: 34 }));
+    for (const s of this.K.schilder) if (s.art === "gebiet") L.push(neu(s.name, "Fluggebiet", s.x, s.z, 60, { weit: s.weit, s2: [einfach(I.d.gebiete.find((g) => g.id === s.id)?.untertitel || "")], ab: 34 }));      // leichter als Städte: „Innsbruck“ meint zuerst die Stadt, nicht „Innsbruck bis Gastein“
     try {
       this.namen ??= abruf("kacheln/uebersicht/suche.gz", "arrayBuffer").then(entpacke).then((b) => JSON.parse(new TextDecoder().decode(b)));
       const d = await this.namen; if (this.fuer !== I) return; this.fehlt = false;

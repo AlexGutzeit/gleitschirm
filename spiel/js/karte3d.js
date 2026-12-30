@@ -233,7 +233,7 @@ export class Karte3D {
     const I = this.insel, u = I.u.ueb.value, v = this._v || (this._v = new THREE.Vector3()), a = this.ist.a, W = innerWidth, H = innerHeight, neuOrdnen = !(jetzt < this.tOrdnen);
     for (const s of this.schilder) {
       v.set(s.x, s.y * u + I.gruppe.position.y, s.z).applyMatrix4(this.kam.matrixWorldInverse); s.vorn = v.z < -100; v.applyMatrix4(this.kam.projectionMatrix); s.sx = (v.x * 0.5 + 0.5) * W; s.sy = (0.5 - v.y * 0.5) * H; s.w = v.z;
-      if (s.nr != null) { const g = this.gross * (s.p.art === "start" ? 1 : 0.74) * (s.nr === this.gewaehlt ? 1.35 : 1); s.lx = s.sx + g * 0.7 + 3; s.ly = s.sy - g * 0.8 - s.h / 2; } else if (s.art === "gebiet") { const w = s.weg || [0, 0]; s.lx = s.sx - s.b / 2 + w[0] * s.b; s.ly = s.sy - this.gross * 1.9 - s.h + w[1] * (s.h + 7); } else { s.lx = s.sx - s.b / 2; s.ly = s.sy - s.h / 2; }
+      if (s.nr != null) { const g = this.gross * (s.p.art === "start" ? 1 : 0.74) * (s.nr === this.gewaehlt ? 1.35 : 1); s.lx = s.sx + g * 0.7 + 3; s.ly = s.sy - g * 0.8 - s.h / 2; } else if (s.art === "gebiet") { const w = s.weg || [0, 0]; s.lx = s.sx - s.b / 2 + w[0] * s.b; s.ly = s.sy - s.h / 2 + w[1] * (s.h + 7); } else { s.lx = s.sx - s.b / 2; s.ly = s.sy - s.h / 2; }
     }
     if (this.breiteGemessen !== W) { this.breiteGemessen = W; for (const s of this.schilder) if (s.art === "gebiet") { s.b = s.e.offsetWidth; s.h = s.e.offsetHeight; } }      // gedreht: langer oder kurzer Name
     if (neuOrdnen) {
@@ -243,13 +243,17 @@ export class Karte3D {
       // Fähnchen selbst bleiben frei von fremden Namen
       for (const s of this.schilder) if (s.nr != null && s.vorn && s.p.k > 0.4 && (a * this.schmal < 160000 || s.nr === this.gewaehlt)) belegt.push([s.sx - 3, s.sy - this.gross * (s.p.art === "start" ? 1 : 0.74), s.sx + this.gross * 0.6, s.sy, s]);
       for (const m of this.marken.values()) if (m.frei && m.da) { const x = m.sx - m.b * m.mitte[0], y = m.sy - m.h * m.mitte[1]; belegt.push([x, y, x + m.voll, y + m.h, m]); }
+      // Was auf der Insel nördlicher liegt, soll auch als Schild höher stehen (sonst steht Innsbruck über Kössen), entsprechend für links und rechts
+      const vertauscht = (s) => { let n = 0; for (const [, , , , q] of belegt) if (q !== s && q.art === "gebiet") {
+        const dx = s.lx + s.b / 2 - q.lx - q.b / 2, dy = s.ly - q.ly, ex = s.sx - q.sx, ey = s.sy - q.sy;
+        if (Math.abs(dx) < (s.b + q.b) / 2 && dy * ey < 0) n += Math.min(90, 3 * Math.abs(ey)); if (Math.abs(dy) < s.h && dx * ex < 0) n += Math.min(90, 1.5 * Math.abs(ex)); } return n; };
       for (const s of [...this.schilder].sort((p, q) => rang(p) - rang(q) || p.w - q.w)) {
         let an = s.vorn && darf(s) && s.sx > -40 && s.sx < W + 40 && s.sy > -20 && s.sy < H + 40 && !(s.verdeckt && rang(s) > 1);
         const stoert = () => s.ly < kopf || belegt.some(([x0, y0, x1, y1, wer]) => wer !== s && s.lx < x1 + 4 && s.lx + s.b > x0 - 4 && s.ly < y1 + 1 && s.ly + s.h > y0 - 1);
         if (an && s.art === "gebiet") {      // Gebietsnamen weichen ein Stück zur Seite, nach oben oder unten aus, statt zu verschwinden (Nachbargebiete liegen dicht beieinander)
           const h = s.h + 7, w = s.weg || [0, 0], x = s.lx - w[0] * s.b, y = s.ly - w[1] * h; an = false;
           let bester = 1e9, wo = null; for (const weg of AUSWEICHEN) {      // freie Stelle mit dem kürzesten Weg; die bisherige bekommt einen Vorsprung, sonst springen die Schilder beim Drehen
-            s.lx = klemme(x + weg[0] * s.b, 4, Math.max(4, W - s.b - 4)); s.ly = Math.max(kopf, y + weg[1] * h); const kosten = Math.hypot(s.lx - x, (s.ly - y) * 1.3) - (weg === s.platz ? 26 : 0);
+            s.lx = klemme(x + weg[0] * s.b, 4, Math.max(4, W - s.b - 4)); s.ly = Math.max(kopf, y + weg[1] * h); const kosten = Math.hypot(s.lx - x, (s.ly - y) * 1.3) - (weg === s.platz ? 26 : 0) + vertauscht(s);
             if (kosten < bester && !stoert()) { bester = kosten; wo = [weg, s.lx, s.ly]; } }
           if (wo) { [s.platz, s.lx, s.ly] = wo; s.weg = [(s.lx - x) / s.b, (s.ly - y) / h]; an = true; }
           if (!an) { s.weg = null; s.lx = x; s.ly = y; }

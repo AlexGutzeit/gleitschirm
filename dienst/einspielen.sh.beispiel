@@ -4,7 +4,7 @@
 set -euo pipefail
 Q=$(cd "$(dirname "$0")/.." && pwd)
 KACHELN=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}/kacheln
-GEBIETE=(koessen neunerkoepfle pustertal grappa)
+GEBIETE=(koessen allgaeu tegernsee salzburg pustertal grappa vorarlberg tauern)      # wie GEBIETE in spiel/js/haupt.js, oder nur ein Teil davon
 M=benutzer@mein-server.example
 WEB=/var/www/gleitschirm
 PROBE=(); [ "${1:-}" = "--probe" ] && PROBE=(--dry-run --itemize-changes)
@@ -12,4 +12,7 @@ PROBE=(); [ "${1:-}" = "--probe" ] && PROBE=(--dry-run --itemize-changes)
 AUSWAHL=(--include /gebiet.json --include /stufen.json --include /bauwerke.json --include '/h/***' --include '/bild/***' --include '/wald/***' --include '/haus/***' --include '/wasser/***' --include '/leitung/***' --include '/luft/***' --exclude '*')
 for G in "${GEBIETE[@]}"; do rsync -a --delete "${PROBE[@]}" "${AUSWAHL[@]}" "$KACHELN/$G/" "$M:$WEB/kacheln/$G/"; done
 rsync -a "${PROBE[@]}" "$KACHELN/uebersicht/" "$M:$WEB/kacheln/uebersicht/"      # 3D-Karte im Menü
-rsync -a --delete "${PROBE[@]}" --exclude /kacheln/ "$Q/spiel/" "$M:$WEB/"
+rsync -a --delete "${PROBE[@]}" --exclude /kacheln/ --exclude /fassung.json "$Q/spiel/" "$M:$WEB/"
+# Zum Schluss, wenn alles liegt: fassung.json. Offene Spiele merken daran, dass es etwas Neues gibt, und laden sich im Hauptmenü selbst neu (spiel/js/aktuell.js).
+# Wer die Datei weglässt, verliert nichts: Dann kommt das Neue wie sonst beim nächsten Öffnen.
+[ ${#PROBE[@]} -gt 0 ] || ssh "$M" "printf '{\"fassung\":\"%s\"}\n' $(cd "$Q/spiel" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16) > $WEB/fassung.json"

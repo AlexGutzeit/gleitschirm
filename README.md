@@ -4,7 +4,7 @@ Fliegen über echtem Gelände, im Browser, am Handy wie am Laptop. Kein Arcade-S
 Flügelstücken gerechnet, jedes mit eigener Anströmung. Klapper, Strömungsabriss und Kurvenlage ergeben sich daraus und sind
 nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
-- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, das Allgäu von Oberstdorf bis Garmisch, Vorarlberg mit Rheintal, Liechtenstein und Alpstein, Isarwinkel, Tegernsee und Achensee, das Salzburger Land mit Berchtesgaden, Salzkammergut und Dachstein, die Dolomiten bis ins Drautal und der Alpensüdrand
+- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, das Allgäu von Oberstdorf bis Garmisch, Vorarlberg mit Rheintal, Liechtenstein und Alpstein, Isarwinkel, Tegernsee und Achensee, Tirol von Imst über Innsbruck und das Zillertal bis Gastein und in den Lungau, das Salzburger Land mit Berchtesgaden, Salzkammergut und Dachstein, die Dolomiten bis ins Drautal und der Alpensüdrand
   von Bassano (Semonzo, Monte Grappa) über Feltre und Belluno bis Meduno und Gemona
 - **Neuschwanstein.** Das Schloss steht Bauteil für Bauteil unter dem Tegelberg, dazu Hohenschwangau und die Marienbrücke. Durchfliegen geht nicht
 - **Von Fluggebiet zu Fluggebiet.** Alle Gebiete liegen in derselben Welt. Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen
@@ -176,12 +176,14 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    `tinitaly_dgm.mjs` für das übrige Italien. Die Region `vorarlberg` braucht die Landesgrenzen (`grenze_auszug.mjs switzerland schweiz 51701`,
    `grenze_auszug.mjs liechtenstein liechtenstein 1155955`), danach `schweiz_dgm.mjs vorarlberg` und `bayern_dgm.mjs gitter vorarlberg`; die Schweizer Bilder holt
    `luftbild.py` selbst. `tauern` braucht `suedtirol_dgm.mjs tauern`, `meran` dazu `schweiz_dgm.mjs meran` und `tinitaly_dgm.mjs meran`.
-   Solange ein Gebiet noch entsteht, lässt `OHNE=<gebiet>` (Umgebungsvariable) es in allen Werkzeugen und Prüfungen aus. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`
+   Solange ein Gebiet noch entsteht, steht es in `IN_ARBEIT` (`werkzeug/gebietsliste.mjs`) und bleibt in allen Werkzeugen und Prüfungen draußen; `MIT=<gebiet>` (Umgebungsvariable) nimmt es dazu, `OHNE=<gebiet>` lässt ein fertiges aus. Ein neues Gebiet ist eine JSON-Datei in `werkzeug/gebiete/` und ein Eintrag in `GEBIETE`
    (`spiel/js/haupt.js`).
 3. Starten: `node werkzeug/dienst.mjs`, dann <http://127.0.0.1:8765/>.
 
 Auf einem Webserver genügt es, `spiel/` zu kopieren und die Kacheln als `kacheln/` daneben zu legen, siehe
-`dienst/einspielen.sh.beispiel`.
+`dienst/einspielen.sh.beispiel`. Das Spiel braucht keinen bestimmten Server und läuft in jedem Unterordner. Liegt daneben eine
+`fassung.json` (schreibt das Beispielskript als Letztes), bemerken schon geöffnete Spiele eine neue Fassung: Im Hauptmenü laden sie sich nach
+kurzem Zähler selbst neu, während eines Flugs nie. Ohne die Datei ruht das.
 
 **Gemeinsame Flüge** brauchen zusätzlich den Dienst aus `server/`: `cd server && npm install && node rundendienst.mjs`. Der Webserver muss `…/ws` neben der Seite
 dorthin weiterreichen, siehe [server/PROTOKOLL.md](server/PROTOKOLL.md). Ohne ihn läuft alles andere wie gewohnt.

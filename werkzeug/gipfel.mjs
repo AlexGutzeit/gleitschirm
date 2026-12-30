@@ -7,7 +7,7 @@ import { GEBIETE } from "./gebietsliste.mjs";
 import fs from "node:fs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
 const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`, alle = new Map();
-for (const g of ["pustertal", "grappa", "allgaeu", "tegernsee", "salzburg", "koessen", "vorarlberg", "tauern", "meran"].filter((g) => GEBIETE.includes(g))) {
+for (const g of ["pustertal", "grappa", "allgaeu", "tegernsee", "salzburg", "koessen", "vorarlberg", "tauern", "meran", "gardasee", "kaernten", "julisch"].filter((g) => GEBIETE.includes(g))) {
   const B = `${DATEN}/kacheln/${g}/`, G = JSON.parse(fs.readFileSync(B + "gebiet.json")), H = new Hoehen(G, async (p) => { const b = fs.readFileSync(B + p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); });
   const roh = JSON.parse(fs.readFileSync(`${DATEN}/quellen/osm/${g}-gipfel.json`)).elements.filter((e) => e.tags?.natural === "peak" && e.tags.name);
   let n = 0;
