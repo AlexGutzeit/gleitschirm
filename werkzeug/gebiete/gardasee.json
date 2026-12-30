@@ -11,10 +11,10 @@
  "schneegrenzePlus": 100,
  "schneegrenzeHinweis": "ANNAHME: zwischen Dolomiten (+200) und feuchtem Südrand (0)",
  "luftbildAusland": [
-  "trentino",
   "suedtirol",
-  "agea2024",
-  "agea2023"
+  "agea2023",
+  "trentino",
+  "agea2024"
  ],
  "hoehenAusland": [
   "suedtirol",

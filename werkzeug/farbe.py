@@ -6,6 +6,7 @@ Aufruf:  python3 -I werkzeug/farbe.py koessen      (nach luftbild.py; liest bild
          python3 -I werkzeug/farbe.py grappa --nur-grob       (nur Fernsicht z11/z12)
          python3 -I werkzeug/farbe.py allgaeu --nur-schnee    (nur Kacheln um die Schneefelder, nach schnee.py)
          python3 -I werkzeug/farbe.py allgaeu --nur-fein      (ohne Fernsicht z11/z12)
+         python3 -I werkzeug/farbe.py allgaeu --weiter --nur-see      (nur Kacheln mit Seen, nach seefarbe.py; danach fernsicht.py)
          python3 -I werkzeug/farbe.py allgaeu --nur-z13 --ordner=bild-probe      (Probe: nur z13, anderer Zielordner)
          python3 -I werkzeug/farbe.py pustertal --nur-dunst   (schreibt nur dunst.json, Bezug für Nachbarregionen)
 
@@ -54,9 +55,12 @@ Hang aneinander (Bayern: westlich Oberaudorf giftgrün neben graugrün; Karnien 
 für alle Gebiete (Median über 2.900 Kacheln der vier Regionen). Bis zu einer Bandbreite darf ein Bildpunkt davon abweichen – das ist Natur: gemähte Wiese, Lärchen,
 Laubwald –, darüber hinaus wird die Abweichung gestaucht (band()). Weil je Bildpunkt gerechnet wird, gibt es keine Höfe an den Flugstreifen. Helligkeit unverändert.
 Fels, Wege und Dächer behalten ihre Farbe, nur Violett- und Blaustiche gehen weg. Messen: Streuung der Kachelmediane je Klasse (NOTIZEN.md).
+
+Seen (30.12.2026): seebild() gibt offenem Wasser je See eine ruhige Farbe (seefarbe.py); der Uferstreifen (30 m) behält das Orthofoto, ohne die Regeln gegen
+Blaustich und Schatten – die machten türkise Bergseen grau.
 """
-import importlib.util, json, math, multiprocessing, os, struct, sys, time
-from PIL import Image, ImageDraw, ImageFilter, ImageMath
+import hashlib, importlib.util, json, math, multiprocessing, os, struct, sys, time
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageMath
 
 if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
     sys.exit("ABBRUCH: Rohdaten sind nicht eingebunden (./rohdaten.sh an)")      # sonst hielte das Werkzeug alles für fehlend, siehe rohdaten.mjs
@@ -396,6 +400,69 @@ def wasser_osm(z, x, y, ersatz):
     return Image.open(p).convert("RGB").split()[0].resize((512, 512), Image.BILINEAR) if os.path.exists(p) else Image.new("L", (512, 512), 0)
 
 
+def seebild(k13, x0, y0, W, H, s2):
+    """(Farbe, Gewicht) offenen Wassers im Raster des Gesamtbilds (G Bildpunkte je z13-Kachel): ein Ton je See aus kacheln/seen.json, Helligkeit weich nach Sentinel-2"""
+    p = f"{lb.DATEN}/kacheln/seen.json"
+    if not os.path.exists(p):
+        print("ACHTUNG: keine Seefarben (werkzeug/seefarbe.py), Seen bleiben, wie das Orthofoto sie zeigt", flush=True); return None
+    s = importlib.util.spec_from_file_location("seefarbe", os.path.join(os.path.dirname(os.path.abspath(__file__)), "seefarbe.py")); sf = importlib.util.module_from_spec(s); s.loader.exec_module(sf)
+    d = json.load(open(p)); m = Image.new("L", (W, H))
+    for x, y in k13:
+        w = sf.stehend(K, x, y)
+        if w:
+            m.paste(w, ((x - x0) * G, (y - y0) * G))
+    gross = Image.new("L", (W + 2, H + 2)); gross.paste(m.resize(gross.size), (0, 0)); gross.paste(m, (1, 1)); b = sf.innen(gross).crop((1, 1, W + 1, H + 1)).tobytes()
+    punkte = {(i % W, i // W) for i, v in enumerate(b) if v}; ps = s2.load(); farbe, da, rel, zahl = Image.new("RGB", (W, H)), Image.new("L", (W, H)), Image.new("L", (W, H), 100), 0
+    pf, pd, pr = farbe.load(), da.load(), rel.load(); lin = [((v + 1) / 255.0) ** 2.2 for v in range(256)]
+    for see in sf.seen(punkte):
+        menge = set(see); f = None
+        for kx, ky in {(px // G + x0, py // G + y0) for px, py in see}:
+            f = f or next((d["seen"][nr] for px, py, nr in d["proben"].get(f"{kx}/{ky}", ()) if ((kx - x0) * G + px, (ky - y0) * G + py) in menge), None)
+        if f is None:
+            continue
+        zahl += 1; ton = tuple(f["farbe"]); ring = see
+        for a in see:
+            q = ps[a]; pf[a] = ton; pd[a] = 255; pr[a] = round(100.0 * min(2.0, max(0.6, (lin[q[0]] * 0.2126 + lin[q[1]] * 0.7152 + lin[q[2]] * 0.0722) / f["hell"])) ** 0.7)
+        for _ in range(4):                       # Farbe über das Ufer hinaus verlängern, damit beim Vergrößern nichts vom Land hereinläuft
+            neu = {n for x, y in ring for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)) if 0 <= n[0] < W and 0 <= n[1] < H and not pd[n]}
+            for n in neu:
+                pf[n] = ton; pd[n] = 255
+            ring = neu
+    print(f"{zahl} Seen mit eigener Farbe", flush=True)
+    rel = rel.filter(ImageFilter.GaussianBlur(3)).convert("F")          # ≈ 150 m; an Land steht 1, zum Ufer hin läuft es darauf zu
+    farbe = [ImageMath.lambda_eval(lambda e: e["min"](e["c"] * (e["r"] / 100.0) ** (1 / 2.2), 255.0), c=c.convert("F"), r=rel) for c in farbe.split()]
+    return farbe, da.filter(ImageFilter.MinFilter(3))
+
+
+def stehend(r, b):
+    """L-Maske stehenden Wassers aus R (Anteil) und B (fließend); an Flussrändern bleibt aus der Kantenglättung bis 63 übrig, das zählt nicht"""
+    return ImageChops.multiply(r, ImageChops.invert(b)).point([max(0, round((v - 72) * 255 / 183)) for v in range(256)])
+
+
+def see_malen(aus, vor, see, z, x, y, fx, fy, w):
+    """aus: drei L-Bilder nach allen Regeln; vor: dieselben vor den Regeln gegen Schatten und Blaustich. Stehendes Wasser: am Ufer vor, ab 30 m Abstand die Seefarbe"""
+    p = f"{K}/wasser/{z}/{x}/{y}.png"
+    if not os.path.exists(p):
+        return aus
+    r, g, b = Image.open(p).convert("RGB").resize((512, 512), Image.BILINEAR).split(); steht = stehend(r, b)
+    if not steht.getbbox():
+        return aus
+    aus = [Image.composite(v, a, steht) for v, a in zip(vor, aus)]
+    if see:
+        kasten = (fx, fy, fx + w, fy + w); da = see[1].transform((512, 512), Image.EXTENT, kasten, Image.BILINEAR)
+        if da.getextrema()[1]:
+            offen = ImageChops.multiply(ImageChops.multiply(steht, da), g.point([round(255 * min(1.0, max(0.0, (v / 255.0 - 0.15) / 0.85)) ** 0.8) for v in range(256)]))
+            aus = [Image.composite(ImageMath.lambda_eval(lambda e: e["s"] + 0.5, s=s.transform((512, 512), Image.EXTENT, kasten, Image.BILINEAR)).convert("L"), a, offen) for s, a in zip(see[0], aus)]
+    return aus
+
+
+def hat_see(z, x, y):
+    p = f"{K}/wasser/{z}/{x}/{y}.png"
+    if not os.path.exists(p):
+        return False
+    r, _, b = Image.open(p).convert("RGB").split(); return sum(stehend(r, b).histogram()[128:]) >= 8
+
+
 _schatten = {}
 
 
@@ -412,31 +479,87 @@ VERSTAERKT = 2.1                 # Blendenstufen, die reines Verstärken leisten
 FELS_SONNE = (1.03, 1.0, 0.87)   # Farbton (linear, Verhältnis zu Grün) besonnter Kalkflächen
 
 
-def schatten_heben(aus, z, x, y, helligkeit, bewachsen, baum):
-    """aus: drei L-Bilder (sRGB); helligkeit: F, Helligkeitsfeld dieser Kachel (der Sollwert aus schatten.py kennt es nicht); bewachsen: F 0–1; baum: L-Maske.
-    Bis VERSTAERKT wird verstärkt; im Schattenkern (bis 4 Stufen unter Soll) kommt der Rest als glatte Grundhelligkeit dazu.
-    Im tiefen Schatten hat das Bild keinen verlässlichen Farbton: Kahles bekommt den warmen Ton besonnten Kalks, Bewachsenes den besonnter Wiesen (nach
-    Höhe) und Wälder nebenan (gemessen am Pelmo: Wiese Rot/Grün 0,89, Blau/Grün 0,51; Wald 0,69–0,82, 0,68–0,80)."""
+ZEICHNUNG, ZEICHNUNG_VON, ZEICHNUNG_BIS = 4.4, 0.45, 1.9      # Steilheit und Grenzen der Feinzeichnung im Schattenkern (weicher Verlauf, Mitte 1; dort ≈ 1,5-facher Exponent, 2,2 wäre voller Kontrast)
+ohne_zeichnung = "--ohne-zeichnung" in sys.argv
+
+
+def kernmittel(ortho, heb):
+    """Mittlere Helligkeit des unbehandelten Orthofotos im Schatten (sRGB × 4, nur Schattenpunkte zählen, ≈ 60 m) über die ganze Region, damit es an
+    Kachelrändern keine Nähte gibt"""
+    v = ImageMath.lambda_eval(lambda e: e["min"]((e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722) * 4.0, 255.0) + 0.5, r=ortho.getchannel(0).convert("F"), g=ortho.getchannel(1).convert("F"), b=ortho.getchannel(2).convert("F")).convert("L")
+    w = heb.point([round(255 * min(1.0, max(0.0, (q / 60.0 - 1.2) / 1.0))) for q in range(256)]); m = None
+    for _ in range(3):                               # besonnte Sprenkel (deutlich über dem Mittel) zählen im nächsten Durchgang nicht mehr, sonst gerät der Kern zu dunkel
+        g = w if m is None else ImageMath.lambda_eval(lambda e: e["w"] * (1.0 - glatt(e, 1.15, 1.5, e["v"] / (e["m"] + 4.0))) + 0.5, w=w.convert("F"), v=v.convert("F"), m=m).convert("L")
+        p = Image.merge("RGB", (ImageChops.multiply(v, g), g, g)); a, b = p.filter(ImageFilter.GaussianBlur(1.2)), p.filter(ImageFilter.GaussianBlur(5))
+        m = ImageMath.lambda_eval(lambda e: (e["a"] + 0.04 * e["b"]) / (e["c"] + 0.04 * e["d"] + 0.02) * 255.0, a=a.getchannel(0).convert("F"), b=b.getchannel(0).convert("F"), c=a.getchannel(1).convert("F"), d=b.getchannel(1).convert("F"))
+    return m
+
+
+def feinzeichnung(roh, mittel, teil):
+    """Helligkeit der Bildpunkte gegen das Mittel des Schattens ringsum: Rinnen, Bänder und Schuttstreifen, die auch im schwärzesten Schatten noch im Bild
+    stecken (S-charl: 14–40 von 255). Leicht geglättet gegen Rauschen und JPEG-Blöcke; roh: unbehandeltes RGB-Bild"""
+    v = ImageMath.lambda_eval(lambda e: e["min"]((e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722) * 4.0, 255.0) + 0.5, r=roh.getchannel(0).convert("F"), g=roh.getchannel(1).convert("F"), b=roh.getchannel(2).convert("F")).convert("L")
+    v = v.filter(ImageFilter.GaussianBlur(0.28 * teil))
+    q = ImageMath.lambda_eval(lambda e: ((e["v"] + 10.0) / (e["m"] + 10.0)) ** ZEICHNUNG, v=v.convert("F"), m=mittel); c = (ZEICHNUNG_BIS - 1.0) / (1.0 - ZEICHNUNG_VON)
+    return ImageMath.lambda_eval(lambda e: (e["q"] / (e["q"] + c)) * (ZEICHNUNG_BIS - ZEICHNUNG_VON) + ZEICHNUNG_VON, q=q)
+
+
+def hat_kern(z, x, y):
+    """Reicht der Schatten so tief, dass eine Grundhelligkeit dazukommt? (≥ 0,05 % der Fläche)"""
+    teil = 2 ** (z - 13); s = schattenfeld(x // teil, y // teil); w = 512 // teil
+    return s is not None and sum(s.getchannel(0).crop((x % teil * w, y % teil * w, (x % teil + 1) * w, (y % teil + 1) * w)).histogram()[round(VERSTAERKT * 60) + 6:]) > w * w * 0.0005
+
+
+def gehoben(Y, a, soll, baum, zeichnung, teil, koernung=True):
+    """Helligkeit nach dem Anheben (linear)"""
+    KORN, GRUND = (0.5, 0.83) if zeichnung else (1.0, 0.75)      # mit Zeichnung etwas mehr, dann bleibt die mittlere Helligkeit gleich (gemessen an sechs Wänden)
+    # Grundhelligkeit im Schattenkern mit etwas Korn, damit dunkler Wald nicht als glatte Fläche dasteht (Baumkronen ≈ 7 m)
+    korn = Image.new("F", (512, 512), 0.0) if not koernung else ImageMath.lambda_eval(lambda e: (e["n"] - 128.0) / 128.0, n=Image.effect_noise((512, 512), 34 * teil ** 0.8).filter(ImageFilter.GaussianBlur((teil - 1) * 0.55)).convert("F"))
+    Y2 = ImageMath.lambda_eval(lambda e: e["y"] * 2.0 ** e["min"](e["a"], VERSTAERKT) + e["s"] * (GRUND * e["d"] + e["k"] * (0.12 + 0.38 * e["m"] / 255.0) * KORN) * (1.0 - 2.0 ** (0.0 - e["max"](e["a"] - VERSTAERKT, 0.0))),
+                               y=Y, a=a, s=soll, k=korn, m=baum.convert("F"), d=zeichnung or Image.new("F", (512, 512), 1.0))
+    # Über 0,92 des Sonnenwerts läuft es weich auf höchstens 1,32 zu (das 1,4-Fache landet bei 1,14): Halbschatten an der Kante leuchtete sonst als heller Saum
+    return ImageMath.lambda_eval(lambda e: e["max"](e["y"], e["min"](e["v"], 0.92 * e["s"]) + 0.4 * e["s"] * (1.0 - 1.0 / (1.0 + e["max"](e["v"] - 0.92 * e["s"], 0.0) / (0.4 * e["s"])))),
+                               y=Y, v=Y2, s=ImageMath.lambda_eval(lambda e: e["max"](e["s"], 0.0005), s=soll))
+
+
+def schattenlage(aus, z, x, y, helligkeit):
+    """Anhebung a (Stufen), Helligkeit Y und Sollwert (linear) der Kachel; None: kein Schatten"""
     teil = 2 ** (z - 13); s = schattenfeld(x // teil, y // teil)
     if s is None:
-        return aus
+        return None
     w = 512 / teil; i, j = (x % teil) * w, (y % teil) * w
     s = s.transform((512, 512), Image.EXTENT, (i, j, i + w, j + w), Image.BILINEAR)
     if s.getchannel(0).getextrema()[1] < 3:
-        return aus
+        return None
     r, g, b = [ImageMath.lambda_eval(lambda e: (e["a"] / 255.0) ** 2.2, a=c.convert("F")) for c in aus]
     Y = ImageMath.lambda_eval(lambda e: e["max"](e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722, 0.0003), r=r, g=g, b=b)
     a = ImageMath.lambda_eval(lambda e: e["a"] / 60.0, a=s.getchannel(0).convert("F")); soll = ImageMath.lambda_eval(lambda e: (e["s"] / 255.0 * e["h"]) ** 2.2, s=s.getchannel(1).convert("F"), h=helligkeit)
-    bewachsen = ImageMath.lambda_eval(lambda e: e["v"] * (1.0 - e["k"] / 255.0), v=bewachsen, k=s.getchannel(2).convert("F"))
     # Bildpunkte, die näher am Sonnenwert liegen als am Schatten ringsum, sind schon besonnt: nicht heben, sonst leuchten Säume an der Schattenkante
     a = ImageMath.lambda_eval(lambda e: e["a"] * (1.0 - glatt(e, 1.0, 1.5, e["y"] / e["s"] * 2.0 ** (e["a"] * 0.5))), a=a, y=Y, s=ImageMath.lambda_eval(lambda e: e["max"](e["s"], 0.002), s=soll))
-    # Grundhelligkeit im Schattenkern mit etwas Korn, damit dunkler Wald nicht als glatte Fläche dasteht (Baumkronen ≈ 7 m)
-    korn = ImageMath.lambda_eval(lambda e: (e["n"] - 128.0) / 128.0, n=Image.effect_noise((512, 512), 34 * teil ** 0.8).filter(ImageFilter.GaussianBlur((teil - 1) * 0.55)).convert("F"))
-    Y2 = ImageMath.lambda_eval(lambda e: e["y"] * 2.0 ** e["min"](e["a"], VERSTAERKT) + e["s"] * (0.75 + e["k"] * (0.12 + 0.38 * e["m"] / 255.0)) * (1.0 - 2.0 ** (0.0 - e["max"](e["a"] - VERSTAERKT, 0.0))),
-                               y=Y, a=a, s=soll, k=korn, m=baum.convert("F"))
-    # Über 0,92 des Sonnenwerts läuft es weich auf höchstens 1,32 zu (das 1,4-Fache landet bei 1,14): Halbschatten an der Kante leuchtete sonst als heller Saum
-    Y2 = ImageMath.lambda_eval(lambda e: e["max"](e["y"], e["min"](e["v"], 0.92 * e["s"]) + 0.4 * e["s"] * (1.0 - 1.0 / (1.0 + e["max"](e["v"] - 0.92 * e["s"], 0.0) / (0.4 * e["s"])))),
-                               y=Y, v=Y2, s=ImageMath.lambda_eval(lambda e: e["max"](e["s"], 0.0005), s=soll))
+    return teil, s, r, g, b, Y, a, soll
+
+
+def kernfaktor(aus, z, x, y, helligkeit, baum, zeichnung, wasser):
+    """Für --nur-kern: Faktor (sRGB) von „ohne“ zu „mit Zeichnung“, ohne Korn (das steckt schon im fertigen Bild)"""
+    v = schattenlage(aus, z, x, y, helligkeit)
+    if v is None:
+        return Image.new("F", (512, 512), 1.0)
+    teil, _, _, _, _, Y, a, soll = v; alt, neu = (gehoben(Y, a, soll, baum, q, teil, False) for q in (None, zeichnung))
+    return ImageMath.lambda_eval(lambda e: 1.0 + (((e["n"] + 0.0005) / (e["a"] + 0.0005)) ** (1 / 2.2) - 1.0) * (1.0 - e["w"] / 255.0), n=neu, a=alt, w=wasser.convert("F"))
+
+
+def schatten_heben(aus, z, x, y, helligkeit, bewachsen, baum, zeichnung=None):
+    """aus: drei L-Bilder (sRGB); helligkeit: F, Helligkeitsfeld dieser Kachel (der Sollwert aus schatten.py kennt es nicht); bewachsen: F 0–1; baum: L-Maske.
+    Bis VERSTAERKT wird verstärkt; im Schattenkern (bis 4 Stufen unter Soll) kommt der Rest als Grundhelligkeit dazu, darauf die Zeichnung des
+    Orthofotos (feinzeichnung(), 30.12.2026) – vorher standen dort glatte graue Flächen.
+    Im tiefen Schatten hat das Bild keinen verlässlichen Farbton: Kahles bekommt den warmen Ton besonnten Kalks, Bewachsenes den besonnter Wiesen (nach
+    Höhe) und Wälder nebenan (gemessen am Pelmo: Wiese Rot/Grün 0,89, Blau/Grün 0,51; Wald 0,69–0,82, 0,68–0,80)."""
+    v = schattenlage(aus, z, x, y, helligkeit)
+    if v is None:
+        return aus
+    teil, s, r, g, b, Y, a, soll = v
+    bewachsen = ImageMath.lambda_eval(lambda e: e["v"] * (1.0 - e["k"] / 255.0), v=bewachsen, k=s.getchannel(2).convert("F"))
+    Y2 = gehoben(Y, a, soll, baum, zeichnung, teil)
     w = ImageMath.lambda_eval(lambda e: e["min"](e["a"] / 0.7, 1.0) * 0.93, a=a); m = baum.convert("F"); mix = lambda fels, wiese, wald: ImageMath.lambda_eval(
         lambda e: fels + ((e["g"] * (1.0 - e["m"] / 255.0) + wald * e["m"] / 255.0) - fels) * e["v"], g=wiese, m=m, v=bewachsen)
     rot, blau = mix(FELS_SONNE[0], ImageMath.lambda_eval(lambda e: e["z"] + 0.06, z=sommerziel(z, x, y)), 0.74), mix(FELS_SONNE[2], Image.new("F", (512, 512), 0.55), 0.68)
@@ -536,12 +659,13 @@ def main():
     if bezug:                                        # gleicher Sockel wie in der Nachbarregion, sonst springt die Fernsicht an der Naht
         dunst_s = json.load(open(f"{lb.DATEN}/kacheln/{bezug}/dunst.json"))["sentinel2"]
         print(f"Dunstsockel Sentinel-2 aus {bezug}", flush=True)
-    ortho, s2 = ortho.point(dunst_o), s2.point(dunst_s)
+    ortho0 = ortho; ortho, s2 = ortho.point(dunst_o), s2.point(dunst_s); mittel = None; see = seebild(k13, x0, y0, W, H, s2)
     if os.path.isdir(f"{K}/schatten"):               # das Helligkeitsfeld aus dem angehobenen Bild, sonst würde der Schatten doppelt ausgeglichen
         heb = Image.new("L", (W, H))
         for x, y in k13:
             if schattenfeld(x, y):
                 heb.paste(schattenfeld(x, y).getchannel(0).resize((G, G), Image.BOX), ((x - x0) * G, (y - y0) * G))
+        mittel = None if ohne_zeichnung else kernmittel(ortho0, heb)
         ortho = Image.merge("RGB", [ImageMath.lambda_eval(lambda e: e["min"](e["c"] * 2.0 ** (e["a"] / 132.0) + 0.5, 255.0), c=c.convert("F"), a=heb.convert("F")).convert("L") for c in ortho.split()])
     else:
         print("ACHTUNG: kein Schattenfeld (werkzeug/schatten.py), eingebackene Schatten bleiben", flush=True)
@@ -566,23 +690,37 @@ def main():
     bed_wasser = bed.point([255 if v == 80 else 0 for v in range(256)])
     bed_blatt = bed.point([round(255 * BLATT.get(v, 0.0)) for v in range(256)])
     bed_gruen = bed.point([round(255 * GRUENBAR.get(v, 0.0)) for v in range(256)])
+    nur_see = "--nur-see" in sys.argv                 # nur feine Kacheln mit stehendem Wasser (nach seefarbe.py)
+    nur_kern = "--nur-kern" in sys.argv               # nur die Zeichnung der Schattenkerne in fertige Bilder (einmalig, 30.12.2026; ein voller Lauf hat sie schon)
+    merk = f"{K}/zeichnung.json"
+    if nur_kern and os.path.exists(merk) and ORDNER == "bild":
+        sys.exit("Die Schattenkerne haben ihre Zeichnung schon (zeichnung.json)")
     nur_wasser = "--nur-wasser" in sys.argv           # nur feine Kacheln mit Wasserflächen neu (nach Änderungen an Flussbetten)
     nur = next(([int(v) for v in a[6:].replace("/", "-").split("-")] for a in sys.argv if a.startswith("--nur=")), None)      # Probe: --nur=x0-x1/y0-y1 (z13)
     nur_schnee = "--nur-schnee" in sys.argv           # nur, wo schnee.py etwas geändert hat, samt einer z13-Kachel ringsum (so weit reicht das Farbfeld)
     if nur_schnee:
         d = f"{K}/bild-schneefrei/13"; um = {(int(a) + i, int(b[:-4]) + j) for a in os.listdir(d) for b in os.listdir(f"{d}/{a}") for i in (-1, 0, 1) for j in (-1, 0, 1)}
-    soll = sollbilder(bed); n = 0 if nur or nur_wasser or nur_schnee or "--nur-fein" in sys.argv or "--nur-z13" in sys.argv else grobe_stufen(dunst_s, lut, t0)
+    soll = sollbilder(bed); n = 0 if nur or nur_wasser or nur_see or nur_kern or nur_schnee or "--nur-fein" in sys.argv or "--nur-z13" in sys.argv else grobe_stufen(dunst_s, lut, t0)
 
     def feine(auftrag):
         z, x, y = auftrag; teil = 2 ** (z - 13); fx, fy, w = (x / teil - x0) * G, (y / teil - y0) * G, G / teil
-        kan = rohbild(z, x, y).point(dunst_o).split()
+        roh = rohbild(z, x, y); kan = roh.point(dunst_o).split()
         aus = []
         for k in range(3):
             r = feld[k].transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR)
             aus.append(ImageMath.lambda_eval(lambda e: e["a"] * e["r"] + 0.5, a=kan[k].convert("F"), r=r).convert("L"))
+        ziel = f"{K}/{ORDNER}/{z}/{x}/{y}.jpg"; os.makedirs(os.path.dirname(ziel), exist_ok=True)
+        if nur_see:                                  # nur das Wasser ins fertige Bild setzen: Land, Hausretusche und Nähte bleiben, wie sie sind
+            Image.merge("RGB", see_malen(lies(f"{K}/bild/{z}/{x}/{y}.jpg").split(), aus, see, z, x, y, fx, fy, w)).save(ziel, "JPEG", quality=84, optimize=True)
+            return 1
         bx, by, bw = (x / teil - x0) * 256, (y / teil - y0) * 256, 256 / teil
         hole = lambda q: q.transform((512, 512), Image.EXTENT, (bx, by, bx + bw, by + bw), Image.BILINEAR)
-        veg, baum, hang = hole(bed_veg), hole(bed_baum), hangfaktor(z, x, y)
+        if nur_kern:                                 # Verhältnis mit zu ohne Zeichnung aufs fertige Bild; Farbton, Haus- und Nahtretusche und Wasser bleiben
+            f = kernfaktor(aus, z, x, y, feld[1].transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR), hole(bed_baum),
+                           feinzeichnung(roh, mittel.transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR), teil), wasser_osm(z, x, y, hole(bed_wasser)))
+            Image.merge("RGB", [ImageMath.lambda_eval(lambda e: e["min"](e["c"] * e["f"] + 0.5, 255.0), c=c.convert("F"), f=f).convert("L") for c in lies(f"{K}/bild/{z}/{x}/{y}.jpg").split()]).save(ziel, "JPEG", quality=84, optimize=True)
+            return 1
+        veg, baum, hang = hole(bed_veg), hole(bed_baum), hangfaktor(z, x, y); vor = aus
         aus = vegetation_retten(aus, veg, baum, hang)
         # Türkis bleibt nur, wo Wasser sein kann: im Tal auf flachem Grund (Kiesbänke, Teiche), über ≈ 1500 m nur bei OSM-Wasser oder fast ebener
         # Fläche – schattige Karböden unter Pelmo und Civetta waren sonst türkis (29.12.2026)
@@ -591,12 +729,12 @@ def main():
                                       h=hoehenbild(z, x, y, lambda m: min(1.0, max(0.0, (m - 1300.0) / 300.0))), w=wasser.convert("F"))
         aus = kuehl_ausgleichen(aus, veg, baum, hole(bed_offen), hang, hole(bed_bett), flach)
         aus = schatten_entblauen(aus, wasser)
-        aus = schatten_heben(aus, z, x, y, feld[1].transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR),
-                             ImageMath.lambda_eval(lambda e: e["v"] / 255.0 * e["h"], v=veg.convert("F"), h=hang), baum)
+        lage = (z, x, y, feld[1].transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR), ImageMath.lambda_eval(lambda e: e["v"] / 255.0 * e["h"], v=veg.convert("F"), h=hang), baum)
+        fein = feinzeichnung(roh, mittel.transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR), teil) if mittel and schattenfeld(x // teil, y // teil) else None
+        aus = schatten_heben(aus, *lage, fein)
         aus = sommergruen(gruen_entblauen(aus, hole(bed_blatt)), hole(bed_gruen), sommerziel(z, x, y))
         aus = band(aus, [hole(q) for q in soll], hoehenbild(z, x, y, lambda m: m), hang)
-        ziel = f"{K}/{ORDNER}/{z}/{x}/{y}.jpg"
-        os.makedirs(os.path.dirname(ziel), exist_ok=True)
+        aus = see_malen(aus, vor, see, z, x, y, fx, fy, w)
         Image.merge("RGB", aus).save(ziel, "JPEG", quality=84, optimize=True)
         return 1
 
@@ -610,14 +748,25 @@ def main():
                 continue
             if nur and not (nur[0] <= x // teil <= nur[1] and nur[2] <= y // teil <= nur[3]):
                 continue
+            if nur_see and not hat_see(z, x, y):
+                continue
+            if nur_kern and not hat_kern(z, x, y):
+                continue
             if nur_wasser and bed_wasser.crop((int((x / teil - x0) * 256), int((y / teil - y0) * 256), int((x / teil - x0) * 256) + 256 // teil, int((y / teil - y0) * 256) + 256 // teil)).getbbox() is None:
                 continue
             if seit and ganz(f"{K}/{ORDNER}/{z}/{x}/{y}.jpg", seit):
                 continue
             liste.append((z, x, y))
+        # Hausretusche merkt sich Prüfsummen: für Kacheln, die danach unberührt waren, die neue eintragen, sonst würde noch einmal retuschiert
+        rp = f"{K}/bild-retusche.json"; ret = json.load(open(rp)) if (nur_see or nur_kern) and z == 15 and ORDNER == "bild" and os.path.exists(rp) else {}
+        summe = lambda k: hashlib.sha256(open(f"{K}/bild/15/{k}.jpg", "rb").read()).hexdigest(); gleich = [k for k in (f"{x}/{y}" for _, x, y in liste) if ret.get(k) and ret[k] == summe(k)]
         with multiprocessing.get_context("fork").Pool(PROZESSE) as pool:        # die Prozesse erben Farbfeld und Bedeckung
             n += sum(pool.imap_unordered(_eine_feine, liste, 8))
+        if gleich:
+            ret.update({k: summe(k) for k in gleich}); json.dump(ret, open(rp + ".neu", "w")); os.replace(rp + ".neu", rp)
         print(f"  z{z} fertig, {n} Kacheln  ({time.time() - t0:.0f} s)", flush=True)
+    if ORDNER == "bild" and mittel and (nur_kern or n and not (nur or nur_see or nur_wasser or nur_schnee or "--nur-z13" in sys.argv)):
+        json.dump({"am": time.strftime("%Y-%m-%d %H:%M"), "kacheln": n}, open(merk, "w"))
 
 
 PROZESSE = 6

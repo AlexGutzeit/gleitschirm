@@ -271,10 +271,12 @@ ${tiefeFrag}
         }
       }
       // Wasserkörper: das Luftbild zeigt den See von oben (am Ufer der Grund). Klares Bergwasser schluckt zuerst Rot: am Ufer scheint der Grund
-      // türkis durch, zur Tiefe hin wird es dunkel blaugrün. Flüsse behalten mehr vom Luftbild (Kiesbett, Milchigkeit).
+      // türkis durch, zur Tiefe hin zeigt sich die Eigenfarbe des Sees (werkzeug/seefarbe.py: je See ein Ton, vom Reschensee-Türkis bis zum
+      // schwarzen Königssee; abgezogen ist, was der Himmel schon im Luftbild spiegelte). Flüsse: dunkel blaugrün mit etwas Luftbild (Kiesbett, Milchigkeit).
       float offen = wm.g, trueb = wm.b;
       vec3 flach = mix(alb * vec3(0.62, 0.95, 0.92), vec3(0.045, 0.16, 0.15), 0.35 * (1.0 - trueb)), tief = vec3(0.010, 0.050, 0.066);
-      vec3 koerper = mix(flach, mix(alb * vec3(0.3, 0.5, 0.5), tief, 0.65), 1.0 - exp(-3.2 * offen)) * (himmelFarbe * 0.6 + sonneFarbe * 0.5 * max(sonneRichtung.y, 0.0) * wolke);
+      vec3 eigen = max(alb * vec3(0.7, 0.8, 0.8) - 0.012, vec3(0.002, 0.010, 0.014));
+      vec3 koerper = mix(flach, mix(eigen, mix(alb * vec3(0.3, 0.5, 0.5), tief, 0.65), trueb), 1.0 - exp(-3.2 * offen)) * (himmelFarbe * 0.6 + sonneFarbe * 0.5 * max(sonneRichtung.y, 0.0) * wolke);
       vec3 cw = mix(koerper, spieg, fres);
       // Sonnenglanz auf den Wellen
       vec3 hv = normalize(sonneRichtung + V);

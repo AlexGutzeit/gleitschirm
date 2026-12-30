@@ -95,6 +95,9 @@ Auf der Karte plant man die Strecke: Gipfel oder Punkte antippen, sie werden zu 
 
 **Zurück-Taste** (Handy, Wischgeste, Browser): öffnet und schließt im Flug das Flugmenü, schließt Karte, Flugbuch und Rundentafel und fragt im Hauptmenü, ob das Spiel beendet werden soll.
 
+**Beenden** (Knopf im Hauptmenü): führt zur Übersicht des Anbieters, falls eine eingetragen ist (siehe „Auf einem Webserver“), sonst zur Seite davor. Gibt es keine, schließt sich der Tab;
+erlaubt der Browser das nicht, kommt ein Schlussbildschirm.
+
 **Kartenrand:** Zehn Kilometer vorher kommt ein Hinweis im Cockpit, dahinter verschwindet das Gelände im Dunst.
 Vario und Umgebungsgeräusche haben getrennte Regler im Menü und auf der Karte, dort steht auch die Grafikstufe. Ein weiterer Regler stellt ein, wie weit Maus oder Daumen bis zur vollen Bremse müssen.
 
@@ -186,6 +189,7 @@ Auf einem Webserver genügt es, `spiel/` zu kopieren und die Kacheln als `kachel
 `dienst/einspielen.sh.beispiel`. Das Spiel braucht keinen bestimmten Server und läuft in jedem Unterordner. Liegt daneben eine
 `fassung.json` (schreibt das Beispielskript als Letztes), bemerken schon geöffnete Spiele eine neue Fassung: Im Hauptmenü laden sie sich nach
 kurzem Zähler selbst neu, während eines Flugs nie. Ohne die Datei ruht das.
+Dort lässt sich auch eintragen, wohin „Beenden“ führt, etwa zu einer Übersichtsseite: `{"fassung": "…", "heim": {"adresse": "/", "name": "Übersicht"}}`. Beides darf fehlen.
 
 Geladenes Gelände hebt das Spiel selbst auf (IndexedDB, `spiel/js/welt/vorrat.js`), das geht auf jedem Webserver. `python3 werkzeug/stand.py <Ordner kacheln>` schreibt dort nach dem
 Kopieren `kacheln/stand.json`: Daran merken die Geräte, welche Kachelarten neu gerechnet wurden, und fragen nur diese nach. Fehlt die Datei, fragen sie nach sieben Tagen nach. Damit auch

@@ -34,7 +34,7 @@ import { Steuerung } from "./steuerung.js";
 import { Kamera } from "./kamera.js";
 import { Bordcomputer } from "./instrument.js";
 import { Ton } from "./ton.js";
-import { installiereZurueck } from "./zurueck.js";
+import { heim, installiereZurueck } from "./zurueck.js";
 import { Tonregler, tonstand } from "./tonregler.js";
 import { Empfindlichkeit } from "./empfindlich.js";
 import { Klangorte } from "./welt/klangorte.js";
@@ -555,14 +555,16 @@ function insMenue(ganz = false) {
 }
 $("pMenue").addEventListener("click", () => insMenue()); $("pVerlassen").addEventListener("click", () => insMenue(true));
 // Zurück-Taste (zurueck.js): schließt, was offen ist; im Flug öffnet und schließt sie das Flugmenü, nach der Landung geht es ins Hauptmenü, dort kommt die Rückfrage
-const beendeFrage = (an) => { $("beenden").hidden = !an; if (an) $("bNein").focus(); };
+const beendeFrage = (an) => { $("beenden").hidden = !an; if (!an) return; const h = heim(); $("bWohin").textContent = h ? `Du kommst zurück: ${h.name}.` : ""; $("bWohin").hidden = !h; $("bNein").focus(); };
+const abschied = (an) => { $("abschied").hidden = !an; beendeFrage(false); if (!an) return; ton.pause(true); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };      // im Hauptmenü ruht alles, gezeichnet wird dort nicht
 const verlauf = installiereZurueck(() => {
-  if (!$("beenden").hidden) return beendeFrage(false); if (!$("laden").hidden) return; if (betrachter.offen) return betrachter.schliesse();
+  if (!$("abschied").hidden) return abschied(false); if (!$("beenden").hidden) return beendeFrage(false); if (!$("laden").hidden) return; if (betrachter.offen) return betrachter.schliesse();
   if (flug) return flug.gelandet ? insMenue() : pause(!pausiert);
   if (runde?.offenTafel) return runde.schliesse(); if (karte.offen) return karte.schliesse(); beendeFrage(true);
-});
+}, () => abschied(false));
+$("mBeenden").addEventListener("click", () => beendeFrage(true)); $("aWieder").addEventListener("click", () => abschied(false));
 $("bNein").addEventListener("click", () => beendeFrage(false)); $("beenden").addEventListener("click", (e) => { if (e.target === $("beenden")) beendeFrage(false); });
-$("bJa").addEventListener("click", () => { runde?.trenne(); verlauf.verlasse(() => { beendeFrage(false); notizMenue("Der Browser lässt sich von hier aus nicht schließen. Du kannst das Fenster einfach zumachen.", 8); }); });
+$("bJa").addEventListener("click", async () => { $("bJa").disabled = true; runde?.trenne(); if (bereit) leseMenue(); await Promise.race([letzteSicherung, new Promise((r) => setTimeout(r, 3000))]); $("bJa").disabled = false; verlauf.verlasse(() => abschied(true)); });
 addEventListener("keydown", (e) => { if (e.code === "Escape" && !$("beenden").hidden) { e.stopPropagation(); beendeFrage(false); } }, true);
 // Abstiegshilfen: Hände an die A- oder B-Gurte
 function greife(was) {
@@ -594,7 +596,7 @@ const ohneNetz = installiereOhneNetz({ H, gelaende, geladen, band: $("netzband")
 
 // Neue Fassung auf dem Server (aktuell.js): im Hauptmenü lädt sie sich nach kurzem Zähler selbst, nie während eines Flugs. Vorher sind Flug und Einstellungen gesichert
 const aktuell = installiereAktuell({ ort: $("aktuell"),
-  frei: () => flug ? "flug" : !$("laden").hidden || betrachter.offen || !$("beenden").hidden || runde?.offenTafel || platz.wartet ? "warten" : karte.offen ? "karte" : runde?.drin ? "runde" : "ja",
+  frei: () => flug ? "flug" : !$("laden").hidden || betrachter.offen || !$("beenden").hidden || !$("abschied").hidden || runde?.offenTafel || platz.wartet ? "warten" : karte.offen ? "karte" : runde?.drin ? "runde" : "ja",
   vorher: async () => { if (flug) return; if (bereit) leseMenue(); await letzteSicherung; },
   imFlug: () => notiz("Neue Fassung verfügbar. Sie lädt sich nach dem Flug im Hauptmenü.", 7) });
 

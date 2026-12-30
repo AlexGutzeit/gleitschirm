@@ -3,6 +3,7 @@
 // Erkannt wird es an fassung.json: Das Einspielen schreibt sie als Letztes, also erst, wenn alle Dateien liegen. Ohne diese Datei (eigener Rechner, fremder Server)
 // wird nur einmal gefragt und alles ruht: Das Spiel braucht dafür keinen bestimmten Server. Es entscheidet auch selbst, denn nur das Spiel weiß sicher, wann Neuladen nichts kostet.
 // Im Hauptmenü läuft ein kurzer Zähler, dann lädt sich die Seite neu; jede Eingabe schiebt ihn auf. Im Flug steht nur ein Hinweis da, geladen wird danach.
+import { merkeHeim } from "./zurueck.js";
 const ALLE = 4 * 60000, MINDESTENS = 20000, ZAEHLER = 6, NACH_EINGABE = 20, MERKER = "gleitschirm.geladenFuer";
 
 /** ort: Element der Einblendung · frei(): "ja" (Hauptmenü, nichts läuft) | "karte" (3D-Karte offen: zeigen, nicht von selbst laden) | "warten" (anderes offen) | "runde" (nur auf Knopfdruck) | "flug"
@@ -36,5 +37,7 @@ export function installiereAktuell({ ort, frei, vorher, imFlug, hole = holeFassu
   uhr = setInterval(frage, ALLE); setInterval(zeige, 500); frage();
   return { frage: () => { gefragt = -1e9; return frage(); }, /** nach einem Flug: „Später“ gilt nur bis hierhin */ wieder() { zu = false; }, get neue() { return neue; }, get meine() { return meine; } };
 }
-/** Kennung · false: gibt es hier nicht · null: gerade nicht zu erreichen */
-async function holeFassung() { try { const a = await fetch("fassung.json", { cache: "no-store" }); if (a.status === 404 || a.status === 204) return false; return a.ok ? (await a.json()).fassung || null : null; } catch { return null; } }
+/** Kennung · false: gibt es hier nicht · null: gerade nicht zu erreichen. Wer das Spiel anbietet, kann daneben „heim“ eintragen: wohin „Beenden“ führt (zurueck.js) */
+async function holeFassung() {
+  try { const a = await fetch("fassung.json", { cache: "no-store" }); if (a.status === 404 || a.status === 204) { merkeHeim(null); return false; } if (!a.ok) return null; const d = await a.json(); merkeHeim(d.heim); return d.fassung || null; } catch { return null; }
+}

@@ -146,6 +146,20 @@
    "quelle": "OSM (Auszug 28.–30.12.2026), 1717 m, Richtung E-SE"
   },
   {
+   "name": "Planja (Bovec)",
+   "lat": 46.34983,
+   "lon": 13.51983,
+   "richtung": "S",
+   "quelle": "soca-valley.com, Paragliding (abgerufen 30.12.2026), 1070 m, Richtung S–SW; Flugplatzzone Bovec meiden"
+  },
+  {
+   "name": "Mangart-Sattel (Mangrtsko sedlo)",
+   "lat": 46.43333,
+   "lon": 13.6405,
+   "richtung": "S",
+   "quelle": "soca-valley.com, Paragliding (abgerufen 30.12.2026), 1990 m, Richtung SW, S, SO, O, W; starker Talwind"
+  },
+  {
    "name": "Matajur – Srednji vrh (Kobarid)",
    "lat": 46.2087,
    "lon": 13.56686,
@@ -385,6 +399,18 @@
   }
  ],
  "landeplaetze": [
+  {
+   "name": "Bovec – Breg",
+   "lat": 46.34063,
+   "lon": 13.5689,
+   "quelle": "soca-valley.com, Paragliding (abgerufen 30.12.2026), 430 m, starker Talwind"
+  },
+  {
+   "name": "Log pod Mangartom",
+   "lat": 46.40383,
+   "lon": 13.6005,
+   "quelle": "soca-valley.com, Paragliding (abgerufen 30.12.2026), 630 m, Privatgrund, Wind weiter unten im Tal sehr stark"
+  },
   {
    "name": "Kobarid",
    "lat": 46.2414,

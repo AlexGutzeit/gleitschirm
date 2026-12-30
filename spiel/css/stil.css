@@ -268,8 +268,13 @@ body.wasserdrache #dFeuer { background: rgba(20,110,150,.6) !important; } #dFeue
 body.touch #dKraftfeld { bottom: calc(10px + env(safe-area-inset-bottom)); } body.touch #dKraftfeld div { width: 110px; } body.touch #dSchub span { display: none; }
 @media (max-height: 520px) { body.drache.touch #thermikkreis { position: absolute; right: 122px; top: -4px; margin: 0; } }      /* Handy quer: neben die Windrose, darunter liegt der Schubhebel */
 /* Vollbild (js/vollbild.js) */
-.vbKnopf svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .vbKnopf[hidden] { display: none; }
-#menue header .vbKnopf, .btKopf .vbKnopf { flex: none; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 12px; padding: 9px 11px; cursor: pointer; } #knoepfe .vbKnopf { padding: 5px 9px; cursor: pointer; }
+.vbKnopf svg, #mBeenden svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .vbKnopf[hidden] { display: none; }
+#menue header #mBeenden, #menue header .vbKnopf, .btKopf .vbKnopf { flex: none; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 12px; padding: 9px 11px; cursor: pointer; } #knoepfe .vbKnopf { padding: 5px 9px; cursor: pointer; }
+#menue header #mBeenden { display: flex; align-items: center; gap: 7px; font: inherit; font-size: 15px; } @media (min-width: 481px) and (max-width: 860px) { #mBeenden span { display: none; } }
+/* Hochkant am Handy reicht der Platz nicht für Titel und Knopf: „Beenden“ steht dann an seiner Stelle, ganz schmal nur das Zeichen */
+@media (max-width: 480px) { #menue header h1 { display: none; } #menue header #mBeenden { padding: 11px 9px; font-size: 14px; } #mBeenden svg { width: 18px; height: 18px; } } @media (max-width: 372px) { #mBeenden span { display: none; } }
+#beenden p { margin: 8px 0 0; opacity: .8; font-size: 15px; } #abschied { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; background: linear-gradient(#22384c, #0f1822); } #abschied[hidden] { display: none; }
+#abschied > div { max-width: 420px; } #abschied h2 { margin: 0 0 8px; font-size: 24px; } #abschied p { margin: 0 0 20px; line-height: 1.45; opacity: .85; } #abschied button { font: inherit; font-size: 16px; font-weight: 650; padding: 11px 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
 @media (max-width: 480px) { #menue header .vbKnopf { padding: 11px 7px; } #menue header .vbKnopf svg { width: 18px; height: 18px; } }
 @media (max-width: 390px) { #menue header { gap: 5px; } #menue header h1 { font-size: 15px; } #menue header button:not(.vbKnopf) { padding: 12px 7px; } }
 /* Neue Fassung verfügbar (js/aktuell.js), Speicher wird knapp (js/platz.js): unten, damit „Losfliegen“ frei bleibt */

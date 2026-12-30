@@ -30,7 +30,7 @@ for s in "$@"; do
     schnee)    nice python3 -I werkzeug/schnee.py "$g" ;;
     bloecke)   nice python3 -I werkzeug/bloecke.py "$g" ;;      # rechnet über alle Gebiete (≈ 5 min); danach jedes Gebiet mit schatten farbe … neu
     schatten)  nice python3 -I werkzeug/farbe.py "$g" --nur-dunst && nice python3 -I werkzeug/schatten.py "$g" ;;
-    farbe)     nice python3 -I werkzeug/farbe.py "$g" ;;
+    farbe)     nice python3 -I werkzeug/seefarbe.py && nice python3 -I werkzeug/farbe.py "$g" ;;      # Seefarben über alle Gebiete (8 s), braucht dunst.json aus „schatten“
     haus_bild) nice python3 -I werkzeug/haeuser_bild.py "$g" ;;
     naht)      if grep -q "\"$g\"" werkzeug/naehte.json; then nice python3 -I werkzeug/naht.py "$g"; fi ;;
     fernsicht) nice python3 -I werkzeug/fernsicht.py "$g" ;;

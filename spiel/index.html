@@ -48,6 +48,7 @@
 <div id="menue" class="tafel">
   <header>
     <h1>Gleitschirm <span id="gebietTitel"></span></h1>
+    <button id="mBeenden" title="Spiel beenden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg><span>Beenden</span></button>
     <button data-vollbild class="vbKnopf"></button>
     <button id="zuschauen" disabled title="Der Autopilot fliegt, du schaust zu und kannst jederzeit übernehmen">Zuschauen</button>
     <button id="losfliegen" disabled>Gelände lädt …</button>
@@ -184,7 +185,8 @@
   <div class="btFuss"><button id="pNeu">Neu starten</button><button id="pMenue" title="Zurück ins Hauptmenü">Flug beenden</button><button id="pVerlassen" title="Flug beenden und die Runde verlassen" hidden>Runde verlassen</button></div>
 </div>
 
-<div id="beenden" hidden><div role="dialog" aria-labelledby="bFrage"><h2 id="bFrage">Spiel wirklich beenden?</h2><div class="reihe"><button id="bNein">Weiterspielen</button><button id="bJa">Beenden</button></div></div></div>
+<div id="abschied" hidden><div role="status"><h2>Spiel beendet</h2><p>Flüge und Einstellungen sind gespeichert. Du kannst dieses Fenster jetzt schließen.</p><button id="aWieder">Wieder spielen</button></div></div>
+<div id="beenden" hidden><div role="dialog" aria-labelledby="bFrage"><h2 id="bFrage">Spiel wirklich beenden?</h2><p id="bWohin"></p><div class="reihe"><button id="bNein">Weiterspielen</button><button id="bJa">Beenden</button></div></div></div>
 
 <div id="rundentafel" class="tafel" hidden>
   <div class="btKopf"><h2>Mit Freunden fliegen</h2><button id="rZu" title="Schließen (Esc)">✕</button></div>
