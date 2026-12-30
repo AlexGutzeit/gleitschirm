@@ -37,6 +37,8 @@ b { font-weight: 650; }
 body.touch #gas button { padding: 9px 13px; }
 #gasRahmen { width: 110px; height: 10px; border: 1px solid rgba(255,255,255,.6); border-radius: 5px; overflow: hidden; background: rgba(0,0,0,.25); }
 #gasWert { height: 100%; width: 0; background: #8fd3ff; }
+#gasSoll { display: none; } body:not(.touch) #gasRahmen { position: relative; width: 170px; height: 12px; border-radius: 6px; } body:not(.touch) #gasSoll { display: block; position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; }
+body:not(.touch) #gasText { min-width: 68px; text-align: right; font-variant-numeric: tabular-nums; } #gas.neu #gasText { font-weight: 700; color: #ffd27a; } #gas.neu #gasRahmen { border-color: #ffd27a; box-shadow: 0 0 0 1px #ffd27a; }
 /* Handy: Gasregler zum Antippen/Schieben (Treffer prüft steuerung.js) */
 body.touch #gas { bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 14px; }
 body.touch #gasRahmen { width: 34vw; max-width: 260px; height: 22px; border-radius: 11px; border-width: 2px; }
@@ -258,8 +260,9 @@ body.drache :is(.balken, #gas, #kRetter, #daumenHinweis, #kSelbst, #kRaffer, #pA
 body.wasserdrache #dFeuer { background: rgba(20,110,150,.6) !important; } #dFeuer { right: calc(88px + env(safe-area-inset-right)); bottom: 16px; width: 112px; height: 62px; border-radius: 31px; font-size: 16px; font-weight: 700; background: rgba(190,60,20,.55); } #dRolleR { right: calc(86px + env(safe-area-inset-right)); bottom: 90px; } #dRolleL { right: calc(160px + env(safe-area-inset-right)); bottom: 90px; } #dSalto { right: calc(123px + env(safe-area-inset-right)); bottom: 164px; }
 body.touch #dKraftfeld { bottom: calc(10px + env(safe-area-inset-bottom)); } body.touch #dKraftfeld div { width: 110px; } body.touch #dSchub span { display: none; }
 @media (max-height: 520px) { body.drache.touch #thermikkreis { position: absolute; right: 122px; top: -4px; margin: 0; } }      /* Handy quer: neben die Windrose, darunter liegt der Schubhebel */
-/* Neue Fassung verfügbar (js/aktuell.js): unten, damit „Losfliegen“ frei bleibt */
-#aktuell { position: fixed; z-index: 20; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 10px; width: max-content; max-width: min(92vw, 600px); box-sizing: border-box;
-  background: rgb(22, 32, 44); border: 1px solid #ff9a3c; border-radius: 12px; padding: 9px 12px; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.45); } #aktuell[hidden] { display: none; } #aktuell b { font-weight: 600; }
-#aktuell button { font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.25); border-radius: 9px; padding: 8px 14px; } #aktuell button[data-jetzt] { background: #f0a030; border-color: transparent; color: #1a1206; font-weight: 600; }
-@media (max-width: 520px) { #aktuell b { flex-basis: 100%; text-align: center; } }
+/* Neue Fassung verfügbar (js/aktuell.js), Speicher wird knapp (js/platz.js): unten, damit „Losfliegen“ frei bleibt */
+:is(#aktuell, #platz) { position: fixed; z-index: 20; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 10px; width: max-content; max-width: min(92vw, 600px); box-sizing: border-box;
+  background: rgb(22, 32, 44); border: 1px solid #ff9a3c; border-radius: 12px; padding: 9px 12px; font-size: 15px; box-shadow: 0 6px 24px rgba(0,0,0,.45); } :is(#aktuell, #platz)[hidden] { display: none; } :is(#aktuell, #platz) b { font-weight: 600; }
+:is(#aktuell, #platz) button { font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.25); border-radius: 9px; padding: 8px 14px; } :is(#aktuell, #platz) button[data-jetzt] { background: #f0a030; border-color: transparent; color: #1a1206; font-weight: 600; }
+@media (max-width: 520px) { :is(#aktuell, #platz) b { flex-basis: 100%; text-align: center; } } :is(#aktuell, #platz) [hidden] { display: none; }
+#platzMenue p { margin: 4px 0 10px; line-height: 1.6; } #platzMenue button { font: inherit; font-size: 14px; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 9px; padding: 8px 14px; margin: 0 8px 6px 0; cursor: pointer; } #platzMenue button[hidden] { display: none; }

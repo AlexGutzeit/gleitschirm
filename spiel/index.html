@@ -25,7 +25,7 @@
   <div id="notiz" hidden></div>
   <div class="balken links"><div id="bremseL"></div></div>
   <div class="balken rechts"><div id="bremseR"></div></div>
-  <div id="gas"><button id="kOhren" title="Ohren anlegen und wieder öffnen (O)" hidden>Ohren</button><span>Gas</span><div id="gasRahmen"><div id="gasWert"></div></div><button id="kBStall" title="B-Stall ziehen und loslassen (X)" hidden>B-Stall</button></div>
+  <div id="gas"><button id="kOhren" title="Ohren anlegen und wieder öffnen (O)" hidden>Ohren</button><span id="gasText">Gas</span><div id="gasRahmen" title="Beschleuniger: Mausrad oder W und S"><div id="gasWert"></div><i id="gasSoll"></i></div><button id="kBStall" title="B-Stall ziehen und loslassen (X)" hidden>B-Stall</button></div>
   <div id="knoepfe"><button id="kKamera" title="Sicht wechseln (C)">Sicht</button><button id="kPause" title="Karte, Strecke, Einstellungen (P)">Karte</button></div>
   <div id="meldung" hidden></div>
   <div id="drachenfeld">
@@ -42,6 +42,7 @@
 </div>
 
 <div id="aktuell" role="status" hidden><b></b><button data-jetzt>Jetzt laden</button><button data-spaeter>Später</button></div>
+<div id="platz" role="status" hidden><b></b><button data-gelaende>Gelände löschen</button><button data-buch>Flüge löschen</button><button data-spaeter>Später</button></div>
 <div id="menue" class="tafel">
   <header>
     <h1>Gleitschirm <span id="gebietTitel"></span></h1>
@@ -88,10 +89,14 @@
     <div id="tonMenue" class="tonfeld"></div>
   </details>
   <details>
+    <summary>Speicher auf diesem Gerät</summary>
+    <div id="platzMenue"><p></p><button data-gelaende hidden>Gelände löschen</button><button data-buch hidden>Flugbuch öffnen</button></div>
+  </details>
+  <details>
     <summary>Steuerung und Empfindlichkeit</summary>
     <div id="steuerMenue" class="tonfeld"></div>
     <p><b>Maus:</b> ins Bild klicken (fängt die Maus ein). Maus nach hinten = beide Bremsen, nach links oder rechts = diese Leine dazu. Reißt der Schirm zu leicht ab, den Regler oben weiter nach links stellen.
-      Mausrad = Beschleuniger. Rechte Taste halten = umschauen. A/D oder ←/→ = Gewicht verlagern. Leertaste = Hände hoch.
+      Mausrad vor und zurück (oder W und S) = Beschleuniger, der Balken unten zeigt ihn in Prozent. Rechte Taste halten = umschauen. A/D oder ←/→ = Gewicht verlagern. Leertaste = Hände hoch.
       O = Ohren anlegen, X = B-Stall (nur Schirme mit drei Leinenebenen); noch einmal drücken = loslassen. Hängt nach einem Klapper ein Ohr in den Leinen, zieht O dort die Stabiloleine.
       F = Rettungsschirm ziehen (ohne Not zweimal drücken), C = Sicht wechseln, B = Blick nach vorn, T = Autopilot an oder aus, P, M oder Esc = Karte und Einstellungen (dort auch die Lautstärke).</p>
     <p><b>Handy:</b> quer halten. Linker und rechter Daumen sind die beiden Bremsen: nach unten ziehen = bremsen, loslassen = Hände hoch (Trimmflug).

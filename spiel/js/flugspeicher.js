@@ -33,6 +33,11 @@ export class Flugspeicher {
   }
   /** alle Flüge, zuletzt gespeicherte zuerst */
   async liste() { return (await versprich((await this.db()).transaction("kopf").objectStore("kopf").getAll())).sort((a, b) => b.gespeichert - a.gespeichert); }
+  /** Zahl der Flüge und Platz, den ihre Dateien brauchen; einzeln gelesen, damit ein volles Flugbuch nicht auf einmal im Arbeitsspeicher liegt */
+  async groesse() {
+    const s = (await this.db()).transaction("datei").objectStore("datei"); let n = 0, bytes = 0;
+    await new Promise((ja, nein) => { const a = s.openCursor(); a.onerror = () => nein(a.error); a.onsuccess = () => { const c = a.result; if (!c) return ja(); const v = c.value; if (!String(c.key).startsWith("laufend-")) { n++; bytes += v?.byteLength ?? v?.length ?? 0; } c.continue(); }; }); return { n, bytes };
+  }
   async text(id) { const d = await versprich((await this.db()).transaction("datei").objectStore("datei").get(id)); if (d === undefined) throw new Error("Diesen Flug gibt es nicht mehr."); return entpacke(d); }
   async hole(id) { return werteAus(liesIGC(await this.text(id))); }
   async loesche(id) { const t = (await this.db()).transaction(["kopf", "datei"], "readwrite"); t.objectStore("kopf").delete(id); t.objectStore("datei").delete(id); await new Promise((ja, nein) => { t.oncomplete = ja; t.onerror = () => nein(t.error); }); }

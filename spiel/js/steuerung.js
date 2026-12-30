@@ -52,13 +52,14 @@ export class Steuerung {
     flaeche.addEventListener("mousedown", (e) => { if (e.button === 2 || this.zuschauen) this.umschauen = true; });
     document.addEventListener("mouseup", (e) => { if (e.button === 2 || this.zuschauen) this.umschauen = false; });
     flaeche.addEventListener("contextmenu", (e) => e.preventDefault());
-    flaeche.addEventListener("wheel", (e) => {
+    addEventListener("wheel", (e) => {
+      if (e.target !== flaeche && !e.target.closest?.("#anzeige")) return;      // auch über den Knöpfen der Anzeige, nicht in Menü und Karte
       e.preventDefault();
       // ein Rasten des Mausrads = eine Stufe; Touchpads schicken viele kleine Schritte, die erst zusammen eine ergeben
-      const weg = e.deltaY * (e.deltaMode ? 40 : 1);
+      const weg = (e.deltaY || e.deltaX) * (e.deltaMode ? 40 : 1);      // mit Umschalt meldet der Browser das Rad seitlich
       this.rad = this.rad * weg < 0 ? weg : this.rad + weg;
       if (Math.abs(this.rad) < 50) return;
-      this.barStufe = Math.max(0, Math.min(1, this.barStufe - Math.sign(this.rad) * 0.125)); this.rad = 0;
+      this.barStufe = Math.max(0, Math.min(1, this.barStufe - Math.sign(this.rad) * 0.125)); this.rad = 0; this.gasNeu = performance.now();
     }, { passive: false });
     addEventListener("keydown", (e) => {
       if (e.repeat) return;
@@ -66,6 +67,7 @@ export class Steuerung {
       if (e.code === "Space" || e.code === "KeyH") { this.stick.x = 0; this.stick.y = 0; this.griff = null; }
       if (e.code === "KeyW") this.barStufe = Math.min(1, this.barStufe + 0.25);
       if (e.code === "KeyS") this.barStufe = Math.max(0, this.barStufe - 0.25);
+      if (e.code === "KeyW" || e.code === "KeyS") this.gasNeu = performance.now();
       if (e.code === "KeyB") { this.blick.gier = 0; this.blick.nick = 0; }
       this.beiTaste?.(e.code);
     });

@@ -50,6 +50,7 @@ import { Flugschreiber, schreibeIGC, werteAus } from "./kern/flugdatei.js";
 import { Flugspeicher, dateiname, ladeHerunter } from "./flugspeicher.js";
 import { Runde } from "./netz/runde.js";
 import { installiereAktuell } from "./aktuell.js";
+import { installierePlatz, istVoll } from "./platz.js";
 import { zeichneTag, kennzeiten, steigwert, wolkenArt } from "./wetterbericht.js";
 
 const $ = (id) => document.getElementById(id);
@@ -437,7 +438,7 @@ speicher.holeLiegengebliebene((g) => schreibeIGC(g)).then((n) => { if (!n) retur
 // Flug ist vorbei (gelandet, neu gestartet, ins Menü): ab einer Minute kommt er ins Flugbuch auf diesem Gerät
 function sichereFlug() {
   const f = flug; if (!f?.schrieb || f.drache || f.gesichert || f.schrieb.n < 60) return f?.gesichert;      /* Drachenflüge gehören nicht ins Flugbuch */ const g = f.schrieb.alsFlug();
-  return f.gesichert = speicher.lege(g, schreibeIGC(g)).then((id) => { if (!flug || flug === f || flug.schrieb?.n < 60) speicher.vergissLaufend().catch(() => {}); return id; }).catch((e) => { console.warn("Flugbuch", e); return null; });
+  return f.gesichert = speicher.lege(g, schreibeIGC(g)).then((id) => { if (!flug || flug === f || flug.schrieb?.n < 60) speicher.vergissLaufend().catch(() => {}); return id; }).catch((e) => { console.warn("Flugbuch", e); if (istVoll(e)) platz.voll(() => speicher.lege(g, schreibeIGC(g)).then(zaehleFluege), () => ladeHerunter(dateiname(g), schreibeIGC(g))); return null; });
 }
 let letzteSicherung = null;
 function beendeFlug() { if (!flug) return; letzteSicherung = sichereFlug(); runde?.beende(); flug.atmo.ende(); if (flug.drache) { flug.drache.klang.ruhe(); flug.drache.ende(); drachenSteuerung.schalte(false); document.body.classList.remove("drache"); } flug = null; }
@@ -546,7 +547,7 @@ $("pNeu").addEventListener("click", () => { ton.wecke(); $("pausemenue").hidden 
 function insMenue(ganz = false) {
   const inRunde = !!runde?.drin; laeuft = false; karte.schliesse(); pausiert = false; beendeFlug(); if (schirm3d) schirm3d.gruppe.visible = false; wolken.leeren(); wetterbild.leeren(); mitflieger3d.leeren();
   $("pausemenue").hidden = true; $("anzeige").hidden = true; $("menue").hidden = false; ton.pause(true); briefing(); zaehleFluege();
-  aktuell.wieder(); if (inRunde && ganz) runde.trenne(); else if (inRunde) notizMenue("Dein Schirm ist aus der Luft. Du bist noch in der Runde und kannst wieder losfliegen.", 7);
+  aktuell.wieder(); platz.pruefe(); if (inRunde && ganz) runde.trenne(); else if (inRunde) notizMenue("Dein Schirm ist aus der Luft. Du bist noch in der Runde und kannst wieder losfliegen.", 7);
 }
 $("pMenue").addEventListener("click", () => insMenue()); $("pVerlassen").addEventListener("click", () => insMenue(true));
 // Zurück-Taste (zurueck.js): schließt, was offen ist; im Flug öffnet und schließt sie das Flugmenü, nach der Landung geht es ins Hauptmenü, dort kommt die Rückfrage
@@ -585,9 +586,13 @@ document.addEventListener("visibilitychange", () => { if (!TEST && document.hidd
 
 // Neue Fassung auf dem Server (aktuell.js): im Hauptmenü lädt sie sich nach kurzem Zähler selbst, nie während eines Flugs. Vorher sind Flug und Einstellungen gesichert
 const aktuell = installiereAktuell({ ort: $("aktuell"),
-  frei: () => flug ? "flug" : !$("laden").hidden || betrachter.offen || !$("beenden").hidden || runde?.offenTafel ? "warten" : karte.offen ? "karte" : runde?.drin ? "runde" : "ja",
+  frei: () => flug ? "flug" : !$("laden").hidden || betrachter.offen || !$("beenden").hidden || runde?.offenTafel || platz.wartet ? "warten" : karte.offen ? "karte" : runde?.drin ? "runde" : "ja",
   vorher: async () => { if (flug) return; if (bereit) leseMenue(); await letzteSicherung; },
   imFlug: () => notiz("Neue Fassung verfügbar. Sie lädt sich nach dem Flug im Hauptmenü.", 7) });
+
+// Speicherplatz auf dem Gerät (platz.js): keine Begrenzung, aber ein Hinweis im Hauptmenü, wenn es eng wird
+const platz = installierePlatz({ ort: $("platz"), feld: $("platzMenue"), speicher, buch: () => $("buchAuf").click(), frei: () => !flug && $("laden").hidden && !betrachter.offen && !karte.offen && $("beenden").hidden && !runde?.offenTafel && $("aktuell").hidden });
+setTimeout(() => platz.pruefe(), 6000);
 
 // ------------------------------------------------------------------ Hauptschleife
 let tAlt = performance.now(), hudZeit = 0, fpsZaehler = 0, fpsZeit = 0, fps = 0;
@@ -792,6 +797,8 @@ function anzeige(m, hb) {
   $("streckenzeile").hidden = !n; if (n) { $("zielpfeil").style.transform = `rotate(${n.kurs - m.kurs}deg)`; $("zieltext").textContent = `${n.name} · ${zielText(n)}`; }
   zeigeBremse("bremseL", -1, z.bL); zeigeBremse("bremseR", 1, z.bR);
   $("gasWert").style.width = `${z.bar * 100}%`;
+  // Am Rechner mit Zahl und eingestelltem Wert (Strich): Der Schirm folgt dem Rad erst nach einem Augenblick
+  if (!istTouch) { const g = flug.auto ? z.bar : steuerung.ein.beschleuniger; $("gasText").textContent = `Gas ${Math.round(g * 100)} %`; $("gasSoll").style.left = `${g * 100}%`; $("gas").classList.toggle("neu", performance.now() - (steuerung.gasNeu ?? -1e9) < 1300); }
   const not = !flug.gelandet && !z.rettung && !flug.auto && inNot(); $("kRetter").hidden = !not; if (not) $("kRetter").textContent = istTouch ? "Rettung ziehen" : "Rettung ziehen: Taste F";
   const meld = z.rettung ? (z.rettung.offen < 1 ? "Rettung öffnet" : "") : z.verhaengt?.seil ? `Verhängt${flug.verhaengtMit ? ` mit ${flug.verhaengtMit}` : ""}!` : flug.krawatte ? `Verhänger ${flug.krawatte}!${flug.auto ? "" : ` ${flug.krawatte === "links" ? "Rechts" : "Links"} gegenhalten, Stabilo${istTouch ? "" : " (O)"}`}` : z.geklappt - (z.ohrNach ? 0.3 : 0) > 0.15 ? "Klapper!" : z.bStall > 0 || z.bNach > 0 ? "" : z.abrissAnteil > 0.3 ? (z.ohren > 0 ? "Sackflug! Ohren auf, Gas" : "Strömungsabriss!") : "";
   const hilfe = !flug.auto && !flug.gelandet && !z.rettung; $("kOhren").hidden = !hilfe || (!istTouch && !steuerung.ein.ohren && !flug.krawatte); $("kOhren").textContent = flug.krawatte ? "Stabilo" : "Ohren"; $("kBStall").hidden = !hilfe || S.d.leinen <= 2 || (!istTouch && !steuerung.ein.bStall);
@@ -816,4 +823,4 @@ runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz,
 setInterval(() => { if (runde.drin && !flug && bereit) briefing(); }, 60000);
 
 // für Prüfskripte
-window.__sim = { aktuell, get drachenSteuerung() { return drachenSteuerung; }, wetterbild, himmel, runde, bauwerke, werke, umfeld, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };
+window.__sim = { aktuell, platz, get drachenSteuerung() { return drachenSteuerung; }, wetterbild, himmel, runde, bauwerke, werke, umfeld, vorschauLuft: vorschau, get flug() { return flug; }, karte, bordkarte, betrachter, pause, speicher, stelleRaffer, grafik, bergschatten, schlag, nachbild, H, gelaende, wald, haeuser, leitungen, leitungsbild, spiegel, renderer, kamera, starteFlug, setzeAuto, steuerung, himmel, wolken, get schirm3d() { return schirm3d; }, ton, windsaecke, get S() { return S; }, luftdaten, vorschau, startplaetze, get fps() { return fps; } };

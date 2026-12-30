@@ -215,6 +215,7 @@ node server/probe.mjs        # der Vermittlungsdienst (vorher npm install in ser
 node test/flugdatei.mjs      # IGC schreiben und lesen, Auswertung
 node test/drachenluft.mjs    # Tragen Wind, Auf- und Abwind den Drachen, und kreist er im Bart?
 node test/rauschen.mjs       # Dauergeräusche ohne Loch und Naht (Testbrowser)
+node test/platz.mjs          # Hinweis bei knappem Speicher, Gelände löschen (Testbrowser)
 npm install playwright && npx playwright install chromium
 node test/browser.mjs bilder-test    # Flug im Testbrowser, dazu handy, karte, bordkarte, flugbuch, leitungen_bild, grafik, zuschauen, runde, wald, …
 ```
