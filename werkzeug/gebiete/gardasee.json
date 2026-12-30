@@ -1,0 +1,199 @@
+{
+ "name": "Trentino und Gardasee",
+ "untertitel": "Kaltern · Molveno · Pinzolo · Levico · Monte Gazza · Arco · Malcesine · Idrosee",
+ "ursprung": {
+  "lat": 45.9,
+  "lon": 10.9,
+  "hinweis": "Mitte der Region (Arco)"
+ },
+ "wolkenbasisPlus": 200,
+ "wolkenbasisHinweis": "ANNAHME: Mittel zwischen inneralpin (Brenta, Rendena, +400) und Alpensüdrand am Gardasee (0)",
+ "schneegrenzePlus": 100,
+ "schneegrenzeHinweis": "ANNAHME: zwischen Dolomiten (+200) und feuchtem Südrand (0)",
+ "luftbildAusland": [
+  "trentino",
+  "suedtirol",
+  "agea2024",
+  "agea2023"
+ ],
+ "hoehenAusland": [
+  "suedtirol",
+  "trentino",
+  "tinitaly"
+ ],
+ "farbBezug": "pustertal",
+ "farbBezugHinweis": "kein basemap.at in dieser Region: Farbangleich Sentinel-2 und Dunstsockel aus der Nachbarregion, damit die Übergänge passen",
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    44.98,
+    46.95
+   ],
+   "lon": [
+    9.7,
+    12.25
+   ],
+   "hinweis": "Fernsicht: Poebene bis Mantua, Bergamasker Alpen, Bernina, Ortler, Adamello, Dolomiten West, Lessinische Alpen"
+  },
+  {
+   "z": 12,
+   "lat": [
+    45.2,
+    46.6
+   ],
+   "lon": [
+    10.2,
+    11.6
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    45.3373,
+    46.4675
+   ],
+   "lon": [
+    10.4596,
+    11.3373
+   ],
+   "hinweis": "x 4334–4353, y 2899–2935: Idrosee, Val Rendena, Brenta, Paganella, Valle dei Laghi, Gardasee ganz, Monte Baldo, Vallagarina, Valsugana West; schließt südlich an Davos–Meran, westlich an Bassano–Meduno an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    45.3373,
+    46.4675
+   ],
+   "lon": [
+    10.4596,
+    11.3373
+   ],
+   "hinweis": "x 4334–4353, y 2899–2935: Idrosee, Val Rendena, Brenta, Paganella, Valle dei Laghi, Gardasee ganz, Monte Baldo, Vallagarina, Valsugana West; schließt südlich an Davos–Meran, westlich an Bassano–Meduno an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    45.3373,
+    46.4675
+   ],
+   "lon": [
+    10.4596,
+    11.3373
+   ],
+   "hinweis": "x 4334–4353, y 2899–2935: Idrosee, Val Rendena, Brenta, Paganella, Valle dei Laghi, Gardasee ganz, Monte Baldo, Vallagarina, Valsugana West; schließt südlich an Davos–Meran, westlich an Bassano–Meduno an"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Vetriolo Terme (Levico)",
+   "lat": 46.04172,
+   "lon": 11.31694,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026); visitvalsugana.it, visittrentino.info (30.12.2026): ≈ 1500 m, Süd, Verein Volo Libero Trentino"
+  },
+  {
+   "name": "Vetriolo Rampe (Levico)",
+   "lat": 46.04185,
+   "lon": 11.31612,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): Rampe für Drachen, Süd"
+  },
+  {
+   "name": "Molveno Montanara",
+   "lat": 46.15423,
+   "lon": 10.95524,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026): S–SO; trentino.com (30.12.2026): Montanara 1400 m"
+  },
+  {
+   "name": "Molveno Pradel",
+   "lat": 46.14577,
+   "lon": 10.9597,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): SW–SO; trentino.com: ≈ 1000 m"
+  },
+  {
+   "name": "Lagolo (Palinegra)",
+   "lat": 46.04259,
+   "lon": 11.01372,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Savignano (Vallagarina)",
+   "lat": 45.94836,
+   "lon": 11.04517,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Folgaria Cornetto",
+   "lat": 45.93245,
+   "lon": 11.17374,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): Drachenstartplatz"
+  },
+  {
+   "name": "Monte Creino (Nago)",
+   "lat": 45.90245,
+   "lon": 10.97749,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Monte Alpo (Idrosee)",
+   "lat": 45.80971,
+   "lon": 10.57629,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): 1650 m, Süd, offiziell; trentino.com: Malga Alpo"
+  },
+  {
+   "name": "Monte Baldo Colma (Malcesine)",
+   "lat": 45.78064,
+   "lon": 10.86263,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.–30.12.2026); visitmalcesine.com, funiviedelbaldo.it (30.12.2026): ≈ 1760 m, West oder Ost, knapp 1 km von der Bergstation"
+  },
+  {
+   "name": "Doss del Sabion (Pinzolo)",
+   "lat": 46.1665,
+   "lon": 10.8068,
+   "richtung": "S",
+   "quelle": "gulliver.it (Stand 2008): 2100 m, Süd, groß und leicht; Lage aus OSM-Gipfel"
+  },
+  {
+   "name": "Graun (Kurtatsch)",
+   "lat": 46.32958,
+   "lon": 11.21003,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Santa Giuliana (Levico)",
+   "lat": 46.00278,
+   "lon": 11.3103,
+   "quelle": "OSM (Auszug 28.–30.12.2026): Volo Libero Trentino"
+  },
+  {
+   "name": "Molveno Seeufer",
+   "lat": 46.13959,
+   "lon": 10.96559,
+   "quelle": "OSM (Auszug 28.–30.12.2026): offiziell, Schirm und Drachen"
+  },
+  {
+   "name": "Malcesine Club",
+   "lat": 45.78241,
+   "lon": 10.81783,
+   "quelle": "OSM (Auszug 28.–30.12.2026); visitmalcesine.com: Peler bis ≈ 11 Uhr, danach Ora"
+  },
+  {
+   "name": "Baitoni (Idrosee)",
+   "lat": 45.80628,
+   "lon": 10.52844,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  }
+ ]
+}

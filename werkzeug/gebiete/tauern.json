@@ -387,6 +387,12 @@
    "lat": 47.13881,
    "lon": 13.69827,
    "quelle": "ANNAHME, ebene freie Wiese aus Höhenmodell und OSM (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "St. Margarethen (Aineck)",
+   "lat": 47.0911,
+   "lon": 13.6612,
+   "quelle": "ANNAHME, ebene freie Felder an der Mur (1038 m) aus Höhenmodell und Luftbild (werkzeug/wiesen.mjs)"
   }
  ]
 }

@@ -12,7 +12,7 @@ await seite.evaluate(() => { document.getElementById("wMonat").value = "6"; docu
 await seite.waitForFunction(() => document.getElementById("karteLaden").hidden, null, { timeout: 40000 });
 await seite.addStyleTag({ content: "#karte { visibility: hidden !important; }" });
 const punkte = await seite.evaluate(async () => {
-  const k = window.__sim.karte, I = k.insel; k.ganz = () => {}; I.plaetze.forEach((p, i) => { I.fahnenArt[i * 4] = p.art === "start" ? 0.5 : 0; }); I.waehle(-1);
+  const k = window.__sim.karte, I = k.insel; k.ganz = () => {}; I.plaetze.forEach((p, i) => { I.fahnenArt[i * 4] = p.art === "start" ? 0.5 : 0; }); I.waehle(-1); k.gewaehlt = -1;
   Object.assign(k.soll, { x: -142000, z: 34000, g: 0.0, n: 0.42, a: 345000 }); Object.assign(k.ist, k.soll);          // Insel rechts, links Platz für die Schrift
   await new Promise((r) => setTimeout(r, 2500)); const aus = {};
   for (const s of k.schilder) if (s.p?.art === "start") (aus[s.p.gebiet] ||= [])[s.p.nr] = [+(s.sx / innerWidth).toFixed(4), +(s.sy / innerHeight).toFixed(4)];

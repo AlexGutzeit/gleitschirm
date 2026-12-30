@@ -56,6 +56,7 @@ const DT = 1 / 150;
 const parameter = new URLSearchParams(location.search);
 // Gebiet: ?gebiet=… oder zuletzt gewählt (Menü lädt die Seite mit dem neuen Gebiet neu)
 const GEBIETE = { koessen: "Kössen und Chiemgau (Unterberghorn, Hochries, Kampenwand, Hochfelln)", allgaeu: "Allgäu und Ammergau (Oberstdorf, Neunerköpfle, Tegelberg, Garmisch)",
+  vorarlberg: "Vorarlberg und Alpstein (Andelsbuch, Bezau, Diedamskopf, Pfänder, Schnifis, Ebenalp, Hoher Kasten)",
   tegernsee: "Isarwinkel bis Achensee (Brauneck, Blomberg, Tegernsee, Wallberg, Sudelfeld, Rofan)",
   salzburg: "Salzburger Land bis Dachstein (Gaisberg, Bischling, Schmittenhöhe, Zwölferhorn, Loser, Krippenstein, Planai)",
   pustertal: "Dolomiten bis Drautal (Gröden, Sella, Kronplatz, Sillian, Lienz, Emberger Alm)",

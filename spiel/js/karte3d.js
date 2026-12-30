@@ -211,7 +211,9 @@ export class Karte3D {
     for (const g of I.d.gebiete) {
       const P = I.plaetze.filter((p) => p.gebiet === g.id), x0 = Math.min(...P.map((p) => p.x)), x1 = Math.max(...P.map((p) => p.x)), z0 = Math.min(...P.map((p) => p.z)), z1 = Math.max(...P.map((p) => p.z)), x = (x0 + x1) / 2, z = (z0 + z1) / 2;
       const n = P.filter((p) => p.art === "start").length, weit = klemme(Math.hypot(x1 - x0, z1 - z0) * 1.35 + 22000, 38000, 1.45e5);      // höchstens so weit weg, dass die Startplätze schon stehen (stufeFahnen)
-      neu(g.name, "gebiet", x, z, I.hoehe(x, z), { weit, id: g.id, name: g.name }); const s = this.schilder.at(-1), e = document.createElement("small"); e.textContent = n; e.append(Object.assign(document.createElement("i"), { textContent: n === 1 ? " Startplatz" : " Startplätze" })); s.e.append(e); s.b = s.e.offsetWidth; s.h = s.e.offsetHeight;
+      neu("", "gebiet", x, z, I.hoehe(x, z), { weit, id: g.id, name: g.name }); const s = this.schilder.at(-1), e = document.createElement("small");
+      for (const [art, text] of [["lang", g.name], ["kurz", g.kurz ?? g.name]]) s.e.append(Object.assign(document.createElement("b"), { className: art, textContent: text }));      // hochkant am Handy gilt der kurze Name (stil.css)
+      e.textContent = n; e.append(Object.assign(document.createElement("i"), { textContent: n === 1 ? " Startplatz" : " Startplätze" })); s.e.append(e); s.b = s.e.offsetWidth; s.h = s.e.offsetHeight;
       this.zonen.set(g.id, { x, z, k: 0 });
     }
     I.plaetze.forEach((p, nr) => neu(p.name, p.art, p.x, p.z, p.y, { p, nr }));
@@ -233,6 +235,7 @@ export class Karte3D {
       v.set(s.x, s.y * u + I.gruppe.position.y, s.z).applyMatrix4(this.kam.matrixWorldInverse); s.vorn = v.z < -100; v.applyMatrix4(this.kam.projectionMatrix); s.sx = (v.x * 0.5 + 0.5) * W; s.sy = (0.5 - v.y * 0.5) * H; s.w = v.z;
       if (s.nr != null) { const g = this.gross * (s.p.art === "start" ? 1 : 0.74) * (s.nr === this.gewaehlt ? 1.35 : 1); s.lx = s.sx + g * 0.7 + 3; s.ly = s.sy - g * 0.8 - s.h / 2; } else if (s.art === "gebiet") { const w = s.weg || [0, 0]; s.lx = s.sx - s.b / 2 + w[0] * s.b; s.ly = s.sy - this.gross * 1.9 - s.h + w[1] * (s.h + 7); } else { s.lx = s.sx - s.b / 2; s.ly = s.sy - s.h / 2; }
     }
+    if (this.breiteGemessen !== W) { this.breiteGemessen = W; for (const s of this.schilder) if (s.art === "gebiet") { s.b = s.e.offsetWidth; s.h = s.e.offsetHeight; } }      // gedreht: langer oder kurzer Name
     if (neuOrdnen) {
       this.tOrdnen = jetzt + 140; const belegt = [], kopf = this.q("#karteSuche").getBoundingClientRect().bottom + 3;      // unter der Kopfzeile steht kein Name
       const rang = (s) => s.nr === this.gewaehlt ? 0 : s.nr != null && s.nr === this.ueber ? 1 : s.art === "gebiet" ? 2 : s.art === "start" ? 3 : s.art === "lande" ? 4 : 5, darf = (s) => s.nr === this.gewaehlt || s.nr != null && s.nr === this.ueber || (s.art === "gebiet" ? this.zonen.get(s.id).k < 0.5 : s.art === "start" ? s.p.k > 0.6 : s.art === "lande" ? s.p.k > 0.6 && a * this.schmal < 75000 : a > 24000);

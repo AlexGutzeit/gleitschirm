@@ -247,7 +247,8 @@ for (const s of G.stufen) {
   s.x = [Math.floor(lonZuKachel(s.lon[0], s.z)), Math.floor(lonZuKachel(s.lon[1], s.z))];
   s.y = [Math.floor(latZuKachel(s.lat[1], s.z)), Math.floor(latZuKachel(s.lat[0], s.z))];
 }
-for (const z of [...new Set(G.stufen.map((s) => s.z))].sort((a, b) => a - b)) {
+const NUR = process.argv.find((v) => v.startsWith("--nur="))?.slice(6).split(",").map(Number);      // --nur=11: nur diese Stufen neu (z. B. nach nachgeladenen Copernicus-Kacheln)
+for (const z of [...new Set(G.stufen.map((s) => s.z))].filter((z) => !NUR || NUR.includes(z)).sort((a, b) => a - b)) {
   const liste = stufenKacheln(G.stufen, z), hu = stufenHuelle(G.stufen, z), rechtecke = G.stufen.filter((s) => s.z === z).length;
   // jede feine Kachel braucht ihre Elternkachel, sonst erreicht die Verfeinerung im Spiel sie nie
   if (z > Math.min(...G.stufen.map((s) => s.z))) {
@@ -267,6 +268,7 @@ for (const z of [...new Set(G.stufen.map((s) => s.z))].sort((a, b) => a - b)) {
 if (diff.n) { const m = diff.s / diff.n; console.log(`DGM − Copernicus (z13–15): Mittel ${m.toFixed(1)} m, Streuung ${Math.sqrt(diff.ss / diff.n - m * m).toFixed(1)} m, ${diff.n} Punkte`); }
 if (diffSt.n) { const m = diffSt.s / diffSt.n; console.log(`amtlich Ausland − Copernicus (z13–15, abseits vom Rand): Mittel ${m.toFixed(1)} m, Streuung ${Math.sqrt(diffSt.ss / diffSt.n - m * m).toFixed(1)} m, ${diffSt.n} Punkte`); }
 if (TINI) console.log(`TINITALY: ${tiniTreffer} Punkte; Felder nicht geholt (dort Copernicus): ${tiniFehl.size}`);
+if (NUR) process.exit(0);        // Verzeichnisse und gebiet.json stehen schon
 writeFileSync(`${ZIEL}/../masken.json`, JSON.stringify(masken));
 writeFileSync(`${ZIEL}/../stufen.json`, JSON.stringify(G.stufen.map(({ z, x, y }) => ({ z, x, y }))));
 // Gebietsbeschreibung fürs Spiel

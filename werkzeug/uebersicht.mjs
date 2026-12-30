@@ -4,7 +4,7 @@
 // uebersicht.json (Ausschnitt in z11-Kacheln, Gebiete mit Start- und Landeplätzen samt Höhe und Startrichtung).
 // Höhen: vorhandene z11-Kacheln der Gebiete; Lücken im Rechteck aus Copernicus GLO-30 (blockweise gemittelt, gleicher Abzug wie hoehen.mjs).
 import "./rohdaten.mjs";
-import { GEBIETE } from "./gebietsliste.mjs";
+import { GEBIETE, KURZ } from "./gebietsliste.mjs";
 import { fromFile } from "geotiff";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -65,7 +65,7 @@ for (const g of alle) {
     return { ...e, richtung: rund((ri + 360) % 360) };
   };
   const st = [], la = []; for (const s of g.gebiet.startplaetze) st.push(await ort(s, true)); for (const s of g.gebiet.landeplaetze || []) la.push(await ort(s, false));
-  gebiete.push({ id: g.id, name: g.gebiet.name, untertitel: g.gebiet.untertitel, startplaetze: st, landeplaetze: la });
+  gebiete.push({ id: g.id, name: g.gebiet.name, kurz: KURZ[g.id] ?? g.gebiet.name, untertitel: g.gebiet.untertitel, startplaetze: st, landeplaetze: la });
 }
 writeFileSync(ZIEL + "uebersicht.json", JSON.stringify({ z: Z, x: x0, y: y0, nx, ny, breite: W, hoehe: H, luecken, gebiete }));
 console.log(`hoehe.gz ${(gz.length / 1e6).toFixed(2)} MB, ${gebiete.reduce((s, g) => s + g.startplaetze.length, 0)} Startplätze, ${gebiete.reduce((s, g) => s + g.landeplaetze.length, 0)} Landeplätze`);

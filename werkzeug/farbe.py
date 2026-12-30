@@ -470,6 +470,7 @@ def grobe_stufen(dunst_s, lut, t0):
             # die feinen Rechtecke; hier zählt deshalb überall die Höhe (ab ≈ 1500 m wächst in den Alpen kein Acker mehr)
             hoch = hoehenbild(z, x, y, lambda m: 230.0 * min(1.0, max(0.0, (m - 1300.0) / 400.0)) + 0.5).convert("L")
             b = Image.merge("RGB", fels_neutral(sommergruen(gruen_entblauen(b.point(dunst_s).split(), None), hoch, sommerziel(z, x, y)), hoch))
+            os.makedirs(f"{K}/bild/{z}/{x}", exist_ok=True)
             b.save(f"{K}/bild/{z}/{x}/{y}.jpg", "JPEG", quality=84, optimize=True)
             n += 1
         print(f"  z{z} fertig, {n} Kacheln  ({time.time() - t0:.0f} s)", flush=True)

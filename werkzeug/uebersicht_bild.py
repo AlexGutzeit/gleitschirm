@@ -3,10 +3,11 @@
 
 Aufruf:  python3 -I werkzeug/uebersicht_bild.py     (nach node werkzeug/uebersicht.mjs)
 Sentinel-2 cloudless 2016 (EOX, CC BY 4.0): die fertigen z11-Kacheln der Gebiete, verkleinert auf 128² je Kachel; in den Lücken des
-Rechtecks dieselbe Quelle mit der Farbtabelle der Dolomiten-Region (farbangleich.json). Höchstens 4 Anfragen je Sekunde, Rohbilder
+Rechtecks dieselbe Quelle, behandelt wie die Fernsicht der Gebiete (farbe.py: Farbtabelle und Dunstsockel der Dolomiten-Region, Sommergrün,
+neutraler Fels; die Höhen dafür kommen aus hoehe.gz), sonst stünde dort ein bräunlich violettes Rechteck. Höchstens 4 Anfragen je Sekunde, Rohbilder
 bleiben im Zwischenspeicher.
 """
-import sys, io, json, os, time, urllib.request
+import sys, array, gzip, importlib.util, io, json, os, time, urllib.request
 from PIL import Image
 
 if os.path.islink(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")) and not os.path.isdir(os.path.expanduser("~/.local/share/gleitschirm-daten/quellen")):
@@ -26,12 +27,52 @@ def roh(z, x, y):
     if not os.path.exists(p):
         time.sleep(0.25)
         r = urllib.request.Request(f"https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg", headers={"User-Agent": UA})
-        daten = urllib.request.urlopen(r, timeout=30).read()
+        for v in range(5):
+            try:
+                daten = urllib.request.urlopen(r, timeout=30).read()
+                break
+            except OSError:                     # abgerissene Verbindung: kurz warten, noch einmal
+                if v == 4:
+                    raise
+                time.sleep(3 * (v + 1))
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p + ".teil", "wb") as f:
             f.write(daten)
         os.replace(p + ".teil", p)
     return Image.open(p).convert("RGB")
+
+
+sys.argv = [sys.argv[0], "pustertal"]           # farbe.py liest das Gebiet beim Laden
+spec = importlib.util.spec_from_file_location("farbe", os.path.join(os.path.dirname(os.path.abspath(__file__)), "farbe.py"))
+farbe = importlib.util.module_from_spec(spec); spec.loader.exec_module(farbe)
+dunst = json.load(open(f"{K}/pustertal/dunst.json"))["sentinel2"]
+
+# Höhen der ganzen Insel (Zeilenunterschiede, erst alle hohen, dann alle niedrigen Bytes)
+W, H = d["breite"], d["hoehe"]
+b = gzip.decompress(open(f"{K}/uebersicht/hoehe.gz", "rb").read())
+hoehen = array.array("h", bytes(2 * W * H))
+for j in range(H):
+    v = 0
+    for q in range(j * W, (j + 1) * W):
+        v = (v + (b[q] << 8 | b[W * H + q])) & 65535
+        hoehen[q] = v - 65536 if v > 32767 else v
+
+
+def hoehenbild(z, x, y, f):
+    """wie farbe.hoehenbild, aber aus den Inselhöhen (64 Schritte je z11-Kachel)"""
+    i0, j0 = (x - d["x"]) * 64, (y - d["y"]) * 64
+    m = Image.new("F", (65, 65)); m.putdata([f(hoehen[(j0 + j) * W + i0 + i]) for j in range(65) for i in range(65)])
+    return m.resize((512, 512), Image.BILINEAR)
+
+
+farbe.hoehenbild = hoehenbild
+
+
+def luecke(x, y):
+    """Füllkachel wie in farbe.grobe_stufen"""
+    b = roh(11, x, y).point(lut).resize((512, 512), Image.BICUBIC)
+    hoch = hoehenbild(11, x, y, lambda m: 230.0 * min(1.0, max(0.0, (m - 1300.0) / 400.0)) + 0.5).convert("L")
+    return Image.merge("RGB", farbe.fels_neutral(farbe.sommergruen(farbe.gruen_entblauen(b.point(dunst).split(), None), hoch, farbe.sommerziel(11, x, y)), hoch))
 
 
 bild, geholt = Image.new("RGB", (d["nx"] * T, d["ny"] * T)), 0
@@ -42,7 +83,7 @@ for j in range(d["ny"]):
         if p:
             k = Image.open(p).convert("RGB")
         else:
-            k = roh(11, x, y).point(lut)
+            k = luecke(x, y)
             geholt += 1
         bild.paste(k.resize((T, T), Image.LANCZOS), (i * T, j * T))
 bild.save(f"{K}/uebersicht/bild.jpg", quality=84, optimize=True, progressive=True)
