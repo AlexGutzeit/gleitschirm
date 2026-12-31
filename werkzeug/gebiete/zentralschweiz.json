@@ -102,10 +102,10 @@
   },
   {
    "name": "Fronalpstock Gipfel (Stoos)",
-   "lat": 46.9693,
-   "lon": 8.6372,
+   "lat": 46.9694,
+   "lon": 8.6378,
    "richtung": "NO",
-   "quelle": "SHV-Infotafel „Fronalpstock“ (shv-fsvl.ch, 31.12.2026): 1900 m, NO–O, mittel"
+   "quelle": "SHV-Infotafel „Fronalpstock“ (shv-fsvl.ch, 31.12.2026): 1900 m, NO–O, mittel; 45 m neben das Gipfelhaus gelegt"
   },
   {
    "name": "Bietstöckli (Stoos)",
@@ -186,10 +186,10 @@
   },
   {
    "name": "Rotmoos (Einsiedeln)",
-   "lat": 47.10318,
-   "lon": 8.7743,
+   "lat": 47.1034,
+   "lon": 8.7744,
    "richtung": "NO",
-   "quelle": "SHV-Infotafel „Hummel“ (shv-fsvl.ch, 31.12.2026): 1045 m, Bise NO–O"
+   "quelle": "SHV-Infotafel „Hummel“ (shv-fsvl.ch, 31.12.2026): 1045 m, Bise NO–O; 25 m vom Waldrand weg gelegt"
   },
   {
    "name": "Ufem Tritt (Einsiedeln)",
@@ -228,10 +228,10 @@
   },
   {
    "name": "Rufiberg (Goldau)",
-   "lat": 47.08206,
-   "lon": 8.54586,
+   "lat": 47.0824,
+   "lon": 8.5455,
    "richtung": "NW",
-   "quelle": "OSM (Auszug 28.–30.12.2026): NW"
+   "quelle": "OSM (Auszug 28.–30.12.2026): NW; 40 m vom Waldrand weg gelegt"
   },
   {
    "name": "Balderen (Uetliberg)",
@@ -375,10 +375,10 @@
   },
   {
    "name": "Kiosk (Braunwald)",
-   "lat": 46.9385,
-   "lon": 8.998,
+   "lat": 46.93805,
+   "lon": 8.99826,
    "richtung": "S",
-   "quelle": "SHV-Infotafel „Braunwald“ (shv-fsvl.ch, 31.12.2026): 1242 m, SO–SW"
+   "quelle": "SHV-Infotafel „Braunwald“ (shv-fsvl.ch, 31.12.2026): 1242 m, SO–SW; 50 m den Hang hinab gelegt, sonst zwischen den Häusern"
   },
   {
    "name": "Froni (Mollis)",
@@ -389,17 +389,17 @@
   },
   {
    "name": "Kerenzer (Mollis)",
-   "lat": 47.1089,
-   "lon": 9.0837,
+   "lat": 47.10922,
+   "lon": 9.0835,
    "richtung": "NW",
-   "quelle": "SHV-Infotafel „Mollis“ (shv-fsvl.ch, 31.12.2026): 675 m, NW"
+   "quelle": "SHV-Infotafel „Mollis“ (shv-fsvl.ch, 31.12.2026): 675 m, NW; auf die Lichtung 35 m nördlich gelegt (Luftbild)"
   },
   {
    "name": "Durschlegi (Amden)",
-   "lat": 47.14611,
-   "lon": 9.11833,
+   "lat": 47.14649,
+   "lon": 9.12132,
    "richtung": "S",
-   "quelle": "SHV-Infotafel „Amden“ (shv-fsvl.ch, 31.12.2026): 1100 m, O–SW, bei NW bis W nie: Leethermik"
+   "quelle": "SHV-Infotafel „Amden“ (shv-fsvl.ch, 31.12.2026): 1100 m, O–SW, bei NW bis W nie: Leethermik; Tafelangabe auf Bogensekunden gerundet und im Wald; auf die Wiese östlich des Parkplatzes verlegt (Luftbild, 1061 m)"
   },
   {
    "name": "Hüsliberg (Schänis)",
@@ -431,17 +431,17 @@
   },
   {
    "name": "Maschgenkamm Süd (Flumserberg)",
-   "lat": 47.0694,
+   "lat": 47.069,
    "lon": 9.25355,
    "richtung": "S",
-   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 2000 m, S, N und W; 125 m nach Osten an den Südhang gerückt"
+   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 2000 m, S, N und W; 125 m nach Osten an den Südhang gerückt; 45 m vor die Bergstation gelegt"
   },
   {
    "name": "Maschgenkamm Nord (Flumserberg)",
-   "lat": 47.06985,
-   "lon": 9.25388,
+   "lat": 47.0705,
+   "lon": 9.2535,
    "richtung": "N",
-   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 2000 m, S, N und W; am Nordhang daneben"
+   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 2000 m, S, N und W; am Nordhang daneben; 60 m vor die Bergstation gelegt"
   },
   {
    "name": "Prodkamm (Flumserberg)",
@@ -507,15 +507,15 @@
   },
   {
    "name": "Euthal (Sihlsee)",
-   "lat": 47.0924,
-   "lon": 8.8187,
-   "quelle": "SHV-Infotafel „Euthal“ (shv-fsvl.ch, 31.12.2026): 890 m"
+   "lat": 47.09355,
+   "lon": 8.8174,
+   "quelle": "SHV-Infotafel „Euthal“ (shv-fsvl.ch, 31.12.2026): 890 m; am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Gross, Sportplatz (Sihlsee)",
-   "lat": 47.10732,
-   "lon": 8.77901,
-   "quelle": "SHV-Infotafel „Hummel“ (shv-fsvl.ch, 31.12.2026): 890 m"
+   "lat": 47.107,
+   "lon": 8.77885,
+   "quelle": "SHV-Infotafel „Hummel“ (shv-fsvl.ch, 31.12.2026): 890 m; am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Wäni Burg (Einsiedeln)",
@@ -537,21 +537,21 @@
   },
   {
    "name": "Bröchli (Zug Oberwil)",
-   "lat": 47.14932,
-   "lon": 8.51357,
-   "quelle": "SHV-Infotafel „Zugerberg“ (shv-fsvl.ch, 31.12.2026): 412 m"
+   "lat": 47.1495,
+   "lon": 8.51293,
+   "quelle": "SHV-Infotafel „Zugerberg“ (shv-fsvl.ch, 31.12.2026): 412 m; am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Naas (Unterägeri)",
-   "lat": 47.10255,
-   "lon": 8.63883,
-   "quelle": "SHV-Infotafel „Zugerberg“ (shv-fsvl.ch, 31.12.2026): 724 m"
+   "lat": 47.10174,
+   "lon": 8.63775,
+   "quelle": "SHV-Infotafel „Zugerberg“ (shv-fsvl.ch, 31.12.2026): 724 m; am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Goldau",
-   "lat": 47.0519,
-   "lon": 8.5436,
-   "quelle": "SHV-Infotafel „Rigi“ (shv-fsvl.ch, 31.12.2026)"
+   "lat": 47.0516,
+   "lon": 8.5439,
+   "quelle": "SHV-Infotafel „Rigi“ (shv-fsvl.ch, 31.12.2026); am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Oberrieden Hüenerbüel",
@@ -562,8 +562,8 @@
   {
    "name": "Unterleimbach (Uetliberg)",
    "lat": 47.3254,
-   "lon": 8.5062,
-   "quelle": "SHV-Infotafel „Uetliberg“ (shv-fsvl.ch, 31.12.2026): 560 m"
+   "lon": 8.50588,
+   "quelle": "SHV-Infotafel „Uetliberg“ (shv-fsvl.ch, 31.12.2026): 560 m; am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Gibswil",
@@ -627,21 +627,21 @@
   },
   {
    "name": "Gäsi (Walensee)",
-   "lat": 47.12333,
-   "lon": 9.10056,
-   "quelle": "SHV-Infotafel „Amden“ (shv-fsvl.ch, 31.12.2026): 424 m"
+   "lat": 47.1236,
+   "lon": 9.1007,
+   "quelle": "SHV-Infotafel „Amden“ (shv-fsvl.ch, 31.12.2026): 424 m; am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Rufi (Schänis)",
    "lat": 47.1834,
-   "lon": 9.0472,
-   "quelle": "SHV-Infotafel „Schänis“ (shv-fsvl.ch, 31.12.2026): 428 m"
+   "lon": 9.048,
+   "quelle": "SHV-Infotafel „Schänis“ (shv-fsvl.ch, 31.12.2026): 428 m; am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Walenstadt EXI",
-   "lat": 47.1235,
-   "lon": 9.3076,
-   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 424 m"
+   "lat": 47.12272,
+   "lon": 9.3046,
+   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 424 m; am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Unterwasser",

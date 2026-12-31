@@ -27,7 +27,8 @@ void main() { vFleck = fleck; vOrt = fleck.xy + position.xy * fleck.z * 1.32; vK
 varying vec2 vOrt; varying vec2 vKarte; varying vec4 vFleck;
 ${rauschGLSL}
 void main() {
-  float d = length(vOrt - vFleck.xy) / vFleck.z + (rausch(vOrt * 0.005) - 0.5) * 0.45 + (rausch(vOrt * 0.017 + 7.0) - 0.5) * 0.15;
+  // drei gegeneinander verdrehte Stufen: ein einzelnes, am Gitternetz ausgerichtetes Muster gab eckige Schatten (200-m-Kästen, 31.12.2026)
+  float d = length(vOrt - vFleck.xy) / vFleck.z + (rausch(mat2(0.8, 0.6, -0.6, 0.8) * vOrt * 0.0047) - 0.5) * 0.28 + (rausch(mat2(0.39, 0.92, -0.92, 0.39) * vOrt * 0.0091 + 3.0) - 0.5) * 0.22 + (rausch(vOrt * 0.019 + 7.0) - 0.5) * 0.14;
   float s = vFleck.w * (1.0 - smoothstep(0.82, 1.0, d));                                             // Halbschatten schmal (Sonnenscheibe 0,5°), Rand der Wolke etwas dünner
   gl_FragColor = vec4(s * (1.0 - smoothstep(0.84, 0.98, max(abs(vKarte.x), abs(vKarte.y)))), 0.0, 0.0, 1.0);      // zum Kartenrand auslaufen
 }` });
