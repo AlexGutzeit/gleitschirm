@@ -62,6 +62,7 @@ const parameter = new URLSearchParams(location.search);
 // Gebiet: ?gebiet=… oder zuletzt gewählt (Menü lädt die Seite mit dem neuen Gebiet neu)
 const GEBIETE = { koessen: "Kössen und Chiemgau (Unterberghorn, Hochries, Kampenwand, Hochfelln)", allgaeu: "Allgäu und Ammergau (Oberstdorf, Neunerköpfle, Tegelberg, Garmisch)",
   vorarlberg: "Vorarlberg und Alpstein (Andelsbuch, Bezau, Diedamskopf, Pfänder, Schnifis, Ebenalp, Hoher Kasten)",
+  zentralschweiz: "Zentralschweiz und Glarnerland (Rotenflue, Stoos, Hoch-Ybrig, Andermatt, Disentis, Flims, Braunwald, Amden)",
   tauern: "Innsbruck bis Gastein (Nordkette, Stubai, Oetz, Zillertal, Gerlos, Gastein, Lungau)",
   meran: "Davos bis Meran (Klosters, Unterengadin, Reschen, Vinschgau, Sölden, Passeier, Sterzing)",
   gardasee: "Gardasee und westliches Trentino (Malcesine, Monte Baldo, Etschtal, Molveno, Paganella, Val di Sole)",
