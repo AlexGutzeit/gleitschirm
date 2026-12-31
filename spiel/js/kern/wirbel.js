@@ -1,8 +1,8 @@
 // wirbel.js – Wirbelschleppe hinter jedem fliegenden Schirm. Ohne Zeichnung, läuft auch in Node (Prüfung: test/zusammenstoss.mjs).
 //
-// Wer Auftrieb macht, lässt hinter sich zwei gegenläufige Wirbelschläuche zurück (tragende Linie, Prandtl): Abstand b' = π/4 · Spannweite ≈ 7 m, Zirkulation
-// Γ = Last/(ρ·V·b') ≈ 12 m²/s. Zwischen ihnen strömt die Luft mit rund 1 m/s abwärts, außen daneben aufwärts, dicht am Kern dreht sie mit 2–3 m/s (Lamb-Oseen-Wirbel).
-// Das Paar sinkt mit Γ/(2π·b') ≈ 0,3 m/s, treibt mit dem Wind und zerfällt in bewegter Luft in rund einer viertel Minute [A]. Wer dicht hinter oder etwas
+// Wer Auftrieb macht, lässt hinter sich zwei gegenläufige Wirbelschläuche zurück (tragende Linie, Prandtl): Abstand b' = π/4 · Spannweite ≈ 8 m, Zirkulation
+// Γ = Last/(ρ·V·b') ≈ 11 m²/s. Zwischen ihnen strömt die Luft mit rund 1 m/s abwärts, außen daneben aufwärts, dicht am Kern dreht sie mit 2–3 m/s (Lamb-Oseen-Wirbel).
+// Das Paar sinkt mit Γ/(2π·b') ≈ 0,2 m/s, treibt mit dem Wind und zerfällt in bewegter Luft in rund einer viertel Minute [A]. Wer dicht hinter oder etwas
 // unter einem anderen fliegt, spürt es als Sacken und kurzes Rollen; nach gut hundert Metern ist es kaum noch da.
 import { dreh, v } from "./mathe.js";
 

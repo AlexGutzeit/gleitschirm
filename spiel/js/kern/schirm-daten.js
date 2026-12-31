@@ -13,7 +13,7 @@
 // Klapper: alphaKlapp = Anstellwinkel, unter dem die Eintrittskante einfällt · ausbreitung = wie weit ein Klapper zu den
 //   Nachbarn durchreißt (0…1) · oeffnen = Wiederöffnen je Sekunde ohne Zutun · pumpen = Zusatz durch Bremsbewegung ·
 //   cdTuch = Widerstand des eingefallenen Tuchs · tuchInnen = wo er angreift (0 außen … 1 Faltlinie; außen → dreht stärker weg) ·
-//   stallDaempfung = wie stark die noch schlaffe Kappe das Vorschießen nach dem Fullstall bremst (siehe flugmodell.js, geeicht nach dem
+//   stallDaempfung = wie stark die noch schlaffe Kappe das Vorschießen nach dem Fullstall bremst, Vielfaches von nickGrund (siehe flugmodell.js, geeicht nach dem
 //   Muster der EN 926-2: A bis 30°, B und C 30–60°)
 //   krawatte = Neigung, dass sich nach einem großen Klapper das Ohr in den Leinen verhängt (je Sekunde; gestreckte Flügel mit langen Enden öfter)
 //   ohrFest = so viel Grad tiefer klappt der Stabilo (geschlossene Zellen, Stabiloleine)
@@ -30,7 +30,8 @@ const GRUND = {
   rollDaempfung: 400,         // Nm·s je rad bei Trimmfahrt (Ersatz für Pilot/Leinen/Kappenverformung)
   pilotCdA: 0.30,             // m² Pilot + Gurtzeug (Liegegurtzeug)
   ohrAnteil: 0.37,            // Ohren: so viel der Halbspannweite klappt weg (≈ 26 % der Fläche)
-  cdOhr: 0.28,                // Widerstandsbeiwert des gefalteten, schlagenden Tuchs auf seine Fläche
+  cdOhr: 0.28,                // Widerstandsbeiwert des gefalteten, schlagenden Tuchs auf seine Fläche. Mit Gas sinkt der Schirm damit nur ≈ 2,8 m/s (Testberichte 3–4,5);
+                              // mehr Fläche oder Widerstand macht ihn aber nur langsamer und bringt ihn an den Sackflug → so gelassen
   bremsWeg: 75,               // cm Handweg bei voller Bremse im Modell (Hände oben → unter das Sitzbrett)
 };
 const PROFIL = { a0: 5.4, alpha0: -3.0, alphaMax: 11.5, bremseAlpha0: -20.0, bremseAlphaMax: -10, stallBreite: 3.0, cd0: 0.0160, k2: 0.010, clMinD: 0.3,
@@ -44,23 +45,23 @@ const KLASSEN = {
   A: { gruppe: "EN A – Einstieg", klasse: "EN A", leinen: 3, art: "Gutmütig: viel Bremsweg, öffnet Klapper schnell von selbst.",
     gierDaempfung: -0.045, gewichtWirkung: 1.25, stallDaempfung: 2.4, bremsTotweg: 0.12, beschleunigerOhr: 0.3, schraenkung: 4.0,
     profil: { alphaMax: 12.5, bremseAlphaMax: -8.5, cd0: 0.0190, cmAbriss: 0.18 },
-    klapp: { alphaKlapp: -3.6, ausbreitung: 0.40, oeffnen: 0.90, pumpen: 2.5, cdTuch: 0.33, tuchInnen: 0.08, ohrFest: 7, krawatte: 0.03 } },
+    klapp: { alphaKlapp: -3.6, ausbreitung: 0.40, oeffnen: 0.90, pumpen: 2.5, cdTuch: 0.41, tuchInnen: 0.08, ohrFest: 7, krawatte: 0.03 } },
   B1: { gruppe: "EN B – unterer Bereich", klasse: "EN B", leinen: 3, art: "Ruhig und unkompliziert, etwas mehr Leistung.",
     gierDaempfung: -0.041, gewichtWirkung: 1.28, stallDaempfung: 2.0, bremsTotweg: 0.10, beschleunigerOhr: 0.35, schraenkung: 4.3,
     profil: { alphaMax: 12.2, bremseAlphaMax: -8.8, cd0: 0.0180, cmAbriss: 0.20 },
-    klapp: { alphaKlapp: -3.6, ausbreitung: 0.45, oeffnen: 0.88, pumpen: 2.5, cdTuch: 0.33, tuchInnen: 0.06, ohrFest: 7, krawatte: 0.05 } },
+    klapp: { alphaKlapp: -3.6, ausbreitung: 0.45, oeffnen: 0.88, pumpen: 2.5, cdTuch: 0.41, tuchInnen: 0.06, ohrFest: 7, krawatte: 0.05 } },
   B2: { gruppe: "EN B – oberer Bereich", klasse: "EN B", leinen: 3, art: "Streckenschirm mit Reserven: wendig, dreht nach Klappern spürbar weg.",
     gierDaempfung: -0.038, gewichtWirkung: 1.3, stallDaempfung: 1.6, bremsTotweg: 0.09, beschleunigerOhr: 0.45, schraenkung: 4.6,
     profil: { alphaMax: 12.0, bremseAlphaMax: -9.0, cd0: 0.0170, cmAbriss: 0.22 },
-    klapp: { alphaKlapp: -3.6, ausbreitung: 0.50, oeffnen: 0.83, pumpen: 2.7, cdTuch: 0.31, tuchInnen: 0.05, ohrFest: 6, krawatte: 0.08 } },
+    klapp: { alphaKlapp: -3.6, ausbreitung: 0.50, oeffnen: 0.83, pumpen: 2.7, cdTuch: 0.37, tuchInnen: 0.05, ohrFest: 6, krawatte: 0.08 } },
   C3: { gruppe: "EN C – Dreileiner und 2,5-Leiner", klasse: "EN C", leinen: 3, art: "Sportlich und wendig, verlangt aktives Fliegen.",
     gierDaempfung: -0.036, gewichtWirkung: 1.3, stallDaempfung: 1.4, bremsTotweg: 0.08, beschleunigerOhr: 0.5, schraenkung: 4.8,
     profil: { alphaMax: 11.8, bremseAlphaMax: -9.3, cd0: 0.0162, cmAbriss: 0.24 },
-    klapp: { alphaKlapp: -3.7, ausbreitung: 0.55, oeffnen: 0.80, pumpen: 3.0, cdTuch: 0.29, tuchInnen: 0.05, ohrFest: 6, krawatte: 0.12 } },
+    klapp: { alphaKlapp: -3.7, ausbreitung: 0.55, oeffnen: 0.80, pumpen: 3.0, cdTuch: 0.34, tuchInnen: 0.05, ohrFest: 6, krawatte: 0.12 } },
   C2: { gruppe: "EN C – Zweileiner", klasse: "EN C", leinen: 2, art: "Schnell und stabil im Gas: klappt selten, dann aber deutlich.",
     gierDaempfung: -0.035, gewichtWirkung: 1.3, stallDaempfung: 1.35, bremsTotweg: 0.08, beschleunigerOhr: 0.6, schraenkung: 5.0,
     profil: { alphaMax: 11.5, bremseAlphaMax: -9.6, cd0: 0.0155, cmAbriss: 0.25 },
-    klapp: { alphaKlapp: -3.8, ausbreitung: 0.60, oeffnen: 0.78, pumpen: 3.0, cdTuch: 0.28, tuchInnen: 0.05, ohrFest: 6, krawatte: 0.16 } },
+    klapp: { alphaKlapp: -3.8, ausbreitung: 0.60, oeffnen: 0.78, pumpen: 3.0, cdTuch: 0.31, tuchInnen: 0.05, ohrFest: 6, krawatte: 0.16 } },
   D: { gruppe: "EN D – Zweileiner", klasse: "EN D", leinen: 2, art: "Hohe Leistung, kurzer Bremsweg: Klapper und Abriss brauchen sofort den Piloten.",
     gierDaempfung: -0.032, gewichtWirkung: 1.3, stallDaempfung: 1.0, bremsTotweg: 0.06, beschleunigerOhr: 0.7, schraenkung: 5.0,
     profil: { alphaMax: 11.5, bremseAlphaMax: -12.0, cd0: 0.0138, cmAbriss: 0.30 },
@@ -77,8 +78,11 @@ function schirm(id, kl, name, [flaecheFlach, streckungFlach, flaecheProj, zellen
   return { name, hinweis: "Nachbildung aus veröffentlichten Maßen, nicht vom Hersteller.", ...GRUND, ...k,
     flaecheFlach, streckungFlach, streckungProj: extra.streckungProj, zellen, gewichtSchirm, startgewicht,
     leinenHoehe: +(5.0 + 0.245 * spann).toFixed(2),      // m Karabiner → Kappenmitte; Verhältnis wie beim Codex (8,19 m [H]) [A]
-    // Nicken dämpft mit Fläche × Flächentiefe² (= Fläche² / Streckung): tiefe Einsteigerflügel stärker als schmale Wettkampfflügel; Nm·s je rad [A]
-    nickDaempfung: Math.round(900 + 8 * flaecheFlach ** 2 / streckungFlach),
+    // Nicken dämpft mit Fläche × Flächentiefe² (= Fläche² / Streckung): tiefe Einsteigerflügel stärker als schmale Wettkampfflügel; Nm·s je rad.
+    // Ersatz für die Dämpfung des gekrümmt angeströmten Profils (allein ≈ 330–650) und für Pilot, Leinen und Tuch. Geeicht an der Kippschwelle der Steilspirale:
+    // Mit vollem Gewicht und gut halbem Bremsweg geht der Schirm in zwei, drei Umdrehungen auf die Nase, darunter kreist er (klassen.mjs --eichen=spirale).
+    // nickGrund: Bezug für die schlaffe Kappe nach dem Abriss (stallDaempfung) und die Ausleitung des B-Stalls
+    nickDaempfung: Math.round(675 + 6 * flaecheFlach ** 2 / streckungFlach), nickGrund: Math.round(900 + 8 * flaecheFlach ** 2 / streckungFlach),
     ziel: { trimm: ziel[0], vollgas: ziel[1], gleiten: ziel[2], minSinken: ziel[3] },
     farben: { a: farben[0], b: farben[1], c: farben[2], muster: farben[3] },
     einstellwinkel: 1.5, leinenCdA: 0.18, beschleunigerWinkel: 5,   // Startwerte, bis geeicht ist

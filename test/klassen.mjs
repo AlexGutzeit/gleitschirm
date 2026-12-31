@@ -2,6 +2,7 @@
 // Fullstall, Steilspirale. Zeigt, ob das Verhalten zur eingetragenen Klasse passt (Nachbildung, keine Zulassungsprüfung!).
 // Aufruf: node test/klassen.mjs [kennung …] [--eichen] [--kurz]
 //   --eichen: Einstellwinkel, Leinenwiderstand und Beschleuniger so suchen, dass Trimmfahrt, Gleitzahl und Höchstfahrt stimmen
+//   --eichen=spirale: nur die Nickdämpfung an der Kippschwelle der Steilspirale suchen (gehört bei --eichen dazu)
 //   --schreiben: diese Werte in kern/schirm-eichung.js eintragen
 import { SCHIRME, PILOT, pilotFuer } from "../spiel/js/kern/schirm-daten.js";
 import { EICHUNG } from "../spiel/js/kern/schirm-eichung.js";
@@ -9,7 +10,7 @@ import fs from "node:fs";
 import { baueSchirm, startZustand, schritt, messwerte } from "../spiel/js/kern/flugmodell.js";
 import { lageWinkel } from "../spiel/js/kern/mathe.js";
 const RUHE = { x: 0, y: 0, z: 0 }, ruhig = () => RUHE, DT = 1 / 100;
-const args = process.argv.slice(2), eichen = args.includes("--eichen"), kurz = args.includes("--kurz");
+const args = process.argv.slice(2), nurSpirale = args.includes("--eichen=spirale"), eichen = args.includes("--eichen") || nurSpirale, kurz = args.includes("--kurz");
 const wahl = args.filter((a) => !a.startsWith("--"));
 
 const start = (S, ein = {}, sek = 15) => { const z = startZustand(S, { x: 0, y: 1200, z: 0 }, 0, 10.8); z.wuerfel = () => 1; for (let t = 0; t < sek; t += DT) schritt(S, z, ein, ruhig, DT); return z; };
@@ -85,6 +86,14 @@ function trudeln(S) {
 }
 
 // Einstellwinkel → Trimmfahrt, Leinenwiderstand → Gleitzahl, Beschleunigerwinkel → Höchstfahrt (alles bei Startgewicht des Piloten)
+// Geht der Schirm mit vollem Gewicht und so viel Innenbremse binnen drei Umdrehungen auf die Nase (Sinken über 8 m/s)? Aus 1500 m Höhe
+export function kippt(S, bremse) {
+  const z = startZustand(S, { x: 0, y: 1500, z: 0 }, 0, 10.8); z.wuerfel = () => 1; for (let t = 0; t < 8; t += DT) schritt(S, z, {}, ruhig, DT);
+  for (let t = 0, w = 0; t < 50 && w < 1080; t += DT) { schritt(S, z, { bremseR: Math.min(bremse, t * 0.5), gewicht: 1 }, ruhig, DT); const m = messwerte(S, z, ruhig); w += Math.abs(m.drehrate) * DT; if (-m.vario > 8) return true; }
+  return false;
+}
+const KIPPT = { "EN A": 0.57, "EN B": 0.54, "EN C": 0.52, "EN D": 0.48, CCC: 0.46 };       // Anteil des Bremswegs, bei dem es kippen soll [A]
+export function eicheSpirale(d, pilot) { let lo = 0.5 * d.nickGrund, hi = 1.15 * d.nickGrund; for (let i = 0; i < 7; i++) { d.nickDaempfung = Math.round((lo + hi) / 2); if (kippt(baueSchirm(d, pilot), KIPPT[d.klasse])) hi = d.nickDaempfung; else lo = d.nickDaempfung; } }
 export function eiche(d, pilot) {
   const suche = (lo, hi, n, setze, zuTief) => { for (let i = 0; i < n; i++) { const m = (lo + hi) / 2; setze(m); if (zuTief()) lo = m; else hi = m; } const m = (lo + hi) / 2; setze(m); return m; };
   if (![d.einstellwinkel, d.leinenCdA, d.beschleunigerWinkel, mittel(baueSchirm(d, pilot), {}, 6, 2).v].every(Number.isFinite)) throw new Error("Eichung: Startwerte oder Flug ohne gültige Zahl");
@@ -107,9 +116,9 @@ export { klapper, frontklapper, fullstall, spirale, trudeln, kreise, abrissweg }
 if (import.meta.url === `file://${process.argv[1]}`) for (const [k, roh] of Object.entries(SCHIRME)) {
   if (wahl.length && !wahl.includes(k)) continue;
   const d = structuredClone(roh), pilot = pilotFuer ? pilotFuer(d) : PILOT;
-  if (eichen) { eiche(d, pilot); neu[k] = { einstellwinkel: d.einstellwinkel, leinenCdA: d.leinenCdA, beschleunigerWinkel: d.beschleunigerWinkel }; if (args.includes("--schreiben")) schreibe(neu); }
+  if (eichen) { if (!nurSpirale) eiche(d, pilot); eicheSpirale(d, pilot); neu[k] = { nickDaempfung: d.nickDaempfung, einstellwinkel: d.einstellwinkel, leinenCdA: d.leinenCdA, beschleunigerWinkel: d.beschleunigerWinkel }; if (args.includes("--schreiben")) schreibe(neu); }
   const S = baueSchirm(d, pilot), L = leistung(S), f = (r) => `${r.v.toFixed(1)} km/h ${r.si.toFixed(2)} m/s GZ ${r.gz.toFixed(1)}`;
-  console.log(`\n=== ${k}: ${d.name} (${d.klasse}, ${String(d.leinen).replace(".", ",")}-Leiner), ${S.masse} kg${eichen ? `  → einstellwinkel ${d.einstellwinkel}, leinenCdA ${d.leinenCdA}, beschleunigerWinkel ${d.beschleunigerWinkel}` : ""}`);
+  console.log(`\n=== ${k}: ${d.name} (${d.klasse}, ${String(d.leinen).replace(".", ",")}-Leiner), ${S.masse} kg${eichen ? `  → nickDaempfung ${d.nickDaempfung} (${(d.nickDaempfung / d.nickGrund).toFixed(2)}), einstellwinkel ${d.einstellwinkel}, leinenCdA ${d.leinenCdA}, beschleunigerWinkel ${d.beschleunigerWinkel}` : ""}`);
   console.log(`  Trimm ${f(L.trimm)} | halb ${f(L.halb)} | Vollgas ${f(L.voll)}${L.voll.z.geklappt > 0.02 ? " KLAPPT" : ""} | min. Sinken ${L.min.si.toFixed(2)} bei ${L.min.v.toFixed(0)} km/h (Bremse ${L.min.b})   Ziel ${d.ziel.trimm}/${d.ziel.vollgas} km/h, ${d.ziel.minSinken} m/s, GZ ${d.ziel.gleiten}`);
   if (kurz) continue;
   console.log(`  Abriss bei ${(abrissweg(S) * 100).toFixed(0)} % Bremse | Kreise: Gewicht ${kreise(S, { gewicht: 1 })}, 30 %+G ${kreise(S, { bremseR: 0.3, gewicht: 1 })}, 45 %+G ${kreise(S, { bremseR: 0.45, gewicht: 1 })}, 60 %+G ${kreise(S, { bremseR: 0.6, gewicht: 1 })}`);

@@ -23,8 +23,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   let schlecht = 0; const soll = (name, ist, erwartet) => { const ok = ist === erwartet; if (!ok) schlecht++; console.log(`  ${ok ? "ok  " : "FEHLER"} ${name}: ${ist || "keine"}`); }; console.log("\nMeldung");
   for (const id of arten) { const S = baueSchirm(SCHIRME[id], pilotFuer(SCHIRME[id]));
     for (const [name, luft, ein, erwartet] of [["Abwindkante quer", (p) => ({ x: 0, y: p.z > -260 ? 5 : -3, z: 0 }), { beschleuniger: 0.5 }, "front"], ["Fallböe links", (p, t) => ({ x: 0, y: p.x < -1 && p.z < -260 && p.z > -285 ? -7 : 0, z: 0 }), {}, "links"], ["Fallböe rechts", (p, t) => ({ x: 0, y: p.x > 1 && p.z < -260 && p.z > -285 ? -7 : 0, z: 0 }), {}, "rechts"], ["Ohren angelegt", () => ({ x: 0, y: 0, z: 0 }), { ohren: 1 }, ""]]) {
-      const z = startZustand(S, { x: 0, y: 1500, z: 0 }, 0, 10.8), F = {}, folge = []; z.wuerfel = () => 1; let war = false;
-      for (let t = 0; t < 50; t += DT) { schritt(S, z, war ? {} : ein, luft, DT); const a = klapperArt(S, z, F); if (a) war = true; if (a && folge.at(-1) !== a) folge.push(a); }
+      const z = startZustand(S, { x: 0, y: 1500, z: 0 }, 0, 10.8), F = {}, folge = []; z.wuerfel = () => 1; let war = false, ruhe = 0;      // bis der Schirm nach dem ersten Klapper 8 s lang ruhig fliegt; Hochleister klappen ohne Pilot mehrfach nach
+      for (let t = 0; t < (war ? 240 : 50) && ruhe < 8; t += DT) { schritt(S, z, war ? {} : ein, luft, DT); ruhe = war && z.geklappt < 0.05 ? ruhe + DT : 0; const a = klapperArt(S, z, F); if (a) war = true; if (a && folge.at(-1) !== a) folge.push(a); }
       soll(`${id} ${name}${folge.length > 1 ? ` (danach noch: ${folge.slice(1).join(", ")})` : ""}`, folge[0] || "", erwartet); soll(`${id} ${name}, danach`, klapperArt(S, z, F), ""); } }
   console.log(schlecht ? `${schlecht} Abweichungen` : "alles in Ordnung"); process.exitCode = schlecht ? 1 : 0;
 }

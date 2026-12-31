@@ -103,3 +103,15 @@ Abstiegshilfen (Sinkwerte und Ablauf; nur Zahlen übernommen): https://flybubble
 https://www.manualslib.com/manual/1867500/Nova-Ra.html?page=47 , https://www.manualslib.com/manual/2501739/Nova-Susi.html?page=12 ,
 https://shgc.org.uk/news/835e67b1-5aeb-4df1-ba89-c1350ac16620 , https://papillon.de/press/show.php?id=721 .
 
+### Fachliteratur zum Schirm (Abgleich 31.12.2026; nur Zahlen und Sachverhalte übernommen)
+
+- DHV-info 174, Test- und Klapperberichte: https://www.dhv.de/media/DHVmagazin/Archiv/2012/dhvinfo174.pdf
+- EN 926-2 (öffentlicher Entwurf, Manöver und Messgrößen): https://xcmag.com/wp-content/uploads/2012/08/DraftEN926-2.pdf
+- DHV-Betriebsanweisung 2905 (Prüfwerte eines Schirms): https://service.dhv.de/dbfiles/tmo/betriebsanweisungen/B_GS-01-2905-24.pdf
+- Benedetti 2012 (Längsdynamik): https://repositorio.ufmg.br//bitstreams/41ade2ec-9281-41d7-9a9d-3c7998f8ffb7/download
+- Heatwole (Aufbau und Beiwerte, `glidersim`): https://pfheatwole.github.io/thesis/paraglider_components.html , https://github.com/pfheatwole/glidersim
+- Belloc 2016 (Windkanal, Kappe mit Leinen): https://hal.archives-ouvertes.fr/hal-01450388/file/Belloc_16637.pdf
+- Ward u. a. 2014 (Gewichtssteuerung): https://www.camm.gatech.edu/images/9/9c/Ward_2014_ParafoilControlUsingPayloadWeightShift.pdf
+- Toglia u. a. (Scheinmasse): https://rosa.uniroma1.it/rosa00/dis_technical_reports/article/download/8850/8821
+- Sheldahl & Klimas 1981 (Profile bis 180° Anstellwinkel): https://www.osti.gov/servlets/purl/6548367
+

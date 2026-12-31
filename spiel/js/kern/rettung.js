@@ -2,7 +2,7 @@
 //
 // Die Kappe des Rettungsschirms ist ein eigener Massenpunkt mit Widerstand in der Luft, der Pilot hängt an einem Seil daran (Schultern).
 //   Wurf: Der Pilot wirft den Innencontainer mit ≈ 8 m/s seitlich nach hinten; nach ≈ 1 s sind Verbindungsleine und Fangleinen gestreckt.
-//   Füllen: braucht einen Weg durch die Luft von rund drei Durchmessern (Füllzeit n·D/V, Knacke) – aus der Spirale geht er schneller auf als aus dem Trimmflug.
+//   Füllen: braucht einen Weg durch die Luft von rund drei Durchmessern (Füllzeit n·D/V; n = 3 an gemessene Öffnungszeiten angepasst) – aus der Spirale geht er schneller auf als aus dem Trimmflug.
 //   Sinken: Größe wie im Handel zum Startgewicht gewählt, 5,3 m/s auf 1000 m (Norm EN 12491: höchstens 5,5 m/s) [A].
 //   Danach holt der Pilot den Gleitschirm ein (B-Leinen), sonst zieht er gegen den Retter („Scherenstellung"): Die Kappe verliert ihre Füllung und hängt als
 //   Bündel neben ihm. Der Rettungsschirm selbst ist nicht steuerbar.

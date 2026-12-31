@@ -14,7 +14,8 @@ Dateien: `spiel/js/kern/flugmodell.js`, `schirm-daten.js`, `schirm-eichung.js`, 
   Regel „wenn Bremse über x, dann Stall“.
 - **Induzierte Strömung:** Traglinie auf dem Bogen. An jeder Stücksgrenze geht ein Wirbel ab, dessen Stärke der Sprung der
   Zirkulation ist, verzögert um den Aufbau des Nachlaufs.
-- **Mitbewegte Luft:** die eingeschlossene Luft (träge, aber ohne Gewicht) und die Scheinmasse stecken in der Massenmatrix.
+- **Mitbewegte Luft:** die eingeschlossene Luft (träge, aber ohne Gewicht) und die Scheinmasse stecken in der Massenmatrix. Beim Codex L sind das rund 8 kg
+  Luft in der Kappe und knapp 40 kg senkrechte Scheinmasse.
 - **Strömungsabriss mit Verzug:** Die Strömung löst sich nicht im selben Augenblick ab, in dem der Anstellwinkel zu groß wird, und
   legt sich verzögert wieder an.
 - **Klapper:** Fällt der Anstellwinkel eines Stücks zu tief, klappt es ein und reißt Nachbarn mit. Geöffnet wird von innen nach außen
@@ -36,37 +37,66 @@ Zur Wahl stehen 21 Schirme von EN A bis CCC. Fläche, Streckung, Zellen, Gewicht
 geschätzt. `test/klassen.mjs` stellt für jeden Schirm Einstellwinkel, Leinenwiderstand und Beschleunigerweg so ein, dass das Modell
 diese Werte fliegt, und misst danach das Verhalten. Es sind Nachbildungen; kein Hersteller hat sie geprüft.
 
-Was dabei herauskommt (110 kg Startgewicht, Pilot greift nicht ein; Drehung bis zum Abfangen, Vorschießen der Kappe):
+Dazu stellt es die Nickdämpfung so ein, dass jeder Schirm bei einem festen Bremsweg in die Steilspirale kippt (siehe unten).
+
+Was dabei herauskommt (110 kg Startgewicht, Pilot greift nicht ein; Drehung bis zum Abfangen, Vorschießen der Kappe, Höhenverlust):
 
 | Klasse | Klapper 50 % | Klapper 75 % |
 |---|---|---|
-| A | 39–40° | 62–70° weg, 27° vor |
-| B niedrig | 42–47° | 77–83° weg, 26–34° vor |
-| B hoch | 46–61° | 96–106° weg, 33–43° vor |
-| C | 64–86° | 71–114° weg, 43–53° vor |
-| D | 109–122° | 176–189° weg, 47–52° vor |
-| CCC | 106–132° | 189–200° weg, 40–46° vor, öffnet nicht von allein |
+| A | 43–46° weg | 88–104° weg, 31–33° vor, 39–41 m |
+| B niedrig | 49–58° weg | 67–126° weg, 31–37° vor, 35–45 m |
+| B hoch | 57–74° weg | 79–122° weg, 37–42° vor, 39–44 m |
+| C | 69–88° weg | 93–152° weg, 43–47° vor, 45–52 m |
+| D | 111–125° weg | 166–211° weg, 44–50° vor, 58–60 m |
+| CCC | 137–147° weg | 186–197° weg, 41–48° vor, 57–60 m |
 
-Zum Vergleich die veröffentlichten Prüfberichte beim 75-%-Klapper: A dreht weniger als 90° weg und nickt 15–45° vor, B und C liegen meist
-bei 90–180° und 15–45°, einzelne C-Zweileiner bei 45–60°.
+Zum Vergleich: Loggermessungen (DHV-info 174) geben beim 75-%-Klapper über die volle Tiefe für gutmütige A-Schirme 45–55° Vornicken, 90–180° Wegdrehen
+und 30–39 m, für einfache B 45–65°, 90–270° und 30–49 m, für sportliche B 55–75°, 90–360° und 40–69 m. Wegdrehen und Höhenverlust treffen das, das
+Vornicken der A- und B-Schirme bleibt im Spiel 10–15° darunter. D und CCC klappen oft auf der Gegenseite nach und brauchen dann Hilfe vom Piloten.
 
 Vorschießen beim Ausleiten aus dem Fullstall, einmal wie im Zulassungstest (Bremsen zügig frei, kein Abfangen), einmal vorgefüllt und abgefangen:
 
 | Klasse | wie im Test | abgefangen |
 |---|---|---|
-| A | 30–32° | 27° |
-| B | 34–42° | 27–30° |
-| C | 43–45° | 28–29° |
-| D | 49–51° | 27–28° |
-| CCC | 54–56°, dabei große Frontklapper | 27–30° |
+| A | 30–31° | 26–27° |
+| B | 33–41° | 27–29° |
+| C | 42–44° | 27–29° |
+| D | 48–51° | 27–28° |
+| CCC | 53–55°, dabei große Frontklapper | 26–29° |
 
 Die Unterschiede zwischen den Klassen kommen hier zum Teil aus einem Ersatzterm: Solange die Kappe nach dem Abriss noch leer ist, dämpft ein
-Beiwert je Klasse das Vornicken. Er ist an den Prüfberichten ausgerichtet, nicht gerechnet.
+Beiwert je Klasse das Vornicken. Er ist an den Prüfberichten ausgerichtet, nicht gerechnet. Nach einem Klapper wirkt er nicht, da bleibt der Rest der
+Kappe prall.
+
+**Steilspirale:** Sie hat im Modell eine Kippschwelle. Darunter kreist der Schirm steil, aber gleichmäßig, darüber geht er in zwei, drei Umdrehungen auf
+die Nase. Mit vollem Gewicht liegt die Schwelle bei 57 % des Bremswegs (A), 54 % (B), 52 % (C), 48 % (D) und 46 % (CCC). Die Reihenfolge ist belegt,
+die Zahlen sind gewählt [A]. Base 2 und Leopard bleiben im Prüfprogramm unter 14 m/s Sinken.
+
+### Abgleich mit der Fachliteratur (31.12.2026)
+
+Alle Beiwerte und Annahmen des Schirms wurden gegen Windkanal, Flugmessungen und Prüfnormen gehalten. Geändert hat sich:
+
+| Was | vorher | jetzt | Grund |
+|---|---|---|---|
+| eingeschlossene Luft (Codex L) | 6 kg | 8 kg | Volumen eines 18-%-Profils |
+| Scheinmasse senkrecht | 0,75 · πρc²/4 | 0,84 | Barrows, Streckung der Kappe |
+| Dämpfung nach einem Klapper | wie nach einem Abriss | nur die normale | Loggermessungen: Der Schirm nickt schneller |
+| Nickdämpfung | nur nach Fläche und Streckung | je Schirm 71–115 % davon | Kippschwelle der Steilspirale |
+| Widerstand des eingefallenen Tuchs | A 0,33 … CCC 0,28 | A 0,41 … CCC 0,28 | Wegdrehen und Höhenverlust |
+| Last (g), die das Eintwisten bremst | am Schwerpunkt von Schirm und Pilot | am Piloten | dort hängt er; in der Spirale 0,3–0,5 g mehr |
+
+Bestätigt haben sich unter anderem Auftriebsanstieg, größter Auftrieb, Profil- und induzierter Widerstand, das Verhalten beim Schieben (Windkanal von
+Belloc), Roll- und Gierdämpfung und die Zeitkonstanten beim Ablösen der Strömung.
 
 ### Bekannte Schwächen
 
 - Leinen sind immer gespannt. Die Kappe verformt sich nur durch Bremse, Klapper, Verhänger und Abriss.
-- Nick-, Roll- und Gierdämpfung und die Wirkung der Gewichtsverlagerung enthalten Ersatzterme.
+- Nick-, Roll- und Gierdämpfung und die Wirkung der Gewichtsverlagerung enthalten Ersatzterme. Die Nickdämpfung ist größer, als die Strömung am Profil allein
+  hergibt; der Rest steht für Pilot, Leinen und nachgiebiges Tuch.
+- Angelegte Ohren mit Vollgas sinken im Spiel mit 2,7–3,0 m/s, Testberichte nennen 3–4,5 m/s. Mehr Fläche oder Widerstand macht den Schirm im Modell nur
+  langsamer und bringt ihn an den Sackflug, deshalb bleibt es so.
+- Aus dem B-Stall schießen die A-Schirme 34° vor, Tests zeigen 15–30°.
+- Die Last in der Steilspirale ist vermutlich 15–25 % zu klein.
 
 ### Quellen
 
@@ -76,6 +106,14 @@ Beiwert je Klasse das Vornicken. Er ist an den Prüfberichten ausgerichtet, nich
 - Zhao, Tao, Sun, Sun 2023, Automatika 64(2), 291–303, Tab. 1: Cn_r = −0,012, Cl_p = −0,08
 - Belloc 2015, J. Aircraft 52(2), Windkanal eines steifen Gleitschirm-Referenzflügels; ausgewertet in Heatwole, „glidersim“, Kap. 9
 - Lissaman & Brown 1993: Scheinmasse von Gleitfallschirmen
+- [Heatwole: Bauteile eines Gleitschirmmodells](https://pfheatwole.github.io/thesis/paraglider_components.html) (Luft in der Kappe, Scheinmasse nach Barrows, Leinen)
+  und [glidersim](https://github.com/pfheatwole/glidersim) (Profilbeiwerte mit Bremse)
+- [Belloc u. a. 2016](https://hal.archives-ouvertes.fr/hal-01450388/file/Belloc_16637.pdf): Strömungsrechnung am Gleitschirmprofil
+- [Benedetti: Flugmechanik des Gleitschirms](https://repositorio.ufmg.br//bitstreams/41ade2ec-9281-41d7-9a9d-3c7998f8ffb7/download): Perioden und Dämpfung des Nickens
+- [Ward 2014](https://www.camm.gatech.edu/images/9/9c/Ward_2014_ParafoilControlUsingPayloadWeightShift.pdf) und
+  [Toglia](https://rosa.uniroma1.it/rosa00/dis_technical_reports/article/download/8850/8821): Beiwerte aus Flugversuchen (Rollen, Gieren, Schieben)
+- [DHV-info 174](https://www.dhv.de/media/DHVmagazin/Archiv/2012/dhvinfo174.pdf): Loggermessungen zu Klappern, Ohren, B-Stall und Spirale nach Klassen
+- [EN 926-2, Entwurf](https://xcmag.com/wp-content/uploads/2012/08/DraftEN926-2.pdf): Prüfflüge und Grenzen der Klassen
 
 ## Luft
 
@@ -185,6 +223,9 @@ Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht 
   In ruhiger Luft weicht die Fahrt höchstens 0,1 km/h ab, das Sinken höchstens 0,03 m/s.
 - Am Steuer sitzen Regeln. Die Hände merken nur, was ein Pilot merkt: Vario, Kurs, Lage, Hangabstand. Der Kopf wählt das nächste Ziel und
   kennt dafür die Bärte; das steht für das Lesen von Wolken und Auslösern [A].
+- Zwischen Kopf und Bremse liegen Arme (`baueHaende`): Sie laufen weich an und aus, ziehen im Normalflug höchstens ein Viertel des Bremswegs je Sekunde und
+  machen Kleinkram unter 2 % nicht mit. Kleines Nicken und bis zu drei Grad Kursabweichung lässt der Pilot den Schirm selbst ausgleichen. Schnell wird er nur,
+  wenn es sein muss: vorschießende Kappe, Ausweichen, Ausflaren, Klapper (dann bis zum dreifachen Bremsweg je Sekunde). Tempo und Spiel sind geschätzt [A].
 - Wer dazukommt, kreist in der Richtung dessen, der schon drin ist. Droht eine Annäherung unter 28 m, wird ausgewichen, bei
   Gegenverkehr nach rechts. Geht nichts mehr, suchen sie den Landeplatz und landen gegen den Wind.
 - Klappt es, reagieren sie wie im Sicherheitstraining (`stoerung.js`): Kurs halten, pumpen, Hände hoch beim Abriss. Bleibt der Schirm außer Kontrolle

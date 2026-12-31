@@ -752,6 +752,7 @@ def main():
     if nur_kern and os.path.exists(merk) and ORDNER == "bild":
         sys.exit("Die Schattenkerne haben ihre Zeichnung schon (zeichnung.json)")
     nur_wasser = "--nur-wasser" in sys.argv           # nur feine Kacheln mit Wasserflächen neu (nach Änderungen an Flussbetten)
+    nur_osm = "--nur-osmwasser" in sys.argv           # nur Kacheln mit einer Wassermaske (wenn wasser.py erst nach farbe.py lief)
     nur = next(([int(v) for v in a[6:].replace("/", "-").split("-")] for a in sys.argv if a.startswith("--nur=")), None)      # Probe: --nur=x0-x1/y0-y1 (z13)
     nur_schnee = "--nur-schnee" in sys.argv           # nur, wo schnee.py etwas geändert hat, samt einer z13-Kachel ringsum (so weit reicht das Farbfeld)
     if nur_schnee:
@@ -759,7 +760,7 @@ def main():
     anders = next((a[13:] for a in sys.argv if a.startswith("--nur-anders=")), None)
     if anders and not os.path.isdir(f"{K}/{anders}/13"):
         sys.exit(f"ABBRUCH: {K}/{anders} fehlt")
-    soll = sollbilder(bed); n = 0 if nur or anders or nur_wasser or nur_see or nur_kern or nur_schnee or "--nur-fein" in sys.argv or "--nur-z13" in sys.argv else grobe_stufen(dunst_s, lut, t0)
+    soll = sollbilder(bed); n = 0 if nur or anders or nur_wasser or nur_osm or nur_see or nur_kern or nur_schnee or "--nur-fein" in sys.argv or "--nur-z13" in sys.argv else grobe_stufen(dunst_s, lut, t0)
 
     def feine(auftrag):
         z, x, y = auftrag; teil = 2 ** (z - 13); fx, fy, w = (x / teil - x0) * G, (y / teil - y0) * G, G / teil
@@ -809,6 +810,8 @@ def main():
                 continue
             if anders and not schatten_anders(anders, z, x, y):
                 continue
+            if nur_osm and not os.path.exists(f"{K}/wasser/{z}/{x}/{y}.png"):
+                continue
             if nur_see and not hat_see(z, x, y):
                 continue
             if nur_kern and not hat_kern(z, x, y):
@@ -826,7 +829,7 @@ def main():
         if gleich:
             ret.update({k: summe(k) for k in gleich}); json.dump(ret, open(rp + ".neu", "w")); os.replace(rp + ".neu", rp)
         print(f"  z{z} fertig, {n} Kacheln  ({time.time() - t0:.0f} s)", flush=True)
-    if ORDNER == "bild" and mittel and (nur_kern or n and not (nur or anders or nur_see or nur_wasser or nur_schnee or "--nur-z13" in sys.argv)):
+    if ORDNER == "bild" and mittel and (nur_kern or n and not (nur or anders or nur_see or nur_wasser or nur_osm or nur_schnee or "--nur-z13" in sys.argv)):
         json.dump({"am": time.strftime("%Y-%m-%d %H:%M"), "kacheln": n}, open(merk, "w"))
 
 

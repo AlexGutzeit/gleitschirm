@@ -12,7 +12,7 @@
 // Zentrieren: Er merkt sich die letzten 40 s (Ort und Steigen), verschiebt die Orte mit der Neigung des Barts im Wind und schätzt daraus, wo der
 // Kern sitzt (Glockenprofil, kleinste Fehlerquadrate) – das „Bild vom Bart“ im Kopf. Eingedreht wird zu der Seite, auf der es den Flügel hebt.
 // Steigt es nirgends mehr, sucht er weiter. Geprüft mit test/kurbeln.mjs.
-import { lageWinkel, klemme, dreh, v } from "./mathe.js";
+import { lageWinkel, klemme, glatt, dreh, v } from "./mathe.js";
 import { messwerte } from "./flugmodell.js";
 import { steigwert } from "./luft/schichtung.js";
 import { kronenhoehe } from "./umfeld.js";
@@ -22,8 +22,30 @@ const KN = 88, KC = 8, KARTEN = new WeakMap();      // Platzkarten: Felder je Se
 const FAHRT = 10.8;       // m/s, Trimmgeschwindigkeit eines üblichen Schirms, für Abschätzungen
 const wink = (a) => ((a + 540) % 360 + 360) % 360 - 180, RAD = Math.PI / 180;
 
-export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsinn = null } = {}) {
-  let gasIst = 0, v = 0, vLang = 0, nickAlt = null, modus = "gleiten", seit = 0, richtung = 1, hAlt = null, i = 0, wx = 0, wz = 0, probe = 0, seite = 0, schaetz = 0, kern = null, vMax = 0, leer = 0; const spur = [];
+/**
+ * Die Hände und die Hüfte eines ruhigen Piloten: Zwischen dem, was der Kopf will, und der Bremse liegen Arme mit Trägheit. Sie laufen weich an und weich aus
+ * (gedämpfte Bewegung zweiter Ordnung), ziehen im Normalflug höchstens ein Viertel des Bremswegs je Sekunde und machen Kleinkram gar nicht erst mit (Spiel).
+ * Hastig wird es nur, wenn es sein muss: eile 0 = ruhig, 1 = so schnell ein Mensch kann (Kappe schießt vor, Klapper, Ausflaren). [A]: Zeiten und Spiel geschätzt.
+ * fuehre(ein, dt, eile) → dieselbe Steuerung, von Hand ausgeführt
+ */
+export const HAND = { tempo: 0.25, tempoEile: 3, weich: 3.5, weichEile: 18, spiel: 0.02, gewichtTempo: 0.8, gewichtTempoEile: 3, gewichtWeich: 2.6, gewichtWeichEile: 9, gewichtSpiel: 0.08 };
+export function baueHaende() {
+  const glied = () => ({ x: 0, v: 0, z: 0 }), l = glied(), r = glied(), g = glied(); let da = false, hast = 0;
+  // z: das Ziel, dem die Hand folgt (mit Spiel), x: wo sie ist, v: wie schnell sie zieht
+  const zieh = (h, ziel, dt, spiel, weich, tempo) => {
+    if (ziel === 0) h.z = Math.abs(h.z) <= spiel ? 0 : h.z; h.z = klemme(h.z, ziel - spiel, ziel + spiel);
+    h.v = klemme(h.v + ((h.z - h.x) * weich * weich - 2 * weich * h.v) * dt, -tempo, tempo); return h.x += h.v * dt;
+  };
+  return { fuehre(ein, dt, eile = 0) {
+    if (!da) { da = true; l.x = l.z = ein.bremseL; r.x = r.z = ein.bremseR; g.x = g.z = ein.gewicht; }
+    hast = Math.max(eile, hast - dt / 0.6); const w = HAND.weich + (HAND.weichEile - HAND.weich) * hast, t = HAND.tempo + (HAND.tempoEile - HAND.tempo) * hast, p = HAND.spiel * (1 - hast);
+    return { ...ein, bremseL: klemme(zieh(l, ein.bremseL, dt, p, w, t), 0, 1), bremseR: klemme(zieh(r, ein.bremseR, dt, p, w, t), 0, 1),
+      gewicht: klemme(zieh(g, ein.gewicht, dt, HAND.gewichtSpiel * (1 - hast), HAND.gewichtWeich + (HAND.gewichtWeichEile - HAND.gewichtWeich) * hast, HAND.gewichtTempo + (HAND.gewichtTempoEile - HAND.gewichtTempo) * hast), -1, 1) };
+  } };
+}
+
+export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsinn = null, haende = true } = {}) {
+  const hand = haende ? baueHaende() : null; let dnGlatt = 0, drehGlatt = null, gasIst = 0, v = 0, vLang = 0, nickAlt = null, modus = "gleiten", seit = 0, richtung = 1, hAlt = null, i = 0, wx = 0, wz = 0, probe = 0, seite = 0, schaetz = 0, kern = null, vMax = 0, leer = 0; const spur = [];
   const M = { modus, steigen: 0, lang: 0, kurbeln: 0, mitte: null, erwartet: 0 };
   /**
    * Wo sitzt der Kern? Glockenprofil an die letzten 40 s gelegt: Für jeden denkbaren Mittelpunkt im Umkreis wird ausgerechnet, wie gut ein Bart dort das
@@ -48,7 +70,9 @@ export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsi
    * bart: { x, z }, wo nach Auslöser und Wolke ein Bart stehen sollte (oder null); herum: Drehsinn, den der Hang erzwingt (−1, 1 oder 0). Rückgabe: Steuerung für schritt()
    */
   function steuere(z, luft, dt, zielKurs, aufwind = true, ausweichen = 0, eilig = false, gas = 0, bart = null, herum = 0) {
-    const m = messwerte(S, z, luft), dreht = -m.drehrate /* rechtsherum positiv */, L = lageWinkel(z.qq), nick = L.nick ?? 0, dn = nickAlt === null ? 0 : (nick - nickAlt) / dt; nickAlt = nick;
+    // Gespürt wird nicht jedes Zucken, sondern wie die Kappe in den letzten Zehntelsekunden dreht und nickt
+    const m = messwerte(S, z, luft), L = lageWinkel(z.qq), nick = L.nick ?? 0; if (nickAlt !== null) dnGlatt += (klemme((nick - nickAlt) / dt, -90, 90) - dnGlatt) * Math.min(1, dt / 0.15); nickAlt = nick;
+    drehGlatt = drehGlatt === null ? -m.drehrate : drehGlatt + (-m.drehrate - drehGlatt) * Math.min(1, dt / 0.35); const dn = dnGlatt, dreht = drehGlatt; /* rechtsherum positiv */
     const vz = hAlt === null ? 0 : (z.p.y - hAlt) / dt; hAlt = z.p.y; const vg = dreh(z.qq, z.vb);
     v += (vz - v) * Math.min(1, dt / 0.9); vLang += (vz - vLang) * Math.min(1, dt / 16); seit += dt;
     // Winddrift: Geschwindigkeit über Grund minus Fahrt in Blickrichtung, langsam gemittelt
@@ -66,7 +90,7 @@ export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsi
       if (aufwind && v > einstieg && seit > 2.5 && bodenNah > 50 && (v < vMax - 0.25 || (leer += dt) > 3.5)) {
         modus = "kurbeln"; seit = 0; vLang = Math.max(0, v); leer = 0; kern = null; schaetz = 4; const ab = z.t - 14; while (spur.length && spur[0].t < ab) spur.shift();
         richtung = drehsinn?.(z) || herum || (Math.abs(seite) > 0.04 ? Math.sign(seite) : (z.t * 10 | 0) % 2 ? 1 : -1);      // drehsinn: Kreist dort schon jemand, gilt seine Richtung
-      } else { if (v <= einstieg) leer = 0; if (zielKurs !== null) soll = klemme(wink(zielKurs - m.kurs) * (eilig ? 0.8 : 0.5), eilig ? -26 : -18, eilig ? 26 : 18); }
+      } else { if (v <= einstieg) leer = 0; if (zielKurs !== null) { const ab = wink(zielKurs - m.kurs), frei = eilig ? 0 : 3; soll = klemme(Math.sign(ab) * Math.max(0, Math.abs(ab) - frei) * (eilig ? 0.8 : 0.5), eilig ? -26 : -18, eilig ? 26 : 18); } }      // drei Grad daneben lässt er den Schirm laufen
     }
     if (modus === "kurbeln") {
       M.kurbeln += dt;
@@ -90,12 +114,13 @@ export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsi
       if (bodenNah < 25 || seit > 24 && leer > (M.erwartet > 0.4 ? 22 : 3) || !aufwind) { M.ende = { grund: bodenNah < 25 ? "Boden" : !aufwind ? "Kopf" : "aus", dauer: seit, lang: vLang }; modus = "gleiten"; seit = -10; leer = vMax = 0; kern = null; }
     }
     if (ausweichen) soll = ausweichen * 24;
-    M.modus = modus; M.soll = soll; M.dreht = dreht; M.steigen = v; M.lang = vLang; M.wind = { x: wx, z: wz };
+    M.modus = modus; M.nickt = dn; M.soll = soll; M.dreht = dreht; M.steigen = v; M.lang = vLang; M.wind = { x: wx, z: wz };
     const f = klemme((soll - dreht) * 0.012 + soll * 0.009, -0.5, 0.5); i = klemme(i + (soll - dreht) * dt * 0.003, -0.15, 0.15);
-    const b0 = (modus === "kurbeln" ? 0.12 : 0.04) + klemme(-dn * 0.010, -0.04, 0.35), r = f + i;      // schießt die Kappe vor, beidseits abfangen
+    const b0 = (modus === "kurbeln" ? 0.12 : 0.04) + klemme((-dn - 7) * 0.014, 0, 0.35), r = f + i;      // schießt die Kappe vor, beidseits abfangen; kleines Nicken macht der Schirm allein
     // Beschleuniger: langsam treten, sofort lösen, wenn die Kappe nickt oder eine Kurve kommt
     const g = modus === "gleiten" && !ausweichen && Math.abs(soll) < 12 && Math.abs(dn) < 14 ? gas : 0; gasIst += klemme(g - gasIst, -1.6 * dt, 0.2 * dt); M.gas = gasIst;
-    return { bremseL: klemme(b0 * (1 - gasIst) + Math.max(0, -r), 0, 0.75), bremseR: klemme(b0 * (1 - gasIst) + Math.max(0, r), 0, 0.75), gewicht: klemme(soll / 18, -1, 1), beschleuniger: gasIst };
+    const ein = { bremseL: klemme(b0 * (1 - gasIst) + Math.max(0, -r), 0, 0.75), bremseR: klemme(b0 * (1 - gasIst) + Math.max(0, r), 0, 0.75), gewicht: klemme(soll / 18, -1, 1), beschleuniger: gasIst };
+    M.eile = Math.max(klemme((-dn - 12) / 25, 0, 0.5), ausweichen ? 0.35 : eilig ? 0.25 : 0); return hand ? hand.fuehre(ein, dt, M.eile) : ein;
   }
   return { steuere, zustand: M };
 }
@@ -105,7 +130,7 @@ export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsi
  * zustand.agl: Höhe der Füße über Grund (m), zustand.boden: Geländehöhe (m, unter −400: unbekannt)
  */
 export function baueAutopilot({ S, H, hand = {}, verzug = 0.6, ...rest }) {
-  const pilot = bauePilot(S, { hoehe: (x, z) => H.hoehe(x, z), ...hand }), lotse = baueLotse({ H, P: pilot, gleiten: S.d.ziel.gleiten * 0.72, ...rest }), M = { agl: 999, boden: 0, not: null }, F = { verzug }; let naht = 1, flare = 1, schwebt = 0;
+  const pilot = bauePilot(S, { hoehe: (x, z) => H.hoehe(x, z), ...hand, haende: false }), haende = baueHaende(), lotse = baueLotse({ H, P: pilot, gleiten: S.d.ziel.gleiten * 0.72, ...rest }), M = { agl: 999, boden: 0, not: null }, F = { verzug }; let naht = 1, flare = 1, schwebt = 0, gezogen = 0;
   const fuss = v(S.rPilot.x, S.rPilot.y - 0.35, S.rPilot.z);
   return { pilot, lotse, zustand: M, steuere(z, luft, dt) {
     const L = lotse.denke(z, dt), ein = pilot.steuere(z, luft, dt, L.kurs, L.aufwind, L.ausweichen, L.eilig, L.gas, L.bart, L.herum);
@@ -115,16 +140,19 @@ export function baueAutopilot({ S, H, hand = {}, verzug = 0.6, ...rest }) {
     if (L.bremse) { ein.bremseL = Math.min(0.7, ein.bremseL + L.bremse); ein.bremseR = Math.min(0.7, ein.bremseR + L.bremse); }
     // Ausflaren nach der Zeit bis zum Boden: im Flachen ab 3,5 m, bergauf kommt er schneller, also höher. Der höchste Wert klingt nur langsam ab,
     // sonst löste das Bremsen (der Boden kommt langsamer) die Bremse gleich wieder. Voll durchgezogen wird erst unter 3,5 m, höher risse es ab.
-    flare = M.agl < 14 ? Math.max(naht, flare - 0.5 * dt) : 1; const rest = M.agl / klemme(flare, 1.2, 4); let zug = klemme((2.9 - rest) / 2.5, 0, M.agl < 3.5 ? 1 : 0.55);
+    flare = M.agl < 14 ? Math.max(naht, flare - 0.5 * dt) : 1; const rest = M.agl / klemme(flare, 1.2, 4); let zug = klemme((3.1 - rest) / 2.5, 0, M.agl < 3.5 ? 1 : 0.2 + 0.35 * glatt(0.2, 1.2, naht));      // steigt er schon weg, nicht weiter ziehen, sonst kippt der Schirm danach nach vorn
     // Fällt der Boden so schnell wie der Schirm (bergab) oder hält ihn eine Blase, schwebte er mit wenig Bremse endlos in 3 m Höhe weiter: nach und nach tiefer ziehen,
     // langsam geflogen ist der Gleitwinkel steiler als der Hang
     schwebt = M.agl < 5 && naht < 0.7 ? schwebt + dt : Math.max(0, schwebt - 2 * dt); if (schwebt > 1.2) zug = Math.max(zug, klemme((schwebt - 1.2) * 0.3, 0, M.agl < 1.5 ? 0.9 : 0.6));
+    // Einmal gezogen, gibt er kurz vor dem Boden kaum noch nach: Loslassen ließe die Kappe vorschießen und den Schirm Fahrt holen
+    gezogen = M.agl < 10 ? Math.max(zug, gezogen - (M.agl < 4.5 ? 0.12 : 0.22) * dt) : 0; zug = Math.max(zug, gezogen);
+    if (M.agl < 12) zug = Math.max(zug, klemme((-pilot.zustand.nickt - 4) * 0.035, 0, 0.5));      // dicht am Boden darf die Kappe nicht vorschießen: sofort abfangen
     if (zug > 0) { if (M.agl < 3.5) ein.bremseL = ein.bremseR = Math.max(zug, 0.2); else { ein.bremseL = Math.max(ein.bremseL, zug); ein.bremseR = Math.max(ein.bremseR, zug); } ein.beschleuniger = 0; }
     // Trägt ihn kurz vor dem Aufsetzen noch eine Blase weiter und voraus steht ein Baum oder Haus: Fahrt wegbremsen und vorher hinstellen
     if (M.agl < 6 && L.davor < 1e9) { const zeit = (L.davor - 5) / Math.max(3, Math.hypot(z.vb.x, z.vb.z)), b = klemme((5 - zeit) / 2.5, 0, M.agl < 1.2 ? 1 : M.agl < 3.5 ? 0.75 : 0.5); ein.bremseL = Math.max(ein.bremseL, b); ein.bremseR = Math.max(ein.bremseR, b); }
     // Klapper, Abriss, Verhänger: Das geht allem anderen vor (stoerung.js), außer kurz vor dem Aufsetzen
     M.not = M.agl > 3.5 ? fange(S, z, ein, F, dt, M.agl) : null;
-    return M.not || ein;
+    return haende.fuehre(M.not || ein, dt, M.not ? 1 : Math.max(pilot.zustand.eile, zug > 0 ? 0.5 : M.agl < 60 ? 0.12 : 0));      // dicht am Boden entschlossener
   } };
 }
 

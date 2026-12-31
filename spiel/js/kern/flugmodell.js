@@ -63,8 +63,8 @@ export function polare(alpha, d, P, ablIst) {
   const rueck = glatt(100 * RAD, 125 * RAD, Math.abs(aP));
   const cn = (0.10 + 1.45 * Math.abs(Math.sin(aP))) * (1 - 0.6 * d * 0.5) * (1 - 0.75 * rueck);
   // Nasensog: Auch abgerissen umströmt die Luft die dicke, runde Nase und saugt sie nach vorn; an der scharfen Hinterkante
-  // nicht. Profilmessungen über 0–180° (Sheldahl & Klimas 1981) zeigen bei α 60–90° eine Tangentialkraft ≈ 0,05–0,1 zur
-  // Vorderkante. Mit tief gezogener Hinterkante (Kappe als Schale) entfällt sie.
+  // nicht. Profilmessungen über 0–180° (Sheldahl & Klimas 1981) zeigen zur Vorderkante eine Tangentialkraft von
+  // ≈ 0,02–0,03 bei α 65–75° und 0,07–0,11 bei 85–95°. Mit tief gezogener Hinterkante (Kappe als Schale) entfällt sie.
   const ct = P.nasensog * glatt(35 * RAD, 60 * RAD, aP) * (1 - glatt(105 * RAD, 125 * RAD, aP)) * (1 - d);
   const platteCl = cn * Math.cos(aP) * Math.sign(Math.sin(aP) || 1) + ct * Math.sin(aP);
   const platteCd = cn * Math.abs(Math.sin(aP)) - ct * Math.cos(aP) + 0.6 * rueck;
@@ -151,13 +151,13 @@ export function baueSchirm(d, pilot, opt = {}) {
   punkt(Mrb, mP, rPilot);
   for (const s of roh) {
     punkt(Mrb, mW * s.S / Sf, s.r);
-    punkt(Mrb, RHO0 * 0.6 * 0.15 * s.c * s.S, s.r);    // eingeschlossene Luft (träge, gewichtslos)
+    punkt(Mrb, RHO0 * 0.6 * 0.19 * s.c * s.S, s.r);    // eingeschlossene Luft (träge, gewichtslos)
   }
   Mrb[3][3] += 10; Mrb[5][5] += 10;    // Pilot selbst (liegend im Gurtzeug); um die Hochachse dreht er sich eigenständig
   // Scheinmasse: je Stück senkrecht zur Fläche
   const Ma = Array.from({ length: 6 }, () => new Array(6).fill(0));
   for (const s of roh) {
-    const ma = RHO0 * Math.PI / 4 * s.c * s.S * 0.75;
+    const ma = RHO0 * Math.PI / 4 * s.c * s.S * 0.84;
     const J = [s.n0.x, s.n0.y, s.n0.z, ...Object.values(cross(s.r, s.n0))];
     for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) Ma[a][b] += ma * J[a] * J[b];
   }
@@ -329,7 +329,7 @@ export function kraefte(S, z, ein, luft) {
   // ERSATZTERM (Annahme): Nick- und Rolldämpfung durch Pilot im Gurtzeug, Leinen und Verformung der Kappe, die das starre Modell
   // nicht von selbst hat; wächst mit dem Staudruck. Dämpfungsgrad des Nickpendelns ≈ 0,35.
   const qRel = Math.min(2.5, dot(vaCg, vaCg) / (10.8 * 10.8));
-  // ERSATZTERM (Annahme): Gierdämpfung. Das Stückmodell liefert von sich aus kaum welche (Cn_r ≈ −0,001); aus Flugdaten
+  // ERSATZTERM (Annahme): Gierdämpfung. Das Stückmodell liefert von sich aus nur Cn_r ≈ −0,006 bis −0,009; aus Flugdaten
   // bestimmte Werte für Gleitfallschirme liegen bei −0,012 (Zhao u. a. 2023) bis −0,085 (Slegers & Costello 2005),
   // Moment = Cn_r · ½ρV²·S·b · b·r/(2V). Abgelöste Teile dämpfen kaum noch (Trudeln).
   const Vg = Math.max(4, len(vaCg));
@@ -338,8 +338,8 @@ export function kraefte(S, z, ein, luft) {
   // und schluckt Nickbewegung – tiefe, wenig gestreckte Einsteigerflügel viel, schmale Wettbewerbsflügel kaum (stallDaempfung je Klasse).
   // Wer aus voller Bremse schlagartig loslässt, statt sie erst bei halber Bremse füllen zu lassen (leer), verliert die Hälfte davon.
   // Aus dem B-Stall gibt der Pilot die Gurte in seiner Hand frei und führt sie dabei: Das bremst das Vorkippen zusätzlich (BS.daempf).
-  const schlaff = 1 + ((d.stallDaempfung || 1) * (1 - 0.5 * z.leer) - 1) * z.schlaff + BS.daempf * z.bNach;
-  M = add(M, mul(v(-d.nickDaempfung * Math.max(0.3, qRel) * schlaff * z.om.x, gier, -d.rollDaempfung * Math.max(0.3, qRel) * z.om.z), kappe));
+  const nickD = d.nickDaempfung * (1 - z.schlaff) + d.nickGrund * (d.stallDaempfung * (1 - 0.5 * z.leer) * z.schlaff + BS.daempf * z.bNach);
+  M = add(M, mul(v(-nickD * Math.max(0.3, qRel) * z.om.x, gier, -d.rollDaempfung * Math.max(0.3, qRel) * z.om.z), kappe));
   // Zirkulation → abgehende Wirbel an den Stücksgrenzen → induzierte Strömung je Stück (Sollwert, siehe schritt)
   const N1 = S.N + 1;
   for (let i = 0; i < S.N; i++) {
@@ -397,7 +397,8 @@ export function schritt(S, z, ein, luft, dt) {
   // Last (g) am Piloten: Beschleunigung ohne Schwerkraft, in Richtung Körper-oben
   const aB = v(acc[0], acc[1], acc[2]);
   z.beschl = aB;
-  z.kraftG = (dot(sub(add(aB, cross(z.om, z.vb)), drehZurueck(z.qq, v(0, -G, 0))), v(0, 1, 0))) / G;
+  const al = v(acc[3], acc[4], acc[5]), aP = add(add(aB, cross(z.om, z.vb)), add(cross(al, S.rPilot), cross(z.om, cross(z.om, S.rPilot))));      // am Piloten, nicht am Schwerpunkt
+  z.kraftG = (dot(sub(aP, drehZurueck(z.qq, v(0, -G, 0))), v(0, 1, 0))) / G;
 
   pendelPilot(S, z, dt);
 
@@ -452,7 +453,7 @@ export function schritt(S, z, ein, luft, dt) {
   // bei halber Bremse füllt sie sich in etwa einer Sekunde wieder (Vorfüllen), ganz losgelassen kommt sie dazu nicht mehr rechtzeitig
   // bNach: 1 im B-Stall, klingt nach dem Loslassen ab (siehe kraefte)
   z.bNach = z.bStall > 0.5 ? 1 : Math.max(0, z.bNach - dt / BS.zeit);
-  z.schlaff = Math.max(z.abrissAnteil, z.schlaff - dt / 1.2);
+  z.schlaff = Math.max(z.abrissAnteil * (1 - glatt(0.12, 0.35, z.geklappt - z.ohrFlaeche)), z.schlaff - dt / 1.2);      // nach einem Klapper nicht: Da bleibt der Rest der Kappe prall
   const bm = (z.bL + z.bR) / 2, leerSoll = glatt(0.7, 0.95, bm) * z.abrissAnteil;
   z.leer += (leerSoll - z.leer) * Math.min(1, dt / (leerSoll > z.leer ? 0.8 : bm > 0.2 ? 0.9 : 4));
   z.t += dt;
