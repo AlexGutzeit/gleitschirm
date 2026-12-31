@@ -23,16 +23,16 @@ function dachBei(o, dx, dz) {
 const first = (o) => (o.form === "sattel" || o.form === "walm" ? o.e + 0.22 + o.b * o.tan : o.form === "zelt" ? o.e + Math.max(o.a, o.b) * o.tan : o.e + 0.35);
 
 export class Umfeld {
-  constructor(H) { this.H = H; this.wald = new Map(); this.haeuser = new Map(); this.netz = new Map(); this.zahl = { baeume: 0, haeuser: 0 }; }
+  constructor(H) { this.H = H; this.wald = new Map(); this.haeuser = new Map(); this.netz = new Map(); this.stand = 0; this.zahl = { baeume: 0, haeuser: 0 }; }
   /** Bäume einer Kachel: nadel und laub als Zahlenreihen [x, Fuß, z, Höhe, Kronenradius, …] mit `schritt` Zahlen je Baum, x und z ab der Kachelecke */
   setzeBaeume(key, ecke, g, nadel, laub, schritt = 10) {
-    this.vergissBaeume(key); const n = (nadel.length + laub.length) / schritt; if (!n) return; const c = g / N, fach = new Uint16Array(n), start = new Uint32Array(N * N + 1), d = new Float32Array(n * FELD);
+    this.vergissBaeume(key); const n = (nadel.length + laub.length) / schritt; if (!n) return; this.stand++; const c = g / N, fach = new Uint16Array(n), start = new Uint32Array(N * N + 1), d = new Float32Array(n * FELD);
     let m = 0; for (const l of [nadel, laub]) for (let o = 0; o < l.length; o += schritt) { const f = klemme(Math.floor(l[o + 2] / c), 0, N - 1) * N + klemme(Math.floor(l[o] / c), 0, N - 1); fach[m++] = f; start[f + 1]++; }
     for (let f = 0; f < N * N; f++) start[f + 1] += start[f]; const frei = start.slice(); m = 0;
     for (const l of [nadel, laub]) for (let o = 0; o < l.length; o += schritt) { const q = frei[fach[m++]]++ * FELD; d[q] = ecke.x + l[o]; d[q + 1] = l[o + 1]; d[q + 2] = ecke.z + l[o + 2]; d[q + 3] = l[o + 3]; d[q + 4] = l === laub ? -l[o + 4] : l[o + 4]; }
     this.wald.set(key, { x: ecke.x, z: ecke.z, c, start, d, n }); this.zahl.baeume += n;
   }
-  vergissBaeume(key) { const k = this.wald.get(key); if (k) { this.zahl.baeume -= k.n; this.wald.delete(key); } }
+  vergissBaeume(key) { const k = this.wald.get(key); if (k) { this.stand++; this.zahl.baeume -= k.n; this.wald.delete(key); } }
   /** Häuser einer Kachel: { cx, cz (Welt), ax, az Firstrichtung, a, b halbe Maße, u Unterkante, e Traufe, tan, ut, ug Dachüberstand, form } oder { P Umriss (Welt), u, e } */
   setzeHaeuser(key, liste) {
     this.vergissHaeuser(key); if (!liste?.length) return; const faecher = [];
@@ -42,11 +42,11 @@ export class Umfeld {
       o.kasten = [x0, z0, x1, z1]; o.first = first(o); o.key = key;
       for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) { const s = i * 100003 + j; let f = this.netz.get(s); if (!f) this.netz.set(s, f = []); f.push(o); faecher.push(s); }
     }
-    this.haeuser.set(key, { faecher, n: liste.length }); this.zahl.haeuser += liste.length;
+    this.stand++; this.haeuser.set(key, { faecher, n: liste.length }); this.zahl.haeuser += liste.length;
   }
   vergissHaeuser(key) {
     const k = this.haeuser.get(key); if (!k) return; for (const s of k.faecher) { const f = this.netz.get(s)?.filter((o) => o.key !== key); if (f?.length) this.netz.set(s, f); else this.netz.delete(s); }
-    this.zahl.haeuser -= k.n; this.haeuser.delete(key);
+    this.stand++; this.zahl.haeuser -= k.n; this.haeuser.delete(key);
   }
   /** alle Bäume, deren Stamm höchstens r entfernt ist: tu(Zahlenfeld, Anfang) → true bricht ab */
   jederBaum(x, z, r, tu) {
@@ -56,6 +56,12 @@ export class Umfeld {
       for (let j = j0; j <= j1; j++) for (let q = k.start[j * N + i0] * FELD, e = k.start[j * N + i1 + 1] * FELD; q < e; q += FELD) if (tu(k.d, q)) return true;
     }
     return false;
+  }
+  /** Mittlere Höhe über Grund (m), die Bäume und Häuser im Feld [x, x+g] × [z, z+g] dem Wind entgegenstellen: Kronendach mal Deckung (für hindernis.js) */
+  hoeheUeber(x, z, g) {
+    let dach = 0, vol = 0, haus = 0; this.jederBaum(x + g / 2, z + g / 2, g / 2, (d, q) => { if (d[q] >= x && d[q] < x + g && d[q + 2] >= z && d[q + 2] < z + g) { const a = Math.PI * d[q + 4] ** 2; dach += a; vol += a * d[q + 3]; } return false; });
+    if (this.netz.size) { const da = new Set(); for (let i = Math.floor(x / G); i <= Math.floor((x + g) / G); i++) for (let j = Math.floor(z / G); j <= Math.floor((z + g) / G); j++) for (const h of this.netz.get(i * 100003 + j) || []) { if (da.has(h)) continue; da.add(h); const [x0, z0, x1, z1] = h.kasten, f = Math.max(0, Math.min(x1, x + g) - Math.max(x0, x)) * Math.max(0, Math.min(z1, z + g) - Math.max(z0, z)); haus += f * Math.max(0, h.first - h.u); } }
+    return Math.max(dach > 0 ? vol / dach * Math.min(1, 1.4 * dach / (g * g)) : 0, haus / (g * g));      // 1,4: Kronen im Bild sind schlanker als ein geschlossenes Dach
   }
   /** Höchster Punkt (m ü. M.) von Bäumen und Häusern im Umkreis r, oder −1e9 */
   obenBei(x, z, r = 6) {

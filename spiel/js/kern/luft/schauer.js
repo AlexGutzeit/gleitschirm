@@ -32,8 +32,10 @@ import { steigwert } from "./schichtung.js";
 import { einstrahlung } from "../sonne.js";
 import { schneeGrenze, schneeAnteil } from "../jahreszeit.js";
 
-const MONATE = [0, 0, 0.1, 0.5, 0.9, 1, 1, 1, 0.7, 0.25, 0, 0];       // Neigung zu Wärmegewittern über das Jahr [A]
-const RATE = 0.088, H0 = 11, NH = 17, DH = 0.5;                       // je Stunde bei vollen Bedingungen [A: knapp jeder dritte hohe Berg an einem labilen Julitag]; Stundenraster ab 11 Uhr
+// Neigung zu Wärmegewittern über das Jahr, zusätzlich zu dem, was Temperatur und Feuchte des Monats ohnehin hergeben. Geeicht, bis die Häufigkeit zu den Messwerten passt:
+// Tage mit sonnigem Vormittag und Regen danach in Kössen, Kufstein, Kitzbühel 2010–2025 (GeoSphere Austria): April 7, Mai 18, Juni 22, Juli 24, August 20, September 10 %
+const MONATE = [0, 0, 0.2, 0.8, 0.95, 1, 1, 0.9, 0.85, 0.3, 0, 0];
+const RATE = 0.20, H0 = 11, NH = 19, DH = 0.5;                       // je Stunde bei vollen Bedingungen, geeicht: An einem durchschnittlichen Julitag mit sonnigem Morgen (Neigung 1) trifft der Regen einen Ort mit rund 25 % Wahrscheinlichkeit; Stundenraster ab 11 Uhr
 const RASTER = 9000, WEIT = 42000, NA = 48, NT = 90, DTF = 60;         // m Planfeld, m Umkreis; Fronttabelle: Richtungen, Schritte je 60 s
 const T_AUF = 1200, T_REIF = 1500, T_AUS = 1500, T_POOL = T_AUF + 180;  // s
 const LEBEN = T_POOL + NT * DTF;                                       // so lange wirkt die Zelle samt Ausfluss nach
@@ -70,8 +72,12 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
   /** Was der Tag zur Stunde h hergibt (0 … gut 1): Wolkenbildung × Thermikstärke. An Bergen steigt es höher als im Gebietsmittel, deshalb zählt schon etwas Abstand nach unten */
   function tagesgang(T, h) {
     const k = Math.round(h / DH); let v = T.staende.get(k); if (v !== undefined) return v;
-    const st = T.tag.stand(k * DH), w = steigwert(st); v = glatt(-260, 160, st.zi - st.lcl) * glatt(0.4, 1.4, w) * (w / 2.5) ** 1.5 * glatt(11, 13.5, k * DH); T.staende.set(k, v); return v;
+    const st = T.tag.stand(k * DH), w = steigwert(st); v = glatt(-260, 160, st.zi - st.lcl) * glatt(0.4, 1.4, w) * (w / 2.5) ** 1.5; T.staende.set(k, v); return v;
   }
+  // Bis aus Quellwolken ein Schauer wird, vergehen Stunden: Erst müssen viele von ihnen die trockene Luft darüber anfeuchten. An sonnigen Tagen beginnt der Regen in Kössen,
+  // Kufstein und Kitzbühel im Mittel erst zwischen 18 und 19 Uhr, vor 16 Uhr an höchstens jedem sechsten Tag (GeoSphere Austria 2010–2025);
+  // in gewittriger Luft (labil > 1) geht es rund eine Stunde schneller [A]
+  const eilig = Math.max(0, labil - 1), reife = (h) => glatt(13 - 0.75 * eilig, 17.5 - eilig, h);
   /** Heizung am Berg gegenüber ebenem, schneefreiem Boden: Sonne auf den Hängen im Umkreis von 1,6 km, Schnee heizt nicht */
   function heizung(ort, T) {
     const F = []; for (let b = -1600; b <= 1600; b += 640) for (let a = -1600; a <= 1600; a += 640) { const x = ort.x + a, z = ort.z + b, o = h11(x + 250, z), w = h11(x - 250, z), s = h11(x, z + 250), n = h11(x, z - 250); if (o === null || w === null || s === null || n === null) continue;
@@ -106,7 +112,7 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
     const id = Math.floor(zufallswert(i, j, seed) * 1073741824), L = [], ort = gipfel((i + 0.5) * RASTER, (j + 0.5) * RASTER, RASTER * 0.42); if (!ort) return L;
     const basis = RATE * neigung * (0.35 + 0.65 * glatt(700, 1600, ort.h)), ziel = -Math.log(1 - zufallswert(id, 3)); if (ziel > basis * NH * DH * 1.6) return L;        // mehr gibt kein Tag her
     const T = tagBei(i, j), heiz = heizung(ort, T); let summe = 0, t0 = null, K = 0;
-    for (let n = 0; n < NH; n++) { const h = H0 + (n + 0.5) * DH, r = tagesgang(T, h) * heiz(h), d = basis * r * DH; if (summe + d > ziel) { t0 = (H0 + (n + (ziel - summe) / d) * DH) * 3600; K = klemme(r, 0, 1); break; } summe += d; }
+    for (let n = 0; n < NH; n++) { const h = H0 + (n + 0.5) * DH, r = tagesgang(T, h) * heiz(h), d = basis * r * reife(h) * DH; if (summe + d > ziel) { t0 = (H0 + (n + (ziel - summe) / d) * DH) * 3600; K = klemme(r, 0, 1); break; } summe += d; }
     if (t0 === null) return L;
     L.push(neueZelle(id, ort, t0, klemme(0.68 + 0.3 * K + 0.24 * zufallswert(id, 4), 0.7, 1.22), 0, K));
     // Ableger: wo die Front warme Luft gegen einen Berg hebt

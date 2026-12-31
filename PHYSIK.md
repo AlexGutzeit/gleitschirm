@@ -83,39 +83,70 @@ Dateien: `spiel/js/kern/atmosphaere.js` und `spiel/js/kern/luft/`. Die Luft wird
 aus Sonne, Boden, Gelände und Schichtung gerechnet. Alle zwei Minuten entsteht im Hintergrund ein neues Windfeld von 12 × 12 km um den
 Piloten; dazwischen wird übergeblendet.
 
+Am 31.12.2026 wurden alle Formeln und Festwerte mit Fachliteratur und Messreihen verglichen und, wo sie belegt abwichen, berichtigt.
+
+### Zwei Stufen
+
+- **Grob:** 48 × 48 km im 750-m-Raster. Hier entsteht, wie die Berge ringsum den Wind umlenken, bremsen und bündeln.
+- **Fein:** 12 × 12 km im 125-m-Raster um den Piloten. Der Wind am Rand und die Abschirmung durch ferne Berge kommen aus der groben Stufe,
+  dazu Hangwind, Talwind, Lee und Thermik.
+
 ### Tagesgang (`schichtung.js`)
 
-- Morgens liegt ein Kaltluftsee im Tal. Die Sonne füllt die Luft von unten mit Wärme, die durchmischte Schicht wächst, bis die Energie
+- Morgens liegt ein Kaltluftsee im Tal, am Boden rund 8,5 K kälter, als es die Luft darüber erwarten ließe. Die Sonne füllt die Luft von unten mit Wärme, die durchmischte Schicht wächst, bis die Energie
   aufgebraucht ist. Weil im engen Tal weniger Luft zu heizen ist als über der Ebene, geht es dort schneller.
-- Aus Temperatur und Feuchte am Boden folgt die Basis der Quellwolken.
-- Der Höhenwind ist in der durchmischten Schicht fast gleich stark und springt an ihrer Obergrenze. Dort ist es ruppig.
+- Aus Temperatur und Feuchte am Boden folgt die Basis der Quellwolken. Darüber liegt eine Absinkinversion, den ganzen Tag gleich hoch, meist 2 K stark.
+- Hänge und Gipfel, die über die Mischungsschicht des Tals ragen, bauen sich in der Sonne ihre eigene, dünnere. So trägt es vormittags oben schon,
+  während das Tal noch unter Kaltluft liegt.
+- Der Höhenwind nimmt in der durchmischten Schicht um rund 20 % je 1000 m zu und springt an ihrer Obergrenze. Dort ist es ruppig.
+- **Gegenprobe:** An sonnigen Tagen 2010–2026 in Kössen liegt die gerechnete Temperatur im April und Juli von 12 bis 16 Uhr MESZ höchstens 0,5 K neben der gemessenen,
+  im September bis 1,6 K. Frühmorgens ist es im Spiel noch bis zu 4 K zu warm.
 
 ### Boden und Hang (`feld.js`)
 
-- Einstrahlung je Hang mit Bergschatten, Wärme je nach Bodenart (Fels, Wiese, Wald, Wasser) und Schnee. Wald und Fels geben Wärme
-  verzögert ab, darum trägt es über ihnen abends länger.
-- Hangwind: Die warme Luft gleitet hinauf und sammelt unterwegs Wärme. Im Schatten kehrt er um.
+- Einstrahlung je Hang mit Bergschatten, Wärme je nach Bodenart und Schnee. Wiesen und Felder stecken im Sommer das meiste in die Verdunstung: Nur
+  rund 15 % der Strahlung heizen die Luft, im März und April gut 20 %, über Wald rund 40 %. Über Talwiesen ist gegen 17 Uhr Schluss, über Wald, Fels und an
+  Südhängen erst zwischen 19 und 20 Uhr.
+- **Hangwind:** Die warme Luft gleitet hinauf und sammelt unterwegs Wärme. Im Schatten kehrt er um. Er pulst mit den Bärten, die er speist, und wird am unteren
+  Hang von kräftigem Talwind aufgezehrt.
 - Thermik entsteht, wo diese Luft den Hang verlässt: an Kanten, Graten, Gipfeln und vor kalten Flächen. Benachbarte Ablösungen laufen
   zu einem Schlauch zusammen.
+- **Schattenkanten** lösen aus: Wo ein Berg- oder Wolkenschatten ankommt, gleitet die kühle Luft unter die warme und schiebt einen Schub an. Im Schatten selbst
+  hört die Thermik nach wenigen Minuten auf und braucht danach rund zehn Minuten, bis sie wieder da ist.
+- **Bodenkanten** lösen aus: Waldränder, Ufer und Ortsränder, umso mehr, je größer die offene warme Fläche im Luv ist und je mehr Wind die Luft gegen die Kante drückt.
+- **Talboden:** Was an den Hängen aufsteigt, sinkt über der Talmitte ab. Dort laufen sich Bärte meist auf halber Höhe tot; tragen tun die Hänge.
+
+### Wind am Hang, Lee
+
+- **Windband:** Vor einem 350 bis 400 m hohen Grat trägt es bei 22 km/h mit gut 2 m/s, am besten 100 bis 200 m davor. Weit über dem Grat reicht das Steigen auch
+  über ihn hinaus und dahinter.
+- **Lee:** Ab etwa 14 bis 20° Hangneigung löst sich die Strömung im Lee ab, auf gut zwei bis dreieinhalb Grathöhen; stabile Luft dämpft das. Das gilt auch für den Talwind hinter Spornen.
+  Der unruhige Nachlauf reicht bis zum Neunfachen der Höhe.
+- **Bäume und Häuser (`hindernis.js`):** Vor einer Baumreihe oder einem Waldrand steigt es, dahinter sinkt es, und der Wind ist auf ein Viertel bis zwei Drittel geschwächt. Die Wirkung klingt
+  mit dem Abstand aus; hinter Waldrändern weht es dicht am Boden etwas zurück.
+- **Toplanden:** Hinter einer scharfen Kante steht über der Hochfläche ein Lee von drei- bis sechsfacher Kantenhöhe, hinter einer runden Schulter nicht.
 
 ### Talwind (`werkzeug/talwind.mjs`)
 
 Aus einem Höhenmodell des Alpenraums werden Talachsen und Einzugsgebiete bestimmt: Was über den Hängen aufsteigt, muss durch den
 Talquerschnitt nachströmen. Je größer das Einzugsgebiet und je enger das Tal, desto kräftiger weht es, höchstens 8 m/s. Der Talwind
-folgt der Sonne mit rund drei Stunden Verzug und kehrt nachts schwächer um.
+folgt der Sonne mit drei Stunden Verzug in kurzen und knapp fünf in großen Tälern und kehrt nachts schwächer um. An gewöhnlichen Tagen füllt er nur das untere Viertel bis Drittel
+des Tals. Setzt er ein, bringt er kühlere Luft: Die Thermik über dem Talboden macht dann bis zu eine Stunde Pause. Seewind weht nur, solange der Wind
+in der Höhe schwach ist.
 
 ### Massenerhalt
 
 Höhenwind, Talwind, Lee und Hangwind ergeben zusammen noch kein mögliches Windfeld. Eine Potentialgleichung ändert sie so wenig wie nötig,
 bis überall gleich viel Luft hinein- wie herausströmt. **Hangwind und Bärte saugen darin Luft an**: Was aufsteigt, fehlt anderswo. So
 entstehen Hangaufwind, Düsen, Zustrom zum Bart und das Absinken über der Talmitte. Stabile Luft weicht eher seitlich aus, als über den
-Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,003 % je Sekunde.
+Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,002 % je Sekunde.
 
 ### Thermikschlauch (`bart.js`, `atmosphaere.js`)
 
 - Jeder Schlauch ist eine Auftriebsfahne: Er saugt auf ganzer Höhe Luft an, wird breiter und verliert Auftrieb, sobald die Luft um ihn
   stabil wird. Daraus folgen Steigen, Durchmesser und Obergrenze.
 - Die warme Luft löst sich in Schüben. Unter dem Ende eines Schubs ist der Bart aus, weiter oben zieht er noch.
+- Im Wind liegt der Abwindring auf der Leeseite; dort ist der Rand ruppiger als im Luv. Nahe am Boden dreht sich mancher Schub leicht.
 - Er neigt sich mit dem Wind. Starker Wind reißt am Rand Luft ab; der Bart wird schwächer, nicht breiter.
 - Läuft an einem großen Hang sehr viel Wärme zusammen, wird der Bart vor allem breiter statt immer schneller: Ab etwa 2½ · w* (an einem guten
   Julitag rund 6 m/s im Kern) zählt zusätzliches Steigen nur noch zu 30 %, der Volumenstrom bleibt gleich (Annahme).
@@ -127,7 +158,7 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
 
 - Hinter steilen Graten löst sich die Strömung ab. In der Ablösezone weht es schwach zurück, am schlimmsten ist die Scherschicht am Rand.
 - In der Scherschicht und am Rand starker Bärte sitzen dazu scharfe Wirbel von 2 bis 70 m Größe. Geeicht an der Erfahrung [A]: Bei 20 km/h Wind ist das Lee
-  unangenehm, bei 28 km/h klappt binnen 45 s etwa jeder fünfte Schirm, bei 35 km/h jeder zweite.
+  unangenehm, bei 28 km/h klappt binnen 45 s etwa jeder sechste Schirm, bei 35 km/h jeder zweite.
 - Jeder Schirm zieht eine Wirbelschleppe hinter sich her (`wirbel.js`): gut 0,6 m/s abwärts in der Mitte, nach 20 s fast weg.
 - Turbulenz kommt aus vorgerechneten Wirbeln aller Größen (Energie nach Kolmogorow, ohne Quellen und Senken). Die Stärke folgt
   Bodenreibung, Thermik, Lee und Windsprung. Die Wirbel ziehen mit der Luft und altern, beim nächsten Kreis trifft man also nicht wieder
@@ -136,7 +167,7 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
 ### Schauer und Böenfront (`schauer.js`)
 
 Nur wenn im Menü Schauer zugelassen sind. Ob und wann über einem Berg eine Zelle entsteht, folgt aus einer Rate je Stunde: Labilität und Jahreszeit,
-mal Tageszustand der Luft (kommt die Thermik über das Kondensationsniveau, wie kräftig ist sie?), mal Heizung am Berg (Sonne auf den Hängen, Schnee, Höhe).
+mal Reifezeit (bis aus Quellwolken Regen wird, vergehen Stunden: im Juli entstehen die Zellen im Mittel gegen 16:30 Uhr, in gewittriger Luft eine Stunde früher), mal Tageszustand der Luft (kommt die Thermik über das Kondensationsniveau, wie kräftig ist sie?), mal Heizung am Berg (Sonne auf den Hängen, Schnee, Höhe).
 Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht weiß: Feuchte in der Höhe und eingemischte trockene Luft. Erst Wolken ab etwa
 3 km Mächtigkeit regnen; kleinere Türme fallen nach gut einer halben Stunde trocken zusammen und schicken keine Kaltluft los.
 
@@ -165,13 +196,48 @@ Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht 
 - Monatswerte für Temperatur und Feuchte gelten für fliegbare Schönwettertage der Ostalpen. Wetterfronten und Föhn gibt es nicht; Schauer haben keine Windscherung, keinen Hagel.
 - Das Gitter hat 125 m Maschenweite. Kleinere Kanten kennt die Thermik nicht; eine ortsfeste Streuung steht dafür.
 - Wie viel Wärme im geordneten Kern eines Barts aufsteigt, ist geschätzt und an üblichen Steigwerten der Ostalpen geeicht.
-- Rotoren sind scharfe Wirbel und Gegenströmung, keine einzelne stehende Walze. Wolkenstraßen fehlen.
+- Rotoren sind scharfe Wirbel und Gegenströmung, keine einzelne stehende Walze.
+- Es fehlen: Wolkenstraßen, Leewellen, Gletscherwind, Seewindfront, der Bayerische Wind (Sog der Alpen auf das Vorland) und der Unterschied zwischen nassem und dürrem Boden.
+- Geschätzt und ohne belegte Zahl: Stärke der Umkehrthermik am Abend (bis 1,1 m/s, eine reine Massenbilanz gäbe weniger), Wolkensog, Stärke der Kanten-Auslöser, Drehung am Boden.
 
-### Quellen
+### Messwerte und Quellen
+
+Gemessen (selbst ausgezählt):
+
+- GeoSphere Austria, Stundenwerte Kössen und Loferer Alm 2010–2026: Kaltluftsee, Tagesgang, Strahlung, Talwindzeit; Kössen, Kufstein, Kitzbühel 2010–2025: Schauer; 32 Stationen der
+  Nordalpen 2006–2026: Schneegrenze (CC BY 4.0, https://data.hub.geosphere.at)
+- Deutscher Wetterdienst, Radiosonden sonniger Tage in Süddeutschland: Schichtung, Sperrschicht, Wind mit der Höhe (https://opendata.dwd.de)
+- i-Box, Inntal 2014–2020: Wärmestrom über Wiesen und Hängen (https://zenodo.org/records/7845856)
+
+Boden und Wärme:
+
+- Hammerle u. a. 2008, Neustift: Wärmestrom über Wiesen im Jahreslauf (https://bg.copernicus.org/articles/5/421/2008/bg-5-421-2008.pdf)
+- LITFASS-2003: Wald gegen Gras und Acker (https://ams.confex.com/ams/pdfpapers/77913.pdf) · Riviera-Projekt, Tessin (https://ams.confex.com/ams/pdfpapers/77159.pdf)
+- Lohou & Patton 2014; Horn u. a. 2015; Schumann u. a. 2002: Wolkenschatten
+- Whiteman 1980: Ausräumen der Talinversion
+
+Hangwind, Talwind, Wind über Bergen:
 
 - Mahrt 1982; Zardi & Whiteman 2013: Hangwinde und Talwinde, Messwerte
-- Vergeiner & Dreiseitl 1987; Steinacker 1984: Volumeneffekt und Talwind
-- Morton, Taylor & Turner 1956; Siebesma u. a. 2007: Auftriebsfahnen und Einmischung
+- Vergeiner & Dreiseitl 1987; Steinacker 1984: Volumeneffekt und Talwind · Weigel & Rotach 2004, Weigel u. a. 2006: Luft im Riviera-Tal
+- Schmidli u. a. 2018; Lehner u. a. 2019; Babić u. a. 2021; Goger & Dipankar (https://arxiv.org/pdf/2311.05528): Tagesgang und Stärke der Talwinde
+- Lubitz & White 2007; Menke u. a. 2019 (https://acp.copernicus.org/articles/19/2713/2019/): Überhöhung am Kamm, Ablösung und Nachlauf im Lee
 - Sasaki-Verfahren wie in WindNinja, Hangwindansatz wie in CALMET, Nachlaufzonen nach Röckle
-- Byers & Braham 1949 (Thunderstorm Project): Lebenslauf einer Gewitterzelle · Benjamin 1968, Simpson 1997: Dichteströme und Böenfronten
+
+Bäume und Häuser:
+
+- Univ. of Nebraska, „How Windbreaks Work“ (https://www.env.nm.gov/wp-content/uploads/sites/2/2017/02/How_windbreaks_work.pdf)
+- Cassiani u. a. 2008; Liu u. a. 2014 (https://pmc.ncbi.nlm.nih.gov/articles/PMC4196098); Lee u. a. 2023 (https://www.mdpi.com/2076-3417/13/14/8310)
+
+Thermik und Turbulenz:
+
+- Morton, Taylor & Turner 1956; Siebesma u. a. 2007: Auftriebsfahnen und Einmischung · Allen 2006; Childress 2010: Größe und Abstand erflogener Aufwinde
+- Lenschow u. a. 2009; Panofsky & Dutton 1984: Schwankungen zwischen den Bärten und am Boden
 - Deardorff: Konvektionsgeschwindigkeit · Stull 1988: Grenzschicht · Kolmogorow: Energieverteilung · Tennekes 1975: große Wirbel tragen kleine
+- Byers & Braham 1949 (Thunderstorm Project): Lebenslauf einer Gewitterzelle · Benjamin 1968, Simpson 1997: Dichteströme und Böenfronten
+
+Fliegerische Fachliteratur (nur Sachverhalte übernommen):
+
+- DHV-Magazin, Wetterwissen (Ausgaben 165, 170, 174, 180, 188, 190, 192, 250, 251, 254): Wolkenschatten, Talwind, Turbulenz, Auslöser, Sonnenstand, Sperrschicht (https://www.dhv.de)
+- KIT, „Thermik von A bis Z“ (https://www.imk-tro.kit.edu/download/Thermik_von_A_bis_Z.pdf) · FAA Glider Flying Handbook, Kap. 9
+- Cross Country Magazine und SkyNomad: Auslöser, Lee, Soaren an Waldkanten

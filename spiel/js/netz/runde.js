@@ -51,15 +51,15 @@ export class Runde {
   /** Flug beginnt: f wie in haupt.js, S Schirm, art: Kennung des Schirms */
   beginne(f, S, art) { this.flug = f; this.S = S; this.art = art; this.bots.clear(); this.meldeFlug(true); }
   meldeFlug(ab = false) { const F = this.S.d.farben; this.funk.sende({ t: "flieger", neu: [{ k: 0, ab, bot: false, schirm: this.art, farben: F, helm: 0.1, jacke: this.du }] }); if (this.flug.gelandet) this.funk.sende({ t: "rechnet", an: false }); }
-  gelandet() { this.zeige(); this.funk.sende({ t: "rechnet", an: false }); this.funk.sende({ t: "fort", k: [...this.bots.values()] }); this.bots.clear(); this.anteil = 0; }
+  gelandet() { this.gleich = 3; this.zeige(); this.funk.sende({ t: "rechnet", an: false }); this.funk.sende({ t: "fort", k: [...this.bots.values()] }); this.bots.clear(); this.anteil = 0; }
   beende() { if (!this.flug) return; this.flug = null; this.funk.sende({ t: "fort", k: [0, ...this.bots.values()] }); this.bots.clear(); this.anteil = 0; }
   stelleBots() { const s = this.flug?.schwarm; if (!s || this.flug.gelandet) return; s.anzahl = this.anteil; if (!s.alle.length && this.anteil) s.besetze(); }
 
-  /** je Bild: Schirme der anderen nachführen, eigene Lagen senden (zehnmal je Sekunde, die Bots fünfmal). kurbelt: kreist der eigene Schirm? */
+  /** je Bild: Schirme der anderen nachführen, eigene Lagen senden (zehnmal je Sekunde, die Bots fünfmal; nach der Landung dreimal gleich, dann einmal je Sekunde). kurbelt: kreist der eigene Schirm? */
   takt(dt, kurbelt) {
     if (!this.fassung) return; const j = this.ms(), f = this.flug; this.mit.stelle(j, dt, (a) => { const h = this.w.H.hoehe(a.p.x, a.p.z); return h > -400 ? h : null; });
     this.akku += dt; if (!f || this.akku < 0.1) return; this.akku = Math.min(0.1, this.akku - 0.1); this.nr++; if (this.funk.stand !== "drin") return;
-    const L = []; if (!f.gelandet || this.nr % 10 === 0) L.push([0, this.S, f.z, { v: f.gelandet ? { x: 0, y: 0, z: 0 } : dreh(f.z.qq, f.z.vb), steigen: f.gelandet ? 0 : f.vario, kurbelt, gelandet: f.gelandet, auto: !!f.auto }]);
+    const L = []; if (!f.gelandet || this.gleich-- > 0 || this.nr % 10 === 0) L.push([0, this.S, f.z, { v: f.gelandet ? { x: 0, y: 0, z: 0 } : dreh(f.z.qq, f.z.vb), steigen: f.gelandet ? 0 : f.vario, kurbelt, gelandet: f.gelandet, auto: !!f.auto }]);
     const da = new Set(), neu = []; if (!f.gelandet) for (const a of f.schwarm?.alle ?? []) {
       let k = this.bots.get(a); if (k == null) { const belegt = new Set(this.bots.values()); k = 1; while (belegt.has(k)) k++; if (k > 31) continue; this.bots.set(a, k); neu.push({ k, bot: true, schirm: a.id, farben: a.farben, helm: a.helm, jacke: a.nr % 7 }); }
       da.add(a); if ((this.nr + k) % 2 === 0) L.push([k, a.S, a.z, a]);

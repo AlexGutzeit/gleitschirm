@@ -54,7 +54,7 @@ import { Runde } from "./netz/runde.js";
 import { installiereAktuell } from "./aktuell.js";
 import { installierePlatz, istVoll } from "./platz.js";
 import { installiereVollbild } from "./vollbild.js";
-import { zeichneTag, kennzeiten, steigwert, wolkenArt } from "./wetterbericht.js";
+import { zeichneTag, kennzeiten, steigwert, hangOben, wolkenArt } from "./wetterbericht.js";
 
 const $ = (id) => document.getElementById(id);
 const DT = 1 / 150;
@@ -292,7 +292,7 @@ function planeVorschau(e) {
 function holeAtmo(e, ort = null) {
   const key = ort ? "" : vorschauKey(e); if (key && key === vorschau.key && vorschau.fertig && !(e.runde && performance.now() - vorschau.seit > 1e5)) return vorschau.fertig;
   vorschau.atmo?.ende();
-  const atmo = baueAtmosphaere({ hoehen: H, daten: luftdaten, wahl: wetterAus(e).wahl, uhr: e.zeit, seed: e.runde ? runde.fassung.seed : (Date.now() & 0xffff) + 1, gemeinsam: e.runde ? runde.luft() : null });
+  const atmo = baueAtmosphaere({ hoehen: H, daten: luftdaten, umfeld, wahl: wetterAus(e).wahl, uhr: e.zeit, seed: e.runde ? runde.fassung.seed : (Date.now() & 0xffff) + 1, gemeinsam: e.runde ? runde.luft() : null });
   vorschau.key = key; vorschau.seit = performance.now(); vorschau.atmo = atmo; vorschau.tafel = null;
   return vorschau.fertig = atmo.bereite(ort ?? startplaetze[e.start].welt).then(async () => {
     if (vorschau.atmo === atmo && !flug && !ort) { vorschau.tafel = await oertlicherWind(atmo, startplaetze[e.start]); briefing(); }
@@ -326,7 +326,7 @@ function briefing() {
   if (!berichtTag) return;
   const st = berichtTag.stand(e.zeit), k = kennzeiten(berichtTag, sp.hoehe), v = steigwert(st), T = vorschau.key === vorschauKey(e) ? vorschau.tafel : null, rund = (x) => Math.round(x / 50) * 50;
   $("tagbild").hidden = false; zeichneTag($("tagbild"), { tag: berichtTag, stunde: e.zeit, startHoehe: sp.hoehe });
-  let txt = `<b>${uhr(e.zeit)} Uhr:</b> ${v < 0.3 ? "keine nutzbare Thermik" : `Steigen in guten Bärten etwa ${v.toFixed(1).replace(".", ",")} m/s, nutzbar bis rund ${rund(Math.min(st.zi, st.lcl + 50))} m`}, `
+  let txt = `<b>${uhr(e.zeit)} Uhr:</b> ${v < 0.3 ? "keine nutzbare Thermik" : `Steigen in guten Bärten etwa ${v.toFixed(1).replace(".", ",")} m/s, nutzbar bis rund ${rund(Math.min(hangOben(st, sp.hoehe), Math.max(st.lcl, sp.hoehe + 300) + 50))} m`}, `
     + `${["keine Quellwolken (Basis läge bei", "erste flache Quellwolken, Basis bei", "Quellwolken mit Basis bei"][wolkenArt(st)]} ${rund(st.lcl)} m${wolkenArt(st) ? "" : ")"}, ${Math.round(st.temperatur(sp.hoehe))} °C am Start. `;
   if (k.ab != null) txt += `<b>Tag:</b> Thermik von etwa ${uhr(Math.round(k.ab * 2) / 2)} bis ${uhr(Math.round(k.bis * 2) / 2)} Uhr${k.wolke != null ? `, erste Quellwolken gegen ${uhr(Math.round(k.wolke * 2) / 2)}` : ", Blauthermik"}. `;
   if (T) {

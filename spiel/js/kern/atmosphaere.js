@@ -19,15 +19,15 @@
 // e(z, t) ist der Puls: Die warme Luft löst sich in Schüben, deren Kopf mit rund der halben Kerngeschwindigkeit steigt. Unter dem Ende
 // eines Schubs „ist der Bart aus“, während er weiter oben noch zieht; am Kopf quillt die Luft auseinander.
 import { zufall, klemme, glatt, mix } from "./mathe.js";
-import { eingabe } from "./luft/umgebung.js";
-import { rechneFeld } from "./luft/feld.js";
+import { eingabe, fernEingabe, fernOrt } from "./luft/umgebung.js";
+import { rechneFeld, rechneFern } from "./luft/feld.js";
 import { DZB } from "./luft/bart.js";
 import { baueSchauer } from "./luft/schauer.js";
 import { G, CP, RHO } from "./luft/schichtung.js";
 import { turbulenzWuerfel, lesTurbulenz, WUERFEL } from "./luft/turbulenz.js";
-import { schneeGrenze } from "./jahreszeit.js";
+import { schneeGrenze } from "./jahreszeit.js"; import { kronenhoehe } from "./umfeld.js"; import { baueHindernisse, baueKanten, LEER } from "./luft/hindernis.js";
 
-const ZELLE_FEIN = 3.5, ZELLE_GROB = 18.5, ZELLE_SCHARF = 1.1;      // Meter je Würfelzelle: Wirbel von 7 bis 220 m und von 40 bis 1200 m
+const ZELLE_FEIN = 3.5, ZELLE_GROB = 26, ZELLE_SCHARF = 1.1;      // Meter je Würfelzelle: Wirbel von 7 bis 220 m und von 55 bis 1700 m
 const BLENDE = 25, ALTER = 120, WEG = 1700;     // s Überblendung, s bis zur Neuberechnung, m vom Feldmittelpunkt
 const LEBEN_FEIN = 18, LEBEN_GROB = 110, LEBEN_SCHARF = 9;        // s, nach denen ein Wirbelmuster durch ein neues abgelöst ist (10–40-m-Wirbel leben Sekunden bis Zehntelminuten)
 const RAND = 1.65;                              // Radius des Abwindrings (in Kernradien)
@@ -42,7 +42,7 @@ const streu = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul
 /** Hintergrund-Arbeiter (Browser) oder Direktaufruf (Node, oder wenn der Arbeiter nicht startet) */
 function rechenwerk() {
   let w = null, nr = 0; const offen = new Map();
-  const direkt = (E) => new Promise((ok) => setTimeout(() => ok(rechneFeld(E)), 0));
+  const direkt = (E) => new Promise((ok) => setTimeout(() => ok(E.fern === true ? rechneFern(E) : rechneFeld(E)), 0));
   if (typeof Worker !== "undefined" && typeof window !== "undefined") {
     try {
       w = new Worker(new URL("./luft/arbeiter.js", import.meta.url), { type: "module" });
@@ -62,19 +62,21 @@ function rechenwerk() {
  *  Rundenbeginn). Die Kennung eines Schlauchs folgt aus seinem Ort; wer eine Ablösestelle zuerst findet, meldet sie allen
  *  (stellen: Kennung → { id, x, z, h, umkehr, stufe, takt }), gerechnet wird mit denen aus früheren Zeitstufen. So hängt das Feld nur von Kachel und Stufe ab.
  */
-export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {}, gemeinsam = null }) {
+export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {}, gemeinsam = null, umfeld = null }) {
   const W = { thermik: 1, wind: 3, windRichtung: 315, bezugHoehe: 1500, turbulenz: 1, schneePlus: 0, monat: 6, labil: 0, ...wahl };
   const schauer = baueSchauer({ hoehen, wahl: W, seed: W.schauerSeed ?? seed }), tagesZeit = (t) => uhr * 3600 + t;
   const zz = zufall(seed), werk = rechenwerk(); WUERFEL_DATEN ??= turbulenzWuerfel(5);
-  const T = WUERFEL_DATEN;
+  const T = WUERFEL_DATEN, hinder = umfeld ? baueHindernisse(umfeld) : null, kante = baueKanten(hoehen);
   let jetzt = null, alt = null, wechselAb = 0, laeuft = null, tag = null, naechsteId = 1, zeit = 0, feldNr = 0;
   const uhrBei = (t) => uhr + t / 3600, G0 = gemeinsam, rundenZeit = (t) => (G0 ? (uhr - G0.uhr0) * 3600 + t : t), stufeBei = (t) => Math.max(0, Math.floor(rundenZeit(t) / ALTER));
 
   // ------------------------------------------------------------------ Feld holen und einwechseln
+  // Zwei Stufen: Ein grobes Fernfeld (48 km) sagt, wie der Wind um die Berge ringsum hierher strömt; es gilt für 6 km und eine halbe Stunde
+  let fernDa = null; const fernfeld = async (x, z, h) => { const o = fernOrt(x, z), s = Math.floor(h * 2) / 2, key = `${o.cx},${o.cz},${s}`; if (fernDa?.key === key) return fernDa.f; let f = null; try { const E = await fernEingabe({ H: hoehen, x, z, uhr: s + 0.25, wahl: W }); f = E && await werk.rechne(E); } catch (e) { console.warn("Fernfeld:", e.message); } fernDa = { key, f }; return f; };
   async function neuesFeld(x, z, t, stufe = null, davor = jetzt) {
     if (stufe !== null) t = stufe * ALTER - rundenZeit(0);
     const vorher = stufe !== null ? bekannte(x, z, stufe) : jetzt && jetzt.baerte.map((b) => ({ x: b.x, z: b.z, h: b.h, id: b.id, umkehr: b.umkehr }));
-    const E = await eingabe({ H: hoehen, daten, x, z, uhr: uhrBei(t), wahl: W, vorher, wolken: schatten(t, davor), ...gitter }), ecken = E.ecken, stand = { ...E.stand };
+    const E = await eingabe({ H: hoehen, daten, x, z, uhr: uhrBei(t), wahl: W, vorher, wolkenZeit: schattenZeit(t, davor), fern: await fernfeld(x, z, uhrBei(t)), ...gitter }), ecken = E.ecken, stand = { ...E.stand };
     delete stand.thetaTab;
     const f = await werk.rechne(E);
     f.ecken = ecken; f.stand = stand; f.mx = f.x0 + f.n * f.dx / 2; f.mz = f.z0 + f.n * f.dx / 2; f.t = t; f.stufe = stufe; f.y1 = f.y0 + f.ny * f.dy;
@@ -85,16 +87,19 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   }
   // Windunterschied (m/s) über die Obergrenze der Mischungsschicht hinweg: dort schert und ruckelt es
   const sprung = (tg, zi) => { const o = tg.hoehenwind(zi + 75, zi), u = tg.hoehenwind(zi - 75, zi); return Math.hypot(o.x - u.x, o.z - u.z); };
+  // Zeit von Schub zu Schub: Die Luft braucht zi/w*, um die Mischungsschicht einmal zu durchlaufen (Deardorff), so lange dauert auch das Nachfüllen: morgens
+  // flache Schicht, kurze schnelle Blasen (≈ 7 min), mittags 8–15 min (Georgii maß 12–15), gegen Abend lange, ruhige Schübe. Streuung und Grenzen [A]; Wind zerhackt
+  const takt = (b, f, zufall) => (b.umkehr ? 40000 : klemme(Math.max(200, f.stand.zi - f.stand.zb) / Math.max(0.3, f.wStern) * mix(0.65, 1.5, zufall), 280, 1500) * (0.8 + 0.4 * b.anteil) * (0.5 + 0.5 * f.ruhig));
   function schlauchFertig(b, f, neu) {
     if (G0) {
       b.id ??= Math.floor(streu(Math.round(b.x), Math.round(b.z), seed + (b.umkehr ? 7919 : 0)) * 4294967296); let s = G0.stellen.get(b.id);
-      if (!s) { s = { id: b.id, x: b.x, z: b.z, h: b.h, umkehr: !!b.umkehr, stufe: f.stufe, takt: b.umkehr ? 40000 : mix(420, 1100, streu(b.id, 11)) * (0.8 + 0.4 * b.anteil) * (0.5 + 0.5 * f.ruhig) }; G0.stellen.set(b.id, s); neu.push(s); }
+      if (!s) { s = { id: b.id, x: b.x, z: b.z, h: b.h, umkehr: !!b.umkehr, stufe: f.stufe, takt: takt(b, f, streu(b.id, 11)) }; G0.stellen.set(b.id, s); neu.push(s); }
       nimmTakt(b, s); return laufzeit(b);
     }
     // bekannter Schlauch (feld.js reicht seine Kennung durch) oder der nächste in 150 m: gleicher Takt, gleiche Eigenheiten
     let best = null, d0 = 150; if (jetzt) for (const a of jetzt.baerte) { if (a.id === b.id) { best = a; break; } if (b.id !== undefined || a.umkehr !== b.umkehr || f.baerte.some((c) => c.id === a.id)) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < d0) { d0 = d; best = a; } }
     if (best) { b.id = best.id; b.takt = best.takt; b.phase = best.phase; }
-    else { b.id = naechsteId++ + seed * 1000; b.takt = b.umkehr ? 40000 : mix(420, 1100, zz()) * (0.8 + 0.4 * b.anteil) * (0.5 + 0.5 * f.ruhig); b.phase = zz() * (b.umkehr ? 0.4 : 1) * b.takt; }
+    else { b.id = naechsteId++ + seed * 1000; b.takt = takt(b, f, zz()); b.phase = b.frisch > 0.3 ? -((uhr * 3600 + f.t) % b.takt) : zz() * (b.umkehr ? 0.4 : 1) * b.takt; }      // ein Wolkenschatten hat ihn eben ausgelöst: Der erste Schub beginnt jetzt
     laufzeit(b);
   }
   const nimmTakt = (b, s) => { b.takt = s.takt; b.phase = streu(b.id, 12) * (b.umkehr ? 0.4 : 1) * b.takt; };
@@ -106,7 +111,8 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   async function bereite(p) {
     await schauer?.plane(p.x, p.z);
     if (G0) { await bereiteGemeinsam(p); return api; }
-    jetzt = await neuesFeld(p.x, p.z, 0); tag = jetzt.tag; wechselAb = -BLENDE; feldNr++; return api; }
+    jetzt = await neuesFeld(p.x, p.z, 0); if (jetzt.baerte.some((b) => b.wolke)) jetzt = await neuesFeld(p.x, p.z, 0); tag = jetzt.tag;      // zweimal: Beim zweiten liegen die Wolkenschatten schon am Boden
+    wechselAb = -BLENDE; feldNr++; return api; }
   function verwalten(p, t) {
     zeit = t; schauer?.verwalten(p);
     if (alt && t - wechselAb > BLENDE) alt = null;
@@ -180,21 +186,30 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const vx = (mix(streu(b.id, P.nr, 1), streu(b.id, P.nr + 1, 1), P.neu) - 0.5) * 0.9 * R, vz = (mix(streu(b.id, P.nr, 2), streu(b.id, P.nr + 1, 2), P.neu) - 0.5) * 0.9 * R;
     const steig = (k) => (k < 1 ? b.V[1] - b.V[0] : b.V[Math.min(b.n - 1, k)] - b.V[Math.min(b.n - 1, k) - 1]) / DZB, m = u - 0.5, dV = m < 0 ? mix(steig(i + 1), steig(i), -m) : mix(steig(i + 1), steig(i + 2), m);      // Zuwachs von Stufenmitte zu Stufenmitte
     const V = V0 * s, Vz = dV * s + V0 * am * 2 * zr / 3600, dLauf = (b.lauf[i + 1] - b.lauf[i]) / DZB;
-    return { cx: l(b.cx) + vx, cz: l(b.cz) + vz, R, V: V * P.e * gew, Vz: (Vz * P.e - V * P.de * dLauf) * gew, Vm: Vz * b.anteil * gew, dR: (b.R[i + 1] - b.R[i]) / DZB / R, ring, b, w: l(b.wk) * P.e * gew, boden: 1 - Math.exp(-hag / 20) };
+    return { cx: l(b.cx) + vx, cz: l(b.cz) + vz, R, V: V * P.e * gew, Vz: (Vz * P.e - V * P.de * dLauf) * gew, Vm: Vz * b.anteil * gew, dR: (b.R[i + 1] - b.R[i]) / DZB / R, ring, b, w: l(b.wk) * P.e * gew, boden: 1 - Math.exp(-hag / 20), lx: 0, lz: 0,
+      // Enge, kräftige Bärte drehen sich nahe am Boden (8 von 10 vermessenen, 1,4–2,7 m/s am Rand: KIT, „Thermik von A bis Z“; DHV-Magazin 251), Richtung und Stärke je Schub verschieden, nach oben läuft es aus
+      dreh: b.umkehr ? 0 : klemme((2 * streu(b.id, P.nr, 5) - 1) * 0.45 * l(b.wk) * P.e, -2.5, 2.5) * (1 - glatt(250, 650, zr)) * am2(zr) * gew,
+      // stößt die Blase ohne Wolke an die Sperrschicht, zerfällt sie: ruppiges oberes Ende (DHV-info 254)
+      oben: b.wolke ? 0 : glatt(b.top - 260, b.top - 60, y) };
   }
+  const am2 = (zr) => glatt(10, 60, zr);
   const S = { x: 0, y: 0, z: 0, rand: 0, kern: 0 };
   function schlaeuche(liste, p, aus) {
-    aus.x = aus.y = aus.z = aus.rand = aus.kern = 0; let rand2 = 0;
+    aus.x = aus.y = aus.z = aus.rand = aus.kern = 0; let rand2 = 0, oben = 0;
     for (const c of liste) {
       const dx = p.x - c.cx, dz = p.z - c.cz, r2 = dx * dx + dz * dz, q2 = r2 / (c.R * c.R); if (q2 > 36) continue;
-      const g = Math.exp(-q2), h4 = q2 * q2 / (RAND ** 4), eR = Math.exp(-h4), F = 1 - g - c.ring * (1 - eR), Fq = 2 * g - c.ring * 4 * q2 / (RAND ** 4) * eR;      // F′/q
-      const w = c.V / (2 * Math.PI * c.R * c.R) * Fq, aussen = 1 - glatt(16, 36, q2);
-      // Zustrom: ganze Stromfunktion minus der Teil, den das Gitterfeld schon enthält (dessen Senke ist über ≈ 150 m verschmiert)
-      const ur = -(c.Vz * F - c.V * c.dR * q2 * Fq - c.Vm * (1 - c.ring) * (1 - Math.exp(-r2 / 22500))) / (2 * Math.PI * Math.max(r2, 1)) * aussen;
-      aus.y += w * c.boden; aus.x += ur * dx; aus.z += ur * dz;
-      const q = Math.sqrt(q2); const rd = c.w * Math.exp(-(((q - 1.05) / 0.45) ** 2)); rand2 += rd * rd; aus.kern += c.w * g;
+      // Der Abwindring sitzt windversetzt: Im Luv ist das Steigen am besten und der Rand weich, wer nach Lee herausfällt, trifft auf das kräftigste Sinken und die ruppigste Luft
+      const ex = dx - c.lx * c.R, ez = dz - c.lz * c.R, r2r = ex * ex + ez * ez, q2r = r2r / (c.R * c.R), R4 = RAND ** 4;
+      const g = Math.exp(-q2), eR = Math.exp(-q2r * q2r / R4), aussen = 1 - glatt(16, 36, q2);
+      const w = c.V / (2 * Math.PI * c.R * c.R) * (2 * g - c.ring * 4 * q2r / R4 * eR);
+      // Zustrom: ganze Stromfunktion minus der Teil, den das Gitterfeld schon enthält (dessen Senke ist über ≈ 150 m verschmiert). Kern und Ring je um die eigene Mitte
+      const ur = -(c.Vz * (1 - g) - c.V * c.dR * q2 * 2 * g - c.Vm * (1 - c.ring) * (1 - Math.exp(-r2 / 22500))) / (2 * Math.PI * Math.max(r2, 1)) * aussen;
+      const rr = c.ring * (c.Vz * (1 - eR) - c.V * c.dR * q2r * 4 * q2r / R4 * eR) / (2 * Math.PI * Math.max(r2r, 1)) * aussen;
+      aus.y += w * c.boden; aus.x += ur * dx + rr * ex; aus.z += ur * dz + rr * ez;
+      if (c.dreh) { const v = c.dreh * g * 2.33 / c.R; aus.x -= v * dz; aus.z += v * dx; }      // Wirbel mit Kern: am stärksten bei 0,7 R
+      const q = Math.sqrt(q2), r = Math.max(1, Math.sqrt(r2)), rd = c.w * Math.exp(-(((q - 1.05) / 0.45) ** 2)) * (1 + 0.9 * (dx * c.lx + dz * c.lz) / r); rand2 += rd * rd; oben = Math.max(oben, c.oben * c.w * g); aus.kern += c.w * g;
     }
-    aus.rand = Math.sqrt(rand2); return aus;      // Ränder dicht benachbarter Bärte: Die Energien der Wirbel addieren sich, nicht ihre Geschwindigkeiten
+    aus.oben = oben; aus.rand = Math.sqrt(rand2); return aus;      // Ränder dicht benachbarter Bärte: Die Energien der Wirbel addieren sich, nicht ihre Geschwindigkeiten
   }
 
   const kontextNeu = () => ({ s: { x: 0, y: 0, z: 0, sigma: 0, thermik: 1, regen: 0, kalt: 0, wolke: 0 }, hg: 0, hag: 0, u: { x: 0, y: 0, z: 0 }, hang: { x: 0, y: 0, z: 0 }, lee: 0, sf: 0, sg: 0, sx: 0, nah: [], frei: { x: 0, z: 0 } });
@@ -206,7 +221,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const drei = (A, nx, nz, nk, px, py, pz) => { px = klemme(px, 0, nx - 1.001); py = klemme(py, 0, nk - 1.001); pz = klemme(pz, 0, nz - 1.001); const i = px | 0, k = py | 0, j = pz | 0, u = px - i, v = py - k, w = pz - j, q = (k * nz + j) * nx + i, L = nx * nz;
       return ((A[q] * (1 - u) + A[q + 1] * u) * (1 - w) + (A[q + nx] * (1 - u) + A[q + nx + 1] * u) * w) * (1 - v) + ((A[q + L] * (1 - u) + A[q + L + 1] * u) * (1 - w) + (A[q + L + nx] * (1 - u) + A[q + L + nx + 1] * u) * w) * v; };
     c.u.x += gew * drei(f.U, e, n, ny, fx, fy - 0.5, fz - 0.5); c.u.y += gew * drei(f.V, n, n, ny + 1, fx - 0.5, fy, fz - 0.5); c.u.z += gew * drei(f.W, n, e, ny, fx - 0.5, fy - 0.5, fz);
-    c.lee += gew * drei(f.lee, n, n, ny, fx - 0.5, fy - 0.5, fz - 0.5) / 255;
+    c.lee += gew * drei(f.lee, n, n, ny, fx - 0.5, fy - 0.5, fz - 0.5) / 255; if (c.lee > 0.01) c.leeU = Math.max(c.leeU, drei(f.leeV, n, n, ny, fx - 0.5, fy - 0.5, fz - 0.5) / 8); c.leeN += gew * drei(f.leeS, n, n, ny, fx - 0.5, fy - 0.5, fz - 0.5) / 80;
     const gx = klemme(fx - 0.5, 0, n - 1.001), gz = klemme(fz - 0.5, 0, n - 1.001), i = gx | 0, j = gz | 0, u = gx - i, v = gz - j, q = j * n + i, zwei = (A) => (A[q] * (1 - u) + A[q + 1] * u) * (1 - v) + (A[q + n] * (1 - u) + A[q + n + 1] * u) * v;
     c.hx += gew * zwei(f.HX); c.hz += gew * zwei(f.HZ); c.hd += gew * zwei(f.HD);
     if (y > f.y1) { const o2 = f.tag.hoehenwind(y, f.stand.zi), m = f.tag.hoehenwind(f.y1, f.stand.zi); c.u.x += gew * (o2.x - m.x); c.u.z += gew * (o2.z - m.z); }
@@ -218,34 +233,59 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     if (merken) { if (!m) merken.set(f, m = {}); m.L = L; m.t = t; m.x = p.x; m.y = p.y; m.z = p.z; }
     return L;
   }
+  // Bäume und Häuser ringsum: achtmal je Sekunde neu gelesen und weich nachgeführt (ein Pilot), sonst sofort
+  function hindernisse(c, p, t, hag, merken) {
+    if (hag > 160 || (!hinder && hag > 60)) { c.hi = null; return LEER; } const h = c.hi;
+    const lies = () => { const ux = 0.8 * c.frei.x, uz = 0.8 * c.frei.z, a = hinder ? hinder(p.x, p.z, hag, ux, uz) : LEER, b = kante(p.x, p.z, hag, ux, uz); return { w: a.w, schutz: b.schutz ? 1 - (1 - a.schutz) * (1 - b.schutz) : a.schutz, sigma: Math.hypot(a.sigma, b.sigma), hoehe: hinder ? a.hoehe : kronenhoehe(daten ? daten.bodenBei(p.x, p.z) : 0x54, c.hg) }; };
+    if (!merken || !h || t < h.t || t - h.t > 1) { const e = { ...lies(), t, ab: t }; e.ziel = { ...e }; if (merken) c.hi = e; return e; }
+    if (t - h.ab > 0.125) { h.ziel = lies(); h.ab = t; } const k = 1 - Math.exp(-(t - h.t) / 0.2); h.t = t; for (const n of ["w", "schutz", "sigma", "hoehe"]) h[n] += (h.ziel[n] - h[n]) * k; return h;
+  }
+  const ATEM = { L: null, t: -1e9, x: 0, z: 0, y: 0, f: null };
+  function atem(p, t, merken) {
+    const m = merken ? merken.get(ATEM) ?? (merken.set(ATEM, { ...ATEM }), merken.get(ATEM)) : { ...ATEM };
+    if (!m.L || m.f !== jetzt || t < m.t || t - m.t > 2 || Math.abs(p.x - m.x) + Math.abs(p.z - m.z) + Math.abs(p.y - m.y) > 60) { m.L = jetzt.baerte.filter((b) => !b.umkehr && Math.hypot(b.x - p.x, b.z - p.z) < 450 && Math.abs(b.h - p.y) < 350); m.t = t; m.x = p.x; m.y = p.y; m.z = p.z; m.f = jetzt; }
+    let s = 0, g = 0; for (const b of m.L) { puls(b, uhr * 3600 + t); const w = Math.exp(-((b.x - p.x) ** 2 + (b.z - p.z) ** 2) / 90000); s += w * (P.e - (0.1 + 0.9 * b.anteil)); g += w; }
+    return g ? klemme(1 + 0.75 * s / Math.max(0.6, g), 0.5, 1.35) : 1;
+  }
   function kontext(c, p, t, merken = null) {
     const hg = hoehen.hoehe(p.x, p.z); c.hg = hg > -400 ? hg : p.y - 500; c.hag = Math.max(0.5, p.y - c.hg);
-    c.u.x = c.u.y = c.u.z = c.lee = c.hx = c.hz = c.hd = 0; c.nah.length = 0;
+    c.u.x = c.u.y = c.u.z = c.lee = c.leeU = c.leeN = c.sh = c.hx = c.hz = c.hd = 0; c.nah.length = 0;
     if (!jetzt) { const o = { x: 0, z: 0 }; c.sf = c.sg = c.sx = c.schief = 0; c.amBoden = c.randF = 1; c.frei = o; return c; }
     const hag = c.hag, s = c.s; if (schauer) schauer.wirkung(p, tagesZeit(t), c.hg, jetzt.stand.lcl, s);
     for (const [f, g] of anteile(p, t)) {
       if (g <= 0) continue; gitterLesen(f, p.x, p.y, p.z, g, c);
       for (const b of vorwahl(f, p, t, merken)) { if (p.y < b.h) continue; const i = Math.min(b.n - 1, ((p.y - b.h) / DZB) | 0); if (Math.hypot(p.x - b.cx[i], p.z - b.cz[i]) > 6.5 * b.R[i] + 60) continue; const q = schnitt(b, p.y, t, 0.65, g * s.thermik, hag); if (q) c.nah.push(q); }
     }
+    { const U = Math.hypot(c.u.x, c.u.z), v = U > 0.5 ? 0.4 * glatt(1, 5, U) / U : 0; for (const q of c.nah) { q.lx = v * c.u.x; q.lz = v * c.u.z; } }      // Luv und Lee am Bart
     c.u.x += s.x; c.u.y += s.y; c.u.z += s.z;
     // Boden: durch den Hang weht nichts → Anteil senkrecht zum Gelände verschwindet nahe am Boden; Reibung nach dem logarithmischen Profil
     const g = hoehen.gefaelle(p.x, p.z, 45, 14), nl = Math.hypot(g.x, 1, g.z), un = (-g.x * c.u.x + c.u.y - g.z * c.u.z) / nl, k = Math.exp(-hag / 70);
     c.u.x += g.x / nl * un * k; c.u.y -= un / nl * k; c.u.z += g.z / nl * un * k;
     c.frei.x = c.u.x; c.frei.z = c.u.z;
-    const wald = (daten ? daten.bodenBei(p.x, p.z) & 15 : 4) / 15, z0 = mix(0.06, 0.8, wald), prof = Math.min(1, Math.log((hag + z0) / z0) / Math.log((90 + z0) / z0));
-    c.u.x *= prof; c.u.z *= prof; c.u.y *= mix(prof, 1, glatt(5, 60, hag));
+    // Rauigkeit: Wiese 0,06 m, Ortschaft 0,6 m, Wald 0,8 m; über dem Wald beginnt das Windprofil erst in 0,7-facher Baumhöhe. Waldränder und Häuser in der Nähe: hindernis.js
+    const bo = daten ? daten.bodenBei(p.x, p.z) : 0x54, wald = (bo & 15) / 15, z0 = mix(mix(0.06, 0.8, wald), 0.6, daten?.bodenLage ? (daten.bodenLage(p.x, p.z, 2) >> 4) / 15 : 0), hi = hindernisse(c, p, t, hag, merken);
+    const d0 = 0.7 * (hi === LEER ? kronenhoehe(bo, c.hg) : hi.hoehe), prof = Math.min(1, Math.log((Math.max(0.5, hag - d0) + z0) / z0) / Math.log((90 - d0 + z0) / z0)), wd = prof * (1 - hi.schutz);
+    c.u.x *= wd; c.u.z *= wd; c.u.y = c.u.y * mix(wd, 1, glatt(5, 60, hag)) + hi.w * Math.min(1, hag / 12);
+    // Der Hangwind atmet mit den Bärten, die er speist: Flaute, solange die Warmluft darüber noch hängt, Auffrischen, wenn sie abgeht und Luft nachströmt (DHV-info 188). Im Mittel bleibt er gleich
+    if (c.hx || c.hz) { const f = atem(p, t, merken); c.hx *= f; c.hz *= f; }
     // Hangwindschicht: Profil mit Spitze bei 0,3 der Dicke, hangparallel
     const Sg = Math.hypot(c.hx, c.hz); c.hang.x = c.hang.y = c.hang.z = 0;
     if (Sg > 0.02) { const ge = klemme((g.x * c.hx + g.z * c.hz) / Sg, -1.8, 1.8), nn = Math.hypot(1, ge), zeta = hag / nn / (0.3 * Math.max(20, c.hd)), pr = zeta * Math.exp(1 - zeta) / nn; c.hang.x = c.hx * pr; c.hang.z = c.hz * pr; c.hang.y = Sg * ge * pr; }
     // Turbulenz: Bodenreibung (u* aus dem Wind), Konvektion (w*), Lee. fein ≤ 200 m, grob bis 1 km
     const U = Math.hypot(c.frei.x, c.frei.z), ust = 0.4 * U / Math.log((90 + z0) / z0), inKonv = 1 - glatt(jetzt.stand.zi - 200, jetzt.stand.zi + 250, p.y), ws = jetzt.wStern * inKonv;
     // Lee: am schlimmsten ist die Scherschicht zwischen abgelöster Zone und Wind (lee ≈ 0,5), der Kern dahinter ist ruhiger; je Komponente bis ≈ 0,26·U [A]
-    const zi = jetzt.stand.zi, Uo = Math.max(U, 0.85 * tag.hoehenwind(p.y, zi).U), l = c.lee, leeS = Uo * (0.10 * l + 0.16 * Math.sqrt(4 * l * (1 - l))) * 0.95;
+    const zi = jetzt.stand.zi, Uo = Math.max(U, c.leeU), l = c.lee, leeS = Uo * (0.10 * l + 0.16 * Math.sqrt(4 * l * (1 - l))) * 0.95;
     // Windsprung an der Obergrenze der Mischungsschicht: Scherung macht es dort ruppig
     const sprungS = 0.25 * jetzt.sprung * Math.exp(-(((p.y - zi) / 90) ** 2));
     const reib = 1.25 * ust * Math.exp(-hag / 260);
-    c.sf = W.turbulenz * Math.sqrt(0.05 ** 2 + reib ** 2 + (0.11 * ws) ** 2 + leeS ** 2 + sprungS ** 2 + (0.25 * Sg * Math.exp(-hag / Math.max(20, c.hd))) ** 2);
-    c.sg = W.turbulenz * Math.sqrt(0.04 ** 2 + (0.35 * reib) ** 2 + (0.25 * ws) ** 2 + (0.7 * leeS) ** 2 + (0.7 * sprungS) ** 2); c.randF = 1 + 0.6 * (1 - jetzt.ruhig);
+    // Konvektion: Zwischen den Bärten schwankt die Luft mit rund 0,45·w*, zusammen mit ihnen sind es die gemessenen 0,6 (Lenschow u. a. 2009, Siebesma u. a. 2007): am meisten im unteren
+    // Drittel der Mischungsschicht, am Boden und unter der Obergrenze weniger
+    const hz = klemme(hag / Math.max(200, zi - c.hg), 0.02, 1), wc = ws * Math.min(1, 1.95 * Math.cbrt(hz) * (1 - 0.8 * hz));
+    // In Bodennähe schwankt der Wind waagrecht fast doppelt so stark wie senkrecht (σ_u 2,4, σ_v 1,9, σ_w 1,25·u*; Panofsky & Dutton 1984), in langen Böen
+    c.sh = W.turbulenz * Math.sqrt((1.75 * ust * Math.exp(-hag / 260)) ** 2 + (0.35 * ws * Math.exp(-hag / 120)) ** 2);
+    c.sf = W.turbulenz * Math.sqrt(0.05 ** 2 + reib ** 2 + (0.18 * wc) ** 2 + leeS ** 2 + (0.8 * c.leeN) ** 2 + sprungS ** 2 + (0.25 * Sg * Math.exp(-hag / Math.max(20, c.hd))) ** 2);
+    c.sg = W.turbulenz * Math.sqrt(0.04 ** 2 + (0.35 * reib) ** 2 + (0.40 * wc) ** 2 + (0.7 * leeS) ** 2 + (0.6 * c.leeN) ** 2 + (0.7 * sprungS) ** 2); c.randF = 1 + 0.6 * (1 - jetzt.ruhig);
+    if (hi.sigma > 0.02) { c.sf = Math.hypot(c.sf, W.turbulenz * hi.sigma); c.sg = Math.hypot(c.sg, W.turbulenz * 0.3 * hi.sigma); }      // Wirbel hinter Bäumen und Häusern
     if (s.sigma > 0) { c.sf = Math.hypot(c.sf, W.turbulenz * 0.8 * s.sigma); c.sg = Math.hypot(c.sg, W.turbulenz * 0.7 * s.sigma); }
     // Rotoren: In der Scherschicht zwischen Wind und abgelöster Zone rollen sich kräftige Wirbel von 20–60 m auf (Kelvin-Helmholtz). Ihr Tempo wächst mit dem
     // Windsprung dort (≈ 1,3·U), sie kommen in Schüben und sind es, die einen Schirm zerlegen: Großen Wirbeln folgt er, diese treffen nur einen Teil der Kappe.
@@ -277,14 +317,14 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     schlaeuche(ctx.nah, p, S);
     // große Wirbel: in der Konvektionsschicht schief verteilt – schmale Heber, dazwischen breites, schwächeres Sinken (Mittel bleibt null)
     wirbel(wG, D_GROB, ZELLE_GROB, p.x - trage.x, p.y - trage.y, p.z - trage.z, W2);
-    const auf = klemme(W2.y, -3, 3), sg = Math.sqrt(ctx.sg ** 2 + (W.turbulenz * ctx.randF * (0.09 * S.rand + 0.05 * S.kern)) ** 2), gx = sg * W2.x, gz = sg * W2.z, gy = sg * (auf + ctx.schief * (auf * auf - 1));
+    const auf = klemme(W2.y, -3, 3), sg = Math.sqrt(ctx.sg ** 2 + (W.turbulenz * ctx.randF * (0.09 * S.rand + 0.05 * S.kern)) ** 2), sgw = Math.hypot(sg, ctx.sh), gx = sgw * W2.x, gz = sgw * W2.z, gy = sg * (auf + ctx.schief * (auf * auf - 1));
     if (neu && dt > 0 && dt < 1) {
       const ux = (ctx.u.x + ctx.hang.x + S.x) * dt, uy = (ctx.u.y + ctx.hang.y + S.y) * dt, uz = (ctx.u.z + ctx.hang.z + S.z) * dt;
       trage.x += ux; trage.y += uy; trage.z += uz; trageF.x += ux + gx * dt; trageF.y += uy + gy * dt; trageF.z += uz + gz * dt;
     }
     // kleine Wirbel kommen in Paketen (Turbulenz ist unstet): Stärke logarithmisch-normal um den Mittelwert, gesteuert vom großen Feld;
     // in der Scherschicht des Lees schärfer (bis ≈ 0,8 [A]): fast ruhig, dann ein Schlag. Die mittlere Energie bleibt gleich
-    const sf = Math.sqrt(ctx.sf ** 2 + (W.turbulenz * ctx.randF * (0.13 * S.rand + 0.05 * S.kern)) ** 2) * Math.exp(ctx.paket * klemme(W2.x, -2.5, 2.5) - ctx.paket * ctx.paket);
+    const sf = Math.sqrt(ctx.sf ** 2 + (W.turbulenz * ctx.randF * Math.hypot(0.13 * S.rand + 0.05 * S.kern, 0.16 * S.oben)) ** 2) * Math.exp(ctx.paket * klemme(W2.x, -2.5, 2.5) - ctx.paket * ctx.paket);
     wirbel(wF, D_FEIN, ZELLE_FEIN, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W1);
     // scharfe Wirbel: Rotoren im Lee und am Rand starker Bärte – dort reißt der Aufwind an der ruhigen Luft, umso wilder, je stärker er ist (Ringwirbel)
     const sx = Math.hypot(ctx.sx, W.turbulenz * BARTRAND * (S.rand * Math.min(S.rand, 5) + 0.3 * S.kern * Math.min(S.kern, 5)) / 4);
@@ -298,7 +338,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   const SB = { x: 0, y: 0, z: 0, rand: 0, kern: 0 }, WB = {};
   function teile(p, t) {
     const c = kontext(ctxB, p, t); schlaeuche(c.nah, p, SB);
-    return { boden: c.hg, wind: { x: c.u.x + c.hang.x + SB.x, z: c.u.z + c.hang.z + SB.z }, hang: c.hang.y, umgebung: c.u.y, thermik: SB.y, rand: SB.rand, kern: SB.kern, sigma: Math.hypot(c.sf, c.sg, c.sx) + W.turbulenz * 0.13 * SB.rand, lee: c.lee, regen: c.s.regen, kaltluft: c.s.kalt, inWolke: c.s.wolke, schauer: c.s.y, w: c.u.y + c.hang.y + SB.y };
+    return { boden: c.hg, wind: { x: c.u.x + c.hang.x + SB.x, z: c.u.z + c.hang.z + SB.z }, hang: c.hang.y, umgebung: c.u.y, thermik: SB.y, rand: SB.rand, kern: SB.kern, sigma: Math.hypot(c.sf, c.sg, c.sx, 0.6 * c.sh) + W.turbulenz * 0.13 * SB.rand, lee: c.lee, regen: c.s.regen, kaltluft: c.s.kalt, inWolke: c.s.wolke, schauer: c.s.y, w: c.u.y + c.hang.y + SB.y };
   }
 
   // ------------------------------------------------------------------ Quellwolken: je Schub eine, solange er über das Kondensationsniveau reicht
@@ -321,7 +361,8 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     return liste;
   }
 
-  /** was die Sonne auf den Auslösern abschirmt: Quellwolken und Schauer */
+  /** was die Sonne am Boden abschirmt: Quellwolken und Schauer, von zehn Minuten vorher bis zum Ende des Zeitschritts (für feld.js) */
+  const schattenZeit = (t, f) => (f ? [-600, -400, -200, 0, 60, 120].map((d) => { const L = schatten(t + d, f), A = new Float32Array(L.length * 5); L.forEach((w, i) => { A[i * 5] = w.x; A[i * 5 + 1] = w.z; A[i * 5 + 2] = w.R * 0.85; A[i * 5 + 3] = w.dick === undefined ? w.voll : w.voll * Math.min(1, 0.35 + w.dick / 260); A[i * 5 + 4] = w.basis; }); return [d, A]; }) : null);
   const schatten = (t, f) => (schauer && f ? [...wolken(t, f), ...schauer.schattenwolken(tagesZeit(t), f.stand.lcl)] : wolken(t, f));
 
   /** Quellwolken in der weiteren Umgebung (nur fürs Bild): Basis, Anteil bedeckter Felder, Dicke und Radius der hiesigen Wolken */
@@ -336,7 +377,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     /** Schauer an einem Ort: { regen, kalt, wolke, … } ohne den Rest der Luft (für Bild und Ton) */
     wetterBei: (p, t) => { const h = hoehen.hoehe(p.x, p.z); return schauer ? schauer.wirkung(p, tagesZeit(t), h > -400 ? h : 0, jetzt?.stand.lcl ?? 2500, WB) : null; },
     wolkenlage, bereite, wetter: W, uhrBei, schnee: schneeGrenze(W.monat, W.schneePlus),
-    get feld() { return jetzt; }, get stand() { return jetzt?.stand; }, get tag() { return tag; }, get baerte() { return jetzt ? jetzt.baerte : []; }, get arbeitet() { return laeuft; }, bodenBei: (x, z) => daten?.bodenBei(x, z),
+    get feld() { return jetzt; }, get fernfeld() { return fernDa?.f ?? null; }, get stand() { return jetzt?.stand; }, get tag() { return tag; }, get baerte() { return jetzt ? jetzt.baerte : []; }, get arbeitet() { return laeuft; }, bodenBei: (x, z) => daten?.bodenBei(x, z),
     puls: (b, t, k = 0) => { puls(b, uhr * 3600 + t - b.lauf[k]); return P.e; }, ende: () => werk.ende(),
     nimmStellen, /** Uhr nachstellen (Ortszeit bei Flugzeit 0), wenn dieser Rechner hinter der Rundenzeit zurückbleibt */ stelleUhr: (h) => { uhr = h; }, get uhr0() { return uhr; },
   };

@@ -104,7 +104,9 @@ function taeler(R, minKm2 = 8) {
       for (const v of [1, -1]) for (let d = 1; d <= 16; d++) { const x = Math.round(i + v * -uy * d * 500 / dx), y = Math.round(j - v * ux * d * 500 / DY); if (x < 0 || y < 0 || x >= NX || y >= NY) break; const m = R.mittel[y * NX + x]; if (m > h) { break; } b2 += 500; }
       quer += b2 * 0.7 * tiefe / nS; breite += b2 / nS;
     }
-    const roh = W_AUS * R.einzug[k] / quer, U = U_MAX * (1 - Math.exp(-roh / U_MAX)) * glatt(150, 450, tiefe);
+    // Seiten- und obere Täler: Die reine Bilanz ergibt dort viel zu wenig (Ulrichen 0,8, Piotta 1,3 m/s), gemessen steigt der mittlere Tagesgang im Juli an 21 von 107 Schweizer
+    // Talstationen über 4 m/s (Schmidli u. a. 2018). Ein Teil der Luft strömt in der Höhe zurück, unten weht es deshalb kräftiger. Grundwert 3 m/s in tiefen Tälern [A]
+    const km2 = R.einzug[k] / 1e6, grund = 3 * glatt(500, 1000, tiefe) * glatt(12, 45, km2), roh = Math.hypot(W_AUS * R.einzug[k] / quer, grund), U = U_MAX * (1 - Math.exp(-roh / U_MAX)) * glatt(150, 450, tiefe);
     liste.push({ lat: latVon(j), lon: lonVon(i), ux, uy, zf, tiefe, quer, breite, U, km2: R.einzug[k] / 1e6 });
   }
   for (const t of liste) for (const a of VERKEHRT) {

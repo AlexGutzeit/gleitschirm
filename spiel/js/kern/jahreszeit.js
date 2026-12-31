@@ -5,21 +5,22 @@
 // Nordhängen (wenig Einstrahlung) reicht er tiefer als auf Südhängen. Steiler Fels (über ≈ 50°) hält keinen Schnee. Schnee wirft
 // 60–90 % der Sonnenstrahlung zurück und schmilzt mit dem Rest, statt die Luft zu heizen → dort lösen keine Thermiken aus.
 //
-// ANNAHME (Erfahrungswerte, keine Messreihe): mittlere Lage Mitte des Monats am Nordalpenrand (Kössen, Tannheimer Tal), je Gebiet
-// verschoben um gebiet.schneegrenzePlus (inneralpin trockener und sonniger → höher). Ein Jahr kann um mehrere hundert Meter abweichen;
-// der Oktober setzt einen frühen Wintereinbruch voraus, der auf Nordhängen liegen blieb.
+// Mitte des Monats am Nordalpenrand (Kössen, Tannheimer Tal), je Gebiet verschoben um gebiet.schneegrenzePlus (inneralpin trockener und sonniger → höher).
+// März–Mai, Oktober und November nach Messwerten: Höhe, in der an 32 Stationen der österreichischen Nordalpen 2006–2026 an jedem zweiten Tag Schnee lag
+// (GeoSphere Austria, Tagesklima: 900 / 1360 / 1820 / 2120 / 1540 m), davon rund ein Drittel des Wegs zum früheren Schätzwert zurück, weil Flugtage milder sind
+// als der Durchschnitt [A]. Juni–September geschätzt [A], dort gibt es kaum Stationen. Ein einzelnes Jahr kann um mehrere hundert Meter abweichen.
 import { glatt } from "./mathe.js";
 
 const GRENZE = {           // monat (0 = Januar, wie im Menü) → [Nordhang, Südhang] in m
-  2: [1100, 1500],         // März
-  3: [1350, 1750],         // April
-  4: [1800, 2150],         // Mai
+  2: [ 850, 1250],         // März
+  3: [1250, 1650],         // April
+  4: [1700, 2050],         // Mai
   5: [2300, 2650],         // Juni: Schneefelder in Karen und Rinnen
   6: [2750, 3050],         // Juli: Reste in Nordkaren
   7: [3000, 3300],         // August: nur Gletscher (im Luftbild ohnehin weiß)
   8: [3000, 3300],         // September
-  9: [2200, 2700],         // Oktober: erster Schnee auf Nordhängen
-  10: [1800, 2300],        // November
+  9: [2000, 2500],         // Oktober: erster Schnee auf Nordhängen
+  10: [1500, 2000],        // November
 };
 export const KEIN_SCHNEE = { nord: 9000, sued: 9000 };
 

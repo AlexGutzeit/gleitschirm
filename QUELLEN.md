@@ -26,7 +26,7 @@ Alles, was hier steht, ist frei nutzbar unter der genannten Lizenz. Im Spiel ste
 | Trentino Ortofoto PAT 2015 RGB (20 cm), WMS `https://siat.provincia.tn.it/geoserver/stem/ecw-rgb-2015/wms` Ebene `ecw-rgb-2015`, EPSG:3857, JPEG; außerhalb der Provinz weißes Rauschen statt Durchsicht → im Werkzeug mit der OSM-Provinzgrenze maskiert (`werkzeug/grenze.py`, `luftbild.py`), nur Kacheln abgefragt, die die Provinz berühren (Sella/Fassatal, 27.12.2026) | Provincia Autonoma di Trento | CC BY 4.0 (Metadatenkatalog siat.provincia.tn.it/geonetwork, CSW: „Creative Commons Attribuzione 4.0 Internazionale“, „no limitations to public access“) | „Ortofoto 2015: Provincia Autonoma di Trento“ mit Link | 27.12.2026 CSW-Abfrage und WMS-GetCapabilities |
 | AGEA Ortofoto Flug 2024 (Venetien, Lombardei) und Flug 2023 (Friaul, Trentino), 20 cm, WMTS `https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_2024/ImageServer/WMTS` (ebenso `…_2023`), EPSG:3857, JPEG; Region Bassano bis Meduno (28.12.2026). **Nicht** über den WMS der Region Veneto holen (dort andere Bedingungen) | AgEA (Agenzia per le Erogazioni in Agricoltura) | CC BY 4.0 (Note legali des Geoportals nennen die GeoTIFF; die Einträge im staatlichen Metadatenkatalog RNDT `agea:OI:ORTOIMMAGINI:m005`/`m006` nennen CC BY 4.0 samt WMTS als Zugang) | „Ortofoto © AgEA 2023/2024, CC BY 4.0, bearbeitet“ | 28.12.2026, Belege `daten/lizenzen/agea-*.json` |
 | Sentinel-2 cloudless 2016 (`s2cloudless_3857`, WMTS `tiles.maps.eox.at`), nur für die groben Stufen z11/z12 und die Ränder der 3D-Karte (28.12.2026), farblich an basemap.at angeglichen | EOX IT Services GmbH | CC BY 4.0 (nur der Jahrgang 2016; spätere Jahrgänge CC BY-NC-SA) | „Sentinel-2 cloudless – https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)“ | 26.12.2026 EOX-Lizenzseite und Ankündigung 2019 |
-| SWISSIMAGE 10 cm, Orthofoto Schweiz (STAC-Download `ch.swisstopo.swissimage-dop10`, Verkleinerung 80 cm; `werkzeug/swissimage.py`, 29.12.2026). Nicht der Kacheldienst (nicht für Massenabrufe gedacht); Seemitten der großen Seen stammen von Planet („All rights reserved“) → dort Sentinel-2 | Bundesamt für Landestopografie swisstopo | Open Government Data: frei nutzbar, auch bearbeitet, Quellenangabe Pflicht | „©swisstopo“ | https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10 (29.12.2026) |
+| SWISSIMAGE 10 cm, Orthofoto Schweiz (STAC-Download `ch.swisstopo.swissimage-dop10`, Verkleinerung 80 cm; `werkzeug/swissimage.py`, 29.12.2026). Gemischt aus den Befliegungen 2019, 2021, 2022, 2024 und 2025 (je Quadrat der sommerlichste Jahrgang, `werkzeug/schweiz_sommer.py`); in allen Jahren kahle Wiesen und Wälder sind nachgefärbt. Nicht der Kacheldienst (nicht für Massenabrufe gedacht); Seemitten der großen Seen stammen von Planet („All rights reserved“) → dort Sentinel-2 | Bundesamt für Landestopografie swisstopo | Open Government Data: frei nutzbar, auch bearbeitet, Quellenangabe Pflicht | „©swisstopo“ | https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10 (29.12.2026) |
 | Orthofoto Liechtenstein (SWISSIMAGE auf Liechtensteiner Gebiet, dieselben Kacheln) | Amt für Tiefbau und Geoinformation, Liechtensteinische Landesverwaltung (hält dort die Verbreitungsrechte); Aufnahme swisstopo | Offene Verwaltungsdaten, „terms_by_ask“: „Open use. Must provide the source. Use for commercial purposes requires permission of the data owner.“ → **nur nicht kommerziell**, sonst vorher fragen. Veröffentlichung offener Verwaltungsdaten im Internet ist bewilligungsfrei (GeoIV Art. 20 Abs. 2 Bst. b, LR 214.321) | „Liechtensteinische Landesverwaltung, ©swisstopo“ | Eintrag „Orthophoto Liechtenstein 2022/2025“ auf opendata.swiss (nur über Suchtreffer gelesen, Seite sperrt Abrufe), https://www.gesetze.li/konso/pdf/2011433000 (30.12.2026) |
 
 Bearbeitung (Hinweis nach CC BY 4.0): Farbe aller feinen Luftbilder angeglichen (`werkzeug/farbe.py`); in der feinsten Stufe z15
@@ -67,6 +67,18 @@ Gebäude anhand der OSM-Umrisse herausretuschiert und ein leichter Bodenschatten
 
 Talwind-Ausnahme Malojawind (nur Richtung und Stärke, keine Texte): https://www.srf.ch/meteo/meteo-stories/wassersportmekka-engadin-malojawind-der-verlaesslichste-engadiner-kommt-aus-dem-bergell
 und wetterdienst.de (Thema des Tages 4223); Davos nach https://www.windfinder.com/windstatistics/davos (Jahresmittel, Übertragung auf den Sommernachmittag ist eine ANNAHME). Abgerufen 30.12.2026.
+
+## Messreihen und Fachliteratur zur Luft (31.12.2026)
+
+Nur zum Prüfen und Eichen der Formeln ausgewertet; im Spiel stecken einzelne daraus abgeleitete Zahlen, keine Messreihen, Texte oder Bilder.
+
+| Quelle | Wofür | Lizenz |
+|---|---|---|
+| GeoSphere Austria, Data Hub (klima-v2-1h, klima-v2-1d): https://data.hub.geosphere.at | Temperatur, Strahlung, Wind, Regen, Schnee an Stationen der Nordalpen | CC BY 4.0 |
+| Deutscher Wetterdienst, Open Data (Radiosonden): https://opendata.dwd.de | Schichtung, Sperrschicht, Höhenwind | CC BY 4.0 |
+| i-Box, Universität Innsbruck: https://zenodo.org/records/7845856 | Wärmestrom im Inntal | siehe Datensatz |
+
+Fachaufsätze und fliegerische Literatur (DHV-Magazin, KIT, FAA, Cross Country u. a.) stehen mit Adressen am Ende von PHYSIK.md; übernommen sind nur Sachverhalte und Zahlen.
 
 ## Schirmdaten (technische Kennwerte)
 

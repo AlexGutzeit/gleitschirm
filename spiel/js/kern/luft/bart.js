@@ -53,6 +53,9 @@ export function steige(Q, z0, b0, stand, scherung = null, w0 = 0.8, grenze = 0) 
     if (ende) { k++; break; }
   }
   if (grenze > 0) for (let i = 0; i < wk.length; i++) if (wk[i] > grenze) { const w1 = grenze + 0.3 * (wk[i] - grenze); R[i] *= Math.sqrt(wk[i] / w1); wk[i] = w1; }
+  // Weiter oben laufen benachbarte Schübe zusammen: erflogene Aufwinde messen im Mittel ≈ 500 m, oben bis 800 m (Childress 2010, Lindemann). Die Fahne allein bliebe zu schmal:
+  // ab dem unteren Drittel bis 20 % breiter, der Kern dafür 9 % schwächer, dazwischen wird mitgerissen [A]
+  for (let i = 0; i < wk.length; i++) { const t = Math.min(1, Math.max(0, (i / wk.length - 0.2) / 0.3)), f = 1 + 0.2 * t * t * (3 - 2 * t); R[i] *= f; V[i] *= f ** 1.5; wk[i] /= Math.sqrt(f); }
   // Wolkensog: Unter einer mächtigen Wolke zieht es auf den letzten 400 m kräftiger (Kondensationswärme saugt von oben; bis +35 % [A])
   const satt = wolkeAb >= 0 ? 0.35 * Math.min(1, Math.max(0, (V.length - 1 - wolkeAb) * DZB - 400) / 1100) : 0;
   if (satt > 0) for (let i = 0; i < V.length; i++) { const t = Math.min(1, Math.max(0, (z0 + i * DZB - lcl + 400) / 350)), f = 1 + satt * t * t * (3 - 2 * t); V[i] *= f; wk[i] *= f; }

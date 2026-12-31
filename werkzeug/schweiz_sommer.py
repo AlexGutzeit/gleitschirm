@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """schweiz_sommer.py – Sommerbild statt Vorfrühling: mischt in SWISSIMAGE zwei Jahrgänge (Claude 31.12.2026).
 
-Aufruf:  python3 -I werkzeug/schweiz_sommer.py <gebiet> [--alt=2022,2021] [--nord=1194] [--probe]
+Aufruf:  python3 -I werkzeug/schweiz_sommer.py <gebiet> [--alt=2022,2021] [--dritt=2019] [--nord=1194] [--probe]
          (nach dem ersten luftbild.py-Lauf, der die neueste Befliegung holt; danach die genannten Rohbilder löschen und luftbild.py --ergaenzen)
 
 swisstopo befliegt im Dreijahrestakt, jede Runde in einer anderen Jahreszeit: 2025 sind Zürich, Zug und Schwyz im März aufgenommen (kahler Wald, braune
@@ -10,6 +10,8 @@ farbe.py macht aus kahlem Wald keinen belaubten, deshalb wird vorher je Ort das 
 1. Maß: mittleres Grün − Rot über Bewuchs (ohne Wasser, Schnee, Fels, Häuser). Sommer 10 bis 25, Vorfrühling −5 bis 6 (geeicht an 246 Quadraten).
 2. Gewicht des älteren Jahrgangs auf einem Netz von 15,6 m: wo das neueste Bild kahl ist (im Umkreis von 100 m und von 600 m) und das ältere deutlich grüner.
    Hochlagen (über 1600 m) und alles südlich von --nord bleiben beim neuesten Bild: dort ist Herbstbraun echt und beide Jahrgänge sind im Spätsommer geflogen.
+   Ist auch der ältere Jahrgang kahl (Streifen zwischen den Flugabschnitten im Tösstal), wird je Quadrat der dritte (--dritt) geprüft.
+   Wo alle drei kahl sind, zieht swissimage.py nur den Bewuchs auf die Farbe des Sommerwalds daneben (Schlüssel „gruen“) [A]: gemessen, nicht fotografiert.
 3. swissimage.py überblendet damit (Ablage quellen/luftbild/ch/sommer-<gebiet>.json und sommer/<gebiet>/<km>.png). Beide Bilder sind lagegenau, der Übergang ist ≈ 60 m weich.
 """
 import importlib.util, json, math, multiprocessing, os, sys, threading, time, urllib.request
@@ -17,7 +19,7 @@ from PIL import Image, ImageFilter, ImageMath, ImageStat
 
 GEBIET = sys.argv[1]
 arg = lambda n, v: next((a.split("=", 1)[1] for a in sys.argv if a.startswith(f"--{n}=")), v)
-ALT, NORD = arg("alt", "2022,2021").split(","), float(arg("nord", "1194"))
+ALT, DRITT, NORD = arg("alt", "2022,2021").split(","), arg("dritt", "2019"), float(arg("nord", "1194"))
 DATEN = os.environ.get("GLEITSCHIRM_DATEN") or os.path.expanduser("~/.local/share/gleitschirm-daten")
 CH, K, P = f"{DATEN}/quellen/luftbild/ch", f"{DATEN}/kacheln/{GEBIET}", 64          # P: Netzpunkte je Kilometer
 if not os.path.isdir(CH):
@@ -65,6 +67,25 @@ def karte(jahr_von, kms, e0, n1, B, H):
         if os.path.exists(p):
             b = Image.open(p); a = ((int(km[:4]) - e0) * P, (n1 - int(km[5:])) * P); w.paste(b.getchannel(0), a); n.paste(b.getchannel(1), a)
     return w, n
+
+
+_bedeckt = None
+
+
+def ohne_orte(c, km):
+    """Nachfärbegewicht c (Quadrat samt einem Netzpunkt Rand) in bebauten Flächen auf null: Ziegeldächer sind kein kahler Bewuchs (WorldCover-Klasse 50 aus bedeckung.png)"""
+    global _bedeckt
+    if _bedeckt is None:
+        Image.MAX_IMAGE_PIXELS = None; st = next(q for q in json.load(open(f"{K}/stufen.json")) if q["z"] == 13)
+        _bedeckt = (Image.open(f"{K}/bedeckung.png").convert("L").point([255 if v == 50 else 0 for v in range(256)]), st["x"][0], st["y"][0])
+    maske, x0, y0 = _bedeckt; e, n = int(km[:4]) * 1000, int(km[5:]) * 1000; ecken = []
+    for E, N in ((e - 16, n + 1016), (e - 16, n - 16), (e + 1016, n - 16), (e + 1016, n + 1016)):      # NW, SW, SO, NO; Umkehrung von lv95 durch schrittweises Annähern
+        x, y = 4300.0, 2880.0
+        for _ in range(8):
+            a, b = si._punkt(13, x, y); q = 4891.97 * math.cos(math.radians(46.95)); x += (E - a) / q; y -= (N - b) / q
+        ecken += [(x - x0) * 256, (y - y0) * 256]
+    ort = maske.transform(c.size, Image.QUAD, ecken, Image.BILINEAR).filter(ImageFilter.GaussianBlur(1.5))
+    return ImageMath.lambda_eval(lambda d: d["convert"](d["a"] * (255 - d["min"](d["b"] * 3 / 2, 255)) / 255, "L"), a=c, b=ort)
 
 
 def gruen(w, n, r):
@@ -122,18 +143,18 @@ def main():
         kahl.resize((B // 4, H // 4), Image.BOX).save(f"{ZIEL}-kahl.png"); return
     sperre, letzte, fehlt = threading.Lock(), [0.0], []
 
-    def lade(k):
-        for j in [alt[k], *[x for x in ALT if x != alt[k]]]:
+    def lade(k, ziel, jahre):
+        for j in jahre:
             q = f"{CH}/km/{k}_{j}.teil.tif"
             if os.path.exists(q) and os.path.getsize(q):
-                alt[k] = j; return
+                ziel[k] = j; return
             for v in range(5):
                 with sperre:
                     w = letzte[0] + 0.28 - time.time(); time.sleep(max(0, w)); letzte[0] = time.time()
                 try:
                     with urllib.request.urlopen(urllib.request.Request(adresse(k, j), headers={"User-Agent": si.UA, "Range": f"bytes=0-{si.TEIL - 1}"}), timeout=60) as r:
                         d = r.read()
-                    open(q + ".teil", "wb").write(d); os.replace(q + ".teil", q); alt[k] = j; return
+                    open(q + ".teil", "wb").write(d); os.replace(q + ".teil", q); ziel[k] = j; return
                 except urllib.error.HTTPError as f:
                     if f.code in (403, 404):
                         break
@@ -141,26 +162,44 @@ def main():
                 except OSError:
                     time.sleep(4 * 2 ** v)
         fehlt.append(k)
-    liste, laeufer = sorted(alt), []
-    def arbeiter():
-        while True:
-            with sperre:
-                if not liste:
-                    return
-                k = liste.pop(); n = len(liste)
-            lade(k)
-            if n % 200 == 0:
-                print(f"  noch {n} Quadrate ({time.time() - t0:.0f} s)", flush=True)
-    for _ in range(4):
-        t = threading.Thread(target=arbeiter); t.start(); laeufer.append(t)
-    for t in laeufer:
-        t.join()
+
+    def hole(ziel, kms, jahre):
+        liste, laeufer = sorted(kms), []; fehlt.clear()
+        def arbeiter():
+            while True:
+                with sperre:
+                    if not liste:
+                        return
+                    k = liste.pop(); n = len(liste)
+                lade(k, ziel, jahre(k))
+                if n % 200 == 0:
+                    print(f"  noch {n} Quadrate ({time.time() - t0:.0f} s)", flush=True)
+        for _ in range(4):
+            t = threading.Thread(target=arbeiter); t.start(); laeufer.append(t)
+        for t in laeufer:
+            t.join()
+    hole(alt, list(alt), lambda k: [alt[k], *[x for x in ALT if x != alt[k]]])
     for k in fehlt:
         del alt[k]
     print(f"{len(alt)} ältere Quadrate da, {len(fehlt)} gibt es nicht ({time.time() - t0:.0f} s)", flush=True)
     with Pool(4) as p:
         da = dict(p.imap_unordered(klein, sorted(alt.items()), 8))
     alt = {k: j for k, j in alt.items() if da[k]}
+    # Auch das ältere Bild kahl? Dann den dritten Jahrgang ansehen und nehmen, wenn er deutlich grüner ist
+    ort = lambda k, r=0: ((int(k[:4]) - e0) * P - r, (n1 - int(k[5:])) * P - r, (int(k[:4]) - e0 + 1) * P + r, (n1 - int(k[5:]) + 1) * P + r)
+    def mittel(jahr_von, ks):
+        w, n = karte(jahr_von, kms, e0, n1, B, H); aus = {}
+        for k in ks:
+            o = ort(k); kk = kahl.crop(o); a, b = (ImageStat.Stat(x.crop(o), kk.point(lambda v: 255 if v > 60 else 0)) for x in (w, n)); aus[k] = a.mean[0] * 255 / max(b.mean[0], 6) / 4 - 30 if a.count[0] > 200 else 99
+        return aus
+    arm = {k: v for k, v in mittel(lambda k: alt.get(k, neu[k]), alt).items() if v < 9 and alt[k] != DRITT and neu[k] != DRITT}; dritt = {}
+    hole(dritt, list(arm), lambda k: [DRITT])
+    with Pool(4) as p:
+        gut = dict(p.imap_unordered(klein, sorted(dritt.items()), 8))
+    m3 = mittel(lambda k: dritt.get(k, alt.get(k, neu[k])), [k for k in dritt if gut[k]]); wahl = [k for k, v in m3.items() if v > arm[k] + 3]
+    for k in wahl:
+        alt[k] = DRITT
+    print(f"{len(arm)} Quadrate auch im älteren Jahrgang kahl, {len(wahl)} davon {DRITT} grüner ({time.time() - t0:.0f} s)", flush=True)
     wa, na = karte(lambda k: alt.get(k, neu[k]), kms, e0, n1, B, H); anders, _ = gruen(wa, na, 6); weit, _ = gruen(wa, na, 38)
     vorteil = ImageMath.lambda_eval(lambda d: d["max"](d["a"] - d["n"], d["b"] - d["f"]), a=anders, n=nah, b=weit, f=fern)
     g = ImageMath.lambda_eval(lambda d: d["convert"](d["max"](d["min"]((d["v"] - 3.0) / 4.0, 1.0), 0.0) * d["float"](d["k"]), "L"), v=vorteil, k=kahl)
@@ -177,7 +216,16 @@ def main():
         x, y = (int(k[:4]) - e0) * P, (n1 - int(k[5:])) * P; c = g.crop((x - 1, y - 1, x + P + 1, y + P + 1))
         if c.getextrema()[1] > 6:
             c.save(f"{ZIEL}/{k}.png"); jahr[k] = alt[k]
-    json.dump({"gebiet": GEBIET, "jahr": jahr, "nord": NORD, "abgerufen": time.strftime("%Y-%m-%d")}, open(f"{CH}/sommer-{GEBIET}.json.teil", "w")); os.replace(f"{CH}/sommer-{GEBIET}.json.teil", f"{CH}/sommer-{GEBIET}.json")
+    # Rest: nach dem Mischen immer noch kahl → nur die Farbe des Bewuchses
+    w2, n2 = Image.composite(wa, wn, g), Image.composite(na, nn, g); nah2, _ = gruen(w2, n2, 6); fern2, _ = gruen(w2, n2, 20)
+    rest = ImageMath.lambda_eval(lambda d: d["convert"](d["max"](d["min"]((10.0 - d["a"]) / 6.0, 1.0), 0.0) * d["max"](d["min"]((9.0 - d["b"]) / 4.0, 1.0), 0.0) * d["max"](d["min"]((d["float"](d["n"]) - 90.0) / 60.0, 1.0), 0.0)
+                                  * d["float"](d["h"]), "L"), a=nah2, b=fern2, n=n2.filter(ImageFilter.GaussianBlur(12)), h=hoch).filter(ImageFilter.GaussianBlur(3)); gr = []
+    for k in kms:
+        c = ohne_orte(rest.crop(ort(k, 1)), k)
+        if ImageStat.Stat(c).mean[0] > 8:
+            c.save(f"{ZIEL}/{k}-gruen.png"); gr.append(k)
+    print(f"{len(gr)} Quadrate ohne Sommerbild: Bewuchs nachgefärbt ({time.time() - t0:.0f} s)", flush=True); rest.resize((B // 4, H // 4), Image.BOX).save(f"{ZIEL}-gruen.png")
+    json.dump({"gebiet": GEBIET, "jahr": jahr, "gruen": gr, "nord": NORD, "abgerufen": time.strftime("%Y-%m-%d")}, open(f"{CH}/sommer-{GEBIET}.json.teil", "w")); os.replace(f"{CH}/sommer-{GEBIET}.json.teil", f"{CH}/sommer-{GEBIET}.json")
     g.resize((B // 4, H // 4), Image.BOX).save(f"{ZIEL}-gewicht.png"); print(f"fertig: {len(jahr)} Quadrate mit Sommerbild ({time.time() - t0:.0f} s)", flush=True)
 
 

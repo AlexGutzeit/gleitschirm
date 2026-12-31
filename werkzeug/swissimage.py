@@ -9,7 +9,7 @@ Der Kacheldienst (WMTS) ist laut swisstopo nicht für Massenabrufe gedacht, der 
 """
 import io, json, math, os, struct, threading, time, urllib.request
 from collections import OrderedDict
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageMath, ImageStat
 
 DIENST = "https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swissimage-dop10/items"
 UA = "gleitschirm-sim-datenkette"
@@ -75,6 +75,7 @@ class Verzeichnis:
             print(f"SWISSIMAGE: {len(d)} Quadrate im Rahmen ({n} Einträge)", flush=True)
         self.d = json.load(open(pfad))["quadrate"]
         s = os.path.join(os.path.dirname(pfad), os.path.basename(pfad).replace("verzeichnis-", "sommer-", 1)); j = json.load(open(s)) if os.path.exists(s) else {"jahr": {}}
+        self.gruen = set(j.get("gruen", []))
         self.sommer, self.gewicht = j["jahr"], f"{os.path.dirname(pfad)}/sommer/{j.get('gebiet')}"      # schweiz_sommer.py: älteres Sommerbild statt Vorfrühling
 
     def ziel(self, km, ordner):
@@ -159,6 +160,18 @@ def _entpackt(holen, url, pfad, km):
         raise
 
 
+# Kahler Bewuchs → Sommerfarbe, gemessen am 31.12.2026 im Tösstal, kahler Streifen gegen Sommerbild daneben: Wald (60, 61, 50) → (61, 77, 53), Wiese (114, 116, 94) → (99, 121, 83)
+_KURVE = [[(0, 0), (60, 61), (114, 99), (190, 175), (255, 255)], [(0, 0), (61, 77), (116, 121), (190, 190), (255, 255)], [(0, 0), (50, 53), (94, 83), (180, 166), (255, 255)]]
+
+
+def begruene(bild, g):
+    """zieht kahlen Bewuchs auf Sommerfarbe, Gewicht g (L, gleiche Größe); Straßen, Dächer und Wasser bleiben"""
+    tab = [round(next(b0 + (b1 - b0) * (v - a0) / (a1 - a0) for (a0, b0), (a1, b1) in zip(k, k[1:]) if v <= a1)) for k in _KURVE for v in range(256)]
+    r, gr, b = bild.split(); e = ImageMath.lambda_eval
+    be = e(lambda d: d["convert"](d["max"](d["min"](d["max"]((d["max"](d["r"], d["max"](d["g"], d["b"])) - d["min"](d["r"], d["min"](d["g"], d["b"])) - 6) * 20, (110 - d["g"]) * 8), 255), 0) * (d["b"] <= d["g"] + 6), "L"), r=r, g=gr, b=b)
+    return Image.composite(bild.point(tab), bild, ImageChops.multiply(be.filter(ImageFilter.BoxBlur(1)), g))
+
+
 def _hole(holen, verz, ordner, km):
     with _sperre:
         if km in _bilder:
@@ -171,6 +184,8 @@ def _hole(holen, verz, ordner, km):
         if alt and not seemitte(alt):
             g = Image.open(io.BytesIO(holen(None, q[2]))); n = g.width - 2      # ein Netzpunkt Rand, damit benachbarte Quadrate stetig aneinanderpassen
             bild = Image.composite(alt, bild, g.resize(bild.size, Image.BILINEAR, box=(1, 1, n + 1, n + 1)))
+    if bild and f"{km[0]}-{km[1]}" in verz.gruen:
+        g = Image.open(io.BytesIO(holen(None, f"{verz.gewicht}/{km[0]}-{km[1]}-gruen.png"))); n = g.width - 2; bild = begruene(bild, g.resize(bild.size, Image.BILINEAR, box=(1, 1, n + 1, n + 1)))
     with _sperre:
         _bilder[km] = bild
         while len(_bilder) > 48:

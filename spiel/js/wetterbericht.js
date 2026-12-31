@@ -1,8 +1,8 @@
 // wetterbericht.js – Tagesverlauf und Höhenwind fürs Startmenü, aus derselben Rechnung wie die Luft im Flug (kern/luft/schichtung.js).
 // Links: nutzbare Höhe je Uhrzeit, gefärbt nach dem erwarteten Steigen, Wolken auf der Basis. Rechts: Wind je Höhe zur gewählten Zeit.
-import { steigwert, kennzeiten, wolkenArt } from "./kern/luft/schichtung.js";
+import { steigwert, kennzeiten, wolkenArt, hangOben } from "./kern/luft/schichtung.js";
 
-export { steigwert, kennzeiten };
+export { steigwert, kennzeiten, hangOben };
 const farbe = (w) => { const s = [[0, [150, 165, 175]], [0.7, [120, 180, 150]], [1.6, [120, 200, 90]], [2.4, [245, 200, 60]], [3.4, [235, 100, 40]]]; let i = 0; while (i < s.length - 2 && w > s[i + 1][0]) i++; const t = Math.min(1, Math.max(0, (w - s[i][0]) / (s[i + 1][0] - s[i][0]))); return `rgb(${s[i][1].map((a, k) => Math.round(a + (s[i + 1][1][k] - a) * t)).join(",")})`; };
 
 export function zeichneTag(leinwand, { tag, stunde, startHoehe }) {
