@@ -152,6 +152,8 @@ export class Nachbild {
   lauf(mat, ziel) { this.flaeche.material = mat; this.renderer.setRenderTarget(ziel); this.renderer.render(this.szene, this.kam); }
   // Schattierer für die Zielart vorab übersetzen (sonst stockt das erste Bild)
   aufwaermen(szene, kamera) { this.groesse(); const r = this.renderer; r.setRenderTarget(this.ziel); try { r.compile(szene, kamera); } finally { r.setRenderTarget(null); } }
+  /** Wartet, bis die Grafikkarte alle angestoßenen Schattierer übersetzt hat (das macht der Treiber nebenher auf anderen Kernen). Wer vorher zeichnet, hält das Bild bis zu zwei Sekunden an */
+  async uebersetzt(hoechstens = 8000) { const ende = performance.now() + hoechstens, P = this.renderer.info.programs || []; while (P.some((p) => !p.isReady()) && performance.now() < ende) await new Promise((r) => setTimeout(r, 15)); }
 
   zeichne(szene, kamera) {
     const r = this.renderer; this.groesse();

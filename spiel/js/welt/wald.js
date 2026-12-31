@@ -558,7 +558,7 @@ export class Wald {
     if (!karte || !pix) return { nadel: [], laub: [], latsche: [] };
     const g = H.kachelGroesse(Z), ecke = H.kachelEcke(Z, x, y), n = Math.floor(g / RASTER), W = PW;
     const maske = haus && haus.length ? await hausMaske(haus, g) : null;
-    const rnd = zufall(x * 73856093 ^ y * 19349663);
+    const rnd = zufall(x * 73856093 ^ y * 19349663), frei = this.frei?.um ? this.frei.um(ecke.x, ecke.z, g) : this.frei;
     const nadel = [], laub = [], latsche = [];
     const wert = (u, v) => {   // Waldanteil 0…1, bilinear
       const fx = Math.min(MW - 1.001, Math.max(0, u * MW - 0.5)), fy = Math.min(MW - 1.001, Math.max(0, v * MW - 0.5));
@@ -642,7 +642,7 @@ export class Wald {
       const istLaub = r2 < laubAnteil;
       const h = basis * (0.78 + 0.42 * r3) * (istLaub ? 0.9 : 1) * (1 - 0.38 * einzeln);
       const kr = h * (istLaub ? 0.27 + 0.08 * r4 : 0.15 + 0.045 * r4);
-      if (LT && LT.schneise(ecke.x + X, ecke.z + Zl, hb + h, kr) || this.frei?.(ecke.x + X, ecke.z + Zl, hb, hb + h)) continue;
+      if (LT && LT.schneise(ecke.x + X, ecke.z + Zl, hb + h, kr) || frei?.(ecke.x + X, ecke.z + Zl, hb, hb + h)) continue;
       // Farbe: Luftbild; Fichten mit einem Drittel Fichtengrün (Einzelbäume nehmen sonst Wiese oder Straße mit) [A]
       const [fr, fg, fb] = istLaub ? [R, G, B] : [0.67 * R + 0.33 * 38, 0.67 * G + 0.33 * 58, 0.67 * B + 0.33 * 44];
       (istLaub ? laub : nadel).push(X, hb - 0.3, Zl, h, kr, rnd() * 6.283, Math.min(255, fr * hell), Math.min(255, fg * hell), Math.min(255, fb * hell), blk);

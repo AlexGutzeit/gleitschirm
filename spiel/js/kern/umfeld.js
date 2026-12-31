@@ -84,10 +84,11 @@ export class Umfeld {
 }
 
 /** Freigehaltene Flächen für den Wald: 30 m um jeden Landeplatz, 15 m um jeden Startplatz und davor eine Schneise, damit man über die Wipfel hinauskommt (die Waldkarte
- *  kennt sie nicht, sie misst 10-m-Felder). Rückgabe: (x, z, Fuß, Spitze) → true, wenn dort kein Baum stehen darf */
+ *  kennt sie nicht, sie misst 10-m-Felder). Rückgabe: (x, z, Fuß, Spitze) → true, wenn dort kein Baum stehen darf. um(x0, z0, g): dasselbe nur für eine Kachel, null: nichts in der Nähe.
+ *  Alle Plätze aller Gebiete bei jedem Baum zu prüfen kostete ein Fünftel der Ladezeit */
 export function freihalten(H, startplaetze, landeplaetze) {
   const S = startplaetze.map((q) => H.geoZuWelt(q.lat, q.lon)), L = landeplaetze.map((q) => H.geoZuWelt(q.lat, q.lon));
-  return (x, z, fuss, spitze) => {
+  const pruefe = (S, L) => (x, z, fuss, spitze) => {
     for (const l of L) if (Math.hypot(x - l.x, z - l.z) < 30) return true;
     for (const s of S) {
       const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz); if (d > 180) continue; if (d < 15) return true;
@@ -98,6 +99,8 @@ export function freihalten(H, startplaetze, landeplaetze) {
     }
     return false;
   };
+  const nah = (P, x0, z0, g, r) => P.filter((q) => q.x > x0 - r && q.x < x0 + g + r && q.z > z0 - r && q.z < z0 + g + r);
+  return Object.assign(pruefe(S, L), { um(x0, z0, g) { const s = nah(S, x0, z0, g, 181), l = nah(L, x0, z0, g, 31); return s.length || l.length ? pruefe(s, l) : null; } });
 }
 
 /** Kronenhöhe über dem Boden (m), geschätzt aus dem Waldanteil der Bodenkarte (104-m-Felder, 0…15) und der Meereshöhe, für Orte, deren Bäume nicht geladen sind.

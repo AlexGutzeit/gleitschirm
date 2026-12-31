@@ -395,6 +395,7 @@ async function starteFlug(auto = false) {
   let sx = sp.welt.x + sp.bergab.x * 40, sz = sp.welt.z + sp.bergab.z * 40, kurs = sp.richtung, sy = null; const freund = e.runde ? runde.neben() : null;
   if (freund) { const f = freund, U = Math.hypot(f.v.x, f.v.z) || 1; sx = f.p.x - f.v.x / U * 150; sz = f.p.z - f.v.z / U * 150; sy = f.p.y + 30; kurs = Math.atan2(f.v.x, -f.v.z) * 180 / Math.PI; }      // 150 m hinter dem Freund, etwas höher
   $("laden").hidden = false; $("ladeText").textContent = "Rechne Wind und Thermik …";
+  spiegel.aufwaermen(szene, kamera.kam); nachbild.aufwaermen(szene, kamera.kam);      // schon anstoßen: übersetzt wird nebenher, solange Luft und Gelände laden
   const atmo = await holeAtmo(e, freund && { x: sx, z: sz }); vorschau.key = ""; vorschau.atmo = vorschau.fertig = null;   // gehört jetzt dem Flug
   $("ladeText").textContent = "Lade Gelände am Startplatz …";
   const zf = H.feinsteStufe(sx, sz);
@@ -418,7 +419,7 @@ async function starteFlug(auto = false) {
   let drache = null;
   if (drachenTeile) { drache = new drachenTeile.Drachenflug({ art: alsDrache, szene, kam: kamera.kam, hoehe: (x, zz) => H.hoehe(x, zz), oben: (x, zz) => Math.max(steht(x, zz, 0.5), werke.obenBei(x, zz, 1)), stoesst: (p, punkt) => { const eins = (q) => q; return umfeld.beruehrt(p, eins, punkt) || werke.beruehrt(p, eins, punkt) || leitungen.naechstes(p, 25)?.d < 2.2; } }); drache.klang = new drachenTeile.Drachenklang(ton, alsDrache); drache.beginne(z.p, kurs); drache.lage(z); }
   schirm3d.gruppe.visible = !drache;
-  spiegel.aufwaermen(szene, kamera.kam); nachbild.aufwaermen(szene, kamera.kam);
+  spiegel.aufwaermen(szene, kamera.kam); nachbild.aufwaermen(szene, kamera.kam); $("ladeText").textContent = "Bereite das Bild vor …"; await nachbild.uebersetzt();
   $("laden").hidden = true;
   if (e.runde) { if (!runde?.drin) Object.assign(e, { runde: null }); else { e.zeit = runde.zeit(); atmo.stelleUhr(e.zeit); } }      // Laden hat gedauert: Flugzeit 0 ist jetzt
   flug = { z, atmo, e, drache, start: { x: sx, z: sz }, hMax: z.p.y, vario: 0, akku: 0, nachladen: 0, seilNr: 0, gelandet: false, wind: { x: 0, z: 0 }, sonneZeit: 0, anzeigeNr: 0, landeplatz: naechsterLandeplatz(sp) };
