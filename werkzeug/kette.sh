@@ -8,7 +8,7 @@
 set -eu -o pipefail
 cd "$(dirname "$0")/.."; g=$1; shift
 D=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}; P=$D/arbeit/protokoll; mkdir -p "$P"
-declare -A AUSZUG=([koessen]=oberbayern,austria [allgaeu]=schwaben,oberbayern,austria [tegernsee]=oberbayern,austria [salzburg]=oberbayern,austria [tauern]=austria,nord-est [vorarlberg]=austria,switzerland,liechtenstein,schwaben [meran]=austria,switzerland,nord-est [gardasee]=nord-est,nord-ovest [kaernten]=austria,slovenia [julisch]=slovenia,nord-est [pustertal]=austria,nord-est [grappa]=nord-est [zentralschweiz]=switzerland)
+declare -A AUSZUG=([koessen]=oberbayern,austria [allgaeu]=schwaben,oberbayern,austria [tegernsee]=oberbayern,austria [salzburg]=oberbayern,austria [tauern]=austria,nord-est [vorarlberg]=austria,switzerland,liechtenstein,schwaben [meran]=austria,switzerland,nord-est [gardasee]=nord-est,nord-ovest [kaernten]=austria,slovenia [julisch]=slovenia,nord-est [pustertal]=austria,nord-est [grappa]=nord-est [zentralschweiz]=switzerland [bernina]=switzerland,nord-ovest [bergamo]=nord-ovest [tessin]=switzerland,nord-ovest [bodensee]=switzerland,liechtenstein,austria,schwaben)
 alle=(gebiet hoehen bedeckung wald haus wasser bilder schnee dunst bloecke schatten farbe haus_bild naht fernsicht)
 (($#)) || set -- "${alle[@]}"
 # Liegen die Rohdaten (quellen/, bild-roh/) auf einem anderen Rechner, bindet ./rohdaten.sh sie ein. Ausgehängt wird am Ende nur, was diese Kette

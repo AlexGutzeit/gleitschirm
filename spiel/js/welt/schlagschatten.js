@@ -85,7 +85,7 @@ export class Schlagschatten {
     const U = this.u, L = U.schlagLage.value, C = kamera.position, r = this.renderer;
     if (sonne.y < 0.03) { for (const l of L) l.z = 0; for (const k of this.karten) k.frisch = false; return; }
     // Bezug wechselt nur mit der Sonne oder nach 5 km: dann alle Karten neu
-    if (U.schlagRichtung.value.dot(sonne) < 0.9999997 || U.schlagMitte.value.distanceTo(C) > 5000 || !this.bilder) {
+    if (U.schlagRichtung.value.dot(sonne) < 0.9999994 || U.schlagMitte.value.distanceTo(C) > 5000 || !this.bilder) {
       U.schlagRichtung.value.copy(sonne); U.schlagMitte.value.copy(C);
       U.schlagRechts.value.set(-sonne.z, 0, sonne.x).normalize(); U.schlagHoch.value.crossVectors(sonne, U.schlagRechts.value).normalize();
       for (const k of this.karten) k.frisch = false;

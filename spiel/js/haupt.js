@@ -467,7 +467,7 @@ function fliegeDrache(dt) {
   f.nachladen -= dt; if (f.nachladen < 0) {      // bis 96 m/s schnell: öfter und voraus laden
     f.nachladen = 1; const w = q.tempo * 8, x = z.p.x + Math.sin(q.yaw) * w, zz = z.p.z + Math.cos(q.yaw) * w, zf = H.feinsteStufe(x, zz); leitungen.ladeUm(z.p.x, z.p.z, 4200); H.ladeUm(x, zz, 1300, zf); H.ladeUm(x, zz, 3000, Math.max(H.zMin, zf - 1)); f.vergessen = (f.vergessen || 0) + 1; if (f.vergessen % 30 === 0) H.vergiss(z.p.x, z.p.z); }
   f.tonZeit = (f.tonZeit || 0) - dt; if (f.tonZeit < 0) { f.tonZeit = 0.25; warneRand(z); const tl = f.atmo.teile(z.p, z.t), k = z.t < 1 ? 1 : 0.12; f.sigma = 0; f.wind.x += (tl.wind.x - f.wind.x) * k; f.wind.z += (tl.wind.z - f.wind.z) * k; if (hb > -400) f.bodenwind = f.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind; }
-  if (z.t > f.sonneZeit + 15) { f.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, f.e.monat, 15, f.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); }
+  if (z.t > f.sonneZeit + 0.5) { f.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, f.e.monat, 15, f.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); }
   const E = D.ereignis; if (E.knall) { E.knall = false; ton.stoss(12); } if (E.nein) { notiz(DRACHE_NEIN[E.nein], 2); E.nein = null; }
   hudZeit -= dt; if (hudZeit < 0) { hudZeit = 0.1; anzeige(m, hb); $("dKraft").style.width = `${q.boost * 100}%`; $("dKraft").classList.toggle("leer", q.boost < 0.35); }
 }
@@ -695,7 +695,7 @@ function fliege(dt) {
       flug.sigma = tl.sigma; flug.wind.x += (tl.wind.x - flug.wind.x) * f; flug.wind.z += (tl.wind.z - flug.wind.z) * f;
       if (hb > -100) flug.bodenwind = flug.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind;
     }
-    if (z.t > flug.sonneZeit + 15) { flug.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, flug.e.monat, 15, flug.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); }   // die Sonne wandert mit
+    if (z.t > flug.sonneZeit + 0.5) { flug.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, flug.e.monat, 15, flug.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); }   // die Sonne wandert mit; in Stufen von 15 s rückten alle Wolkenschatten ein paar Meter auf einmal
     hudZeit -= dt;
     if (hudZeit < 0) { hudZeit = 0.1; anzeige(m, hb); }
   }

@@ -155,8 +155,8 @@
    "name": "Alpe Foppa (Monte Tamaro)",
    "lat": 46.11672,
    "lon": 8.89419,
-   "richtung": "S",
-   "quelle": "SHV-Infotafel „Monte Tamaro“ (shv-fsvl.ch, 31.12.2026): 1500 m, S–SO"
+   "richtung": "SO",
+   "quelle": "SHV-Infotafel „Monte Tamaro“ (shv-fsvl.ch, 31.12.2026): 1500 m, S–SO; Richtung am Gelände gemessen (nach Süden zu flach)"
   },
   {
    "name": "Vetta Tamaro (Monte Tamaro)",
@@ -261,7 +261,7 @@
    "lat": 45.87279,
    "lon": 9.06563,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026): laut Beschreibung nichts für Anfänger; Richtung am Gelände zu bestimmen"
+   "quelle": "OSM (Auszug 28.–30.12.2026): laut Beschreibung nichts für Anfänger; Richtung am Gelände gemessen (31.12.2026)"
   },
   {
    "name": "Cornizzolo (Suello)",

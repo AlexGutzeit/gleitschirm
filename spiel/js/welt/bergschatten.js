@@ -130,7 +130,7 @@ export class Bergschatten {
   aktualisiere(pos, sonne, ms = 1.5) {
     if (!this.arbeit) {
       const G = this.nah, F = this.fern, E = this.fein, weg = (g) => (g.mitte ? Math.hypot(g.mitte.x - pos.x, g.mitte.z - pos.z) : 1e9), t = performance.now();
-      const nah = weg(G) > 2500 || (t - G.wann > 12000 && this.H.daten.size !== G.menge), fern = weg(F) > 15000, dreht = G.sonne.dot(sonne) < 0.9999997;   // 0,045°
+      const nah = weg(G) > 2500 || (t - G.wann > 12000 && this.H.daten.size !== G.menge), fern = weg(F) > 15000, dreht = G.sonne.dot(sonne) < 0.9999994;   // 0,063° ≈ alle 15 s
       const fein = nah || weg(E) > 900 || (t - E.wann > 5000 && this.H.daten.size !== E.menge);
       if (!nah && !fern && !fein && !dreht) return;
       this.arbeit = this.ganz({ x: pos.x, z: pos.z }, sonne.clone(), fern, nah || !G.mitte, fein || !E.mitte);

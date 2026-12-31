@@ -231,6 +231,8 @@ def main():
     if "--weiter" not in sys.argv:
         shutil.rmtree(f"{K}/schatten-tmp")
     os.makedirs(f"{K}/schatten-neu/13", exist_ok=True)
+    if os.path.islink(f"{K}/schatten"):          # ausgelagertes Feld eines fertigen Gebiets: das neue liegt wieder hier
+        os.unlink(f"{K}/schatten")
     shutil.rmtree(f"{K}/schatten", ignore_errors=True); os.rename(f"{K}/schatten-neu", f"{K}/schatten")
     print(f"fertig: {100 * sum(a) / len(a):.1f} % der Fläche im Schatten, {sum(v > 0.0005 for v in a)} Kacheln ({time.time() - t0:.0f} s)", flush=True)
 

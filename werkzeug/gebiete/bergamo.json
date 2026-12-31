@@ -86,35 +86,35 @@
    "lat": 45.77918,
    "lon": 9.50967,
    "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände gemessen (31.12.2026)"
   },
   {
    "name": "Monte Linzone (Roncola)",
    "lat": 45.77632,
    "lon": 9.53204,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände gemessen (31.12.2026)"
   },
   {
    "name": "Monte Gremalto (Iseosee)",
    "lat": 45.74342,
    "lon": 9.94928,
-   "richtung": "W",
-   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände gemessen (31.12.2026)"
   },
   {
    "name": "Cima Blum (Rovetta)",
    "lat": 45.91089,
    "lon": 9.98008,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026): 1307 m; Richtung am Gelände zu bestimmen"
+   "quelle": "OSM (Auszug 28.–30.12.2026): 1307 m; Richtung am Gelände gemessen (31.12.2026)"
   },
   {
    "name": "Monte Scanapa (Presolana)",
    "lat": 45.92008,
    "lon": 10.08783,
-   "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026): Drachenrampe; Richtung am Gelände zu bestimmen"
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026): Drachenrampe; Richtung am Gelände gemessen (31.12.2026)"
   },
   {
    "name": "Buren (Monte Maddalena, Brescia)",

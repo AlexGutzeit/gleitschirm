@@ -509,7 +509,10 @@ def schattenfeld(x, y):
     if (x, y) not in _schatten:
         if len(_schatten) > 40:
             _schatten.clear()
-        p = f"{K}/schatten/13/{x}/{y}.png"; _schatten[x, y] = Image.open(p).convert("RGB") if os.path.exists(p) else None
+        try:                                         # fertige Gebiete haben ihr Schattenfeld ausgelagert (Verknüpfung auf rohdaten/): „lies“ wiederholt bei Aussetzern
+            _schatten[x, y] = lies(f"{K}/schatten/13/{x}/{y}.png")
+        except FileNotFoundError:
+            _schatten[x, y] = None
     return _schatten[x, y]
 
 
@@ -711,6 +714,8 @@ def main():
         dunst_s = json.load(open(f"{lb.DATEN}/kacheln/{bezug}/dunst.json"))["sentinel2"]
         print(f"Dunstsockel Sentinel-2 aus {bezug}", flush=True)
     ortho0 = ortho; ortho, s2 = ortho.point(dunst_o), s2.point(dunst_s); mittel = None; see = seebild(k13, x0, y0, W, H, s2)
+    if os.path.islink(f"{K}/schatten") and not os.path.isdir(f"{K}/schatten/13"):
+        sys.exit("Schattenfeld liegt bei den Rohdaten, die nicht eingebunden sind: ./rohdaten.sh an")
     if os.path.isdir(f"{K}/schatten"):               # das Helligkeitsfeld aus dem angehobenen Bild, sonst würde der Schatten doppelt ausgeglichen
         heb = Image.new("L", (W, H))
         for x, y in k13:

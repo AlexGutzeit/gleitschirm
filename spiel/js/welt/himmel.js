@@ -43,7 +43,7 @@ ${tiefeFrag}
 }`;
 
 // GLSL-Baustein: Anteil (0…1), zu dem ein Weltpunkt im Schatten einer Quellwolke liegt. Strahl zur Sonne bis auf die Wolkenhöhe, dort die
-// fertige Karte der Deckung (wolken.js zeichnet sie alle 0,3 s neu). Vorher ging jeder Bildpunkt alle 16 Wolken selbst durch: 8–14 ms je Bild am
+// fertige Karte der Deckung (wolkenschatten.js zeichnet sie in jedem Bild neu). Vorher ging jeder Bildpunkt alle 16 Wolken selbst durch: 8–14 ms je Bild am
 // Laptop, fast ein Fünftel der Bildzeit. mitSonne: sonneRichtung selbst deklarieren (für Vertex-Shader). Unter der Wolke fehlt das direkte
 // Sonnenlicht fast ganz, das Himmelslicht bleibt.
 export const wolkenSchattenGLSL = (mitSonne = false) => /* glsl */`

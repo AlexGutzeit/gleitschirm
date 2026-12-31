@@ -191,15 +191,15 @@
    "name": "Dalco (Gera Lario)",
    "lat": 46.19133,
    "lon": 9.36469,
-   "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände gemessen (31.12.2026)"
   },
   {
    "name": "Monte Bassetta (Colico)",
    "lat": 46.177,
    "lon": 9.4722,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände gemessen (31.12.2026)"
   },
   {
    "name": "Alpe Giumello (Casargo)",
@@ -212,8 +212,50 @@
    "name": "Carnale (Montagna in Valtellina)",
    "lat": 46.18868,
    "lon": 9.88555,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände gemessen (31.12.2026)"
+  },
+  {
+   "name": "Carosello (Livigno)",
+   "lat": 46.53022,
+   "lon": 10.11163,
+   "richtung": "O",
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2296 m, Hang nach Osten (42–46 %); Luftbild noch zu prüfen"
+  },
+  {
+   "name": "Mottolino (Livigno)",
+   "lat": 46.53584,
+   "lon": 10.15564,
+   "richtung": "W",
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2172 m, Hang nach Westen (42 %); Luftbild noch zu prüfen"
+  },
+  {
+   "name": "Corviglia (St. Moritz)",
+   "lat": 46.50669,
+   "lon": 9.82272,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2415 m, Hang nach Süden (43 %), bei der Bergstation; Malojawind beachten; Luftbild noch zu prüfen"
+  },
+  {
+   "name": "Diavolezza (Bernina)",
+   "lat": 46.41577,
+   "lon": 9.96044,
+   "richtung": "SW",
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2998 m, Hang nach Südsüdwest (31 %) über dem Persgletscher; Luftbild noch zu prüfen"
+  },
+  {
+   "name": "Piazzo Cavalli (Caspoggio)",
+   "lat": 46.27814,
+   "lon": 9.88255,
+   "richtung": "S",
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 1711 m, Hang nach Süden (41 %); Luftbild noch zu prüfen"
+  },
+  {
+   "name": "Alpe Meriggio (Sondrio)",
+   "lat": 46.12275,
+   "lon": 9.81477,
+   "richtung": "N",
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 1706 m, Hang nach Norden (56 %); Luftbild noch zu prüfen"
   }
  ],
  "landeplaetze": [

@@ -74,11 +74,18 @@ class Verzeichnis:
             os.replace(pfad + ".teil", pfad)
             print(f"SWISSIMAGE: {len(d)} Quadrate im Rahmen ({n} Einträge)", flush=True)
         self.d = json.load(open(pfad))["quadrate"]
+        s = os.path.join(os.path.dirname(pfad), os.path.basename(pfad).replace("verzeichnis-", "sommer-", 1)); j = json.load(open(s)) if os.path.exists(s) else {"jahr": {}}
+        self.sommer, self.gewicht = j["jahr"], f"{os.path.dirname(pfad)}/sommer/{j.get('gebiet')}"      # schweiz_sommer.py: älteres Sommerbild statt Vorfrühling
 
     def ziel(self, km, ordner):
         """(Adresse, Zwischenspeicher) eines Quadrats oder None"""
         q = self.d.get(f"{km[0]}-{km[1]}")
         return (f"{q[1]}#bytes=0-{TEIL - 1}", f"{ordner}/{km[0]}-{km[1]}_{q[0]}.teil.tif") if q else None
+
+    def aelter(self, km, ordner):
+        """(Adresse, Zwischenspeicher, Gewichtsbild) des beigemischten älteren Jahrgangs oder None"""
+        k = f"{km[0]}-{km[1]}"; j = self.sommer.get(k); q = self.d.get(k)
+        return (f"{q[1].replace(f'_{q[0]}_', f'_{j}_')}#bytes=0-{TEIL - 1}", f"{ordner}/{k}_{j}.teil.tif", f"{self.gewicht}/{k}.png") if j and q else None
 
 
 # ---------------------------------------------------------------- die gesuchte Verkleinerung aus dem Dateianfang lesen
@@ -135,24 +142,35 @@ def _quadrat(holen, verz, ordner, km):
         return _hole(holen, verz, ordner, km)
 
 
+def _entpackt(holen, url, pfad, km):
+    d = holen(url, pfad)
+    if not d:
+        return None
+
+    def nach(von, bis):
+        with urllib.request.urlopen(urllib.request.Request(url.split("#")[0], headers={"User-Agent": UA, "Range": f"bytes={von}-{bis}"}), timeout=60) as r:
+            return r.read()
+    try:
+        return lies(d, nach)
+    except Exception as e:
+        print(f"  Fehler: Quadrat {km}: {e}", flush=True)
+        if os.path.exists(pfad):
+            os.remove(pfad)
+        raise
+
+
 def _hole(holen, verz, ordner, km):
     with _sperre:
         if km in _bilder:
             _bilder.move_to_end(km); return _bilder[km]
-    z = verz.ziel(km, ordner); d = holen(*z) if z else None; bild = None
-    if d:
-        def nach(von, bis):
-            with urllib.request.urlopen(urllib.request.Request(z[0].split("#")[0], headers={"User-Agent": UA, "Range": f"bytes={von}-{bis}"}), timeout=60) as r:
-                return r.read()
-        try:
-            bild = lies(d, nach)
-            if seemitte(bild):
-                bild = None                                     # dort liegt laut swisstopo ein Satellitenbild eines anderen Anbieters: nicht frei → Sentinel-2
-        except Exception as e:
-            print(f"  Fehler: Quadrat {km}: {e}", flush=True)
-            if os.path.exists(z[1]):
-                os.remove(z[1])
-            raise
+    z = verz.ziel(km, ordner); bild = _entpackt(holen, *z, km) if z else None
+    if bild and seemitte(bild):
+        bild = None                                     # dort liegt laut swisstopo ein Satellitenbild eines anderen Anbieters: nicht frei → Sentinel-2
+    if bild and (q := verz.aelter(km, ordner)):
+        alt = _entpackt(holen, q[0], q[1], km)
+        if alt and not seemitte(alt):
+            g = Image.open(io.BytesIO(holen(None, q[2]))); n = g.width - 2      # ein Netzpunkt Rand, damit benachbarte Quadrate stetig aneinanderpassen
+            bild = Image.composite(alt, bild, g.resize(bild.size, Image.BILINEAR, box=(1, 1, n + 1, n + 1)))
     with _sperre:
         _bilder[km] = bild
         while len(_bilder) > 48:

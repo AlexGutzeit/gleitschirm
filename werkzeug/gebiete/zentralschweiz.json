@@ -305,10 +305,10 @@
   },
   {
    "name": "Lai Alv (Disentis)",
-   "lat": 46.7117,
-   "lon": 8.7893,
+   "lat": 46.7114,
+   "lon": 8.7898,
    "richtung": "S",
-   "quelle": "SHV-Infotafel „Disentis“ (shv-fsvl.ch, 31.12.2026): 2482 m, S"
+   "quelle": "SHV-Infotafel „Disentis“ (shv-fsvl.ch, 31.12.2026): 2482 m, S; 40 m neben die Hütte gelegt"
   },
   {
    "name": "Péz Ault (Disentis)",
@@ -347,10 +347,10 @@
   },
   {
    "name": "Crap Sogn Gion Süd (Laax)",
-   "lat": 46.83429,
-   "lon": 9.21502,
+   "lat": 46.8338,
+   "lon": 9.215,
    "richtung": "S",
-   "quelle": "OSM (Auszug 28.–30.12.2026): 2200 m, S"
+   "quelle": "OSM (Auszug 28.–30.12.2026): 2200 m, S; 55 m vor die Bergstation gelegt"
   },
   {
    "name": "Crap Sogn Gion Ost (Laax)",
@@ -597,15 +597,15 @@
   },
   {
    "name": "Sax Lodge (Disentis)",
-   "lat": 46.6977,
-   "lon": 8.8423,
-   "quelle": "SHV-Infotafel „Disentis“ (shv-fsvl.ch, 31.12.2026): 1227 m, Sommer"
+   "lat": 46.69737,
+   "lon": 8.84056,
+   "quelle": "SHV-Infotafel „Disentis“ (shv-fsvl.ch, 31.12.2026): 1227 m, Sommer; am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Larnags (Laax)",
-   "lat": 46.8233,
-   "lon": 9.25607,
-   "quelle": "OSM (Auszug 28.–30.12.2026)"
+   "lat": 46.82298,
+   "lon": 9.25749,
+   "quelle": "OSM (Auszug 28.–30.12.2026); am Luftbild auf die freie Wiese gerückt"
   },
   {
    "name": "Rüti (Glarus Süd)",
@@ -651,15 +651,15 @@
   },
   {
    "name": "Ilanz West",
-   "lat": 46.77279,
-   "lon": 9.18968,
-   "quelle": "ANNAHME: Wiese laut OSM (2 ha, eben), Gleitzahl vom Startplatz geprüft"
+   "lat": 46.7725,
+   "lon": 9.1879,
+   "quelle": "ANNAHME: Wiese laut OSM (2 ha, eben), Gleitzahl vom Startplatz geprüft; am Luftbild auf die freie Wiese gerückt"
   },
   {
-   "name": "Faido",
-   "lat": 46.47583,
-   "lon": 8.80195,
-   "quelle": "ANNAHME: Sportwiese laut OSM (2 ha, eben), Gleitzahl vom Startplatz geprüft"
+   "name": "Faido, Wiese am Ticino",
+   "lat": 46.48406,
+   "lon": 8.78379,
+   "quelle": "ANNAHME: große ebene Wiese im Talboden 1,7 km nordwestlich von Faido (Luftbild, 750 m); der Sportplatz im Ort ist für den Anflug zu klein"
   }
  ]
 }

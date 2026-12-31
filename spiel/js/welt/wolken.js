@@ -30,6 +30,8 @@ const VERT = /* glsl */`
 attribute vec3 iMitte;
 attribute vec4 iWerte;        // Größe, Wolkenhöhe über der Basis, Deckkraft (+ 2 · Drehung 0…15), Saum (0 Kern … 1 äußere Quelle; −1 = flache Unterseite; −0,25 = Eis)
 attribute vec4 iWolke;        // Mitte der ganzen Wolke (x, y, z) und ihr Radius
+attribute vec2 iZug;          // Tempo der Wolke (x, z) in m/s
+uniform float seit;           // s, seit die Ballen gesetzt wurden: Dazwischen zieht jede Wolke gleichmäßig weiter
 varying vec2 vUv;
 varying vec2 vTex;             // Flockenbild je Quelle anders gedreht, sonst sieht man überall denselben Umriss
 varying vec4 vWerte;
@@ -37,12 +39,13 @@ varying vec4 vWolke;
 varying vec3 vWelt;
 void main() {
   vUv = uv;
-  vWerte = iWerte; vWolke = iWolke;
+  vec3 zug = vec3(iZug.x, 0.0, iZug.y) * seit;
+  vWerte = iWerte; vWolke = iWolke + vec4(zug, 0.0);
   float dreh = floor(iWerte.z * 0.5); vWerte.z = iWerte.z - 2.0 * dreh; dreh *= 2.39996;
   vTex = mat2(cos(dreh), sin(dreh), -sin(dreh), cos(dreh)) * (uv - 0.5) + 0.5;
   vec3 rechts = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 oben = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  vec3 p = iMitte + (iWerte.w < -0.5 ? vec3(position.x, 0.0, position.y) : rechts * position.x + oben * position.y) * iWerte.x;
+  vec3 p = iMitte + zug + (iWerte.w < -0.5 ? vec3(position.x, 0.0, position.y) : rechts * position.x + oben * position.y) * iWerte.x;
   vWelt = p;
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -161,21 +164,22 @@ export class Wolken {
     const geo = new THREE.InstancedBufferGeometry();
     const ebene = new THREE.PlaneGeometry(2, 2);
     geo.index = ebene.index; geo.setAttribute("position", ebene.attributes.position); geo.setAttribute("uv", ebene.attributes.uv);
-    this.mitte = new Float32Array(MAX * 3); this.werte = new Float32Array(MAX * 4); this.wolke = new Float32Array(MAX * 4);
+    this.mitte = new Float32Array(MAX * 3); this.werte = new Float32Array(MAX * 4); this.wolke = new Float32Array(MAX * 4); this.zuege = new Float32Array(MAX * 2);
     geo.setAttribute("iMitte", new THREE.InstancedBufferAttribute(this.mitte, 3));
     geo.setAttribute("iWolke", new THREE.InstancedBufferAttribute(this.wolke, 4));
+    geo.setAttribute("iZug", new THREE.InstancedBufferAttribute(this.zuege, 2));
     geo.setAttribute("iWerte", new THREE.InstancedBufferAttribute(this.werte, 4));
     geo.instanceCount = 0;
     this.uniforms = { flocke: { value: flockenTextur() }, basis: { value: 2500 }, sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe,
-      himmelFarbe: licht.himmelFarbe, zenitFarbe: licht.zenitFarbe, sonneFrei: licht.sonneFrei, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite, blitz: { value: new THREE.Vector4() } };
+      himmelFarbe: licht.himmelFarbe, zenitFarbe: licht.zenitFarbe, sonneFrei: licht.sonneFrei, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite, blitz: { value: new THREE.Vector4() }, seit: { value: 0 } };
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, transparent: true, depthWrite: false }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
     szene.add(this.mesh);
     this.geo = geo; this.naechste = 0; this.licht = licht; this.liste = []; this.tuerme = [];
     this.schatten = new WolkenSchatten(renderer, licht);
-    this.fl = new Float32Array(MAX * 11); this.anzahl = 0; this.schluessel = new Uint16Array(MAX); this.topf = new Uint32Array(65537); this.reihe = new Uint32Array(MAX); this.phase = 0; this.spar = 1; this.weite = WEIT_MAX; this.turmStand = new Map();
-    // ein Ballen: x, y, z, Größe, Hc, Deckkraft (+ 2 · Drehung), Saum, Wolke (x, y, z, R). Über dem Budget wird nur noch gezählt
-    this.lege = (x, y, z, gr, Hc, d, saum, wx, wy, wz, wR) => { const n = this.anzahl++; if (n >= this.max) return; const f = this.fl, i = n * 11; f[i] = x; f[i + 1] = y; f[i + 2] = z; f[i + 3] = gr; f[i + 4] = Hc; f[i + 5] = d; f[i + 6] = saum; f[i + 7] = wx; f[i + 8] = wy; f[i + 9] = wz; f[i + 10] = wR; };
+    this.fl = new Float32Array(MAX * 13); this.anzahl = 0; this.schluessel = new Uint16Array(MAX); this.topf = new Uint32Array(65537); this.reihe = new Uint32Array(MAX); this.phase = 0; this.spar = 1; this.weite = WEIT_MAX; this.turmStand = new Map(); this.turmOrt = new Map(); this.zx = this.zz = 0; this.standZeit = this.ballenZeit = 0; this.geister = 0; this.flecken = [];
+    // ein Ballen: x, y, z, Größe, Hc, Deckkraft (+ 2 · Drehung), Saum, Wolke (x, y, z, R), dazu ihr Tempo (zx, zz). Über dem Budget wird nur noch gezählt
+    this.lege = (x, y, z, gr, Hc, d, saum, wx, wy, wz, wR) => { const n = this.anzahl++; if (n >= this.max) return; const f = this.fl, i = n * 13; f[i] = x; f[i + 1] = y; f[i + 2] = z; f[i + 3] = gr; f[i + 4] = Hc; f[i + 5] = d; f[i + 6] = saum; f[i + 7] = wx; f[i + 8] = wy; f[i + 9] = wz; f[i + 10] = wR; f[i + 11] = this.zx; f[i + 12] = this.zz; };
   }
 
   deckungBei(p) { return this.schatten.deckungBei(p); }        // für Licht auf Schirm und Pilot
@@ -188,7 +192,7 @@ export class Wolken {
     return N;
   }
 
-  leeren() { this.stand.clear(); this.atmo = null; this.liste = []; this.tuerme = []; this.geo.instanceCount = 0; this.phase = 0; this.spar = 1; this.weite = WEIT_MAX; this.turmStand.clear(); this.schatten.leeren(); }
+  leeren() { this.stand.clear(); this.atmo = null; this.liste = []; this.tuerme = []; this.geo.instanceCount = 0; this.phase = 0; this.spar = 1; this.weite = WEIT_MAX; this.turmStand.clear(); this.turmOrt.clear(); this.flecken = []; this.schatten.leeren(); }
 
   // Fernwolken je Zelle des Weltrasters: Lage, Takt und Größe aus einem festen Würfel
   fernliste(atmo, t, kamPos, lage, liste) {
@@ -205,30 +209,57 @@ export class Wolken {
     }
   }
 
-  // alle 0,3 s neu aufbauen (die Wolken ziehen mit dem Wind und wachsen), auf drei Bilder verteilt: Bestand und Schatten – Ballen setzen – sortieren und übergeben
+  // Alle 0,3 s neu aufbauen (Größe, Ballen, Reihenfolge), auf drei Bilder verteilt: Bestand – Ballen setzen – sortieren und übergeben. Dazwischen
+  // zieht jede Wolke in jedem Bild mit ihrem eigenen Tempo weiter, ihr Schatten ebenso. Bis 31.12.2026 rückten beide nur alle 0,3 s vor (Ruckeln am Boden).
   aktualisiere(atmo, t, kamPos) {
-    if (atmo !== this.atmo) { this.atmo = atmo; this.stand.clear(); this.turmStand.clear(); this.basis = NaN; this.naechste = 0; this.phase = 0; }
+    this.baue(atmo, t, kamPos);
+    this.uniforms.seit.value = Math.min(2, Math.max(0, t - this.ballenZeit));
+    if (!this.flecken.length) return this.schatten.leeren();
+    // Wurfhöhe der Schatten sehr träge: Springt sie, springen alle Schatten zugleich
+    const d = t - this.wurfZeit; this.wurfZeit = t; this.wurf = d >= 0 && d < 5 && this.wurf > 0 ? this.wurf + (this.wurfZiel - this.wurf) * (1 - Math.exp(-d / 20)) : this.wurfZiel;
+    this.schatten.zeichne(this.flecken, this.wurf, kamPos, this.bodenHoehe, Math.min(2, Math.max(0, t - this.standZeit)));
+  }
+
+  baue(atmo, t, kamPos) {
+    if (atmo !== this.atmo) { this.atmo = atmo; this.stand.clear(); this.turmStand.clear(); this.turmOrt.clear(); this.basis = NaN; this.wurf = NaN; this.naechste = 0; this.phase = 0; }
     if (this.phase === 1) { this.setzeBallen(kamPos); this.phase = 2; return; }
     if (this.phase === 2) { this.uebergebe(kamPos); this.phase = 0; return; }
     if (t < this.naechste && t >= this.naechste - 1) return;
     this.naechste = t + 0.3;
     const lage = atmo.wolkenlage(); if (!lage) { this.leeren(); return; }
-    const erst = !(this.basis > 0), k = erst ? 1 : 0.05;                       // Übergänge über ≈ 6 s (auch wenn das Strömungsfeld neu gerechnet wurde)
-    this.basis = erst ? lage.basis : this.basis + (lage.basis - this.basis) * 0.03;
+    const erst = !(this.basis > 0), dt = erst ? 0.3 : Math.min(5, Math.max(0.01, t - this.standZeit)), zu = (T) => (erst ? 1 : 1 - Math.exp(-dt / T)); this.standZeit = t;
+    this.basis = erst ? lage.basis : this.basis + (lage.basis - this.basis) * zu(30);
     const basis = this.basis;
-    const S = this.stand, da = new Set(), soll = atmo.wolken(t).slice(); this.fernliste(atmo, t, kamPos, lage, soll);
-    for (const w of soll) { da.add(w.id); const s = S.get(w.id); if (s) { s.x += (w.x - s.x) * 0.15; s.z += (w.z - s.z) * 0.15; s.R += (w.R - s.R) * k * 2; s.dick += (w.dick - s.dick) * k * 2; s.v += (w.voll - s.v) * k * 2; } else S.set(w.id, { id: w.id, x: w.x, z: w.z, R: w.R, dick: w.dick, v: erst ? w.voll : 0 }); }
-    for (const [id, s] of S) if (!da.has(id)) { s.v -= 0.04; if (s.v <= 0.02) S.delete(id); }
+    // Bestand: Das Strömungsfeld entsteht alle zwei Minuten neu, dabei springen Ort, Größe und Alter der Wolken im Modell. Eine echte Wolke springt
+    // nicht: Sie folgt mit höchstens 4 m/s, wächst und vergeht über eine gute halbe Minute; hat sie sich vom Bart gelöst, treibt sie nur noch mit dem Wind.
+    const S = this.stand, da = new Set(), soll = atmo.wolken(t).slice(), kv = zu(2), kg = zu(15); this.fernliste(atmo, t, kamPos, lage, soll);
+    for (const s of S.values()) { s.x += s.vx * dt; s.z += s.vz * dt; }
+    for (const w of soll) {
+      da.add(w.id); let s = S.get(w.id);
+      if (s) {
+        const ux = (w.x - s.wx) / dt, uz = (w.z - s.wz) / dt, ex = w.x - s.x, ez = w.z - s.z, weg = Math.hypot(ex, ez); s.wx = w.x; s.wz = w.z; if (w.zieht === false) s.frei = true;
+        if (!s.frei && weg > 300) { S.delete(w.id); S.set(`alt${this.geister++}`, s); s = null; }      // der Bart steht jetzt woanders: Die alte Wolke löst sich auf, dort wächst eine neue
+        else {
+          if (Math.hypot(ux, uz) < 30) { s.ux = ux; s.uz = uz; }
+          const c = s.frei ? 0 : Math.min(4, weg / 20) / (weg + 1e-6), dv = w.voll - s.v; s.vx += (s.ux + ex * c - s.vx) * kv; s.vz += (s.uz + ez * c - s.vz) * kv;
+          s.R += (w.R - s.R) * kg; s.dick += (w.dick - s.dick) * kg; s.v += Math.sign(dv) * Math.min(dt / 35, Math.abs(dv) * zu(4));
+        }
+      }
+      if (!s) S.set(w.id, { id: w.id, x: w.x, z: w.z, wx: w.x, wz: w.z, ux: 0, uz: 0, vx: 0, vz: 0, frei: w.zieht === false, R: w.R, dick: w.dick, v: erst ? w.voll : 0 });
+    }
+    for (const [id, s] of S) if (!da.has(id)) { s.v -= dt / 40; if (s.v <= 0.02) S.delete(id); }
     let nah = 0; const liste = this.alle = []; for (const s of S.values()) if (s.v > 0.02 && s.dick > 12) { s.d = Math.hypot(s.x - kamPos.x, s.z - kamPos.z); liste.push(s); if (s.id > -1e9) nah++; }
     liste.sort((a, b) => a.d - b.d); this.zaehler = { nah, fern: liste.length - nah };
     // Bodenschatten: Höhe, aus der sie werfen, aus der mittleren Dicke der 16 nächsten; dünne Fetzen dämpfen nur
-    this.liste = liste.slice(0, 40); const zug = this.zug = atmo.schauer?.zug, tuerme = this.tuerme = atmo.zellen(t).filter((Z) => Z.dichte > 0.02).map((Z) => ({ ...Z, d: Math.hypot(Z.x - kamPos.x, Z.z - kamPos.z) })).sort((a, b) => a.d - b.d);
+    this.liste = liste.slice(0, 40); const zug = this.zug = atmo.schauer?.zug, tuerme = this.tuerme = atmo.zellen(t).filter((Z) => Z.dichte > 0.02).map((Z) => ({ ...Z, vx: 0, vz: 0, d: Math.hypot(Z.x - kamPos.x, Z.z - kamPos.z) })).sort((a, b) => a.d - b.d);
+    for (const Z of tuerme) { const o = this.turmOrt.get(Z.id); if (o && Math.hypot(Z.x - o.x, Z.z - o.z) < 30 * dt) { Z.vx = (Z.x - o.x) / dt; Z.vz = (Z.z - o.z) / dt; } }
+    this.turmOrt.clear(); for (const Z of tuerme) this.turmOrt.set(Z.id, Z);
     const n16 = Math.min(16, liste.length); let hc = 0; for (let i = 0; i < n16; i++) hc += liste[i].dick;
-    const boden = this.H?.hoehe(kamPos.x, kamPos.z, 11);
-    const flecken = [], Uz = Math.hypot(zug?.x || 0, zug?.z || 0) || 1;
-    for (const Z of tuerme) { const v = 0.8 * Z.R * Z.amboss / Uz; flecken.push({ x: Z.x, z: Z.z, r: Z.R * 1.6, dicht: Z.dichte * (1 - 0.75 * Z.aus) }); if (Z.amboss > 0.05) flecken.push({ x: Z.x + v * zug.x, z: Z.z + v * zug.z, r: Z.R * (1.2 + 2.4 * Z.amboss), dicht: 0.75 * Z.dichte * Z.amboss }); }
-    for (const w of liste) flecken.push({ x: w.x, z: w.z, r: w.R * 0.85, dicht: Math.min(1, w.v * (0.35 + w.dick / 260)) });
-    this.schatten.zeichne(flecken, basis + 0.3 * (n16 ? hc / n16 : 0), kamPos, boden > -400 ? boden : 800);
+    const boden = this.H?.hoehe(kamPos.x, kamPos.z, 11); this.bodenHoehe = boden > -400 ? boden : 800;
+    const flecken = this.flecken = [], Uz = Math.hypot(zug?.x || 0, zug?.z || 0) || 1;
+    for (const Z of tuerme) { const v = 0.8 * Z.R * Z.amboss / Uz; flecken.push({ x: Z.x, z: Z.z, vx: Z.vx, vz: Z.vz, saat: Z.id, r: Z.R * 1.6, dicht: Z.dichte * (1 - 0.75 * Z.aus) }); if (Z.amboss > 0.05) flecken.push({ x: Z.x + v * zug.x, z: Z.z + v * zug.z, vx: Z.vx, vz: Z.vz, saat: Z.id + 0.5, r: Z.R * (1.2 + 2.4 * Z.amboss), dicht: 0.75 * Z.dichte * Z.amboss }); }
+    for (const w of liste) flecken.push({ x: w.x, z: w.z, vx: w.vx, vz: w.vz, saat: w.id, r: w.R * 0.85, dicht: Math.min(1, w.v * (0.35 + w.dick / 260)) });
+    this.wurfZiel = basis + 0.3 * (n16 ? hc / n16 : 0);
     if (!erst) { this.phase = 1; return; }
     for (let i = 0; i < 16; i++) { this.setzeBallen(kamPos, true); const voll = this.anzahl / this.max; if (voll <= 0.95) break; if (this.spar < SPAR_MAX) this.spar = Math.min(SPAR_MAX, this.spar * Math.min(1.7, (voll / 0.85) ** 1.2)); else this.weite *= Math.max(0.7, (0.88 / voll) ** 0.7); }
     this.uebergebe(kamPos);
@@ -245,9 +276,9 @@ export class Wolken {
 
   setzeBallen(kamPos, sofort = false) {
     const basis = this.basis, lege = this.lege, zug = this.zug, spar = this.spar, W = this.fern * this.weite, sicht = (d) => 1 - glatt(0.75 * W, W, d); this.anzahl = 0;
-    for (const Z of this.tuerme) { const s = this.turmFassung(Z, sofort), g = sicht(Z.d * 0.7); if (g < 0.02) continue; turmFlocken(Z, basis, zug, kamPos, TURMFEIN[s.i], g * glatt(0, 0.6, s.m), lege); if (s.m < 1) turmFlocken(Z, basis, zug, kamPos, TURMFEIN[s.alt], g * (1 - glatt(0.4, 1, s.m)), lege); }      // Türme sind hoch und bleiben weiter sichtbar
+    for (const Z of this.tuerme) { this.zx = Z.vx; this.zz = Z.vz; const s = this.turmFassung(Z, sofort), g = sicht(Z.d * 0.7); if (g < 0.02) continue; turmFlocken(Z, basis, zug, kamPos, TURMFEIN[s.i], g * glatt(0, 0.6, s.m), lege); if (s.m < 1) turmFlocken(Z, basis, zug, kamPos, TURMFEIN[s.alt], g * (1 - glatt(0.4, 1, s.m)), lege); }      // Türme sind hoch und bleiben weiter sichtbar
     for (const [id, s] of this.turmStand) { if (!s.da) this.turmStand.delete(id); s.da = false; }
-    for (const w of this.alle) {
+    for (const w of this.alle) { this.zx = w.vx; this.zz = w.vz;
       // franse: Entstehende und zerfallende Wolken haben weiche, ausgefranste Ränder.
       // Was dazukommt oder wegfällt (g), wächst aus der Wolke heraus oder schrumpft in sie hinein; halbdurchsichtige Scheiben sähe man.
       // Vereinfachung mit der Entfernung: f1 kleine Quellen weg, f2 halb so viele Ballen, f3 nur noch ein Turm mit zwei Schultern
@@ -280,16 +311,16 @@ export class Wolken {
   // von hinten nach vorn (Mischen der Durchsichtigkeit): Fachsortierung nach der Wurzel der Entfernung, auf 1 km genau auf 0,3 m
   uebergebe(kamPos) {
     const fl = this.fl, n = Math.min(this.max, this.anzahl), key = this.schluessel, topf = this.topf.fill(0), reihe = this.reihe, unter = kamPos.y < this.basis ? -1.25 : 1.25; this.uniforms.basis.value = this.basis;
-    for (let i = 0, f = 0; i < n; i++, f += 11) {
+    for (let i = 0, f = 0; i < n; i++, f += 13) {
       const d = fl[f + 6] < -0.5 ? Math.max(0, Math.hypot(fl[f + 7] - kamPos.x, fl[f + 8] - kamPos.y, fl[f + 9] - kamPos.z) + unter * fl[f + 10]) : Math.hypot(fl[f] - kamPos.x, fl[f + 1] - kamPos.y, fl[f + 2] - kamPos.z);
       const q = 65535 - (Math.min(65535, Math.sqrt(d) * 210) | 0); key[i] = q; topf[q + 1]++;
     }
     for (let i = 1; i <= 65536; i++) topf[i] += topf[i - 1];
     for (let i = 0; i < n; i++) reihe[topf[key[i]]++] = i;
-    const M = this.mitte, E = this.werte, Q = this.wolke;
+    const M = this.mitte, E = this.werte, Q = this.wolke, Z = this.zuege; this.ballenZeit = this.standZeit;
     for (let k = 0, a = 0, b = 0; k < n; k++, a += 3, b += 4) {
-      const i = reihe[k] * 11; M[a] = fl[i]; M[a + 1] = fl[i + 1]; M[a + 2] = fl[i + 2]; E[b] = fl[i + 3]; E[b + 1] = fl[i + 4]; E[b + 2] = fl[i + 5]; E[b + 3] = fl[i + 6]; Q[b] = fl[i + 7]; Q[b + 1] = fl[i + 8]; Q[b + 2] = fl[i + 9]; Q[b + 3] = fl[i + 10];
+      const i = reihe[k] * 13; Z[2 * k] = fl[i + 11]; Z[2 * k + 1] = fl[i + 12]; M[a] = fl[i]; M[a + 1] = fl[i + 1]; M[a + 2] = fl[i + 2]; E[b] = fl[i + 3]; E[b + 1] = fl[i + 4]; E[b + 2] = fl[i + 5]; E[b + 3] = fl[i + 6]; Q[b] = fl[i + 7]; Q[b + 1] = fl[i + 8]; Q[b + 2] = fl[i + 9]; Q[b + 3] = fl[i + 10];
     }
-    this.geo.instanceCount = n; const A = this.geo.attributes; for (const [x, w] of [[A.iMitte, 3], [A.iWerte, 4], [A.iWolke, 4]]) { x.clearUpdateRanges(); x.addUpdateRange(0, n * w); x.needsUpdate = true; }
+    this.geo.instanceCount = n; const A = this.geo.attributes; for (const [x, w] of [[A.iMitte, 3], [A.iWerte, 4], [A.iWolke, 4], [A.iZug, 2]]) { x.clearUpdateRanges(); x.addUpdateRange(0, n * w); x.needsUpdate = true; }
   }
 }
