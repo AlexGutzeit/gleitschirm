@@ -17,7 +17,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **21 Schirme von EN A bis CCC.** Je heißer, desto schneller, und desto mehr passiert, wenn es klappt
 - **Luft, die sich selbst erklärt.** Sonne und Boden heizen, Hangwind und Bärte saugen Luft an, der Talwind strömt nach. Dazu Lee,
   Turbulenz und Wolken mit der passenden Basis
-- **Jahreszeiten.** Schneegrenze, braune Wiesen, gelbe Lärchen, kahle Laubbäume, und die Thermik passt dazu
+- **Alle zwölf Monate.** Schneegrenze nach Messwerten, verschneite Täler und Wälder im Winter, braune Wiesen, gelbe Lärchen, kahle Laubbäume, und die Thermik passt dazu
 - **Zuschauen.** Auf Wunsch fliegt der Autopilot: plant eine Runde über die Gipfel, fliegt sie über Stunden und landet. Übernehmen kann man jederzeit
 - **Karte im Flug.** Eigene Position, Flugspur und Flugplanung auf der 3D-Karte. Der Schirm fliegt weiter, eine Pausentaste gibt es draußen auch nicht
 - **Flugbuch.** Jeder Flug lässt sich als IGC-Datei speichern und noch einmal ansehen, bis zu sechs nebeneinander, auch echte Flüge vom eigenen Vario

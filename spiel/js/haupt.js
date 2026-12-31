@@ -3,7 +3,7 @@ import * as THREE from "../vendor/three.module.js";
 import { Hoehen } from "./kern/gelaende-daten.js";
 import { Verbund } from "./kern/verbund.js";
 import { sonnenstand, utcVersatz } from "./kern/sonne.js";
-import { schneeGrenze, vegetation } from "./kern/jahreszeit.js";
+import { schneeGrenze, schneeVersatz, vegetation, baumSchnee, eisGrenze } from "./kern/jahreszeit.js";
 import { Luftdaten, tagUm } from "./kern/luft/umgebung.js";
 import { regionalText } from "./kern/luft/regional.js";
 import { baueAtmosphaere } from "./kern/atmosphaere.js";
@@ -270,15 +270,18 @@ function leseMenue() {
   localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...e, tonstand: tonregler.s, grafik: grafik.s, empfindlich: empfindlich.s, startJe: { ...alt.startJe, [GEBIET]: e.start } }));
   return e;
 }
+// Schneegrenze am Ort: Nach Süden liegt sie anders als am Nordalpenrand; auf langen Flügen wandert sie mit
+function schneeBei(p, monat) { const g = H.weltZuGeo(p.x, p.z); return schneeGrenze(monat, schneeVersatz(g.lat, g.lon, monat)); }
+function wandereSchnee(p, monat) { const s = schneeBei(p, monat); himmel.licht.schneeGrenze.value.set(s.nord, s.sued); }
 // Wetter aus den Einstellungen: die Luft selbst (Schichtung, Basis, Talwind, Thermik) rechnet kern/luft/ aus Datum, Uhrzeit und Gelände
 function wetterAus(e) {
-  const tag = 15, sonne = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, e.monat, tag, e.zeit), schnee = schneeGrenze(e.monat, gebiet.schneegrenzePlus || 0);
-  const wahl = { jahr: JAHR, monat: e.monat, tag, thermik: e.thermik, labil: e.labil, wind: e.wind / 3.6, windRichtung: e.richtung, bezugHoehe: e.bezug ?? startplaetze[e.start].hoehe ?? 1500, schneePlus: gebiet.schneegrenzePlus || 0, turbulenz: 1 };
+  const tag = 15, sonne = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, e.monat, tag, e.zeit), schnee = schneeBei(startplaetze[e.start]?.welt ?? { x: 0, z: 0 }, e.monat);
+  const wahl = { jahr: JAHR, monat: e.monat, tag, thermik: e.thermik, labil: e.labil, wind: e.wind / 3.6, windRichtung: e.richtung, bezugHoehe: e.bezug ?? startplaetze[e.start].hoehe ?? 1500, turbulenz: 1 };
   return { sonne, schnee, wahl };
 }
 function setzeJahreszeit(monat, schnee) {
   const g = vegetation(monat);
-  himmel.licht.schneeGrenze.value.set(schnee.nord, schnee.sued); himmel.licht.jahr.value.set(g.wiese, g.laub, g.herbst, 0);
+  himmel.licht.schneeGrenze.value.set(schnee.nord, schnee.sued); himmel.licht.jahr.value.set(g.wiese, g.laub, g.herbst, baumSchnee(monat)); himmel.licht.eis.value = gelaende.eis = eisGrenze(monat);
 }
 const windWort = (w) => { const U = Math.hypot(w.x, w.z) * 3.6; return U < 2 ? "fast still" : `${Math.round(U)} km/h aus ${himmelsrichtung(Math.atan2(-w.x, w.z) * 180 / Math.PI)}`; };
 // Vorschau: Das Strömungsfeld am Startplatz wird schon im Menü gerechnet (im Hintergrund) → Wind am Start und am Landeplatz im
@@ -337,7 +340,7 @@ function briefing() {
   } else txt += `<b>Start</b> ${sp.hoehe.toFixed(0)} m, schaut nach ${himmelsrichtung(sp.richtung)}; örtlicher Wind wird gerechnet … `;
   { const g = H.weltZuGeo(sp.welt.x, sp.welt.z); txt += regionalText(berichtTag.region, berichtTag.pumpe, g.lat, g.lon, e.monat, uhr); }
   if (e.labil > 0) txt += schauerText(e, sp);
-  if (schnee.nord < 2600 + (gebiet.schneegrenzePlus || 0)) txt += `<b>Schnee</b> ab etwa ${rund(schnee.nord)} m an Nordhängen, ${rund(schnee.sued)} m an Südhängen – darüber kaum Thermik. `;
+  if (e.monat < 6 || e.monat > 8) txt += `<b>Schnee</b> ab etwa ${rund(schnee.nord)} m an Nordhängen, ${rund(schnee.sued)} m an Südhängen – darüber nur schwache Thermik. `;
   if (e.wind > 22) txt += "Kräftiger Höhenwind: Lee hinter Graten meiden.";
   $("briefing").innerHTML = txt;
 }
@@ -470,7 +473,7 @@ function fliegeDrache(dt) {
   f.nachladen -= dt; if (f.nachladen < 0) {      // bis 96 m/s schnell: öfter und voraus laden
     f.nachladen = 1; const w = q.tempo * 8, x = z.p.x + Math.sin(q.yaw) * w, zz = z.p.z + Math.cos(q.yaw) * w, zf = H.feinsteStufe(x, zz); leitungen.ladeUm(z.p.x, z.p.z, 4200); H.ladeUm(x, zz, 1300, zf); H.ladeUm(x, zz, 3000, Math.max(H.zMin, zf - 1)); f.vergessen = (f.vergessen || 0) + 1; if (f.vergessen % 30 === 0) H.vergiss(z.p.x, z.p.z); }
   f.tonZeit = (f.tonZeit || 0) - dt; if (f.tonZeit < 0) { f.tonZeit = 0.25; warneRand(z); const tl = f.atmo.teile(z.p, z.t), k = z.t < 1 ? 1 : 0.12; f.sigma = 0; f.wind.x += (tl.wind.x - f.wind.x) * k; f.wind.z += (tl.wind.z - f.wind.z) * k; if (hb > -400) f.bodenwind = f.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind; }
-  if (z.t > f.sonneZeit + 0.5) { f.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, f.e.monat, 15, f.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); }
+  if (z.t > f.sonneZeit + 0.5) { f.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, f.e.monat, 15, f.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); wandereSchnee(z.p, f.e.monat); }
   const E = D.ereignis; if (E.knall) { E.knall = false; ton.stoss(12); } if (E.nein) { notiz(DRACHE_NEIN[E.nein], 2); E.nein = null; }
   hudZeit -= dt; if (hudZeit < 0) { hudZeit = 0.1; anzeige(m, hb); $("dKraft").style.width = `${q.boost * 100}%`; $("dKraft").classList.toggle("leer", q.boost < 0.35); }
 }
@@ -698,7 +701,7 @@ function fliege(dt) {
       flug.sigma = tl.sigma; flug.wind.x += (tl.wind.x - flug.wind.x) * f; flug.wind.z += (tl.wind.z - flug.wind.z) * f;
       if (hb > -100) flug.bodenwind = flug.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind;
     }
-    if (z.t > flug.sonneZeit + 0.5) { flug.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, flug.e.monat, 15, flug.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); }   // die Sonne wandert mit; in Stufen von 15 s rückten alle Wolkenschatten ein paar Meter auf einmal
+    if (z.t > flug.sonneZeit + 0.5) { flug.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, JAHR, flug.e.monat, 15, flug.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); wandereSchnee(z.p, flug.e.monat); }   // die Sonne wandert mit; in Stufen von 15 s rückten alle Wolkenschatten ein paar Meter auf einmal
     hudZeit -= dt;
     if (hudZeit < 0) { hudZeit = 0.1; anzeige(m, hb); }
   }

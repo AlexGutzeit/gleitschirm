@@ -71,10 +71,12 @@ void main() {
 #endif
   float u = min(ueb, 1.9); vec3 n = normalize(vec3(-g.x * u, 1.0, -g.y * u));
   float fleck = rausch(vOrt.xz / 900.0), lage = smoothstep(0.12, 0.8, k.b);
-  vec3 a = jahresFarbe(ohneGlanz(texture2D(bild, vUv).rgb, vH), vH, fleck);
+  vec3 a0 = ohneGlanz(texture2D(bild, vUv).rgb, vH), a = jahresFarbe(a0, vH, fleck);
   // Schnee wie im Spiel (kern/jahreszeit.js): auf Nordhängen tiefer, steiler Fels bleibt frei
   float hor = length(g), sued = hor > 0.001 ? -g.y / hor * smoothstep(0.02, 0.15, hor) : 0.0, hs = mix(schnee.x, schnee.y, 0.5 + 0.5 * sued) + (fleck - 0.5) * 260.0;
-  float weiss = smoothstep(hs - 160.0, hs + 160.0, vH) * smoothstep(1.35, 0.75, hor); a = mix(a, vec3(0.8, 0.84, 0.9), 0.92 * weiss);
+  // im Wald liegt er nur zwischen den Kronen (wie im Spiel)
+  float krone = max(smoothstep(0.0, 0.03, a0.g - 0.95 * max(a0.r, a0.b)) * (1.0 - smoothstep(0.07, 0.16, max(a0.r, max(a0.g, a0.b)))) * (1.0 - smoothstep(1850.0, 2100.0, vH)), (1.0 - smoothstep(0.036, 0.062, dot(a0, vec3(0.2126, 0.7152, 0.0722)))) * (1.0 - smoothstep(1700.0, 2000.0, vH)));
+  float weiss = smoothstep(hs - 160.0, hs + 160.0, vH) * smoothstep(1.35, 0.75, hor); a = mix(a, vec3(0.8, 0.84, 0.9), (0.92 - 0.64 * krone) * weiss);
   if (vH < 1.5) a = mix(a, vec3(0.012, 0.05, 0.075), 0.65 * smoothstep(1.5, 0.3, vH));             // Adria
   a = mix(a, vec3(0.16, 0.13, 0.095) * (0.7 + 0.6 * fleck), smoothstep(900.0, 100.0, rand) * 0.85);
   float s = max(dot(n, sonne), 0.0);

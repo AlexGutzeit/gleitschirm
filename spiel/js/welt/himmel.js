@@ -86,7 +86,8 @@ export class Himmel {
       // Schneegrenze (kern/jahreszeit.js): x Nordhang, y Südhang in m; 9000 = kein Schnee
       schneeGrenze: { value: new THREE.Vector2(9000, 9000) },
       // Grün der Vegetation (kern/jahreszeit.js, welt/jahresfarbe.js): Grenze Wiese, Grenze Laub, Herbst; 9000 = Sommer
-      jahr: { value: new THREE.Vector4(9000, 9000, 0, 0) },
+      jahr: { value: new THREE.Vector4(9000, 9000, 0, 0) },      // w: Schnee auf den Bäumen 0…1
+      eis: { value: 9000 },                      // Seen über dieser Höhe sind zugefroren (m)
     };
     const geo = new THREE.SphereGeometry(150000, 48, 24);
     this.kuppel = new THREE.Mesh(geo, new THREE.ShaderMaterial({

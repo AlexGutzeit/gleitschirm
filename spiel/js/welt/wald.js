@@ -52,6 +52,8 @@ uniform float laub;        // 1 = Laubbäume (Jahreszeit: kahl bzw. gefärbt)
 ${wolkenSchattenGLSL(true)}
 ${bergLichtGLSL}
 ${jahresfarbeGLSL}
+uniform vec2 schneeGrenze;
+varying float vSchnee;
 varying float vKahl;
 varying float vWolke;
 varying float vHimmel;
@@ -99,6 +101,8 @@ void main() {
     vFarbe = mix(vFarbe, tonLaub(dot(vFarbe, vec3(0.2126, 0.7152, 0.0722)), zuf), w);
     vKahl = w * mix(1.0, 0.45 * smoothstep(jahr.y + 200.0, jahr.y + 1100.0, fuss.y), jahr.z);     // Herbst: erst weit über der Grenze fällt das Laub
   }
+  // Schnee auf den Kronen: über der Schneegrenze (Mittel der Hanglagen), jeder Baum anders viel
+  vSchnee = jahr.w > 0.0 ? jahr.w * smoothstep(-120.0, 260.0, fuss.y - mix(schneeGrenze.x, schneeGrenze.y, 0.4)) * (0.45 + 1.1 * fract(aForm.z * 5.13 + aForm.y * 0.91)) : 0.0;
   vec4 w = modelMatrix * vec4(q, 1.0);
   if (karte.x > 0.0) {
     // Zweigbüschel steht immer frontal, aber aufrecht (dreht sich nicht mit der Schräglage der Kamera): Schräg gesehen wäre es eine flache Platte
@@ -163,6 +167,7 @@ uniform float spiegelEbene;
 uniform sampler2D blatt;
 uniform float laub;
 varying float vKahl;
+varying float vSchnee;
 ${rauschGLSL}
 void main() {
 #ifndef OHNE_LOCH
@@ -198,6 +203,12 @@ ${tiefeFrag}
   // Fichtenkegel (stamm 0): angedeutete Astetagen – unter jeder Etage dunkler, oben heller
   float etage = vStamm < 0.5 ? 0.8 + 0.3 * smoothstep(0.0, 0.75, fract(vRel * 6.5)) : 1.0;
   vec3 alb = holz ? vec3(0.07, 0.05, 0.035) : vFarbe * 1.12 * ao * (tex * 2.0) * (kern ? mix(laub > 0.5 ? 0.42 : 0.2, laub > 0.5 ? 0.8 : 0.6, smoothstep(60.0, 300.0, d)) : 1.0) * (laubKarte ? 0.62 + 0.72 * smoothstep(-0.7, 0.9, n.y) : nadelKarte ? 0.7 + 0.75 * smoothstep(-0.6, 0.9, n.y) : 1.0) * etage;   // Kern: Schatten im Kroneninneren
+  // Schnee liegt auf der Oberseite der Äste, in Klumpen; an kahlen Laubbäumen bleibt wenig hängen
+  if (vSchnee > 0.0 && !holz) {
+    float klump = d < 400.0 ? mix(rausch3(vWp * 1.4 + 11.0), 0.5, smoothstep(150.0, 400.0, d)) : 0.5, hell2 = karte ? smoothstep(0.3, 0.75, tex.g) : 0.6;
+    float s = vSchnee * (0.25 + 1.0 * smoothstep(-0.2, 0.75, n.y)) * (0.45 + 1.1 * klump) * (0.6 + 0.6 * hell2) * (laub > 0.5 ? 0.4 : 1.0) * (kern ? 0.6 : 1.0);
+    alb = mix(alb, vec3(0.60, 0.64, 0.70), clamp(s, 0.0, 0.85));
+  }
   vec3 c = alb * licht * hell;
   // Blatt- und Nadelbüschel: hell/dunkel gefleckt, nur nah (fern wäre es Flimmern)
   float fleck = 1.0 - smoothstep(50.0, 170.0, d);

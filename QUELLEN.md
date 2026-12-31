@@ -78,6 +78,8 @@ Nicht verwendet: Messarchiv der slowenischen Umweltagentur ARSO (keine Lizenz ge
 | GeoSphere Austria, Data Hub (klima-v2-1h, klima-v2-1d): https://data.hub.geosphere.at | Temperatur, Strahlung, Wind, Regen, Schnee an Stationen der Nordalpen | CC BY 4.0 |
 | Deutscher Wetterdienst, Open Data (Radiosonden): https://opendata.dwd.de | Schichtung, Sperrschicht, Höhenwind | CC BY 4.0 |
 | MeteoSchweiz, automatische Stationen (72 Stationen, Stundenwerte 2022–2026): https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn , Bedingungen https://opendatadocs.meteoswiss.ch/general/terms-of-use | Talwind, Winde aus dem Flachland | CC BY 4.0, „Quelle: MeteoSchweiz“ |
+| MeteoSchweiz, Tage mit Schneedecke (Messnetz NIME, Monatswerte 2006–2026): https://data.geo.admin.ch/ch.meteoschweiz.ogd-nime | Schneegrenze je Monat und Ort | CC BY 4.0, „Quelle: MeteoSchweiz“ |
+| GeoSphere Austria, klima-v2-1m (Monatswerte 2006–2026): https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1m | Schneegrenze je Monat und Ort | CC BY 4.0 |
 | GeoSphere Austria, klima-v2-1h (259 Stationen, 2022–2026): https://data.hub.geosphere.at/dataset/klima-v2-1h | wie oben | CC BY 4.0 |
 | Deutscher Wetterdienst, CDC-Stundenwerte (19 Stationen, 2022–2026): https://opendata.dwd.de/climate_environment/CDC/ | wie oben | CC BY 4.0 (https://www.dwd.de/EN/service/legal_notice/legal_notice.html) |
 | Autonome Provinz Bozen, Wetter- und Pegelstationen über den Open Data Hub (77 Stationen, Juli 2026): https://mobility.api.opendatahub.com | Talwind | CC0 (https://data.civis.bz.it, „Wetter- und Pegelstationen“) |

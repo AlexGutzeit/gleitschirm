@@ -4,7 +4,7 @@
 // Hang hinauf (Phänologie: rund einen Monat je 1000 Höhenmeter); im Herbst wandert es wieder hinunter. Grenzen: kern/jahreszeit.js.
 // Was Wiese, Laub- oder Nadelwald ist, verrät die Farbe im Luftbild: grün und hell = Wiese, grün und mittel = Laubwald, dunkel = Nadelwald
 // (bleibt immer grün). Die Helligkeit des Luftbilds bleibt erhalten, nur der Farbton wechselt – so bleibt jede Zeichnung (Wege, Schläge, Kronen).
-// uniform jahr: x Grenze Wiese (m), y Grenze Laub (m), z 1 = Herbst. x ≥ 8000 = überall Sommer (kostet dann nichts).
+// uniform jahr: x Grenze Wiese (m), y Grenze Laub (m), z 1 = Herbst, w Schnee auf den Bäumen (0…1). x ≥ 8000 = überall Sommer (kostet dann nichts).
 export const jahresfarbeGLSL = /* glsl */`
 // Ausgebrannte, unbunte Flächen im Luftbild (Schotterwege, Pflaster, Plätze, Kies): dort linear 0,6–0,9, in echt
 // reflektieren Schotter und Beton nur ≈ 0,3–0,4 (Asphalt weniger). Oberhalb 0,22 sanft zusammendrücken. Im Hochgebirge ist

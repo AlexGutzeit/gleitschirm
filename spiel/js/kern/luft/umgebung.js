@@ -1,7 +1,6 @@
 // umgebung.js – stellt die Eingabe für das Strömungsfeld (feld.js) zusammen: Geländehöhen, Bodenwärme, Talwind, Tagesgang der Luft.
 // Lädt die nötigen Kacheln nach. Ohne three.js (läuft auch in Node).
 import { baueTag, hypsometrie } from "./schichtung.js";
-import { schneeGrenze } from "../jahreszeit.js";
 import { klemme, glatt } from "../mathe.js";
 
 const FELD = 64;                         // Felder je Bodenkachel (Stufe 12, ≈ 104 m)
@@ -123,7 +122,7 @@ export async function eingabe({ H, daten, x, z, uhr, wahl, vorher = null, wolken
   const tag = tagUm(H, x0 + n * dx / 2, z0 + n * dx / 2, { ...wahl, talgross }), st = tag.stand(uhr);
   const { theta, temperatur, ...rest } = st;
   const E = {
-    n, dx, dy, x0, z0, ecken, boden, boden2, boden3, tal, runden, ring: 0.65, sonne: tag.sonne(uhr).richtung, sonneFrueher: tag.sonne(uhr - 1.5).richtung, schnee: schneeGrenze(wahl.monat, wahl.schneePlus || 0), monat: wahl.monat,
+    n, dx, dy, x0, z0, ecken, boden, boden2, boden3, tal, runden, ring: 0.65, sonne: tag.sonne(uhr).richtung, sonneFrueher: tag.sonne(uhr - 1.5).richtung, schnee: tag.schnee, monat: wahl.monat,
     stand: { ...rest, thetaTab: { y0: 0, dy: 25, v: tabelle(theta, 0, 25, 240) } }, talwind: st.talwind,
     wind: { x: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi, uhr).x, 0, 100, 60) }, z: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi, uhr).z, 0, 100, 60) } },
     bewoelkung: 0.45 * glatt(-100, 900, st.zi - st.lcl), vorher, wolkenZeit, fern: fern && fernAusschnitt(fern, x0, z0, n * dx),

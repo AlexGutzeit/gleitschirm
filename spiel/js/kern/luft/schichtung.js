@@ -15,7 +15,7 @@
 // ein Teil der Wärme (20 %) geht mit den Hang- und Talwinden über das Tal hinaus und fehlt der örtlichen Mischungsschicht.
 import { sonnenstand, einstrahlung } from "../sonne.js";
 import { klemme, glatt, mix } from "../mathe.js";
-import { schneeGrenze } from "../jahreszeit.js";
+import { schneeGrenze, schneeVersatz } from "../jahreszeit.js";
 import { regionalOrt, regionalWind, pumpSchritt, PUMPE } from "./regional.js";
 
 export const CP = 1005, RHO = 1.05, G = 9.81;
@@ -23,8 +23,10 @@ const FLACH = { x: 0, y: 1, z: 0 };
 
 //        T in 1500 m (°C), Mischungsverhältnis im Tal (g/kg), Jahreszeitfaktor der fühlbaren Wärme (trockener Boden im Frühjahr).
 //        Geprüft an sonnigen Tagen 2010–2026 in Kössen und auf der Loferer Alm (GeoSphere Austria): Nachmittagstemperatur auf 1 K, Feuchte = Mitte zwischen Tal und Alm
-const MONAT = { 0: [0, 2.6, 0.85], 1: [1, 2.8, 1.0], 2: [3, 3.2, 1.2], 3: [6, 4.5, 1.25], 4: [10, 6.4, 1.1], 5: [13, 8.8, 1.0], 6: [15, 10.0, 1.0], 7: [15, 10.7, 1.05],
-  8: [12, 8.3, 1.05], 9: [9, 6.6, 1.0], 10: [4, 4.0, 0.9], 11: [1, 3.0, 0.85] };
+const MONAT = { 0: [1.2, 2.6, 0.75], 1: [2.8, 2.8, 0.95], 2: [3, 3.2, 1.2], 3: [6, 4.5, 1.25], 4: [10, 6.4, 1.1], 5: [13, 8.8, 1.0], 6: [15, 10.0, 1.0], 7: [15, 10.7, 1.05],
+  8: [12, 8.3, 1.05], 9: [9, 6.6, 1.0], 10: [5.0, 4.0, 0.85], 11: [4.0, 3.0, 0.7] };
+// Winter: Der Kaltluftsee der langen Nächte ist kräftiger als im Sommer (Faktor) und füllt die Täler höher (m) [A]
+const KALT = { 0: [1.35, 450], 1: [1.35, 430], 10: [1.25, 430], 11: [1.6, 500] };
 
 // Trübung der Luft nach Monat: Im Sommer ist sie feuchter und dunstiger. Damit trifft die Mittagsstrahlung in Kössen die Messwerte klarer Tage (GeoSphere Austria, 898/905/883/812 W/m² Mai–August)
 const TRUEB = { 4: 0.95, 5: 0.92, 6: 0.90, 7: 0.92, 8: 0.96 };
@@ -40,12 +42,14 @@ export function luftmasse(thermik) {
  *  hypso: Funktion z → Anteil Luft in dieser Höhe (0…1); talboden: tiefste Höhe der Umgebung (m) */
 export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, talboden, hypso = () => 1, wind = 3, windRichtung = 0, bezugHoehe = 1500, feuchtePlus = 0, labil = 0, talgross = 0.4, schneePlus = 0 }) {
   // Anteil der Hänge ringsum ohne geschlossene Schneedecke: Über Schnee heizt sich die Luft kaum, dort fehlt dem Talwind der Antrieb
-  const sg = schneeGrenze(monat, schneePlus), schneefrei = klemme((hypso(sg.nord) + hypso(sg.sued)) / 2, 0, 1);
+  const sg = schneeGrenze(monat, schneeVersatz(lat, lon, monat) + schneePlus), schneefrei = klemme((hypso(sg.nord) + hypso(sg.sued)) / 2, 0, 1);
+  // Liegt fast alles unter Schnee, heizt nur noch, was herausschaut: dunkler Nadelwald, Fels, Orte
+  const schneeF = 1 - 0.45 * glatt(0.6, 1, 1 - schneefrei);
   const [t1500, rMonat, jahrF] = MONAT[monat] ?? MONAT[6], M = luftmasse(thermik);
   const zb = talboden, r = Math.max(1.5, (rMonat + M.feuchte + feuchtePlus + 0.5 * labil) * Math.exp(-(zb - 600) / 4000));   // die Monatswerte gelten für 600 m; Hochtäler sind trockener [A]
   const th1500 = t1500 + 14.7;                                    // θ in °C, bezogen auf Meereshöhe 0
   // Kaltluftsee: Sonnige Morgen sind in Kössen am Boden 12–14 K kälter (θ) als auf der Loferer Alm (GeoSphere 2010–2026); in der Tiefe ist der See etwas schwächer als in 2 m Höhe [A]
-  const kalt = M.kaltluft, hKalt = 380, klar = M.klar * (TRUEB[monat] ?? 1);
+  const [kaltF, hKalt] = KALT[monat] ?? [1, 380], kalt = M.kaltluft * kaltF, klar = M.klar * (TRUEB[monat] ?? 1);
   const th0 = (z) => th1500 + M.gamma * (z - 1500) - kalt * Math.exp(-Math.max(0, z - zb) / hKalt);
   const sonne = (h) => sonnenstand(lat, lon, jahr, monat, tag, h);
 
@@ -54,7 +58,7 @@ export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, t
   // Nachmittags geht mehr Energie in die Verdunstung (trockene Luft, offene Spaltöffnungen), der Boden strahlt wärmer ab: Der fühlbare Wärmestrom
   // kippt über Bewuchs schon 1,5–2 Stunden vor Sonnenuntergang. nachmittag: 0 bis kurz nach dem Höchststand, 1 am Abend (nach dem Sonnenazimut).
   const nachmittag = (h) => glatt(195, 285, sonne(h).azimut);
-  const waermeFlach = (h) => { const nm = nachmittag(h); return 0.30 * jahrF * (1 - 0.18 * nm) * strahlung(h) - 28 - 30 * nm; };
+  const waermeFlach = (h) => { const nm = nachmittag(h); return 0.30 * jahrF * schneeF * (1 - 0.18 * nm) * strahlung(h) - 28 - 30 * nm; };
 
   // Tabelle: Energie, die nötig ist, bis die Mischungsschicht zi erreicht (Schritte 25 m)
   const DZ = 25, NZ = 200, noetig = new Float64Array(NZ + 1);
@@ -124,7 +128,7 @@ export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, t
     if (h === null) return { x, z: w, U, aus: (a * 180 / Math.PI + 360) % 360 };
     const r = regionalWind(region, z, lies(pumpe, h - region.spaet), h, wind), X = x + r.x, Z = w + r.z; return { x: X, z: Z, U: Math.hypot(X, Z), aus: (Math.atan2(-X, Z) * 180 / Math.PI + 360) % 360 };
   }
-  return { stand, sonne, hoehenwind, region, pumpe: (h) => lies(pumpe, h), strahlung, waermeFlach, zb, gamma: M.gamma, klar, jahrF, monat, wind, windRichtung };
+  return { stand, sonne, schnee: sg, hoehenwind, region, pumpe: (h) => lies(pumpe, h), strahlung, waermeFlach, zb, gamma: M.gamma, klar, jahrF, monat, wind, windRichtung };
 }
 
 /** Luft-Anteil je Höhe aus einer Liste von Geländehöhen (Hypsometrie), als Funktion */

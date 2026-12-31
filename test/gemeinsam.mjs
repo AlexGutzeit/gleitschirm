@@ -6,7 +6,7 @@ import { Luftdaten } from "../spiel/js/kern/luft/umgebung.js";
 import { baueAtmosphaere } from "../spiel/js/kern/atmosphaere.js";
 const DATEN = `${process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`}/kacheln`, [geb = "koessen", ort = "Unterberghorn", uhr0 = "13"] = process.argv.slice(2);
 const holen = async (p) => { const b = await fsp.readFile(`${DATEN}/${geb}/${p}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }, G = JSON.parse(readFileSync(`${DATEN}/${geb}/gebiet.json`)), H = new Hoehen(G, holen), D = new Luftdaten(H, holen);
-const sp = G.startplaetze.find((s) => s.name.includes(ort)), w = H.geoZuWelt(sp.lat, sp.lon), h0 = sp.hoehe ?? 1500, wahl = { monat: 6, wind: 2, windRichtung: 315, bezugHoehe: h0, thermik: 1 };
+const sp = G.startplaetze.find((s) => s.name.includes(ort)), w = H.geoZuWelt(sp.lat, sp.lon), h0 = sp.hoehe ?? 1500, wahl = { monat: +(process.env.MONAT ?? 6), wind: 2, windRichtung: 315, bezugHoehe: h0, thermik: 1 };
 const punkt = (dx, dz) => ({ x: w.x + dx, y: h0 + 300, z: w.z + dz });
 const raum = new Map(), alle = [];                                  // der „Raumdienst“: die erste Meldung gilt, mit 100 ms Laufzeit
 function rechner(name, uhr) {

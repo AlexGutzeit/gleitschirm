@@ -142,6 +142,12 @@ Am 31.12.2026 wurden alle Formeln und Festwerte mit Fachliteratur und Messreihen
 
 ### Boden und Hang (`feld.js`)
 
+- **Schnee:** Schneegrenze je Monat und Ort nach Schneetagen von 332 Stationen in der Schweiz und Österreich, 2006–2026: Höhe, in der an jedem zweiten Tag Schnee liegt
+  (Nordrand im Januar 525 m, Südrand 925 m). Am Nordhang reicht der Schnee tiefer als am Südhang. Offener Schnee wirft den größten Teil der Sonne zurück, dunkler Nadelwald
+  heizt auch im Hochwinter noch knapp halb so viel wie im Sommer.
+- **Winterluft:** Kaltluftsee, Tagesgang und Schichtung von November bis Februar sind an 275 Stationen geeicht. Eine mittlere Talstation (650 m) hat an sonnigen Nachmittagen im Januar
+  2,8 °C gemessen und 3,6 °C im Spiel; einzelne Orte weichen um bis zu 5 K ab (Hochtäler zu kalt, Hangstationen auch). Bärte bringen im Dezember und Januar meist 0,3–0,6 m/s, im
+  Februar rund 1 m/s.
 - Einstrahlung je Hang mit Bergschatten, Wärme je nach Bodenart und Schnee. Wiesen und Felder stecken im Sommer das meiste in die Verdunstung: Nur
   rund 15 % der Strahlung heizen die Luft, im März und April gut 20 %, über Wald rund 40 %. Über Talwiesen ist gegen 17 Uhr Schluss, über Wald, Fels und an
   Südhängen erst zwischen 19 und 20 Uhr.
@@ -272,6 +278,8 @@ Gemessen (selbst ausgezählt):
 
 - GeoSphere Austria, Stundenwerte Kössen und Loferer Alm 2010–2026: Kaltluftsee, Tagesgang, Strahlung, Talwindzeit; Kössen, Kufstein, Kitzbühel 2010–2025: Häufigkeit der Schauer; 32 Stationen der
   Nordalpen 2006–2026: Schneegrenze (CC BY 4.0, https://data.hub.geosphere.at)
+- Tage mit Schneedecke, Monatswerte 2006–2026 von 332 Stationen: MeteoSchweiz (CC BY 4.0, https://data.geo.admin.ch/ch.meteoschweiz.ogd-nime) und GeoSphere Austria (klima-v2-1m, CC BY 4.0)
+- Betts & Ball 1997, Rückstrahlung über verschneitem Nadelwald: https://alanbetts.com/research/paper/albedo-over-the-boreal-forest/
 - Deutscher Wetterdienst, Radiosonden sonniger Tage in Süddeutschland: Schichtung, Sperrschicht, Wind mit der Höhe (https://opendata.dwd.de)
 - Talwind, Winde aus dem Flachland und Schauerböen, Stundenwerte 2022–2026: MeteoSchweiz (CC BY 4.0, https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn), GeoSphere Austria (CC BY 4.0, https://data.hub.geosphere.at),
   Deutscher Wetterdienst (CC BY 4.0, https://opendata.dwd.de/climate_environment/CDC/); Sommer 2026: Autonome Provinz Bozen (CC0, https://mobility.api.opendatahub.com), ARPA Lombardia (CC0, https://www.dati.lombardia.it)

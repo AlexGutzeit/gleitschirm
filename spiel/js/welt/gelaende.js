@@ -111,6 +111,7 @@ uniform sampler2D randBild;      // je Kachel der gröbsten Stufe ein Bildpunkt:
 uniform vec4 randLage;
 #endif
 uniform vec2 schneeGrenze;
+uniform float eis;
 ${wolkenSchattenGLSL()}
 ${bergLichtGLSL}
 ${schlagGLSL}
@@ -124,6 +125,8 @@ varying vec3 vSicht;
 varying float vHoehe;
 varying vec2 vWelt;
 ${rauschGLSL}
+// Kronendach im Luftbild (linear): dunkles Grün oder fast schwarz
+float kronendach(vec3 c, float Y) { return max(smoothstep(0.0, 0.03, c.g - 0.95 * max(c.r, c.b)) * (1.0 - smoothstep(0.07, 0.16, max(c.r, max(c.g, c.b)))), 1.0 - smoothstep(0.036, 0.062, Y)); }
 void main() {
 ${tiefeFrag}
 #ifdef SPIEGELBILD
@@ -192,13 +195,17 @@ ${tiefeFrag}
   // keinen Schnee. Aus der Bedeckung werden Flecken: Am Rand der Schneedecke apert es in Mulden und Rücken aus, im Fels liegt Schnee auf
   // Bändern und in Rinnen – ein halb durchsichtiger Schleier kommt in der Natur nicht vor. Fern bleibt der weiche Mittelwert (sonst Flimmern).
   // Im Wald (dunkles Grün im Luftbild = Kronendach) liegt der Schnee nur zwischen den Kronen.
-  float sch = 0.0, reliefS = 0.0;
-  if (vHoehe > schneeGrenze.x - 450.0) {
+  float sch = 0.0, reliefS = 0.0, eisD = 0.0;
+  // Zugefrorene Seen (nicht Flüsse) tragen eine Schneedecke
+  if (vHoehe > min(schneeGrenze.x - 450.0, eis - 40.0)) {
+    float offen = 0.0;                                                  // auf offenem Wasser bleibt nichts liegen
+    if (wasserAn > 0.5) { vec3 wq = texture2D(wasser, vUv).rgb; float see = smoothstep(0.3, 0.7, wq.r); eisD = see * (1.0 - smoothstep(0.15, 0.5, wq.b)) * smoothstep(eis - 40.0, eis + 40.0, vHoehe); offen = see - eisD; }
     float hor = length(n.xz);
     float sued = hor > 1e-3 ? n.z / hor * smoothstep(0.02, 0.15, hor) : 0.0;
     float hs = mix(schneeGrenze.x, schneeGrenze.y, 0.5 + 0.5 * sued)
              + (rausch(vWelt / 300.0) - 0.5) * 240.0 + (rausch(vWelt / 70.0 + 5.0) - 0.5) * 100.0;
-    float decke = smoothstep(hs - 150.0, hs + 150.0, vHoehe) * smoothstep(0.5, 0.77, n.y);
+    vec2 halt = mix(vec2(0.5, 0.77), vec2(0.42, 0.66), min(1.0, 2.0 * jahr.w));     // im Hochwinter hält Schnee auch noch auf 50° (halt in kern/jahreszeit.js)
+    float decke = smoothstep(hs - 150.0, hs + 150.0, vHoehe) * smoothstep(halt.x, halt.y, n.y);
     float nahS = 1.0 - smoothstep(900.0, 5000.0, dd);
     if (decke > 0.0 && decke < 1.0 && nahS > 0.0) {
       float fl = 0.5 * rausch3(P * vec3(0.045, 0.11, 0.045)) + 0.3 * rausch3(P * vec3(0.13, 0.3, 0.13) + 3.0);
@@ -206,10 +213,15 @@ ${tiefeFrag}
       float weich = 0.05 + 0.25 * smoothstep(200.0, 4000.0, dd);
       decke = mix(decke, smoothstep(0.5 - weich, 0.5 + weich, decke + (fl - 0.5) * 1.5 * (1.0 - abs(2.0 * decke - 1.0) * 0.4)), nahS);
     }
-    float hiS = max(roh.r, max(roh.g, roh.b));
-    float krone = smoothstep(0.0, 0.03, roh.g - 0.95 * max(roh.r, roh.b)) * (1.0 - smoothstep(0.07, 0.16, hiS)) * (1.0 - smoothstep(1850.0, 2100.0, vHoehe));      // darüber sind es Almwiesen
-    sch = decke * (1.0 - 0.65 * krone);
-    if (sch > 0.0) {
+    // Von weitem ist Nadelwald im Luftbild oft nicht mehr grün, nur noch dunkel (Schatten zwischen den Kronen); über gut 1900 m sind es Almwiesen und Felsschatten
+    float Yr = dot(roh, vec3(0.2126, 0.7152, 0.0722)), krone = kronendach(roh, Yr), nahK = jahr.w > 0.0 ? 0.8 * (1.0 - smoothstep(500.0, 1600.0, dd)) : 0.0;
+    // Nah stehen echte Bäume: Die einzelnen Kronenflecken des Luftbilds lägen als Tarnmuster dazwischen am Boden, dort zählt der Mittelwert im Umkreis von gut 10 m
+    if (nahK > 0.0) { vec3 um = textureLod(karte, bildUv, 3.2).rgb; float Yu = dot(um, vec3(0.2126, 0.7152, 0.0722)); krone = mix(krone, kronendach(um, Yu), nahK); Yr = mix(Yr, Yu, nahK); }
+    krone *= 1.0 - smoothstep(1850.0, 2100.0, vHoehe);
+    // Kahler Laubwald lässt mehr vom weißen Boden sehen, verschneite Kronen sind selbst heller
+    if (jahr.x < 8000.0) krone *= 1.0 - 0.4 * (1.0 - jahr.z) * smoothstep(0.036, 0.06, Yr) * ohneGruen(vHoehe, jahr.y) * (1.0 - smoothstep(1200.0, 1500.0, vHoehe));      // weiter oben stehen fast nur Nadelbäume
+    sch = max(decke * (1.0 - offen) * (1.0 - (0.86 - 0.2 * jahr.w) * krone), 0.94 * eisD);
+    if (sch > 0.0 || dd < 3500.0) {      // nah auch neben dem Schnee rechnen: Sonst springt das Relief am Rand jedes Flecks und gibt eine dunkle Umrisslinie
       // Windgangeln und Verwehungen: flache Wellen quer zum Westwind, 30 m, 9 m und 2,5 m lang. Im Streiflicht geben sie dem Hang Zeichnung;
       // ohne sie ist eine besonnte Schneefläche einheitlich weiß und der Abstand nicht zu schätzen (Alex, 28.12.2026)
       vec2 q = mat2(0.88, -0.47, 0.47, 0.88) * vWelt; q += 5.0 * (rausch(vWelt / 41.0) - 0.5);
@@ -218,7 +230,8 @@ ${tiefeFrag}
       reliefS = 4.2 * g1 * f1 + 1.7 * g2 * f2 + 0.42 * g3 * f3;
       // Altschnee: nicht ganz weiß (linear ≈ 0,72); verblasene Rücken matter, Triebschnee heller, nah körnig
       float koern = 1.0 + (g1 - 0.5) * 0.2 * f1 + (g2 - 0.5) * 0.18 * f2 + (g3 - 0.5) * 0.14 * f3 + (rausch(vWelt * 0.7) - 0.5) * 0.08 * (1.0 - smoothstep(150.0, 400.0, dd));
-      alb = mix(alb, vec3(0.70, 0.72, 0.75) * koern, sch);
+      // Unter den Kronen liegt der Schnee im Halbschatten, mit Nadeln und Ästen darin: Verschneiter Nadelwald wirft im Ganzen nur rund 13–20 % zurück (Betts & Ball 1997)
+      alb = mix(alb, vec3(0.70, 0.72, 0.75) * koern * (1.0 - 0.45 * krone * min(1.0, 2.0 * jahr.w)), sch);
     }
   }
   // Das Luftbild trägt schon Licht und Schatten der Aufnahme; daher nur maßvoll beleuchten (sonst doppelt schattiert)
@@ -238,7 +251,7 @@ ${tiefeFrag}
   vec3 c = alb * licht * hell;
   if (wasserAn > 0.5) {
     vec3 wm = texture2D(wasser, vUv).rgb;
-    float anteil = smoothstep(0.3, 0.7, wm.r);
+    float anteil = smoothstep(0.3, 0.7, wm.r) * (1.0 - eisD);
     if (anteil > 0.0) {
       // Wellen: Neigung aus zwei wandernden Rauschlagen (mit dem Wind), Stärke nach Wind (See) bzw. fest (Fluss);
       // fern ruhiger, sonst flimmert es. Bei Windstille fast ein Spiegel.
@@ -336,7 +349,7 @@ export class Gelaende {
     this.szene = szene; this.H = hoehen; this.basis = basis; this.faktor = faktor; this.grobBis = grobBis;
     this.gleichzeitig = gleichzeitig; this.vorrat = vorrat; this.wurzelWeite = wurzelWeite;
     this.anisoMax = renderer.capabilities.getMaxAnisotropy(); this.aniso = Math.min(4, this.anisoMax);
-    this.licht = licht;            // gemeinsame Uniform-Objekte (Sonne, Dunst)
+    this.licht = licht; this.eis = 9000;   // gemeinsame Uniform-Objekte (Sonne, Dunst); eis: Seen darüber sind zugefroren (m)
     this.kacheln = new Map();      // Schlüssel → Kachel
     this.wunsch = new Map();       // Schlüssel → Vorrang (kleiner = dringender)
     this.laufend = 0; this.naechstesAufraeumen = 0; this.renderer = renderer; this.hoch = [];
@@ -579,7 +592,7 @@ export class Gelaende {
     this._sicht.setFromProjectionMatrix(this._pv.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
     let best = null, bw = 0;
     for (const k of this.sichtbar) {
-      if (!k.wtex || k.pegel == null || kam.y < k.pegel + 0.5) continue;
+      if (!k.wtex || k.pegel == null || kam.y < k.pegel + 0.5 || k.pegel > this.eis) continue;      // zugefroren: nichts spiegelt
       const d = this.abstand(k, kam), flaeche = k.wasserAnteil * k.groesse * k.groesse;
       if (d > Math.min(5000, 300 + 4.5 * Math.sqrt(flaeche))) continue;
       const w = flaeche / Math.max(d, 60) ** 2;

@@ -25,7 +25,7 @@ import { DZB } from "./luft/bart.js";
 import { baueSchauer } from "./luft/schauer.js";
 import { G, CP, RHO } from "./luft/schichtung.js";
 import { turbulenzWuerfel, lesTurbulenz, WUERFEL } from "./luft/turbulenz.js";
-import { schneeGrenze } from "./jahreszeit.js"; import { kronenhoehe } from "./umfeld.js"; import { baueHindernisse, baueKanten, LEER } from "./luft/hindernis.js";
+import { kronenhoehe } from "./umfeld.js"; import { baueHindernisse, baueKanten, LEER } from "./luft/hindernis.js";
 
 const ZELLE_FEIN = 3.5, ZELLE_GROB = 26, ZELLE_SCHARF = 1.1;      // Meter je Würfelzelle: Wirbel von 7 bis 220 m und von 55 bis 1700 m
 const BLENDE = 25, ALTER = 120, WEG = 1700;     // s Überblendung, s bis zur Neuberechnung, m vom Feldmittelpunkt
@@ -379,7 +379,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     luft, fuehler, verwalten, teile, wolken, schauer, zellen: (t) => (schauer ? schauer.zellen(tagesZeit(t)) : []), gefahr: (p, t) => schauer?.gefahr(p, tagesZeit(t)) ?? null,
     /** Schauer an einem Ort: { regen, kalt, wolke, … } ohne den Rest der Luft (für Bild und Ton) */
     wetterBei: (p, t) => { const h = hoehen.hoehe(p.x, p.z); return schauer ? schauer.wirkung(p, tagesZeit(t), h > -400 ? h : 0, jetzt?.stand.lcl ?? 2500, WB) : null; },
-    wolkenlage, bereite, wetter: W, uhrBei, schnee: schneeGrenze(W.monat, W.schneePlus),
+    wolkenlage, bereite, wetter: W, uhrBei,
     get feld() { return jetzt; }, get fernfeld() { return fernDa?.f ?? null; }, get stand() { return jetzt?.stand; }, get tag() { return tag; }, get baerte() { return jetzt ? jetzt.baerte : []; }, get arbeitet() { return laeuft; }, bodenBei: (x, z) => daten?.bodenBei(x, z),
     puls: (b, t, k = 0) => { puls(b, uhr * 3600 + t - b.lauf[k]); return P.e; }, ende: () => werk.ende(),
     nimmStellen, /** Uhr nachstellen (Ortszeit bei Flugzeit 0), wenn dieser Rechner hinter der Rundenzeit zurückbleibt */ stelleUhr: (h) => { uhr = h; }, get uhr0() { return uhr; },

@@ -30,7 +30,7 @@ import { klemme, glatt, mix } from "../mathe.js";
 import { tagUm } from "./umgebung.js";
 import { steigwert } from "./schichtung.js";
 import { einstrahlung } from "../sonne.js";
-import { schneeGrenze, schneeAnteil } from "../jahreszeit.js";
+import { schneeAnteil } from "../jahreszeit.js";
 
 // Neigung zu Wärmegewittern über das Jahr, zusätzlich zu dem, was Temperatur und Feuchte des Monats ohnehin hergeben. Geeicht, bis die Häufigkeit zu den Messwerten passt:
 // Tage mit sonnigem Vormittag und Regen danach in Kössen, Kufstein, Kitzbühel 2010–2025 (GeoSphere Austria): April 7, Mai 18, Juni 22, Juli 24, August 20, September 10 %
@@ -71,7 +71,7 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
   /** höchster Punkt im Umkreis: Zellen entstehen über den Bergen, die zuerst und am stärksten heizen */
   function gipfel(x, z, r) { let b = null; for (let j = -r; j <= r; j += r / 6) for (let i = -r; i <= r; i += r / 6) { const h = h11(x + i, z + j); if (h !== null && (!b || h > b.h)) b = { x: x + i, z: z + j, h }; } return b; }
   // Tagesgang der Luft je 2×2 Planfelder: hängt nur vom Ort ab, damit in einer Runde alle dasselbe rechnen
-  const tage = new Map(), schnee = schneeGrenze(wahl.monat, wahl.schneePlus || 0);
+  const tage = new Map();
   function tagBei(i, j) { const a = i >> 1, b = j >> 1, k = `${a},${b}`; let T = tage.get(k); if (!T) tage.set(k, T = { tag: tagUm(hoehen, (2 * a + 1) * RASTER, (2 * b + 1) * RASTER, wahl, 11, 800), staende: new Map() }); return T; }
   /** Was der Tag zur Stunde h hergibt (0 … gut 1): Wolkenbildung × Thermikstärke. An Bergen steigt es höher als im Gebietsmittel, deshalb zählt schon etwas Abstand nach unten */
   function tagesgang(T, h) {
@@ -85,7 +85,7 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
   /** Heizung am Berg gegenüber ebenem, schneefreiem Boden: Sonne auf den Hängen im Umkreis von 1,6 km, Schnee heizt nicht */
   function heizung(ort, T) {
     const F = []; for (let b = -1600; b <= 1600; b += 640) for (let a = -1600; a <= 1600; a += 640) { const x = ort.x + a, z = ort.z + b, o = h11(x + 250, z), w = h11(x - 250, z), s = h11(x, z + 250), n = h11(x, z - 250); if (o === null || w === null || s === null || n === null) continue;
-      const nx = (w - o) / 500, nz = (n - s) / 500, l = Math.hypot(nx, 1, nz), N = { x: nx / l, y: 1 / l, z: nz / l }, h = (o + w + s + n) / 4; F.push({ N, frei: (1 - schneeAnteil(h, N, schnee)) / N.y }); }
+      const nx = (w - o) / 500, nz = (n - s) / 500, l = Math.hypot(nx, 1, nz), N = { x: nx / l, y: 1 / l, z: nz / l }, h = (o + w + s + n) / 4; F.push({ N, frei: (1 - schneeAnteil(h, N, T.tag.schnee)) / N.y }); }
     const OBEN = { x: 0, y: 1, z: 0 };
     return (h) => { const s = T.tag.sonne(h - 0.75).richtung, flach = einstrahlung(OBEN, s, 1500); if (!F.length || flach < 1) return 0; let q = 0; for (const f of F) q += einstrahlung(f.N, s, 1500) * f.frei; return Math.min(1.6, q / F.length / flach); };      // der Boden gibt die Wärme etwas verzögert ab
   }

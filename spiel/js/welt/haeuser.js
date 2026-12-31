@@ -75,6 +75,8 @@ uniform float dunstSkala;
 uniform float dunstBoden;
 uniform float kameraHoehe;
 uniform float hell;
+uniform vec2 schneeGrenze;
+uniform vec4 jahr;
 ${schlagGLSL}
 ${dunstTonGLSL}
 varying float vWolke;
@@ -104,6 +106,13 @@ void main() {
     // Dach: Farbe aus dem Luftbild; Blechfalze bzw. Ziegelreihen nur nah angedeutet
     alb *= 1.0 - 0.07 * nah * smoothstep(0.3, 0.5, abs(fract(u / 0.55) - 0.5));
     vec3 licht = himmelFarbe * (0.45 + 0.25 * n.y) * vHimmel + sonneFarbe * (0.25 + 0.75 * l) * frei;
+    // Schnee auf dem Dach: gleiche Regel wie im Gelände, gut 100 m höher (Dächer sind warm und apern zuerst); steile Dächer werfen ihn ab
+    float ds = 0.0;
+    if (vHoehe > schneeGrenze.x - 100.0) {
+      float hor = length(n.xz), hs = mix(schneeGrenze.x, schneeGrenze.y, 0.5 + 0.5 * (hor > 1e-3 ? n.z / hor * smoothstep(0.02, 0.15, hor) : 0.0)) + 120.0 + (zuf - 0.5) * 160.0;
+      ds = smoothstep(hs - 110.0, hs + 110.0, vHoehe) * smoothstep(0.52, 0.72, n.y);
+      alb = mix(alb, vec3(0.70, 0.72, 0.75), 0.95 * ds); licht = mix(licht, himmelFarbe * (0.3 + 0.35 * n.y) * vHimmel + sonneFarbe * (0.74 * l) * frei, ds);
+    }
     c = alb * licht;
   } else {
 #ifdef SCHLOSS
@@ -150,7 +159,7 @@ void main() {
         if (art > 2.5 && art < 3.5 && v > 2.95 && v < 4.0 && vWand.w > 0.0 && u > 0.6 && u < L - 0.6) {
           alb = holz * (0.8 + 0.25 * nah * step(0.5, fract(u * 6.0)));
           glas = false;
-          if (v > 3.7) {
+          if (v > 3.7 && jahr.x > 1400.0) {                         // Mai bis Oktober
             float b = hash12(floor(vec2(u * 3.0, v * 6.0)));
             if (b > 0.42) alb = mix(alb, b > 0.8 ? vec3(0.55, 0.06, 0.12) : vec3(0.62, 0.02, 0.02), nah);
           }
