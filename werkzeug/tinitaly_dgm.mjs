@@ -27,12 +27,12 @@ const liste = [...felder].map((f) => f.split("_").map(Number)).filter(([e, n]) =
 console.log(`${felder.size} Felder zu 10 × 10 km, ${liste.length} fehlen`);
 let k = 0, leer = 0;
 for (const [e, n] of liste) {
-  let puffer = null;
+  let puffer = null, draussen = false;
   for (let v = 0; v < 6 && !puffer; v++) {
     try {
       const a = await fetch(`${WCS}&subset=E(${e * 1000},${e * 1000 + 10000})&subset=N(${n * 1000},${n * 1000 + 10000})`, { headers: { "User-Agent": "gleitschirm-sim-datenkette" }, signal: AbortSignal.timeout(60000) });
       if (a.ok && (a.headers.get("content-type") || "").includes("tiff")) puffer = await a.arrayBuffer();
-      else { const txt = (await a.text()).slice(0, 200); if (/outside|InvalidSubsetting/i.test(txt)) break; console.log(`  E${e} N${n}: ${a.status} ${txt.replace(/\s+/g, " ").slice(0, 120)}`); await pause(3000 * (v + 1)); }
+      else { const txt = await a.text(); if (/outside|InvalidSubsetting|Empty intersection/i.test(txt)) { draussen = true; break; } console.log(`  E${e} N${n}: ${a.status} ${txt.replace(/\s+/g, " ").slice(0, 120)}`); await pause(3000 * (v + 1)); }
     } catch (f) { console.log(`  E${e} N${n}: ${f.message}`); await pause(3000 * (v + 1)); }
   }
   const aus = new Uint16Array(1e6);
@@ -41,7 +41,8 @@ for (const [e, n] of liste) {
     if (Math.abs((o - w) / B - 10) > 1e-6) throw new Error("Auflösung ist nicht 10 m");
     const di = Math.round((w - e * 1000) / 10), dj = Math.round((n * 1000 + 10000 - no) / 10);      // Rand des Datensatzes: Fenster kann kleiner sein
     for (let j = 0; j < H; j++) for (let i = 0; i < B; i++) { const v = d[j * B + i], a = j + dj, b = i + di; if (v > -400 && a >= 0 && a < 1000 && b >= 0 && b < 1000) aus[a * 1000 + b] = Math.round((v + 500) * 10); }
-  } else leer++;
+  } else if (!draussen) throw new Error(`E${e} N${n}: Dienst antwortet nicht, später noch einmal`);      // sonst gälte das Feld für immer als leer
+  else leer++;
   writeFileSync(`${ZIEL}/E${e}_N${n}.u16`, Buffer.from(aus.buffer));
   if (++k % 20 === 0) console.log(`  ${k}/${liste.length} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   await pause(250);

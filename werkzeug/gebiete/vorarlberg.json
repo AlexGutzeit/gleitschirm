@@ -340,6 +340,20 @@
    "lon": 9.54903,
    "richtung": "W",
    "quelle": "OSM (Auszug 28./29.12.2026), Gleitschirmclub Vaduz"
+  },
+  {
+   "name": "Schönhalde (Flumserberg)",
+   "lat": 47.06,
+   "lon": 9.3341,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 1537 m, N"
+  },
+  {
+   "name": "Studnerberg (Grabs)",
+   "lat": 47.1667,
+   "lon": 9.4237,
+   "richtung": "NO",
+   "quelle": "SHV-Infotafel „Studnerberg“ (shv-fsvl.ch, 31.12.2026): NO, einfach"
   }
  ],
  "landeplaetze": [
@@ -450,6 +464,18 @@
    "lat": 47.50569,
    "lon": 9.95801,
    "quelle": "ANNAHME: ebene Wiese am Ortsrand, am Höhenmodell ausgesucht, 30.12.2026"
+  },
+  {
+   "name": "Flums, Gauen",
+   "lat": 47.0895,
+   "lon": 9.3524,
+   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 444 m"
+  },
+  {
+   "name": "Grabs (Studnerberg)",
+   "lat": 47.1761,
+   "lon": 9.456,
+   "quelle": "SHV-Infotafel „Studnerberg“ (shv-fsvl.ch, 31.12.2026): einfach"
   }
  ]
 }

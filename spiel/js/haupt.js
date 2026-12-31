@@ -65,6 +65,8 @@ const GEBIETE = { koessen: "Kössen und Chiemgau (Unterberghorn, Hochries, Kampe
   tauern: "Innsbruck bis Gastein (Nordkette, Stubai, Oetz, Zillertal, Gerlos, Gastein, Lungau)",
   meran: "Davos bis Meran (Klosters, Unterengadin, Reschen, Vinschgau, Sölden, Passeier, Sterzing)",
   gardasee: "Gardasee und westliches Trentino (Malcesine, Monte Baldo, Etschtal, Molveno, Paganella, Val di Sole)",
+  kaernten: "Kärnten und Karawanken (Gerlitzen, Ossiacher See, Wörthersee, Dobratsch, Karawanken)",
+  julisch: "Julische Alpen bis Ljubljana (Stol, Tolmin, Bohinj, Bled, Lijak, Krvavec)",
   tegernsee: "Isarwinkel bis Achensee (Brauneck, Blomberg, Tegernsee, Wallberg, Sudelfeld, Rofan)",
   salzburg: "Salzburger Land bis Dachstein (Gaisberg, Bischling, Schmittenhöhe, Zwölferhorn, Loser, Krippenstein, Planai)",
   pustertal: "Dolomiten bis Drautal (Gröden, Sella, Kronplatz, Sillian, Lienz, Emberger Alm)",

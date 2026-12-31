@@ -399,6 +399,76 @@
    "lon": 10.50561,
    "richtung": "O",
    "quelle": "bekannter Flugberg, Lage und Richtung ANNAHME; hier 2132 m, Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs); Lage ANNAHME"
+  },
+  {
+   "name": "Pizol Furt (Wangs)",
+   "lat": 47.0057,
+   "lon": 9.4222,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Pizol“ (shv-fsvl.ch, 31.12.2026): 1470 m, N, einfach"
+  },
+  {
+   "name": "Pizol Gaffia (Wangs)",
+   "lat": 46.9953,
+   "lon": 9.4143,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Pizol“ (shv-fsvl.ch, 31.12.2026): 1750 m, N, einfach"
+  },
+  {
+   "name": "Pizol Laufböden (Wangs)",
+   "lat": 46.9794,
+   "lon": 9.4363,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Pizol“ (shv-fsvl.ch, 31.12.2026): 2220 m, N oder S, mittel"
+  },
+  {
+   "name": "Parpaner Rothorn Süd (Lenzerheide)",
+   "lat": 46.7427,
+   "lon": 9.6028,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 2860 m, SO–SW, mittel"
+  },
+  {
+   "name": "Parpaner Rothorn Nord (Lenzerheide)",
+   "lat": 46.7437,
+   "lon": 9.6001,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 2860 m, NW–NO, mittel"
+  },
+  {
+   "name": "Parpaner Weisshorn Süd (Lenzerheide)",
+   "lat": 46.7562,
+   "lon": 9.5973,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 2580 m, SW, leicht"
+  },
+  {
+   "name": "Parpaner Weisshorn Nord (Lenzerheide)",
+   "lat": 46.7579,
+   "lon": 9.5978,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 2580 m, NW, leicht"
+  },
+  {
+   "name": "Piz Scalottas Süd (Lenzerheide)",
+   "lat": 46.7199,
+   "lon": 9.5098,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 2300 m, S–SW, mittel"
+  },
+  {
+   "name": "Piz Scalottas Ost (Lenzerheide)",
+   "lat": 46.7215,
+   "lon": 9.5113,
+   "richtung": "O",
+   "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 2300 m, NO–SO, leicht"
+  },
+  {
+   "name": "Piz Scalottas West (Lenzerheide)",
+   "lat": 46.7206,
+   "lon": 9.5099,
+   "richtung": "W",
+   "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 2300 m, SW–NW, leicht"
   }
  ],
  "landeplaetze": [
@@ -521,6 +591,24 @@
    "lat": 46.81097,
    "lon": 9.84849,
    "quelle": "ausgesuchte Wiese (OSM-Karte und Höhenmodell, werkzeug/wiesen.mjs), kein belegter Landeplatz; ANNAHME; am Luftbild geprüft (Wiese am Ortsrand Richtung Flüelatal)"
+  },
+  {
+   "name": "Wangs (Pizol)",
+   "lat": 47.0384,
+   "lon": 9.4312,
+   "quelle": "SHV-Infotafel „Pizol“ (shv-fsvl.ch, 31.12.2026): 485 m"
+  },
+  {
+   "name": "Valbella (Lenzerheide)",
+   "lat": 46.7441,
+   "lon": 9.5514,
+   "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 1490 m"
+  },
+  {
+   "name": "Parpan (Lenzerheide)",
+   "lat": 46.7637,
+   "lon": 9.5623,
+   "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 1495 m"
   }
  ]
 }

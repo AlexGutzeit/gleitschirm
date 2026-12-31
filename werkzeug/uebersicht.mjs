@@ -18,7 +18,12 @@ mkdirSync(ZIEL, { recursive: true });
 const alle = GEBIETE.map((id) => ({ id, ordner: K + id + "/", gebiet: JSON.parse(readFileSync(K + id + "/gebiet.json")) }));
 const verbund = new Verbund(alle);
 const s11 = alle.flatMap((g) => g.gebiet.stufen.filter((s) => s.z === Z));
-const x0 = Math.min(...s11.map((s) => s.x[0])), x1 = Math.max(...s11.map((s) => s.x[1])), y0 = Math.min(...s11.map((s) => s.y[0])), y1 = Math.max(...s11.map((s) => s.y[1]));
+// Fester Rahmen (31.12.2026): Die Insel ist das Ziel („ganze Insel befliegbar“) und darf nicht mit der Fernsicht jedes neuen Randgebiets weiterwachsen.
+// Vergrößern nur mit Absicht (nächstes Mal für die Westschweiz), dann auch die Zählung in NOTIZEN.md erneuern.
+const RAHMEN = { x: [1072, 1107], y: [710, 736] };
+const x0 = Math.max(RAHMEN.x[0], Math.min(...s11.map((s) => s.x[0]))), x1 = Math.min(RAHMEN.x[1], Math.max(...s11.map((s) => s.x[1])));
+const y0 = Math.max(RAHMEN.y[0], Math.min(...s11.map((s) => s.y[0]))), y1 = Math.min(RAHMEN.y[1], Math.max(...s11.map((s) => s.y[1])));
+for (const g of alle) for (const s of g.gebiet.stufen.filter((q) => q.z === 13)) if (s.x[0] >> 2 < x0 || s.x[1] >> 2 > x1 || s.y[0] >> 2 < y0 || s.y[1] >> 2 > y1) throw new Error(`${g.id} ragt aus dem Rahmen der Insel: RAHMEN vergrößern`);
 const nx = x1 - x0 + 1, ny = y1 - y0 + 1, W = nx * N + 1, H = ny * N + 1, h = new Float32Array(W * H).fill(NaN);
 console.log(`Ausschnitt z${Z}: x ${x0}–${x1}, y ${y0}–${y1} → ${W} × ${H} Höhen`);
 const luecken = [];

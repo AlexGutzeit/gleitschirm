@@ -1,0 +1,166 @@
+{
+ "name": "Bergamasker Alpen und Iseosee",
+ "untertitel": "Valcava · Linzone · Presolana · Monte Gremalto · Iseosee · Brescia",
+ "ursprung": {
+  "lat": 45.8,
+  "lon": 9.9,
+  "hinweis": "Mitte der Region (Val Seriana)"
+ },
+ "wolkenbasisPlus": 0,
+ "wolkenbasisHinweis": "ANNAHME: feuchter Alpensüdrand wie am Gardasee (0)",
+ "schneegrenzePlus": 0,
+ "schneegrenzeHinweis": "ANNAHME: feuchter Alpensüdrand (0)",
+ "luftbildAusland": [
+  "agea2024",
+  "agea2023"
+ ],
+ "hoehenAusland": [
+  "tinitaly"
+ ],
+ "farbBezug": "pustertal",
+ "farbBezugHinweis": "kein basemap.at in dieser Region, wie gardasee",
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    44.95,
+    46.6
+   ],
+   "lon": [
+    8.45,
+    11.4
+   ],
+   "hinweis": "Fernsicht: Poebene, Comer See, Bernina, Adamello, Gardasee"
+  },
+  {
+   "z": 12,
+   "lat": [
+    45.2,
+    46.2
+   ],
+   "lon": [
+    9.1,
+    10.7
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    45.3371,
+    46.0423
+   ],
+   "lon": [
+    9.3168,
+    10.4586
+   ],
+   "hinweis": "x 4308–4333, y 2913–2935: Lecco, Valsassina, Val Brembana, Val Seriana, Presolana, Iseosee, Val Camonica, Bergamo, Brescia"
+  },
+  {
+   "z": 14,
+   "lat": [
+    45.3371,
+    46.0423
+   ],
+   "lon": [
+    9.3168,
+    10.4586
+   ],
+   "hinweis": "x 4308–4333, y 2913–2935: Lecco, Valsassina, Val Brembana, Val Seriana, Presolana, Iseosee, Val Camonica, Bergamo, Brescia"
+  },
+  {
+   "z": 15,
+   "lat": [
+    45.3371,
+    46.0423
+   ],
+   "lon": [
+    9.3168,
+    10.4586
+   ],
+   "hinweis": "x 4308–4333, y 2913–2935: Lecco, Valsassina, Val Brembana, Val Seriana, Presolana, Iseosee, Val Camonica, Bergamo, Brescia"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Valcava (Torre de' Busi)",
+   "lat": 45.77918,
+   "lon": 9.50967,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+  },
+  {
+   "name": "Monte Linzone (Roncola)",
+   "lat": 45.77632,
+   "lon": 9.53204,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+  },
+  {
+   "name": "Monte Gremalto (Iseosee)",
+   "lat": 45.74342,
+   "lon": 9.94928,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+  },
+  {
+   "name": "Cima Blum (Rovetta)",
+   "lat": 45.91089,
+   "lon": 9.98008,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): 1307 m; Richtung am Gelände zu bestimmen"
+  },
+  {
+   "name": "Monte Scanapa (Presolana)",
+   "lat": 45.92008,
+   "lon": 10.08783,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): Drachenrampe; Richtung am Gelände zu bestimmen"
+  },
+  {
+   "name": "Buren (Monte Maddalena, Brescia)",
+   "lat": 45.53681,
+   "lon": 10.27084,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): S, SO, SW"
+  },
+  {
+   "name": "Maddalena Ost (Brescia)",
+   "lat": 45.54858,
+   "lon": 10.28592,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.–30.12.2026): O, NO, SO"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Valcava",
+   "lat": 45.7581,
+   "lon": 9.49415,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Suello (Cornizzolo)",
+   "lat": 45.81733,
+   "lon": 9.319,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Rovetta",
+   "lat": 45.88855,
+   "lon": 9.9813,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Tavernola (Iseosee)",
+   "lat": 45.72821,
+   "lon": 9.93796,
+   "quelle": "OSM (Auszug 28.–30.12.2026); Name am Kartenbild zu prüfen"
+  },
+  {
+   "name": "Brescia Sant'Eufemia",
+   "lat": 45.52559,
+   "lon": 10.25696,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  }
+ ]
+}

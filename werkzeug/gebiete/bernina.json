@@ -1,0 +1,257 @@
+{
+ "name": "Oberengadin, Bernina und Veltlin",
+ "untertitel": "Muottas Muragl · Corvatsch · Savognin · Livigno · Puschlav · Sondrio · Gera Lario",
+ "ursprung": {
+  "lat": 46.33,
+  "lon": 9.86,
+  "hinweis": "Mitte der Region (Piz Bernina)"
+ },
+ "wolkenbasisPlus": 350,
+ "wolkenbasisHinweis": "ANNAHME: Oberengadin und Livigno inneralpin trocken (+400), Veltlin und oberer Comer See etwas feuchter",
+ "schneegrenzePlus": 150,
+ "schneegrenzeHinweis": "ANNAHME: inneralpin trocken wie Davos–Meran (+200), Südseite etwas feuchter",
+ "luftbildAusland": [
+  "schweiz",
+  "agea2024",
+  "agea2023"
+ ],
+ "hoehenAusland": [
+  "schweiz",
+  "tinitaly"
+ ],
+ "schweizFein": {
+  "lon": [
+   9.3,
+   10.2
+  ],
+  "hinweis": "Oberhalbstein, Engadin, Bergell, Puschlav"
+ },
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    45.35,
+    47.1
+   ],
+   "lon": [
+    8.45,
+    11.4
+   ],
+   "hinweis": "Fernsicht: Tessiner Alpen, Comer See, Bergamasker Alpen, Adamello, Ortler, Silvretta"
+  },
+  {
+   "z": 12,
+   "lat": [
+    45.85,
+    46.85
+   ],
+   "lon": [
+    9.1,
+    10.7
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    46.4685,
+    46.6792
+   ],
+   "lon": [
+    9.3168,
+    10.1949
+   ],
+   "hinweis": "x 4308–4327, y 2892–2898: Oberhalbstein, Avers, Julier, St. Moritz, Samedan, Livigno; schließt südlich an Davos–Meran an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    46.0431,
+    46.4677
+   ],
+   "lon": [
+    9.3168,
+    10.4586
+   ],
+   "hinweis": "x 4308–4333, y 2899–2912: Chiavenna, Bergell, Bernina, Puschlav, Valmalenco, Veltlin von Colico bis Tirano; schließt westlich an Trentino und Gardasee an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    46.4685,
+    46.6792
+   ],
+   "lon": [
+    9.3168,
+    10.1949
+   ],
+   "hinweis": "x 4308–4327, y 2892–2898: Oberhalbstein, Avers, Julier, St. Moritz, Samedan, Livigno; schließt südlich an Davos–Meran an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    46.0431,
+    46.4677
+   ],
+   "lon": [
+    9.3168,
+    10.4586
+   ],
+   "hinweis": "x 4308–4333, y 2899–2912: Chiavenna, Bergell, Bernina, Puschlav, Valmalenco, Veltlin von Colico bis Tirano; schließt westlich an Trentino und Gardasee an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    46.4685,
+    46.6792
+   ],
+   "lon": [
+    9.3168,
+    10.1949
+   ],
+   "hinweis": "x 4308–4327, y 2892–2898: Oberhalbstein, Avers, Julier, St. Moritz, Samedan, Livigno; schließt südlich an Davos–Meran an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    46.0431,
+    46.4677
+   ],
+   "lon": [
+    9.3168,
+    10.4586
+   ],
+   "hinweis": "x 4308–4333, y 2899–2912: Chiavenna, Bergell, Bernina, Puschlav, Valmalenco, Veltlin von Colico bis Tirano; schließt westlich an Trentino und Gardasee an"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Muottas Muragl Sommer (Samedan)",
+   "lat": 46.5208,
+   "lon": 9.912,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Samedan-Pontresina“ (shv-fsvl.ch, 31.12.2026): W–SW–S; Malojawind beachten"
+  },
+  {
+   "name": "Muottas Muragl Winter (Samedan)",
+   "lat": 46.5216,
+   "lon": 9.9027,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Samedan-Pontresina“ (shv-fsvl.ch, 31.12.2026): S; bei Malojawind im Lee des Hotels"
+  },
+  {
+   "name": "Corvatsch Mittelstation (Silvaplana)",
+   "lat": 46.4306,
+   "lon": 9.8216,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Samedan-Pontresina“ (shv-fsvl.ch, 31.12.2026): SW–SO, nur Sommer"
+  },
+  {
+   "name": "Corvatsch Bergstation (Silvaplana)",
+   "lat": 46.4173,
+   "lon": 9.8235,
+   "richtung": "O",
+   "quelle": "SHV-Infotafel „Samedan-Pontresina“ (shv-fsvl.ch, 31.12.2026): NO–O (80–120°)"
+  },
+  {
+   "name": "Somtgant Nordost (Savognin)",
+   "lat": 46.58725,
+   "lon": 9.54957,
+   "richtung": "NO",
+   "quelle": "OSM (Auszug 28.–30.12.2026): 2200 m, N–O"
+  },
+  {
+   "name": "Somtgant Nord (Savognin)",
+   "lat": 46.58868,
+   "lon": 9.55127,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.–30.12.2026): 2200 m, NW–O, mittelschwer"
+  },
+  {
+   "name": "Somdoss (Puschlav)",
+   "lat": 46.33136,
+   "lon": 10.02237,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026): SO, S"
+  },
+  {
+   "name": "Varuna (Puschlav)",
+   "lat": 46.34919,
+   "lon": 10.03725,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026): SO"
+  },
+  {
+   "name": "San Bartolomeo (Monte Berlinghera)",
+   "lat": 46.19332,
+   "lon": 9.38565,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): Drachenrampe „Pedana di decollo Giulio Ravelli“, S"
+  },
+  {
+   "name": "Dalco (Gera Lario)",
+   "lat": 46.19133,
+   "lon": 9.36469,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+  },
+  {
+   "name": "Monte Bassetta (Colico)",
+   "lat": 46.177,
+   "lon": 9.4722,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+  },
+  {
+   "name": "Alpe Giumello (Casargo)",
+   "lat": 46.04557,
+   "lon": 9.36223,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026) (Flylibell), Südwest laut Tourenbericht gulliver.it"
+  },
+  {
+   "name": "Carnale (Montagna in Valtellina)",
+   "lat": 46.18868,
+   "lon": 9.88555,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände zu bestimmen"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Punt Muragl (Samedan)",
+   "lat": 46.50722,
+   "lon": 9.89005,
+   "quelle": "OSM (Auszug 28.–30.12.2026) und SHV-Infotafel"
+  },
+  {
+   "name": "Küaböda (Pontresina)",
+   "lat": 46.46989,
+   "lon": 9.92849,
+   "quelle": "OSM (Auszug 28.–30.12.2026) und SHV-Infotafel"
+  },
+  {
+   "name": "Surlej (Silvaplana)",
+   "lat": 46.4588,
+   "lon": 9.805,
+   "quelle": "SHV-Infotafel „Samedan-Pontresina“ (shv-fsvl.ch, 31.12.2026)"
+  },
+  {
+   "name": "Sils (Segl)",
+   "lat": 46.4361,
+   "lon": 9.7719,
+   "quelle": "SHV-Infotafel „Samedan-Pontresina“ (shv-fsvl.ch, 31.12.2026)"
+  },
+  {
+   "name": "La Nars (Savognin)",
+   "lat": 46.592,
+   "lon": 9.59754,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Montagna Piano (Sondrio)",
+   "lat": 46.1685,
+   "lon": 9.89116,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  }
+ ]
+}

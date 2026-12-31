@@ -1,0 +1,665 @@
+{
+ "name": "Zentralschweiz und Glarnerland",
+ "untertitel": "Schwyz · Stoos · Hoch-Ybrig · Einsiedeln · Andermatt · Disentis · Flims · Braunwald · Amden",
+ "ursprung": {
+  "lat": 46.98,
+  "lon": 8.88,
+  "hinweis": "Mitte der Region (Pragelpass)"
+ },
+ "wolkenbasisPlus": 100,
+ "wolkenbasisHinweis": "ANNAHME: feuchte Alpennordseite wie Vorarlberg (+100); Surselva und Urserental sind trockener",
+ "luftbildAusland": [
+  "schweiz",
+  "agea2023",
+  "agea2024"
+ ],
+ "hoehenAusland": [
+  "schweiz",
+  "tinitaly"
+ ],
+ "schweizFein": {
+  "lon": [
+   8.42,
+   9.33
+  ],
+  "hinweis": "ganzes Gebiet liegt in der Schweiz"
+ },
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    46.05,
+    47.95
+   ],
+   "lon": [
+    7.45,
+    10.15
+   ],
+   "hinweis": "Fernsicht: Berner Alpen, Jura, Mittelland, Tessiner Alpen, Rheinwald, Alpstein"
+  },
+  {
+   "z": 12,
+   "lat": [
+    46.3,
+    47.7
+   ],
+   "lon": [
+    8.1,
+    9.7
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    46.4685,
+    47.5465
+   ],
+   "lon": [
+    8.4379,
+    9.316
+   ],
+   "hinweis": "x 4288–4307, y 2863–2898: Zürichsee, Schwyz, Uri, Glarus, Walensee, Surselva, Andermatt, obere Leventina; schließt westlich an Vorarlberg und Davos–Meran an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    46.4685,
+    47.5465
+   ],
+   "lon": [
+    8.4379,
+    9.316
+   ],
+   "hinweis": "x 4288–4307, y 2863–2898: Zürichsee, Schwyz, Uri, Glarus, Walensee, Surselva, Andermatt, obere Leventina; schließt westlich an Vorarlberg und Davos–Meran an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    46.4685,
+    47.5465
+   ],
+   "lon": [
+    8.4379,
+    9.316
+   ],
+   "hinweis": "x 4288–4307, y 2863–2898: Zürichsee, Schwyz, Uri, Glarus, Walensee, Surselva, Andermatt, obere Leventina; schließt westlich an Vorarlberg und Davos–Meran an"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Rotenflue Südwest (Schwyz)",
+   "lat": 47.0177,
+   "lon": 8.7007,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Rotenflue“ (shv-fsvl.ch, 31.12.2026): 1510 m, Schulstartplatz"
+  },
+  {
+   "name": "Fronalpstock Süd (Stoos)",
+   "lat": 46.9653,
+   "lon": 8.6401,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Fronalpstock“ (shv-fsvl.ch, 31.12.2026): 1860 m, SO–S, leicht; über 20 km/h Wind Rotoren"
+  },
+  {
+   "name": "Fronalpstock Gipfel (Stoos)",
+   "lat": 46.9693,
+   "lon": 8.6372,
+   "richtung": "NO",
+   "quelle": "SHV-Infotafel „Fronalpstock“ (shv-fsvl.ch, 31.12.2026): 1900 m, NO–O, mittel"
+  },
+  {
+   "name": "Bietstöckli (Stoos)",
+   "lat": 46.97257,
+   "lon": 8.637,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Fronalpstock“ (shv-fsvl.ch, 31.12.2026): 1850 m, W–N, mittel"
+  },
+  {
+   "name": "Charenstöckli (Stoos)",
+   "lat": 46.97339,
+   "lon": 8.6438,
+   "richtung": "NO",
+   "quelle": "SHV-Infotafel „Fronalpstock“ (shv-fsvl.ch, 31.12.2026): N–O, leicht"
+  },
+  {
+   "name": "Urmiberg Timpel (Brunnen)",
+   "lat": 47.0122,
+   "lon": 8.5906,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Urmiberg“ (shv-fsvl.ch, 31.12.2026): 1140 m, SO–SW"
+  },
+  {
+   "name": "Urmiberg Alp Schwand (Brunnen)",
+   "lat": 47.0136,
+   "lon": 8.5856,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Urmiberg“ (shv-fsvl.ch, 31.12.2026): 1233 m, NW–NO, zeitweise gesperrt"
+  },
+  {
+   "name": "Grosser Sternen (Hoch-Ybrig)",
+   "lat": 46.9996,
+   "lon": 8.8,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Hoch-Ybrig“ (shv-fsvl.ch, 31.12.2026): NW, Hauptstartplatz im Sommer"
+  },
+  {
+   "name": "Tisch (Hoch-Ybrig)",
+   "lat": 47.0007,
+   "lon": 8.8118,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Hoch-Ybrig“ (shv-fsvl.ch, 31.12.2026): NO–NW"
+  },
+  {
+   "name": "Forstberg (Hoch-Ybrig)",
+   "lat": 47.0014,
+   "lon": 8.8226,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Hoch-Ybrig“ (shv-fsvl.ch, 31.12.2026): W–NNW"
+  },
+  {
+   "name": "Steinhüttli (Hoch-Ybrig)",
+   "lat": 47.0095,
+   "lon": 8.8175,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Hoch-Ybrig“ (shv-fsvl.ch, 31.12.2026): NW"
+  },
+  {
+   "name": "Chli Aubrig (Euthal)",
+   "lat": 47.107,
+   "lon": 8.8628,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Euthal“ (shv-fsvl.ch, 31.12.2026): 1620 m, S–W"
+  },
+  {
+   "name": "Euthal Waldrand (Sihlsee)",
+   "lat": 47.0936,
+   "lon": 8.8231,
+   "richtung": "W",
+   "quelle": "SHV-Infotafel „Euthal“ (shv-fsvl.ch, 31.12.2026): 990 m, Talwind SW–NW"
+  },
+  {
+   "name": "Hummel (Einsiedeln)",
+   "lat": 47.09851,
+   "lon": 8.77263,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Hummel“ (shv-fsvl.ch, 31.12.2026): 1317 m, NW–NO"
+  },
+  {
+   "name": "Rotmoos (Einsiedeln)",
+   "lat": 47.10318,
+   "lon": 8.7743,
+   "richtung": "NO",
+   "quelle": "SHV-Infotafel „Hummel“ (shv-fsvl.ch, 31.12.2026): 1045 m, Bise NO–O"
+  },
+  {
+   "name": "Ufem Tritt (Einsiedeln)",
+   "lat": 47.10119,
+   "lon": 8.74149,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.–30.12.2026); ANNAHME: Richtung aus dem Höhenmodell, am Luftbild noch zu prüfen"
+  },
+  {
+   "name": "Gschwänd (Galgenen)",
+   "lat": 47.15605,
+   "lon": 8.87182,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.–30.12.2026): 1080 m, N (Märchler Delta & Gleitschirm Vereinigung)"
+  },
+  {
+   "name": "Stofelboden (Altendorf)",
+   "lat": 47.1682,
+   "lon": 8.80349,
+   "richtung": "N",
+   "quelle": "OSM (Auszug 28.–30.12.2026): 1145 m; ANNAHME: Richtung aus dem Höhenmodell, am Luftbild noch zu prüfen"
+  },
+  {
+   "name": "Zugerberg (Zug)",
+   "lat": 47.147931,
+   "lon": 8.535806,
+   "richtung": "W",
+   "quelle": "SHV-Infotafel „Zugerberg“ (shv-fsvl.ch, 31.12.2026): 947 m, SW–NW"
+  },
+  {
+   "name": "Ramenegg (Zug)",
+   "lat": 47.10194,
+   "lon": 8.61431,
+   "richtung": "O",
+   "quelle": "SHV-Infotafel „Zugerberg“ (shv-fsvl.ch, 31.12.2026): 1137 m, NO–O, bei Nordwind Lee"
+  },
+  {
+   "name": "Rufiberg (Goldau)",
+   "lat": 47.08206,
+   "lon": 8.54586,
+   "richtung": "NW",
+   "quelle": "OSM (Auszug 28.–30.12.2026): NW"
+  },
+  {
+   "name": "Balderen (Uetliberg)",
+   "lat": 47.3226,
+   "lon": 8.5008,
+   "richtung": "NO",
+   "quelle": "SHV-Infotafel „Uetliberg“ (shv-fsvl.ch, 31.12.2026): 730 m, NNO–O"
+  },
+  {
+   "name": "Alp Scheidegg (Gibswil)",
+   "lat": 47.30396,
+   "lon": 8.94297,
+   "richtung": "W",
+   "quelle": "OSM (Auszug 28.–30.12.2026): SW–NW (Delta Club Zürcher Oberland)"
+  },
+  {
+   "name": "Eggberge (Altdorf)",
+   "lat": 46.9037,
+   "lon": 8.6516,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Eggberge“ (shv-fsvl.ch, 31.12.2026): 1634 m; OSM (Auszug 28.–30.12.2026): NW"
+  },
+  {
+   "name": "Ruogig (Bürglen)",
+   "lat": 46.906,
+   "lon": 8.6906,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Eggberge“ (shv-fsvl.ch, 31.12.2026): 1870 m; ANNAHME: Richtung aus dem Höhenmodell, am Luftbild noch zu prüfen"
+  },
+  {
+   "name": "Haldi (Schattdorf)",
+   "lat": 46.8623,
+   "lon": 8.6731,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Eggberge“ (shv-fsvl.ch, 31.12.2026): 1100 m; OSM (Auszug 28.–30.12.2026): SW"
+  },
+  {
+   "name": "Gemsstock Ost (Andermatt)",
+   "lat": 46.6041,
+   "lon": 8.6113,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Andermatt“ (shv-fsvl.ch, 31.12.2026): 2900 m, N, anspruchsvoll, im Winter"
+  },
+  {
+   "name": "Gemsstock West (Andermatt)",
+   "lat": 46.602,
+   "lon": 8.6101,
+   "richtung": "W",
+   "quelle": "SHV-Infotafel „Andermatt“ (shv-fsvl.ch, 31.12.2026): 2875 m, W, im Winter"
+  },
+  {
+   "name": "Gurschenalp (Andermatt)",
+   "lat": 46.6194,
+   "lon": 8.5957,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Andermatt“ (shv-fsvl.ch, 31.12.2026): 2280 m, N"
+  },
+  {
+   "name": "Nätschen (Andermatt)",
+   "lat": 46.648,
+   "lon": 8.6103,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Andermatt“ (shv-fsvl.ch, 31.12.2026): 2080 m, SW, ganzjährig"
+  },
+  {
+   "name": "Gendusas (Disentis)",
+   "lat": 46.7077,
+   "lon": 8.8002,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Disentis“ (shv-fsvl.ch, 31.12.2026): 2214 m, SO–SW, Sommer"
+  },
+  {
+   "name": "Lai Alv (Disentis)",
+   "lat": 46.7117,
+   "lon": 8.7893,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Disentis“ (shv-fsvl.ch, 31.12.2026): 2482 m, S"
+  },
+  {
+   "name": "Péz Ault (Disentis)",
+   "lat": 46.7243,
+   "lon": 8.7839,
+   "richtung": "SO",
+   "quelle": "SHV-Infotafel „Disentis“ (shv-fsvl.ch, 31.12.2026): 2772 m, O–SO, Winter"
+  },
+  {
+   "name": "Plaun Tir (Disentis)",
+   "lat": 46.7165,
+   "lon": 8.8255,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Disentis“ (shv-fsvl.ch, 31.12.2026): 2085 m, SW–SO, Sommer"
+  },
+  {
+   "name": "Carì – Alpe di Vignone (Leventina)",
+   "lat": 46.4974,
+   "lon": 8.82489,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): S–SO"
+  },
+  {
+   "name": "Alp da Siat (Ilanz)",
+   "lat": 46.81259,
+   "lon": 9.15281,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026): O–S"
+  },
+  {
+   "name": "Alp Motta (Ruschein)",
+   "lat": 46.80082,
+   "lon": 9.18253,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026): SW"
+  },
+  {
+   "name": "Crap Sogn Gion Süd (Laax)",
+   "lat": 46.83429,
+   "lon": 9.21502,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): 2200 m, S"
+  },
+  {
+   "name": "Crap Sogn Gion Ost (Laax)",
+   "lat": 46.83465,
+   "lon": 9.21737,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.–30.12.2026): 2118 m, O"
+  },
+  {
+   "name": "Naraus (Flims)",
+   "lat": 46.85986,
+   "lon": 9.27134,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): 1850 m, S; SHV-Infotafel „Laax-Flims“ (shv-fsvl.ch, 31.12.2026): 1840 m, flaches Startgelände"
+  },
+  {
+   "name": "Gumengrat (Braunwald)",
+   "lat": 46.96,
+   "lon": 8.9867,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Braunwald“ (shv-fsvl.ch, 31.12.2026): 2064 m, SO–SW"
+  },
+  {
+   "name": "Kiosk (Braunwald)",
+   "lat": 46.9385,
+   "lon": 8.998,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Braunwald“ (shv-fsvl.ch, 31.12.2026): 1242 m, SO–SW"
+  },
+  {
+   "name": "Froni (Mollis)",
+   "lat": 47.0722,
+   "lon": 9.0908,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Mollis“ (shv-fsvl.ch, 31.12.2026): 1350 m, NW"
+  },
+  {
+   "name": "Kerenzer (Mollis)",
+   "lat": 47.1089,
+   "lon": 9.0837,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Mollis“ (shv-fsvl.ch, 31.12.2026): 675 m, NW"
+  },
+  {
+   "name": "Durschlegi (Amden)",
+   "lat": 47.14611,
+   "lon": 9.11833,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Amden“ (shv-fsvl.ch, 31.12.2026): 1100 m, O–SW, bei NW bis W nie: Leethermik"
+  },
+  {
+   "name": "Hüsliberg (Schänis)",
+   "lat": 47.1897,
+   "lon": 9.0747,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Schänis“ (shv-fsvl.ch, 31.12.2026): 1012 m, S–W"
+  },
+  {
+   "name": "Bogmen (Schänis)",
+   "lat": 47.1863,
+   "lon": 9.0942,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Schänis“ (shv-fsvl.ch, 31.12.2026): 1432 m, S–W"
+  },
+  {
+   "name": "Hirzli (Niederurnen)",
+   "lat": 47.1341,
+   "lon": 9.0072,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Schänis“ (shv-fsvl.ch, 31.12.2026): 1622 m, W–N"
+  },
+  {
+   "name": "Altwis (Schänis)",
+   "lat": 47.2107,
+   "lon": 9.0679,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Schänis“ (shv-fsvl.ch, 31.12.2026): 1055 m, W–N"
+  },
+  {
+   "name": "Maschgenkamm Süd (Flumserberg)",
+   "lat": 47.0694,
+   "lon": 9.25355,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 2000 m, S, N und W; 125 m nach Osten an den Südhang gerückt"
+  },
+  {
+   "name": "Maschgenkamm Nord (Flumserberg)",
+   "lat": 47.06985,
+   "lon": 9.25388,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 2000 m, S, N und W; am Nordhang daneben"
+  },
+  {
+   "name": "Prodkamm (Flumserberg)",
+   "lat": 47.072,
+   "lon": 9.2671,
+   "richtung": "N",
+   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 1969 m, W–NO"
+  },
+  {
+   "name": "Chäserrugg West (Unterwasser)",
+   "lat": 47.1536,
+   "lon": 9.3043,
+   "richtung": "W",
+   "quelle": "SHV-Infotafel „Chäserrugg“ (shv-fsvl.ch, 31.12.2026): 2300 m, W"
+  },
+  {
+   "name": "Chäserrugg Nordwest (Unterwasser)",
+   "lat": 47.1541,
+   "lon": 9.3043,
+   "richtung": "NW",
+   "quelle": "SHV-Infotafel „Chäserrugg“ (shv-fsvl.ch, 31.12.2026): 2295 m, NW"
+  },
+  {
+   "name": "Chäserrugg Süd (Walensee)",
+   "lat": 47.1542,
+   "lon": 9.3082,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Chäserrugg“ (shv-fsvl.ch, 31.12.2026): 2296 m, SO–SW, schwer"
+  },
+  {
+   "name": "Chäserrugg Ost (Unterwasser)",
+   "lat": 47.1562,
+   "lon": 9.3149,
+   "richtung": "NO",
+   "quelle": "SHV-Infotafel „Chäserrugg“ (shv-fsvl.ch, 31.12.2026): 2235 m, NO–O, Sommer, schwer"
+  },
+  {
+   "name": "Oberrieden (Zürichsee)",
+   "lat": 47.2672,
+   "lon": 8.5752,
+   "richtung": "NO",
+   "quelle": "SHV-Infotafel „Oberrieden“ (shv-fsvl.ch, 31.12.2026): NO, Bisenstartplatz; nur bei Bise (Nordost) fliegbar, Startwiese ist auch Hauptlandeplatz"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Rickenbach (Schwyz)",
+   "lat": 47.0122,
+   "lon": 8.6704,
+   "quelle": "SHV-Infotafel „Rotenflue“ (shv-fsvl.ch, 31.12.2026): 590 m"
+  },
+  {
+   "name": "Brunnen, Bristenstrasse",
+   "lat": 46.9979,
+   "lon": 8.5957,
+   "quelle": "SHV-Infotafel „Urmiberg“ (shv-fsvl.ch, 31.12.2026): 435 m"
+  },
+  {
+   "name": "Weglosen (Hoch-Ybrig)",
+   "lat": 47.0201,
+   "lon": 8.8107,
+   "quelle": "SHV-Infotafel „Hoch-Ybrig“ (shv-fsvl.ch, 31.12.2026)"
+  },
+  {
+   "name": "Euthal (Sihlsee)",
+   "lat": 47.0924,
+   "lon": 8.8187,
+   "quelle": "SHV-Infotafel „Euthal“ (shv-fsvl.ch, 31.12.2026): 890 m"
+  },
+  {
+   "name": "Gross, Sportplatz (Sihlsee)",
+   "lat": 47.10732,
+   "lon": 8.77901,
+   "quelle": "SHV-Infotafel „Hummel“ (shv-fsvl.ch, 31.12.2026): 890 m"
+  },
+  {
+   "name": "Wäni Burg (Einsiedeln)",
+   "lat": 47.11543,
+   "lon": 8.73892,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Galgenen",
+   "lat": 47.17784,
+   "lon": 8.8822,
+   "quelle": "OSM (Auszug 28.–30.12.2026): 434 m"
+  },
+  {
+   "name": "Altendorf",
+   "lat": 47.1888,
+   "lon": 8.83275,
+   "quelle": "OSM (Auszug 28.–30.12.2026): Außenlandeplatz"
+  },
+  {
+   "name": "Bröchli (Zug Oberwil)",
+   "lat": 47.14932,
+   "lon": 8.51357,
+   "quelle": "SHV-Infotafel „Zugerberg“ (shv-fsvl.ch, 31.12.2026): 412 m"
+  },
+  {
+   "name": "Naas (Unterägeri)",
+   "lat": 47.10255,
+   "lon": 8.63883,
+   "quelle": "SHV-Infotafel „Zugerberg“ (shv-fsvl.ch, 31.12.2026): 724 m"
+  },
+  {
+   "name": "Goldau",
+   "lat": 47.0519,
+   "lon": 8.5436,
+   "quelle": "SHV-Infotafel „Rigi“ (shv-fsvl.ch, 31.12.2026)"
+  },
+  {
+   "name": "Oberrieden Hüenerbüel",
+   "lat": 47.2632,
+   "lon": 8.5821,
+   "quelle": "SHV-Infotafel „Oberrieden“ (shv-fsvl.ch, 31.12.2026)"
+  },
+  {
+   "name": "Unterleimbach (Uetliberg)",
+   "lat": 47.3254,
+   "lon": 8.5062,
+   "quelle": "SHV-Infotafel „Uetliberg“ (shv-fsvl.ch, 31.12.2026): 560 m"
+  },
+  {
+   "name": "Gibswil",
+   "lat": 47.30981,
+   "lon": 8.91411,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Altdorf (Flüelen)",
+   "lat": 46.8878,
+   "lon": 8.631,
+   "quelle": "SHV-Infotafel „Eggberge“ (shv-fsvl.ch, 31.12.2026): 437 m"
+  },
+  {
+   "name": "Schattdorf",
+   "lat": 46.8668,
+   "lon": 8.6558,
+   "quelle": "SHV-Infotafel „Eggberge“ (shv-fsvl.ch, 31.12.2026): 480 m"
+  },
+  {
+   "name": "Bürglen",
+   "lat": 46.8753,
+   "lon": 8.679,
+   "quelle": "SHV-Infotafel „Eggberge“ (shv-fsvl.ch, 31.12.2026): 686 m"
+  },
+  {
+   "name": "Andermatt",
+   "lat": 46.6312,
+   "lon": 8.5907,
+   "quelle": "SHV-Infotafel „Andermatt“ (shv-fsvl.ch, 31.12.2026): 1434 m"
+  },
+  {
+   "name": "Sax Lodge (Disentis)",
+   "lat": 46.6977,
+   "lon": 8.8423,
+   "quelle": "SHV-Infotafel „Disentis“ (shv-fsvl.ch, 31.12.2026): 1227 m, Sommer"
+  },
+  {
+   "name": "Larnags (Laax)",
+   "lat": 46.8233,
+   "lon": 9.25607,
+   "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Rüti (Glarus Süd)",
+   "lat": 46.9311,
+   "lon": 9.0065,
+   "quelle": "SHV-Infotafel „Braunwald“ (shv-fsvl.ch, 31.12.2026): 630 m"
+  },
+  {
+   "name": "Mollis",
+   "lat": 47.0837,
+   "lon": 9.0688,
+   "quelle": "SHV-Infotafel „Mollis“ (shv-fsvl.ch, 31.12.2026): 443 m"
+  },
+  {
+   "name": "Kerenzer (Mollis)",
+   "lat": 47.1106,
+   "lon": 9.0688,
+   "quelle": "SHV-Infotafel „Mollis“ (shv-fsvl.ch, 31.12.2026): 431 m"
+  },
+  {
+   "name": "Gäsi (Walensee)",
+   "lat": 47.12333,
+   "lon": 9.10056,
+   "quelle": "SHV-Infotafel „Amden“ (shv-fsvl.ch, 31.12.2026): 424 m"
+  },
+  {
+   "name": "Rufi (Schänis)",
+   "lat": 47.1834,
+   "lon": 9.0472,
+   "quelle": "SHV-Infotafel „Schänis“ (shv-fsvl.ch, 31.12.2026): 428 m"
+  },
+  {
+   "name": "Walenstadt EXI",
+   "lat": 47.1235,
+   "lon": 9.3076,
+   "quelle": "SHV-Infotafel „Flumserberg“ (shv-fsvl.ch, 31.12.2026): 424 m"
+  },
+  {
+   "name": "Unterwasser",
+   "lat": 47.1953,
+   "lon": 9.305,
+   "quelle": "SHV-Infotafel „Chäserrugg“ (shv-fsvl.ch, 31.12.2026): 904 m"
+  },
+  {
+   "name": "Ilanz West",
+   "lat": 46.77279,
+   "lon": 9.18968,
+   "quelle": "ANNAHME: Wiese laut OSM (2 ha, eben), Gleitzahl vom Startplatz geprüft"
+  },
+  {
+   "name": "Faido",
+   "lat": 46.47583,
+   "lon": 8.80195,
+   "quelle": "ANNAHME: Sportwiese laut OSM (2 ha, eben), Gleitzahl vom Startplatz geprüft"
+  }
+ ]
+}

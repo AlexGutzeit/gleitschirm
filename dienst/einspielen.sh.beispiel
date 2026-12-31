@@ -4,7 +4,7 @@
 set -euo pipefail
 Q=$(cd "$(dirname "$0")/.." && pwd)
 KACHELN=${GLEITSCHIRM_DATEN:-$HOME/.local/share/gleitschirm-daten}/kacheln
-GEBIETE=(koessen allgaeu tegernsee salzburg pustertal grappa vorarlberg tauern meran gardasee)      # wie GEBIETE in spiel/js/haupt.js, oder nur ein Teil davon
+GEBIETE=(koessen allgaeu tegernsee salzburg pustertal grappa vorarlberg tauern meran gardasee kaernten julisch)      # wie GEBIETE in spiel/js/haupt.js, oder nur ein Teil davon
 M=benutzer@mein-server.example
 WEB=/var/www/gleitschirm
 PROBE=(); [ "${1:-}" = "--probe" ] && PROBE=(--dry-run --itemize-changes)

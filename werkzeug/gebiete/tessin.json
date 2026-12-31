@@ -1,0 +1,330 @@
+{
+ "name": "Tessin und Comer See",
+ "untertitel": "Mornera · Cimetta · Monte Tamaro · Monte Lema · Santa Maria · Monte Generoso · Cornizzolo",
+ "ursprung": {
+  "lat": 46.06,
+  "lon": 8.88,
+  "hinweis": "Mitte der Region (Monte Tamaro)"
+ },
+ "wolkenbasisPlus": 0,
+ "wolkenbasisHinweis": "ANNAHME: feuchter Alpensüdrand wie am Gardasee (0)",
+ "schneegrenzePlus": 0,
+ "schneegrenzeHinweis": "ANNAHME: feuchter Alpensüdrand (0)",
+ "luftbildAusland": [
+  "schweiz",
+  "agea2024"
+ ],
+ "hoehenAusland": [
+  "schweiz",
+  "tinitaly"
+ ],
+ "schweizFein": {
+  "lon": [
+   8.42,
+   9.33
+  ],
+  "hinweis": "Tessin und Misox"
+ },
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    44.95,
+    47.1
+   ],
+   "lon": [
+    7.45,
+    10.15
+   ],
+   "hinweis": "Fernsicht: Monte Rosa, Gotthard, Bernina, Bergamasker Alpen, Poebene"
+  },
+  {
+   "z": 12,
+   "lat": [
+    45.5,
+    46.6
+   ],
+   "lon": [
+    8.1,
+    9.7
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    45.6452,
+    46.4677
+   ],
+   "lon": [
+    8.4379,
+    9.316
+   ],
+   "hinweis": "x 4288–4307, y 2899–2925: Leventina, Bellinzona, Locarno, Lago Maggiore Ost, Luganer See, Comer See, Varese, Como; schließt südlich an die Zentralschweiz, westlich an Oberengadin–Veltlin an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    45.5529,
+    45.6444
+   ],
+   "lon": [
+    9.0531,
+    9.316
+   ],
+   "hinweis": "x 4302–4307, y 2926–2928: Brianza, nur der Zipfel, der noch auf der 3D-Insel liegt"
+  },
+  {
+   "z": 14,
+   "lat": [
+    45.6452,
+    46.4677
+   ],
+   "lon": [
+    8.4379,
+    9.316
+   ],
+   "hinweis": "x 4288–4307, y 2899–2925: Leventina, Bellinzona, Locarno, Lago Maggiore Ost, Luganer See, Comer See, Varese, Como; schließt südlich an die Zentralschweiz, westlich an Oberengadin–Veltlin an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    45.5529,
+    45.6444
+   ],
+   "lon": [
+    9.0531,
+    9.316
+   ],
+   "hinweis": "x 4302–4307, y 2926–2928: Brianza, nur der Zipfel, der noch auf der 3D-Insel liegt"
+  },
+  {
+   "z": 15,
+   "lat": [
+    45.6452,
+    46.4677
+   ],
+   "lon": [
+    8.4379,
+    9.316
+   ],
+   "hinweis": "x 4288–4307, y 2899–2925: Leventina, Bellinzona, Locarno, Lago Maggiore Ost, Luganer See, Comer See, Varese, Como; schließt südlich an die Zentralschweiz, westlich an Oberengadin–Veltlin an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    45.5529,
+    45.6444
+   ],
+   "lon": [
+    9.0531,
+    9.316
+   ],
+   "hinweis": "x 4302–4307, y 2926–2928: Brianza, nur der Zipfel, der noch auf der 3D-Insel liegt"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Mornera (Bellinzona)",
+   "lat": 46.20583,
+   "lon": 8.98586,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Mornera“ (shv-fsvl.ch, 31.12.2026): 1380 m, S"
+  },
+  {
+   "name": "Cimetta (Locarno)",
+   "lat": 46.2,
+   "lon": 8.78783,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Cimetta“ (shv-fsvl.ch, 31.12.2026): 1620 m, S–SSO"
+  },
+  {
+   "name": "Cimino (Locarno)",
+   "lat": 46.20069,
+   "lon": 8.79122,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Cimetta“ (shv-fsvl.ch, 31.12.2026): 1660 m, SW–SSW"
+  },
+  {
+   "name": "Monte Lema (Miglieglia)",
+   "lat": 46.04011,
+   "lon": 8.83297,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Monte Lema“ (shv-fsvl.ch, 31.12.2026): 1615 m, S–SO"
+  },
+  {
+   "name": "Alpe Foppa (Monte Tamaro)",
+   "lat": 46.11672,
+   "lon": 8.89419,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Monte Tamaro“ (shv-fsvl.ch, 31.12.2026): 1500 m, S–SO"
+  },
+  {
+   "name": "Vetta Tamaro (Monte Tamaro)",
+   "lat": 46.10881,
+   "lon": 8.88594,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Monte Tamaro“ (shv-fsvl.ch, 31.12.2026): 1840 m, S"
+  },
+  {
+   "name": "Cima di Medeglia",
+   "lat": 46.12989,
+   "lon": 8.94592,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Monte Tamaro“ (shv-fsvl.ch, 31.12.2026): 1250 m, S–SW"
+  },
+  {
+   "name": "Medeglia Decollo Basso",
+   "lat": 46.11658,
+   "lon": 8.94439,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Monte Tamaro“ (shv-fsvl.ch, 31.12.2026): 840 m, SW"
+  },
+  {
+   "name": "Bald (Santa Maria, Misox)",
+   "lat": 46.2672,
+   "lon": 9.1378,
+   "richtung": "SW",
+   "quelle": "SHV-Infotafel „Santa Maria“ (shv-fsvl.ch, 31.12.2026): 1218 m, S–SW"
+  },
+  {
+   "name": "Parusciana (Lumino)",
+   "lat": 46.2415,
+   "lon": 9.0541,
+   "richtung": "S",
+   "quelle": "SHV-Infotafel „Parusciana“ (shv-fsvl.ch, 31.12.2026): 1218 m; auf der Tafel steht 45.2415°, gemeint ist 46.2415°"
+  },
+  {
+   "name": "Alp di Stabveder (Misox)",
+   "lat": 46.29808,
+   "lon": 9.07539,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.–30.12.2026): O"
+  },
+  {
+   "name": "Alpe di Cióu (Bleniotal)",
+   "lat": 46.4403,
+   "lon": 9.01284,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026): SW"
+  },
+  {
+   "name": "Monte Carza (Cannobio)",
+   "lat": 46.0421,
+   "lon": 8.67359,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): S"
+  },
+  {
+   "name": "Monte Nudo (Laveno)",
+   "lat": 45.92223,
+   "lon": 8.67368,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): SO, S, SW"
+  },
+  {
+   "name": "Sighignola (Lanzo d'Intelvi)",
+   "lat": 45.96736,
+   "lon": 8.99348,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026): S, SW"
+  },
+  {
+   "name": "Generoso Clericetti",
+   "lat": 45.92863,
+   "lon": 9.02138,
+   "richtung": "SO",
+   "quelle": "OSM (Auszug 28.–30.12.2026): S, SO"
+  },
+  {
+   "name": "Generoso Pineta",
+   "lat": 45.92374,
+   "lon": 9.01339,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): S, SW"
+  },
+  {
+   "name": "Alpe del Caviano (Mendrisio)",
+   "lat": 45.87833,
+   "lon": 9.00826,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026): SW"
+  },
+  {
+   "name": "Capanna Bruno (Val d'Intelvi)",
+   "lat": 45.94347,
+   "lon": 9.06559,
+   "richtung": "O",
+   "quelle": "OSM (Auszug 28.–30.12.2026): O, SO"
+  },
+  {
+   "name": "Monte Bisbino (Como)",
+   "lat": 45.87279,
+   "lon": 9.06563,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026): laut Beschreibung nichts für Anfänger; Richtung am Gelände zu bestimmen"
+  },
+  {
+   "name": "Cornizzolo (Suello)",
+   "lat": 45.83319,
+   "lon": 9.30196,
+   "richtung": "S",
+   "quelle": "OSM (Auszug 28.–30.12.2026): SO, S, SW"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Bellinzona (Mornera)",
+   "lat": 46.18967,
+   "lon": 9.0095,
+   "quelle": "SHV-Infotafel „Mornera“ (shv-fsvl.ch, 31.12.2026)"
+  },
+  {
+   "name": "Ascona",
+   "lat": 46.15472,
+   "lon": 8.78283,
+   "quelle": "SHV-Infotafel „Cimetta“ (shv-fsvl.ch, 31.12.2026)"
+  },
+  {
+   "name": "Locarno",
+   "lat": 46.15347,
+   "lon": 8.80364,
+   "quelle": "SHV-Infotafel „Cimetta“ (shv-fsvl.ch, 31.12.2026), Strand, Seestand beachten"
+  },
+  {
+   "name": "Miglieglia (Monte Lema)",
+   "lat": 46.02583,
+   "lon": 8.85933,
+   "quelle": "SHV-Infotafel „Monte Lema“ (shv-fsvl.ch, 31.12.2026): 690 m"
+  },
+  {
+   "name": "Sessa (Monte Lema)",
+   "lat": 45.99964,
+   "lon": 8.81644,
+   "quelle": "SHV-Infotafel „Monte Lema“ (shv-fsvl.ch, 31.12.2026): 375 m"
+  },
+  {
+   "name": "Bironico (Monte Tamaro)",
+   "lat": 46.11256,
+   "lon": 8.93094,
+   "quelle": "SHV-Infotafel „Monte Tamaro“ (shv-fsvl.ch, 31.12.2026): 445 m"
+  },
+  {
+   "name": "Grono (Misox)",
+   "lat": 46.24607,
+   "lon": 9.15824,
+   "quelle": "SHV-Infotafel „Santa Maria“ (shv-fsvl.ch, 31.12.2026): 318 m"
+  },
+  {
+   "name": "Lumino (Parusciana)",
+   "lat": 46.227,
+   "lon": 9.0602,
+   "quelle": "SHV-Infotafel „Parusciana“ (shv-fsvl.ch, 31.12.2026): 245 m"
+  },
+  {
+   "name": "Melano (Generoso)",
+   "lat": 45.92792,
+   "lon": 8.97907,
+   "quelle": "OSM (Auszug 28.–30.12.2026): „Laube“"
+  }
+ ]
+}

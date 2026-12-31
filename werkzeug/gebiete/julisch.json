@@ -406,9 +406,9 @@
   },
   {
    "name": "Kobarid",
-   "lat": 46.2414,
-   "lon": 13.58265,
-   "quelle": "OSM (Auszug 28.–30.12.2026)"
+   "lat": 46.24118,
+   "lon": 13.58203,
+   "quelle": "OSM (Auszug 28.–30.12.2026), 50 m vom Gewerbebau weg in die Wiese gerückt"
   },
   {
    "name": "Brestovica (Karst)",
@@ -508,8 +508,8 @@
   },
   {
    "name": "Bohinjska Bela (Galetovec)",
-   "lat": 46.34087,
-   "lon": 14.06125,
+   "lat": 46.34051,
+   "lon": 14.06118,
    "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
   },
   {
@@ -562,7 +562,7 @@
   },
   {
    "name": "Ribčev Laz (Vogel, Bohinj)",
-   "lat": 46.27911,
+   "lat": 46.2795,
    "lon": 13.8885,
    "quelle": "ANNAHME: Wiese laut OSM, Gleitzahl vom Startplatz und Luftbild geprüft"
   },
