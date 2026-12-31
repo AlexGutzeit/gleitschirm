@@ -1,13 +1,10 @@
 // talwind.mjs – Talachsen und Talwind für den ganzen Alpenraum aus dem Höhenmodell, danach Ausschnitt je Gebiet.
 // Aufruf: node --max-old-space-size=1200 werkzeug/talwind.mjs relief          einmal: grobes Relief aus Copernicus GLO-30 (≈ 500 m)
-//         node werkzeug/talwind.mjs <gebiet> [--orte]                         Ausschnitt fürs Spiel: kacheln/<gebiet>/luft/talwind.bin
+//         node werkzeug/talwind.mjs <gebiet[,gebiet…]> [--orte]                 Ausschnitt fürs Spiel: kacheln/<gebiet>/luft/talwind.bin
 //
 // Physik (Vergeiner & Dreiseitl 1987, Steinacker 1984, Zardi & Whiteman 2013): Tagsüber steigt die erwärmte Luft an den Hängen aus
-// dem Tal. Was oben hinausgeht, muss unten durch den Talquerschnitt nachströmen. Je größer das Einzugsgebiet oberhalb und je enger der
-// Querschnitt, desto kräftiger der Talwind:   U = w_aus · A_oberhalb / A_quer.
-//   w_aus = Volumen, das je Quadratmeter Einzugsgebiet und Sekunde über das Tal hinausgeht: H/(ρ·cp) / (γ·D) mit fühlbarer Wärme
-//   H ≈ 200 W/m², Schichtung γ ≈ 3,5 K/km und Taltiefe D ≈ 1500 m ≈ 0,03 m/s. Reibung begrenzt: U → U_max·(1 − exp(−U/U_max)),
-//   U_max = 8 m/s (Messungen: Spitzen 3–10 m/s über der Talmitte). Beides ANNAHMEN in der Größenordnung der Literatur.
+// dem Tal. Was oben hinausgeht, muss unten durch den Talquerschnitt nachströmen, deshalb weht es talauf. Wie stark, sagt die Messung
+// (grundwert, fuehreNach): Eine reine Massenbilanz macht große Täler viel zu windig, weil ein Teil der Luft über den Hängen im Tal umläuft.
 // Talauf heißt gegen das fließende Wasser. Damit stimmen Wasserscheiden (Toblach: Rienz nach Westen, Drau nach Osten → dort treffen
 // sich zwei Talwinde) und Täler, die nach Norden entwässern (Kössen: „Bayrischer Wind“ aus Norden), von selbst.
 import "./rohdaten.mjs";
@@ -83,7 +80,6 @@ function netz() {
 }
 
 // ------------------------------------------------------------------ Tallinien: Richtung, Querschnitt, Wind bei vollem Tagesgang
-const W_AUS = 0.03, U_MAX = 8;
 function taeler(R, minKm2 = 8) {
   const liste = [];
   for (let j = 8; j < NY - 8; j++) for (let i = 8; i < NX - 8; i++) {
@@ -104,16 +100,49 @@ function taeler(R, minKm2 = 8) {
       for (const v of [1, -1]) for (let d = 1; d <= 16; d++) { const x = Math.round(i + v * -uy * d * 500 / dx), y = Math.round(j - v * ux * d * 500 / DY); if (x < 0 || y < 0 || x >= NX || y >= NY) break; const m = R.mittel[y * NX + x]; if (m > h) { break; } b2 += 500; }
       quer += b2 * 0.7 * tiefe / nS; breite += b2 / nS;
     }
-    // Seiten- und obere Täler: Die reine Bilanz ergibt dort viel zu wenig (Ulrichen 0,8, Piotta 1,3 m/s), gemessen steigt der mittlere Tagesgang im Juli an 21 von 107 Schweizer
-    // Talstationen über 4 m/s (Schmidli u. a. 2018). Ein Teil der Luft strömt in der Höhe zurück, unten weht es deshalb kräftiger. Grundwert 3 m/s in tiefen Tälern [A]
-    const km2 = R.einzug[k] / 1e6, grund = 3 * glatt(500, 1000, tiefe) * glatt(12, 45, km2), roh = Math.hypot(W_AUS * R.einzug[k] / quer, grund), U = U_MAX * (1 - Math.exp(-roh / U_MAX)) * glatt(150, 450, tiefe);
+    const U = grundwert(R.einzug[k] / 1e6, tiefe, lonVon(i)) * glatt(150, 450, tiefe);
     liste.push({ lat: latVon(j), lon: lonVon(i), ux, uy, zf, tiefe, quer, breite, U, km2: R.einzug[k] / 1e6 });
   }
   for (const t of liste) for (const a of VERKEHRT) {
     const { d, s } = abstandZug(t.lat, t.lon, a.zug); if (d > a.breit) continue;
     const u = a.kmh / 3.6 * (1 - glatt(0.75, 1, s)) * (1 - glatt(0.6, 1, d / a.breit)), alt = t.U; t.U = u - alt * (1 - (u * 3.6) / a.kmh); if (t.U < 0) { t.U = -t.U; } else { t.ux = -t.ux; t.uy = -t.uy; }
   }
+  for (const a of VERKEHRT) if (a.punkte) for (let i = 1; i < a.zug.length; i++) {
+    const [la0, lo0] = a.zug[i - 1], [la1, lo1] = a.zug[i], kx = 111320 * Math.cos(la0 * Math.PI / 180), x = (lo1 - lo0) * kx, y = (la1 - la0) * 111320, l = Math.hypot(x, y), m = Math.ceil(l / 400);
+    for (let q = 0; q < m; q++) { const lat = la0 + (la1 - la0) * q / m, lon = lo0 + (lo1 - lo0) * q / m, k = Math.floor((N - lat) * 3600 / PY) * NX + Math.floor((lon - W) * 3600 / PX), { s } = abstandZug(lat, lon, a.zug); liste.push({ lat, lon, ux: x / l, uy: y / l, zf: R.tief[k], tiefe: a.punkte, quer: 0.7 * a.punkte * 1500, breite: 1500, U: a.kmh / 3.6 * (1 - glatt(0.75, 1, s)), km2: 0 }); }
+  }
+  fuehreNach(liste);
   return liste;
+}
+
+/**
+ * Talwind im Kern bei vollem Tagesgang (m/s). An 164 Talstationen (Stundenwerte trockener Sonnentage 2022–2026: MeteoSchweiz, GeoSphere Austria, DWD, Land Südtirol, ARPA Lombardia;
+ * 16 Uhr MESZ, Juni–August) hilft die Massenbilanz (Einzugsgebiet durch Querschnitt) nicht weiter: Er hängt von der Taltiefe ab, kaum vom Einzugsgebiet, und nimmt nach Osten ab.
+ * Fehler 2,1 statt 3,0 m/s wie mit der Bilanz; der Rest ist örtliche Eigenart (Engstellen, Mündungen), die nur eine Messung vor Ort zeigt.
+ */
+const grundwert = (km2, tiefe, lon) => 3.6 * Math.pow(Math.max(12, km2) / 300, 0.05) * Math.sqrt(Math.max(300, tiefe) / 1200) * Math.exp(-0.12 * (Math.min(14, Math.max(8, lon)) - 11));
+
+/**
+ * Nachführen an den Messungen (werkzeug/talwind-mess.json): „ziel“ ist der Kartenwert, mit dem das Spiel an der Station in 10 m Höhe den gemessenen Wind trifft (in mehreren
+ * Durchgängen aus dem Vergleich Spiel/Messung bestimmt). Um jede Station zieht sich der gerechnete Wind darauf zu, im selben Tal rund 4 km weit, darüber hinaus gilt die
+ * Rechnung (Probe mit weggelassenen Stationen: Weiter weg sagt eine Station nichts mehr über den Wind). Wo gemessen talab statt talauf weht (Galtür, St. Anton, Bruneck …), dreht er um.
+ */
+const WEIT = 4000, WEIT_DREHT = 5000;
+function fuehreNach(liste) {
+  const p = new URL("./talwind-mess.json", import.meta.url); if (!existsSync(p)) { console.log("ohne Messwerte (talwind-mess.json fehlt)"); return; }
+  const S = []; for (const s of JSON.parse(readFileSync(p)).stationen) {
+    if (!s.ziel) continue; const kx = 111320 * Math.cos(s.lat * Math.PI / 180); let t = null, w = 0;
+    for (const q of liste) { const d = Math.hypot((q.lat - s.lat) * 111320, (q.lon - s.lon) * kx); if (d > 0.5 * q.breite + 700 || d > 2500) continue; const g = Math.sqrt(q.quer) * (0.3 + q.U) ** 1.5 * Math.exp(-((d / (0.5 * q.breite + 450)) ** 2)); if (g > w) { w = g; t = q; } }
+    if (!t || s.h && s.h - t.zf > 150) continue;
+    const a = s.aus * Math.PI / 180, auf = -(Math.sin(a) * t.ux + Math.cos(a) * t.uy) * s.kmh; if (Math.abs(auf) < 0.5 * s.kmh && s.kmh > 4) continue;      // quer zum Tal: örtlicher Hangwind, sagt nichts über das Tal
+    // im Kern der Talluft höchstens gut doppelt so stark wie am Boden (i-Box im Unterinntal: 5–7 m/s im Kern, 3–4 m/s in Bodennähe)
+    const grenze = Math.min(30, 2.2 * s.kmh + 3) / 3.6, z = (s.ziel[0] * t.ux - s.ziel[1] * t.uy) / 3.6; S.push({ ...s, kx, ux: t.ux, uy: t.uy, zf: t.zf, plus: Math.max(-grenze, Math.min(grenze, z)) - t.U });
+  }
+  const neu = liste.map((t) => { let sw = 0, sp = 0; for (const s of S) {
+    const d = Math.hypot((t.lat - s.lat) * 111320, (t.lon - s.lon) * s.kx); if (d > 3 * WEIT) continue;
+    const gleich = t.ux * s.ux + t.uy * s.uy, dreht = s.plus < -4, w = Math.exp(-((d / (dreht ? WEIT_DREHT : WEIT)) ** 2) - (((t.zf - s.zf) / 220) ** 2)) * (dreht ? glatt(0.3, 0.8, gleich) : 0.4 + 0.6 * glatt(-0.2, 0.6, gleich)); sw += w; sp += w * s.plus; }
+    return t.U + sp / (sw + 0.15); });
+  liste.forEach((t, k) => { t.vorher = t.U; t.U = Math.max(-9, Math.min(9, neu[k])); if (t.U < 0) { t.U = -t.U; t.ux = -t.ux; t.uy = -t.uy; t.kehrt = true; } });
 }
 
 // Verkehrte Talwinde: Über einen niedrigen Pass am Talschluss schwappt tagsüber die Luft des tieferen, stärker heizenden Nachbartals herüber und
@@ -123,6 +152,9 @@ const VERKEHRT = [
   { name: "Maloja", kmh: 26, breit: 2500, zug: [[46.402, 9.695], [46.430, 9.760], [46.462, 9.805], [46.497, 9.845], [46.535, 9.875], [46.575, 9.920]] },
   // ANNAHME: Davos bekommt den Prättigauer Talwind über den Wolfgangpass (Windfinder-Jahresmittel Davos: Nordost, 5 kn; das Landwasser fließt nach Südwesten)
   { name: "Wolfgang", kmh: 13, breit: 1800, zug: [[46.835, 9.853], [46.815, 9.850], [46.795, 9.825], [46.775, 9.810], [46.750, 9.785]] },
+  // Überströmte Sättel ohne eigene Tallinie („punkte“: der Zug bringt seine Tallinie selbst mit). Gemessen an Sonnentagen gegen 16 Uhr in 10 m Höhe: Valbella 19 km/h aus 352°, Sterzing 12 km/h aus 338°
+  { name: "Lenzerheide", kmh: 30, breit: 1500, punkte: 450, zug: [[46.785, 9.545], [46.765, 9.555], [46.745, 9.553], [46.725, 9.557], [46.700, 9.565], [46.675, 9.575]] },
+  { name: "Brenner–Sterzing", kmh: 19, breit: 1300, punkte: 700, zug: [[46.965, 11.478], [46.935, 11.443], [46.900, 11.432], [46.870, 11.455]] },
 ];
 /** Abstand eines Punkts vom Linienzug in Metern und Lage darauf 0…1 */
 function abstandZug(lat, lon, zug) {
@@ -132,10 +164,11 @@ function abstandZug(lat, lon, zug) {
 }
 
 // ------------------------------------------------------------------ Ausschnitt je Gebiet: Raster auf dem Kachelnetz (32 Felder je z11-Kachel ≈ 420 m)
+let LINIEN = null;
 function gebiet(name) {
-  const AUS = `${DATEN}/kacheln/${name}`, st = stufenHuelle(JSON.parse(readFileSync(`${AUS}/stufen.json`, "utf8")), 11);
+  const AUS = process.env.AUS ? `${process.env.AUS}/${name}` : `${DATEN}/kacheln/${name}`, st = stufenHuelle(JSON.parse(readFileSync(`${DATEN}/kacheln/${name}/stufen.json`, "utf8")), 11);
   const K = 32, nx = (st.x[1] - st.x[0] + 1) * K, ny = (st.y[1] - st.y[0] + 1) * K;
-  const linien = taeler(netz());
+  const linien = LINIEN ??= taeler(netz());
   const lat1 = kachelZuLat(st.y[0], 11) + 0.08, lat0 = kachelZuLat(st.y[1] + 1, 11) - 0.08, lon0 = kachelZuLon(st.x[0], 11) - 0.1, lon1 = kachelZuLon(st.x[1] + 1, 11) + 0.1;
   const nah = linien.filter((t) => t.lat > lat0 && t.lat < lat1 && t.lon > lon0 && t.lon < lon1);
   const fx = (lon) => (lonZuKachel(lon, 11) - st.x[0]) * K, fy = (lat) => (latZuKachel(lat, 11) - st.y[0]) * K;
@@ -173,7 +206,7 @@ function gebiet(name) {
 
 if (process.argv[2] === "relief") await relief();
 else if (process.argv[2]) {
-  const nah = gebiet(process.argv[2]);
+  const namen = process.argv[2].split(","); for (const g of namen.slice(1)) gebiet(g); const nah = gebiet(namen[0]);
   if (process.argv.includes("--orte")) {
     const orte = { "Lenggries": [47.68, 11.575], "Flüelen (Urnersee)": [46.9, 8.625], "Altdorf": [46.88, 8.635], "Erstfeld": [46.82, 8.645], "Göschenen": [46.68, 8.59], "Andermatt": [46.635, 8.59], "Brunnen": [46.99, 8.605], "Schwyz": [47.01, 8.64], "Muotathal": [46.975, 8.76], "Linthal": [46.92, 8.995], "Glarus": [47.04, 9.07], "Näfels": [47.1, 9.065], "Weesen (Walensee)": [47.13, 9.1], "Walenstadt": [47.12, 9.31], "Unterwasser": [47.195, 9.31], "Ilanz": [46.775, 9.21], "Disentis": [46.7, 8.86], "Vals": [46.62, 9.18], "Biasca": [46.36, 8.97], "Faido": [46.475, 8.8], "Olivone": [46.53, 8.94], "Einsiedeln": [47.13, 8.75], "Bad Tölz": [47.76, 11.555], "Rottach-Egern": [47.68, 11.765], "Schliersee": [47.715, 11.865], "Bayrischzell": [47.673, 12.005], "Achenkirch": [47.525, 11.705], "Pertisau": [47.435, 11.71], "Oberaudorf": [47.645, 12.18], "Brannenburg": [47.735, 12.11], "Kössen": [47.655, 12.40], "St. Johann": [47.52, 12.42], "Walchsee": [47.65, 12.31], "Tannheim": [47.50, 10.52], "Reutte": [47.49, 10.72], "Pfronten": [47.58, 10.56], "Sonthofen": [47.51, 10.27], "Oberstdorf": [47.42, 10.27], "Bad Hindelang": [47.505, 10.37], "Füssen": [47.565, 10.69], "Oberammergau": [47.595, 11.06], "Farchant": [47.53, 11.12], "Garmisch (Grainau)": [47.48, 11.05], "Lermoos": [47.405, 10.88],
       "Greifenburg": [46.747, 13.18], "Oberdrauburg": [46.745, 12.97], "Lienz": [46.83, 12.77], "Sillian": [46.75, 12.42], "Innichen": [46.735, 12.28], "Toblach": [46.73, 12.22], "Welsberg": [46.755, 12.105], "Bruneck": [46.795, 11.94],

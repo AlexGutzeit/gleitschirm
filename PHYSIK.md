@@ -167,10 +167,30 @@ Am 31.12.2026 wurden alle Formeln und Festwerte mit Fachliteratur und Messreihen
 ### Talwind (`werkzeug/talwind.mjs`)
 
 Aus einem Höhenmodell des Alpenraums werden Talachsen und Einzugsgebiete bestimmt: Was über den Hängen aufsteigt, muss durch den
-Talquerschnitt nachströmen. Je größer das Einzugsgebiet und je enger das Tal, desto kräftiger weht es, höchstens 8 m/s. Der Talwind
-folgt der Sonne mit drei Stunden Verzug in kurzen und knapp fünf in großen Tälern und kehrt nachts schwächer um. An gewöhnlichen Tagen füllt er nur das untere Viertel bis Drittel
-des Tals. Setzt er ein, bringt er kühlere Luft: Die Thermik über dem Talboden macht dann bis zu eine Stunde Pause. Seewind weht nur, solange der Wind
-in der Höhe schwach ist.
+Talquerschnitt nachströmen. Die reine Massenbilanz macht große Täler aber zu stark und kleine zu schwach. Deshalb ist die Formel an 164 Talstationen angepasst:
+Der Wind hängt vor allem von der Taltiefe ab, nur wenig vom Einzugsgebiet, und nimmt nach Osten ab. Rund um jede Messstation wird die Karte
+auf den gemessenen Wind nachgeführt, im selben Tal etwa 4 km weit. So stimmen auch Täler, in denen es „verkehrt“ weht: Galtür, St. Anton, Bruneck,
+das Oberengadin (Malojawind), die Lenzerheide und Sterzing.
+
+- **Messwerte:** rund 350 Stationen der Schweiz, Österreichs, Bayerns, Südtirols und der Lombardei, Stundenwerte ganzer Jahre. Es zählen nur trockene Sonnentage mit
+  schwachem Höhenwind, kein Regen im Umkreis von 25 km. So steckt kein Schauerwind und kein Föhn darin.
+- **Gegenprobe:** An den Talstationen liegt der Wind um 16 Uhr im Juli in der Mitte (Median) 2,6 km/h neben der Messung, Richtung eingerechnet; vor der Eichung waren es 5,0 km/h.
+- **Tagesgang:** Der Talwind folgt der Sonne mit vier Stunden Verzug in kurzen und gut sechs in großen Tälern und kehrt nachts schwächer um. Über Schnee fehlt ihm der Antrieb.
+  Angepasst an 157 Talstationen in allen zwölf Monaten, mittlerer Fehler 11 % der Julistärke.
+- An gewöhnlichen Tagen füllt er nur das untere Viertel bis Drittel des Tals. Setzt er ein, bringt er kühlere Luft: Die Thermik über dem Talboden macht dann bis zu
+  eine Stunde Pause.
+- Der Seewind weht nur, solange der Wind in der Höhe schwach ist.
+
+### Winde aus dem Flachland (`regional.js`)
+
+An sonnigen Tagen heizen sich die Alpen stärker als das Flachland, und die Ebenen strömen nach. Im Norden heißt das Bayerischer Wind, im Süden saugt die Poebene ebenso.
+
+- **Tageslauf:** setzt am Alpenrand gegen 10 bis 11 Uhr ein, ist um 16 bis 17 Uhr am stärksten und gegen 22 Uhr vorbei; nachts weht es schwächer hinaus. Tief im Gebirge kommt er bis zu drei Stunden später.
+- **Stärke:** knapp 2,3 m/s in freier Luft, an freien Hügeln rund 6 km/h, von März bis August fast gleich, im Winter kaum noch. Im Schweizer Mittelland nur halb so stark.
+- **Richtung:** Bodensee Nordwest, Bayern und Salzburg fast Nord, Alpensüdseite Süd; er dreht im Lauf des Nachmittags nach rechts.
+- **Höhe:** bis gut 2000 m, darüber fließt die Luft schwach zurück. Südhänge am Nordrand geraten nachmittags ins Lee.
+- **Gegenprobe** an freien Hügeln, Zusatzwind um 16 Uhr, gemessen / Spiel: Sulzberg 5,7 / 5,9 km/h, Loferer Alm 6,5 / 5,6, Frasdorf 4,8 / 5,7, Altenrhein 4,6 / 5,0, Villacher Alpe 4,1 / 3,8.
+  Zu schwach bleibt er am Kolomansberg (5,4 / 1,1) und am Feuerkogel (6,1 / 2,6).
 
 ### Massenerhalt
 
@@ -201,6 +221,9 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
 - Turbulenz kommt aus vorgerechneten Wirbeln aller Größen (Energie nach Kolmogorow, ohne Quellen und Senken). Die Stärke folgt
   Bodenreibung, Thermik, Lee und Windsprung. Die Wirbel ziehen mit der Luft und altern, beim nächsten Kreis trifft man also nicht wieder
   dieselben.
+- Fallen ein kräftiger Bart- oder Leewirbel und ein großer Bodenwirbel zusammen, wird die Summe ab dem Dreifachen der Streuung weich auf höchstens das
+  Viereinhalbfache begrenzt. Geschwindigkeiten in Turbulenz sind fast normalverteilt, stärkere Ausreißer kommen praktisch nicht vor. Im Lee bei 30 km/h Höhenwind
+  bleiben die Spitzen damit bei rund 40 km/h, kaum mehr als der Wind darüber.
 
 ### Schauer und Böenfront (`schauer.js`)
 
@@ -210,8 +233,10 @@ Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht 
 3 km Mächtigkeit regnen; kleinere Türme fallen nach gut einer halben Stunde trocken zusammen und schicken keine Kaltluft los.
 
 - **Aufbau (≈ 20 min):** Der Turm wächst auf 6 bis 10 km, unter der Basis saugt es großflächig.
-- **Reife (≈ 25 min):** Regen fällt neben dem Aufwind aus und kühlt die Luft. Sie stürzt mit herab und läuft am Boden als Dichtestrom auseinander: rund 12 m/s, am Kopf mit
-  Böen. Täler leiten sie, Berge halten sie auf.
+- **Reife (≈ 25 min):** Regen fällt neben dem Aufwind aus und kühlt die Luft. Sie stürzt mit herab und läuft am Boden als Dichtestrom auseinander: meist
+  4 bis 12 m/s, selten bis 20 m/s, je nachdem, wie trocken die Luft unter der Wolke ist (Zufall je Zelle). Täler leiten sie, Berge halten sie auf.
+- **Böen gegen Messung:** 9.657 Schauer nach sonnigem Vormittag an Talstationen. Stärkste Böe am Boden, gemessen / Spiel: schwächstes Viertel unter 28 / 28 km/h,
+  Mitte 36 / 39, oberes Viertel über 49 / 48, stärkstes Zehntel über 62 / 56. Zwei Stunden vorher sind es 22 km/h.
 - **Vor der Front** wird die warme Luft gehoben: kräftiges, großflächiges Steigen, stärkere Bärte, neue Wolken, manchmal die nächste Zelle. **Dahinter** ist die Thermik aus.
 - **Zerfall (≈ 25 min):** Die Kaltluft schneidet den Nachschub ab, der Turm löst sich von unten auf, der Amboss bleibt.
 - Aufwind, Regenschacht und Ausfluss stammen wie die Bärte aus Stromfunktionen; es strömt überall so viel hinein wie heraus.
@@ -238,16 +263,18 @@ Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht 
 - Das Gitter hat 125 m Maschenweite. Kleinere Kanten kennt die Thermik nicht; eine ortsfeste Streuung steht dafür.
 - Wie viel Wärme im geordneten Kern eines Barts aufsteigt, ist geschätzt und an üblichen Steigwerten der Ostalpen geeicht.
 - Rotoren sind scharfe Wirbel und Gegenströmung, keine einzelne stehende Walze.
-- Es fehlen: Wolkenstraßen, Leewellen, Gletscherwind, Seewindfront, der Bayerische Wind (Sog der Alpen auf das Vorland) und der Unterschied zwischen nassem und dürrem Boden.
+- Es fehlen: Wolkenstraßen, Leewellen, Gletscherwind, Seewindfront und der Unterschied zwischen nassem und dürrem Boden.
 - Geschätzt und ohne belegte Zahl: Stärke der Umkehrthermik am Abend (bis 1,1 m/s, eine reine Massenbilanz gäbe weniger), Wolkensog, Stärke der Kanten-Auslöser, Drehung am Boden.
 
 ### Messwerte und Quellen
 
 Gemessen (selbst ausgezählt):
 
-- GeoSphere Austria, Stundenwerte Kössen und Loferer Alm 2010–2026: Kaltluftsee, Tagesgang, Strahlung, Talwindzeit; Kössen, Kufstein, Kitzbühel 2010–2025: Schauer; 32 Stationen der
+- GeoSphere Austria, Stundenwerte Kössen und Loferer Alm 2010–2026: Kaltluftsee, Tagesgang, Strahlung, Talwindzeit; Kössen, Kufstein, Kitzbühel 2010–2025: Häufigkeit der Schauer; 32 Stationen der
   Nordalpen 2006–2026: Schneegrenze (CC BY 4.0, https://data.hub.geosphere.at)
 - Deutscher Wetterdienst, Radiosonden sonniger Tage in Süddeutschland: Schichtung, Sperrschicht, Wind mit der Höhe (https://opendata.dwd.de)
+- Talwind, Winde aus dem Flachland und Schauerböen, Stundenwerte 2022–2026: MeteoSchweiz (CC BY 4.0, https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn), GeoSphere Austria (CC BY 4.0, https://data.hub.geosphere.at),
+  Deutscher Wetterdienst (CC BY 4.0, https://opendata.dwd.de/climate_environment/CDC/); Sommer 2026: Autonome Provinz Bozen (CC0, https://mobility.api.opendatahub.com), ARPA Lombardia (CC0, https://www.dati.lombardia.it)
 - i-Box, Inntal 2014–2020: Wärmestrom über Wiesen und Hängen (https://zenodo.org/records/7845856)
 
 Boden und Wärme:
@@ -259,6 +286,9 @@ Boden und Wärme:
 
 Hangwind, Talwind, Wind über Bergen:
 
+- Alpenpumpen, Bayerischer Wind: VERTIKATOR (https://www.imk-tro.kit.edu/poster/VERTIKATOR-Pumpen1.pdf); Winkler & Lugauer 2007 (https://www.meetings.copernicus.org/www.cosis.net/abstracts/DACH2007/00192/DACH2007-J-00192-2.pdf);
+  Graf u. a. 2016 (https://www.frontiersin.org/articles/10.3389/feart.2016.00005)
+- Ora und Pelér: Garda Trentino (https://www.gardatrentino.it/en/outdoor/water-sports/winds)
 - Mahrt 1982; Zardi & Whiteman 2013: Hangwinde und Talwinde, Messwerte
 - Vergeiner & Dreiseitl 1987; Steinacker 1984: Volumeneffekt und Talwind · Weigel & Rotach 2004, Weigel u. a. 2006: Luft im Riviera-Tal
 - Schmidli u. a. 2018; Lehner u. a. 2019; Babić u. a. 2021; Goger & Dipankar (https://arxiv.org/pdf/2311.05528): Tagesgang und Stärke der Talwinde

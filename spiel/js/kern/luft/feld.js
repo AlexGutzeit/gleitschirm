@@ -23,7 +23,7 @@
 import { klemme, glatt } from "../mathe.js";
 import { einstrahlung, himmelslicht } from "../sonne.js";
 import { schneeAnteil } from "../jahreszeit.js";
-import { G, CP, RHO, hangOben } from "./schichtung.js";
+import { G, CP, RHO, hangOben, hangluft as hangluftBei } from "./schichtung.js";
 import { steige, umkehr, DZB } from "./bart.js";
 
 const T0 = 288;
@@ -351,9 +351,7 @@ export function rechneFeld(E) {
 
   // Hänge und Gipfel, die über die Mischungsschicht des Tals hinausragen, bauen sich in der Sonne ihre eigene, dünnere: So trägt es vormittags an hohen Südosthängen schon, während
   // das Tal noch unter seiner Kaltluft liegt (Riviera-Projekt: Hänge heizen kräftig, die Talluft bleibt stabil). Siehe hangOben in schichtung.js.
-  // Oberhalb der Talluft ist es trockener (Feuchte fällt in der freien Luft auf rund 2500 m Höhe auf ein Drittel), die Basis liegt dort entsprechend höher
-  const obenBei = (h) => hangOben(stand, h);
-  const hangluft = (h) => { const o = obenBei(h); if (o <= stand.zi + 1) return stand; const t = stand.theta(o); return { ...stand, zi: o, lcl: stand.zb + 125 * Math.max(0, t - 0.0098 * stand.zb + 0.7 - stand.taupunkt + 14.5 * Math.max(0, h - stand.zi) / 2500), theta: (y) => (y < o ? Math.max(t, stand.theta(y)) : stand.theta(y)) }; };
+  const obenBei = (h) => hangOben(stand, h), hangluft = (h) => hangluftBei(stand, h);
 
   // Kamm- und Talhöhe der Umgebung (≈ 2,5 km) für die Talatmosphäre und die Abschirmung des Höhenwinds
   const rad = Math.max(3, Math.round(2400 / dx));

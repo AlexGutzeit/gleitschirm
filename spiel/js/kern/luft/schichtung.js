@@ -15,6 +15,8 @@
 // ein Teil der Wärme (20 %) geht mit den Hang- und Talwinden über das Tal hinaus und fehlt der örtlichen Mischungsschicht.
 import { sonnenstand, einstrahlung } from "../sonne.js";
 import { klemme, glatt, mix } from "../mathe.js";
+import { schneeGrenze } from "../jahreszeit.js";
+import { regionalOrt, regionalWind, pumpSchritt, PUMPE } from "./regional.js";
 
 export const CP = 1005, RHO = 1.05, G = 9.81;
 const FLACH = { x: 0, y: 1, z: 0 };
@@ -36,7 +38,9 @@ export function luftmasse(thermik) {
 
 /** talgross: 0 kurzes Seitental … 1 großes Haupttal (Inntal), siehe Talwind
  *  hypso: Funktion z → Anteil Luft in dieser Höhe (0…1); talboden: tiefste Höhe der Umgebung (m) */
-export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, talboden, hypso = () => 1, wind = 3, windRichtung = 0, bezugHoehe = 1500, feuchtePlus = 0, labil = 0, talgross = 0.4 }) {
+export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, talboden, hypso = () => 1, wind = 3, windRichtung = 0, bezugHoehe = 1500, feuchtePlus = 0, labil = 0, talgross = 0.4, schneePlus = 0 }) {
+  // Anteil der Hänge ringsum ohne geschlossene Schneedecke: Über Schnee heizt sich die Luft kaum, dort fehlt dem Talwind der Antrieb
+  const sg = schneeGrenze(monat, schneePlus), schneefrei = klemme((hypso(sg.nord) + hypso(sg.sued)) / 2, 0, 1);
   const [t1500, rMonat, jahrF] = MONAT[monat] ?? MONAT[6], M = luftmasse(thermik);
   const zb = talboden, r = Math.max(1.5, (rMonat + M.feuchte + feuchtePlus + 0.5 * labil) * Math.exp(-(zb - 600) / 4000));   // die Monatswerte gelten für 600 m; Hochtäler sind trockener [A]
   const th1500 = t1500 + 14.7;                                    // θ in °C, bezogen auf Meereshöhe 0
@@ -60,19 +64,23 @@ export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, t
     noetig[k] = Math.max(noetig[k - 1] + 1, e * RHO * CP);
   }
   // Tagesgang in 10-Minuten-Schritten ab Sonnenaufgang: Energie und Talwind
-  const DT = 1 / 6, NT = 24 * 6 + 1, energie = new Float64Array(NT), talw = new Float64Array(NT);
-  const traege = 3 + 1.8 * talgross, kraft = 1.03 + 0.27 * talgross; let e = 0, tw = -0.35;
+  const DT = 1 / 6, NT = 24 * 6 + 1, energie = new Float64Array(NT), talw = new Float64Array(NT), pumpe = new Float64Array(NT), region = regionalOrt(lat, lon);
+  // Geeicht an 157 Talstationen, Stundenwerte 2022–2026 (MeteoSchweiz, GeoSphere Austria, DWD), nur trockene Sonnentage mit schwachem Höhenwind, alle zwölf Monate:
+  // mittlerer Fehler 11 % der Julistärke (vorher 17 %; der April war ein Drittel zu stark, der Oktober ein Viertel zu schwach, der nächtliche Talabwind fast doppelt so stark)
+  const traege = 4 + 2.4 * talgross, kraft = 1.15 + 0.30 * talgross, antrieb = 1 - 0.45 * (1 - schneefrei); let e = 0, tw = -0.21, pu = -0.75 * PUMPE.nacht;
+  // Schneefreier Anteil der Alpenhänge insgesamt (gleichmäßig von 500 bis 2600 m [A]) für die Winde, die das ganze Gebirge antreibt
+  const freiAlpen = (klemme((sg.nord - 500) / 2100, 0, 1) + klemme((sg.sued - 500) / 2100, 0, 1)) / 2;
   const ziAus = (en) => { let k = 1; while (k < NZ && noetig[k] < en) k++; const f = klemme((en - noetig[k - 1]) / (noetig[k] - noetig[k - 1]), 0, 1); return zb + (k - 1 + f) * DZ; };
   for (let i = 0; i < NT; i++) {
     const h = i * DT, H = waermeFlach(h);
     if (H > 0) e += H * 0.80 * 1.25 * DT * 3600;       // 1,25: Einmischen warmer Luft von oben
     else if (h > 12) e = e;                            // abends bleibt die durchmischte Schicht als Restschicht stehen
     energie[i] = e;
-    // Antrieb: Heizung (bezogen auf 215 W/m²), gebremst von der trägen Luftmasse des Tals: 3 h in kurzen, 4,8 h in großen Tälern. Damit schlägt der Wind im Inntal erst um den
+    // Antrieb: Heizung (bezogen auf 215 W/m²), gebremst von der trägen Luftmasse des Tals: 4 h in kurzen, 6,4 h in großen Tälern. Damit schlägt der Wind im Inntal erst um den
     // Sonnenhöchststand um und weht gegen 17 Uhr am stärksten (Lehner u. a. 2019, Babić u. a. 2021), in kurzen Tälern 1–2 h früher [A]; frei erst, wenn die Mischungsschicht gut 500 m über dem Talboden ist
-    const frei = glatt(250 + 350 * talgross, 700 + 600 * talgross, ziAus(e) - zb), soll = H > 0 ? H / 215 * frei - 0.25 * (1 - frei) : -0.35;
-    tw += ((soll > 0 ? kraft : 1) * soll - tw) * DT / (H > 0 ? traege : 3.2);
-    talw[i] = tw;
+    const frei = glatt(250 + 350 * talgross, 700 + 600 * talgross, ziAus(e) - zb), soll = H > 0 ? kraft * H * antrieb / 215 * frei : -0.21;
+    tw += (soll - tw) * DT / (H > 0 ? traege : 1.8 + 2.4 * talgross);     // abends kippt er in kleinen Tälern gegen 21 Uhr, in den großen erst nachts
+    talw[i] = tw; pumpe[i] = pu = pumpSchritt(pu, H, freiAlpen, DT);
   }
   const lies = (a, h) => { const x = klemme(h / DT, 0, NT - 1.001), i = Math.floor(x); return a[i] + (a[i + 1] - a[i]) * (x - i); };
 
@@ -109,12 +117,14 @@ export function baueTag({ lat, lon, jahr = 2026, monat, tag = 15, thermik = 1, t
   // auf 150 m Höhe, darüber +30 % und 4° je 1000 m (Reibung und Ekman-Drehung; Aufbau nach Stull 1988, Zahlen aus 146 Radiosonden sonniger Tage in Süddeutschland, DWD). Ohne Mischungsschicht
   // (nachts, früh) nimmt er gleichmäßig zu. Was Gelände und Boden daraus machen, rechnet das Strömungsfeld.
   const form = (z, zi) => { const d = (z - zi) / 1000, u = glatt(zi - 75, zi + 75, z), tief = zi - zb > 300 ? 0.20 : 0.30; return { f: d < 0 ? 1 + tief * d + 0.15 * u : 1 + 0.30 * d + 0.15 * u, a: (d < 0 ? 3 * d : 4 * d) + 10 * u }; };
-  function hoehenwind(z, zi = zb) {
+  // Mit Uhrzeit h kommt der Zusatzwind dazu, mit dem das Gebirge die Luft der Ebenen ansaugt (regional.js)
+  function hoehenwind(z, zi = zb, h = null) {
     const o = form(z, zi), b = form(bezugHoehe, zi), f = klemme(o.f / b.f, 0.55, 2.2);
-    const a = (windRichtung + klemme(o.a - b.a, -25, 35)) * Math.PI / 180, U = wind * f;
-    return { x: -Math.sin(a) * U, z: Math.cos(a) * U, U, aus: (a * 180 / Math.PI + 360) % 360 };
+    const a = (windRichtung + klemme(o.a - b.a, -25, 35)) * Math.PI / 180, U = wind * f, x = -Math.sin(a) * U, w = Math.cos(a) * U;
+    if (h === null) return { x, z: w, U, aus: (a * 180 / Math.PI + 360) % 360 };
+    const r = regionalWind(region, z, lies(pumpe, h - region.spaet), h, wind), X = x + r.x, Z = w + r.z; return { x: X, z: Z, U: Math.hypot(X, Z), aus: (Math.atan2(-X, Z) * 180 / Math.PI + 360) % 360 };
   }
-  return { stand, sonne, hoehenwind, strahlung, waermeFlach, zb, gamma: M.gamma, klar, jahrF, monat, wind, windRichtung };
+  return { stand, sonne, hoehenwind, region, pumpe: (h) => lies(pumpe, h), strahlung, waermeFlach, zb, gamma: M.gamma, klar, jahrF, monat, wind, windRichtung };
 }
 
 /** Luft-Anteil je Höhe aus einer Liste von Geländehöhen (Hypsometrie), als Funktion */
@@ -134,12 +144,18 @@ export function hangOben(st, h) {
   const nah = glatt(st.zi - 400, st.zi - 100, h); if (!nah || !(st.energie > 0)) return st.zi;
   const g = st.gamma + st.kalt / st.hKalt * Math.exp(-Math.max(0, h - st.zb) / st.hKalt); return Math.max(st.zi, h + nah * Math.min(900, Math.sqrt(0.6 * st.energie / (RHO * CP * g))));
 }
-/** Quellwolken: 0 keine, 1 einzelne kleine, 2 gut entwickelte */
-export function wolkenArt(st) { const d = st.zi - st.lcl; return steigwert(st) < 0.3 || d < -240 ? 0 : d < -130 ? 1 : 2; }
+/** Die Luft über einem Hang der Höhe h, der über die Mischungsschicht des Tals hinausragt: eigene Obergrenze (hangOben) und eigene Basis. Oberhalb der Talluft ist es trockener
+ *  (Feuchte fällt in der freien Luft auf rund 2500 m Höhe auf ein Drittel), die Basis liegt dort entsprechend höher */
+export function hangluft(st, h) {
+  const o = hangOben(st, h); if (o <= st.zi + 1) return st; const t = st.theta(o);
+  return { ...st, zi: o, lcl: st.zb + 125 * Math.max(0, t - 0.0098 * st.zb + 0.7 - st.taupunkt + 14.5 * Math.max(0, h - st.zi) / 2500), theta: (y) => (y < o ? Math.max(t, st.theta(y)) : st.theta(y)) };
+}
+/** Quellwolken: 0 keine, 1 einzelne kleine, 2 gut entwickelte; luft: Luft über dem Hang (hangluft), sonst die des Tals */
+export function wolkenArt(st, luft = st) { const d = luft.zi - luft.lcl; return steigwert(st) < 0.3 || d < -240 ? 0 : d < -130 ? 1 : 2; }
 
 /** Zeitpunkte des Tages: erste brauchbare Thermik, Ende, erste Quellwolke, größte Höhe */
 export function kennzeiten(tag, startHoehe) {
   const hoch = Math.max(startHoehe + 150, tag.zb + 600);              // Thermik zählt erst, wenn sie gut über den Startplatz reicht: aus dem Tal oder vom Hang selbst
-  let ab = null, bis = null, wolke = null, zi = 0; for (let s = 7; s <= 21; s += 0.25) { const st = tag.stand(s), v = steigwert(st); if (v > 0.8 && (st.zi > hoch || hangOben(st, startHoehe) > startHoehe + 320)) { ab ??= s; bis = s; } if (wolkenArt(st) > 0) wolke ??= s; zi = Math.max(zi, st.zi); }
+  let ab = null, bis = null, wolke = null, zi = 0; for (let s = 7; s <= 21; s += 0.25) { const st = tag.stand(s), v = steigwert(st); if (v > 0.8 && (st.zi > hoch || hangOben(st, startHoehe) > startHoehe + 320)) { ab ??= s; bis = s; } if (ab !== null && (wolkenArt(st) > 0 || wolkenArt(st, hangluft(st, startHoehe)) > 0)) wolke ??= s; zi = Math.max(zi, st.zi); }
   return { ab, bis, wolke, zi };
 }

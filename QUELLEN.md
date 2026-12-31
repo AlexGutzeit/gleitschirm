@@ -70,12 +70,18 @@ und wetterdienst.de (Thema des Tages 4223); Davos nach https://www.windfinder.co
 
 ## Messreihen und Fachliteratur zur Luft (31.12.2026)
 
-Nur zum Prüfen und Eichen der Formeln ausgewertet; im Spiel stecken einzelne daraus abgeleitete Zahlen, keine Messreihen, Texte oder Bilder.
+Nur zum Prüfen und Eichen der Formeln ausgewertet; im Spiel stecken einzelne daraus abgeleitete Zahlen, keine Messreihen, Texte oder Bilder. `werkzeug/talwind-mess.json` enthält je Station nur das Mittel des Sommernachmittags.
+Nicht verwendet: Messarchiv der slowenischen Umweltagentur ARSO (keine Lizenz gefunden, 31.12.2026).
 
 | Quelle | Wofür | Lizenz |
 |---|---|---|
 | GeoSphere Austria, Data Hub (klima-v2-1h, klima-v2-1d): https://data.hub.geosphere.at | Temperatur, Strahlung, Wind, Regen, Schnee an Stationen der Nordalpen | CC BY 4.0 |
 | Deutscher Wetterdienst, Open Data (Radiosonden): https://opendata.dwd.de | Schichtung, Sperrschicht, Höhenwind | CC BY 4.0 |
+| MeteoSchweiz, automatische Stationen (72 Stationen, Stundenwerte 2022–2026): https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn , Bedingungen https://opendatadocs.meteoswiss.ch/general/terms-of-use | Talwind, Winde aus dem Flachland | CC BY 4.0, „Quelle: MeteoSchweiz“ |
+| GeoSphere Austria, klima-v2-1h (259 Stationen, 2022–2026): https://data.hub.geosphere.at/dataset/klima-v2-1h | wie oben | CC BY 4.0 |
+| Deutscher Wetterdienst, CDC-Stundenwerte (19 Stationen, 2022–2026): https://opendata.dwd.de/climate_environment/CDC/ | wie oben | CC BY 4.0 (https://www.dwd.de/EN/service/legal_notice/legal_notice.html) |
+| Autonome Provinz Bozen, Wetter- und Pegelstationen über den Open Data Hub (77 Stationen, Juli 2026): https://mobility.api.opendatahub.com | Talwind | CC0 (https://data.civis.bz.it, „Wetter- und Pegelstationen“) |
+| ARPA Lombardia / Regione Lombardia, „Dati sensori meteo“ (82 Windstationen, Sommer 2026): https://www.dati.lombardia.it (647i-nhxk, nf78-nj6b) | Talwind, Ora | CC0 1.0 |
 | i-Box, Universität Innsbruck: https://zenodo.org/records/7845856 | Wärmestrom im Inntal | siehe Datensatz |
 
 Fachaufsätze und fliegerische Literatur (DHV-Magazin, KIT, FAA, Cross Country u. a.) stehen mit Adressen am Ende von PHYSIK.md; übernommen sind nur Sachverhalte und Zahlen.

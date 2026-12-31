@@ -197,7 +197,7 @@ export class Wolken {
   // Fernwolken je Zelle des Weltrasters: Lage, Takt und Größe aus einem festen Würfel
   fernliste(atmo, t, kamPos, lage, liste) {
     if (!(lage.anteil > 0.02) || !atmo.feld) return;
-    const F = atmo.feld, r = Math.ceil(this.fern / FERNZELLE), ci = Math.floor(kamPos.x / FERNZELLE), cj = Math.floor(kamPos.z / FERNZELLE), tt = atmo.uhrBei(t) * 3600, wo = atmo.tag.hoehenwind(lage.basis, atmo.stand.zi);
+    const F = atmo.feld, r = Math.ceil(this.fern / FERNZELLE), ci = Math.floor(kamPos.x / FERNZELLE), cj = Math.floor(kamPos.z / FERNZELLE), tt = atmo.uhrBei(t) * 3600, wo = atmo.tag.hoehenwind(lage.basis, atmo.stand.zi, atmo.stand.stunde);
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
       const z = zufall(((i * 73856093) ^ (j * 19349663)) >>> 0), x0 = (i + z()) * FERNZELLE, z0 = (j + z()) * FERNZELLE, d = Math.hypot(x0 - kamPos.x, z0 - kamPos.z);
       const los = z(), takt = 1300 + 1100 * z(), phase = z() * takt, st = z(); if (d > this.fern) continue;

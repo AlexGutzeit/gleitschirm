@@ -51,7 +51,7 @@ export async function baueTragkarte({ H, tag, x, z, weite }) {
   /** Tragwerte und Reisegeschwindigkeit je Feld zu einer vollen halben Stunde */
   function stunde(h) {
     const s = Math.round(h * 2) / 2; if (lager.has(s)) return lager.get(s);
-    const st = tag.stand(s), sonne = tag.sonne(s).richtung, w = tag.hoehenwind(st.zi - 200, st.zi), ww = Math.hypot(w.x, w.z), basis = Math.min(st.zi, st.lcl), gut = steigwert(st), F = new Float32Array(N), V = new Float32Array(N);
+    const st = tag.stand(s), sonne = tag.sonne(s).richtung, w = tag.hoehenwind(st.zi - 200, st.zi, s), ww = Math.hypot(w.x, w.z), basis = Math.min(st.zi, st.lcl), gut = steigwert(st), F = new Float32Array(N), V = new Float32Array(N);
     const licht = schaut.map(([a, b]) => Math.max(0, (sonne.x * a * NEIG + sonne.y + sonne.z * b * NEIG) / norm)), an = schaut.map(([a, b]) => -(w.x * a + w.z * b));
     for (let k = 0; k < N; k++) {
       if (!(mittel[k] > -400)) continue; let S = 0, W = 0, U = 0; for (let b = 0; b < RICHT; b++) { const a = hang[k * RICHT + b]; S += a * licht[b]; if (an[b] > 0) W += a * an[b]; else U -= a * an[b]; }

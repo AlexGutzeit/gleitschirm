@@ -1,8 +1,8 @@
 // wetterbericht.js – Tagesverlauf und Höhenwind fürs Startmenü, aus derselben Rechnung wie die Luft im Flug (kern/luft/schichtung.js).
 // Links: nutzbare Höhe je Uhrzeit, gefärbt nach dem erwarteten Steigen, Wolken auf der Basis. Rechts: Wind je Höhe zur gewählten Zeit.
-import { steigwert, kennzeiten, wolkenArt, hangOben } from "./kern/luft/schichtung.js";
+import { steigwert, kennzeiten, wolkenArt, hangluft } from "./kern/luft/schichtung.js";
 
-export { steigwert, kennzeiten, hangOben };
+export { steigwert, kennzeiten, hangluft };
 const farbe = (w) => { const s = [[0, [150, 165, 175]], [0.7, [120, 180, 150]], [1.6, [120, 200, 90]], [2.4, [245, 200, 60]], [3.4, [235, 100, 40]]]; let i = 0; while (i < s.length - 2 && w > s[i + 1][0]) i++; const t = Math.min(1, Math.max(0, (w - s[i][0]) / (s[i + 1][0] - s[i][0]))); return `rgb(${s[i][1].map((a, k) => Math.round(a + (s[i + 1][1][k] - a) * t)).join(",")})`; };
 
 export function zeichneTag(leinwand, { tag, stunde, startHoehe }) {
@@ -18,8 +18,8 @@ export function zeichneTag(leinwand, { tag, stunde, startHoehe }) {
   for (let z = Math.ceil(h0 / schritt) * schritt; z <= h1; z += schritt) { g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(L, Y(z), w, 1); g.fillStyle = "rgba(255,255,255,.65)"; g.textAlign = "right"; if (Y(z) > 6) g.fillText(z, L - 5, Y(z)); }
   // Mischungsschicht je halbe Stunde
   for (let i = 0; i < reihe.length - 1; i++) { const st = reihe[i], v = steigwert(st), x = X(von + i * 0.5); if (v <= 0.05) continue; g.fillStyle = farbe(v); g.globalAlpha = 0.85; g.fillRect(x + 0.5, Y(st.zi), w / (2 * (bis - von)) - 1, Y(tag.zb) - Y(st.zi)); g.globalAlpha = 1; }
-  // Wolken
-  g.fillStyle = "#fff"; for (let i = 0; i < reihe.length - 1; i++) { const st = reihe[i]; if (wolkenArt(st) === 0) continue; const x = X(von + i * 0.5 + 0.25), y = Y(st.lcl), d = Math.min(1, 0.55 + (st.zi - st.lcl) / 700); g.beginPath(); g.arc(x - 3.4 * d, y - 2.5, 3 * d, Math.PI, 0); g.arc(x, y - 3.5 * d, 4 * d, Math.PI, 0); g.arc(x + 3.8 * d, y - 2.5, 2.8 * d, Math.PI, 0); g.lineTo(x - 6.4 * d, y); g.fill(); }
+  // Wolken (vormittags erst über den Hängen, siehe hangluft)
+  g.fillStyle = "#fff"; for (let i = 0; i < reihe.length - 1; i++) { const st = reihe[i], l = wolkenArt(st) ? st : hangluft(st, startHoehe); if (!wolkenArt(st, l)) continue; const x = X(von + i * 0.5 + 0.25), y = Y(l.lcl), d = Math.min(1, 0.55 + (l.zi - l.lcl) / 700); if (y < O) continue; g.beginPath(); g.arc(x - 3.4 * d, y - 2.5, 3 * d, Math.PI, 0); g.arc(x, y - 3.5 * d, 4 * d, Math.PI, 0); g.arc(x + 3.8 * d, y - 2.5, 2.8 * d, Math.PI, 0); g.lineTo(x - 6.4 * d, y); g.fill(); }
   // Startplatz
   g.strokeStyle = "rgba(255,255,255,.8)"; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(L, Y(startHoehe)); g.lineTo(L + w, Y(startHoehe)); g.stroke(); g.setLineDash([]); g.fillStyle = "#fff"; g.textAlign = "left"; g.fillText("Start", L + 3, Y(startHoehe) - 6);
   // Uhrzeiten und gewählte Zeit
@@ -29,7 +29,7 @@ export function zeichneTag(leinwand, { tag, stunde, startHoehe }) {
   const wx = L + w + 24; g.textAlign = "left"; g.strokeStyle = "#fff"; g.lineWidth = 1.5;
   const ziJetzt = tag.stand(stunde).zi;
   for (let z = Math.ceil((h0 + 300) / 500) * 500; z <= h1 - 50; z += h1 - h0 > 3200 ? 1000 : 500) {
-    const v = tag.hoehenwind(z, ziJetzt), y = Y(z), a = Math.atan2(v.z, v.x), l = 8; if (y < O + 6) continue;
+    const v = tag.hoehenwind(z, ziJetzt, stunde), y = Y(z), a = Math.atan2(v.z, v.x), l = 8; if (y < O + 6) continue;
     if (v.U > 0.3) { const dx = Math.cos(a) * l, dy = Math.sin(a) * l; g.beginPath(); g.moveTo(wx - dx, y - dy); g.lineTo(wx + dx, y + dy); g.lineTo(wx + dx - 5 * Math.cos(a - 0.5), y + dy - 5 * Math.sin(a - 0.5)); g.moveTo(wx + dx, y + dy); g.lineTo(wx + dx - 5 * Math.cos(a + 0.5), y + dy - 5 * Math.sin(a + 0.5)); g.stroke(); }
     g.fillStyle = "rgba(255,255,255,.85)"; g.fillText(`${Math.round(v.U * 3.6)} km/h`, wx + 14, y);
   }

@@ -5,6 +5,7 @@ import { Verbund } from "./kern/verbund.js";
 import { sonnenstand, utcVersatz } from "./kern/sonne.js";
 import { schneeGrenze, vegetation } from "./kern/jahreszeit.js";
 import { Luftdaten, tagUm } from "./kern/luft/umgebung.js";
+import { regionalText } from "./kern/luft/regional.js";
 import { baueAtmosphaere } from "./kern/atmosphaere.js";
 import { SCHIRME, STANDARD_SCHIRM, pilotFuer } from "./kern/schirm-daten.js";
 import { baueSchirm, startZustand, schritt, messwerte, naesse } from "./kern/flugmodell.js";
@@ -54,7 +55,7 @@ import { Runde } from "./netz/runde.js";
 import { installiereAktuell } from "./aktuell.js";
 import { installierePlatz, istVoll } from "./platz.js";
 import { installiereVollbild } from "./vollbild.js";
-import { zeichneTag, kennzeiten, steigwert, hangOben, wolkenArt } from "./wetterbericht.js";
+import { zeichneTag, kennzeiten, steigwert, hangluft, wolkenArt } from "./wetterbericht.js";
 
 const $ = (id) => document.getElementById(id);
 const DT = 1 / 150;
@@ -325,15 +326,16 @@ function briefing() {
     H.ladeUm(sp.welt.x, sp.welt.z, 8300, 12).then(() => { if (berichtKey === key) { berichtTag = tagUm(H, sp.welt.x, sp.welt.z, wahl); briefing(); } });
   }
   if (!berichtTag) return;
-  const st = berichtTag.stand(e.zeit), k = kennzeiten(berichtTag, sp.hoehe), v = steigwert(st), T = vorschau.key === vorschauKey(e) ? vorschau.tafel : null, rund = (x) => Math.round(x / 50) * 50;
+  const st = berichtTag.stand(e.zeit), luft = hangluft(st, sp.hoehe), art = wolkenArt(st, luft), k = kennzeiten(berichtTag, sp.hoehe), v = steigwert(st), T = vorschau.key === vorschauKey(e) ? vorschau.tafel : null, rund = (x) => Math.round(x / 50) * 50;
   $("tagbild").hidden = false; zeichneTag($("tagbild"), { tag: berichtTag, stunde: e.zeit, startHoehe: sp.hoehe });
-  let txt = `<b>${uhr(e.zeit)} Uhr:</b> ${v < 0.3 ? "keine nutzbare Thermik" : `Steigen in guten Bärten etwa ${v.toFixed(1).replace(".", ",")} m/s, nutzbar bis rund ${rund(Math.min(hangOben(st, sp.hoehe), Math.max(st.lcl, sp.hoehe + 300) + 50))} m`}, `
-    + `${["keine Quellwolken (Basis läge bei", "erste flache Quellwolken, Basis bei", "Quellwolken mit Basis bei"][wolkenArt(st)]} ${rund(st.lcl)} m${wolkenArt(st) ? "" : ")"}, ${Math.round(st.temperatur(sp.hoehe))} °C am Start. `;
+  let txt = `<b>${uhr(e.zeit)} Uhr:</b> ${v < 0.3 ? "keine nutzbare Thermik" : `Steigen in guten Bärten etwa ${v.toFixed(1).replace(".", ",")} m/s, nutzbar bis rund ${rund(Math.min(luft.zi, Math.max(luft.lcl, sp.hoehe + 300) + 50))} m`}, `
+    + `${["keine Quellwolken (Basis läge bei", "erste flache Quellwolken, Basis bei", "Quellwolken mit Basis bei"][art]} ${rund(luft.lcl)} m${art ? "" : ")"}, ${Math.round(st.temperatur(sp.hoehe))} °C am Start. `;
   if (k.ab != null) txt += `<b>Tag:</b> Thermik von etwa ${uhr(Math.round(k.ab * 2) / 2)} bis ${uhr(Math.round(k.bis * 2) / 2)} Uhr${k.wolke != null ? `, erste Quellwolken gegen ${uhr(Math.round(k.wolke * 2) / 2)}` : ", Blauthermik"}. `;
   if (T) {
     txt += `<b>Am Start</b> (${sp.hoehe.toFixed(0)} m, schaut nach ${himmelsrichtung(sp.richtung)}) ${windWort(T.start.wind)}${startUrteil(T.start.wind, sp.richtung)}${T.start.lee > 0.35 ? " – im Lee, verwirbelt!" : ""}. `;
     if (T.landen) txt += `<b>Am Landeplatz</b> (${T.landen.hoehe.toFixed(0)} m) ${windWort(T.landen.wind)}. `;
   } else txt += `<b>Start</b> ${sp.hoehe.toFixed(0)} m, schaut nach ${himmelsrichtung(sp.richtung)}; örtlicher Wind wird gerechnet … `;
+  { const g = H.weltZuGeo(sp.welt.x, sp.welt.z); txt += regionalText(berichtTag.region, berichtTag.pumpe, g.lat, g.lon, e.monat, uhr); }
   if (e.labil > 0) txt += schauerText(e, sp);
   if (schnee.nord < 2600 + (gebiet.schneegrenzePlus || 0)) txt += `<b>Schnee</b> ab etwa ${rund(schnee.nord)} m an Nordhängen, ${rund(schnee.sued)} m an Südhängen – darüber kaum Thermik. `;
   if (e.wind > 22) txt += "Kräftiger Höhenwind: Lee hinter Graten meiden.";
@@ -350,7 +352,7 @@ function schauerText(e, sp) {
 function startUrteil(w, richtung) {
   const U = Math.hypot(w.x, w.z) * 3.6; if (U < 3) return "";
   const rel = Math.abs(((Math.atan2(-w.x, w.z) * 180 / Math.PI - richtung + 540 + 360) % 360) - 180);
-  return `, ${rel < 35 ? "von vorn" : rel < 80 ? "schräg von vorn" : rel < 125 ? "seitlich – Vorsicht" : "von hinten – nicht starten!"}${U > 28 ? " und stark" : ""}`;
+  return `, ${rel < 35 ? "von vorn" : rel < 80 ? "schräg von vorn" : rel < 125 ? "seitlich – Vorsicht" : "von hinten – nicht starten"}${U > 28 ? " und stark" : ""}`;
 }
 for (const id of ["wStart", "wMonat", "wZeit", "wRichtung", "wWind", "wThermik", "wLabil", "wSicht", "wSchirm", "wGewicht"]) $(id).addEventListener("input", briefing);
 

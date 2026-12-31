@@ -88,7 +88,7 @@ export async function fernEingabe({ H, x, z, uhr, wahl }) {
   // Lücken außerhalb der Daten: vom nächsten bekannten Feld her auslaufend
   for (let r = 0; r < 2 * e && da < e * e; r++) { const neu = []; for (let k = 0; k < e * e; k++) if (!(ecken[k] === ecken[k])) { const i = k % e, j = (k - i) / e; let s = 0, m = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= e || v >= e) continue; const h = ecken[v * e + u]; if (h === h) { s += h; m++; } } if (m) neu.push(k, s / m); } if (!neu.length) break; for (let q = 0; q < neu.length; q += 2) { ecken[neu[q]] = neu[q + 1]; da++; } }
   const tag = tagUm(H, cx, cz, wahl), st = tag.stand(uhr);
-  return { fern: true, n, dx, dy, x0, z0, ecken, stand: { thetaTab: { y0: 0, dy: 25, v: tabelle(st.theta, 0, 25, 240) } }, wind: { x: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi).x, 0, 100, 60) }, z: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi).z, 0, 100, 60) } } };
+  return { fern: true, n, dx, dy, x0, z0, ecken, stand: { thetaTab: { y0: 0, dy: 25, v: tabelle(st.theta, 0, 25, 240) } }, wind: { x: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi, uhr).x, 0, 100, 60) }, z: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi, uhr).z, 0, 100, 60) } } };
 }
 /** der Ausschnitt des Fernfelds rund um das feine Gitter (samt einer Zelle Rand) */
 export function fernAusschnitt(f, x0, z0, breit) {
@@ -125,7 +125,7 @@ export async function eingabe({ H, daten, x, z, uhr, wahl, vorher = null, wolken
   const E = {
     n, dx, dy, x0, z0, ecken, boden, boden2, boden3, tal, runden, ring: 0.65, sonne: tag.sonne(uhr).richtung, sonneFrueher: tag.sonne(uhr - 1.5).richtung, schnee: schneeGrenze(wahl.monat, wahl.schneePlus || 0), monat: wahl.monat,
     stand: { ...rest, thetaTab: { y0: 0, dy: 25, v: tabelle(theta, 0, 25, 240) } }, talwind: st.talwind,
-    wind: { x: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi).x, 0, 100, 60) }, z: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi).z, 0, 100, 60) } },
+    wind: { x: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi, uhr).x, 0, 100, 60) }, z: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi, uhr).z, 0, 100, 60) } },
     bewoelkung: 0.45 * glatt(-100, 900, st.zi - st.lcl), vorher, wolkenZeit, fern: fern && fernAusschnitt(fern, x0, z0, n * dx),
   };
   Object.defineProperty(E, "tag", { value: tag, enumerable: false });      // nur hier im Vordergrund brauchbar (Funktionen gehen nicht zum Arbeiter)

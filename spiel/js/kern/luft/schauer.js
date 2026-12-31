@@ -39,6 +39,10 @@ const RATE = 0.20, H0 = 11, NH = 19, DH = 0.5;                       // je Stund
 const RASTER = 9000, WEIT = 42000, NA = 48, NT = 90, DTF = 60;         // m Planfeld, m Umkreis; Fronttabelle: Richtungen, Schritte je 60 s
 const T_AUF = 1200, T_REIF = 1500, T_AUS = 1500, T_POOL = T_AUF + 180;  // s
 const LEBEN = T_POOL + NT * DTF;                                       // so lange wirkt die Zelle samt Ausfluss nach
+// Wie kalt der Ausfluss wird, hängt daran, wie trocken die Luft unter und neben der Wolke ist und wie dicht der Regen fällt; das weiß man vorher nicht. Spanne geeicht an 9.657 Schauern
+// nach sonnigem Vormittag, Mai–September, 13–20 Uhr, an Talstationen (MeteoSchweiz, GeoSphere Austria, DWD 2022–2026): stärkste Böe beim Schauer im Viertel der Fälle unter 28 km/h, in der
+// Mitte 36, im oberen Viertel über 49, im stärksten Zehntel über 62; Abkühlung in der Mitte 7 K, im stärksten Viertel über 9 K (enthält die fehlende Sonne)
+const KALT = [0.2, 1.7, 2];
 const BOEE = 1.25;                                                     // Wind im Kopf der Front gegenüber ihrem Tempo
 const DELTA = 700;                                                     // m: Breite der Hebungszone an der Front
 const zufallswert = (a, b, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); h ^= h >>> 16; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
@@ -89,7 +93,7 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
   function neueZelle(id, ort, t0, staerke, gen, kraft = null) {
     let tief = 1e9; for (let k = 0; k < 24; k++) for (const r of [1500, 3000, 4500]) { const h = h11(ort.x + r * Math.cos(k * Math.PI / 12), ort.z + r * Math.sin(k * Math.PI / 12)); if (h !== null) tief = Math.min(tief, h); }
     const c = { id, x: ort.x, z: ort.z, h: ort.h, tief: tief < 1e8 ? tief : ort.h, t0, s: staerke, gen, seite: zufallswert(id, 21) * 2 * Math.PI, hub: (kraft === null ? mix(3600, 6400, zufallswert(id, 22)) : mix(1400, 6400, kraft * zufallswert(id, 22) ** 0.7)) * (0.75 + 0.25 * labil), front: new Float32Array(NA * NT) };
-    c.nass = kraft === null ? 1 : glatt(2500, 3700, c.hub * c.s); c.sk = c.s * mix(0.55, 1, c.nass); c.eile = mix(1.5, 1, c.nass);      // sk: Stärke der Kaltluft, eile: trockene Türme leben kürzer
+    c.nass = kraft === null ? 1 : glatt(2500, 3700, c.hub * c.s); c.kalt = kraft === null ? 1 : mix(KALT[0], KALT[1], zufallswert(id, 24) ** KALT[2]); c.sk = c.s * mix(0.55, 1, c.nass) * c.kalt; c.eile = mix(1.5, 1, c.nass);      // sk: Stärke der Kaltluft, eile: trockene Türme leben kürzer
     // Regen fällt neben dem Aufwind, meist zur Leeseite hin versetzt
     const w = U > 1.5 ? Math.atan2(zug.z, zug.x) + (zufallswert(id, 23) - 0.5) * 1.2 : c.seite; c.rx = Math.cos(w) * 1300 * staerke; c.rz = Math.sin(w) * 1300 * staerke;
     // Weg der Front je Richtung: Gelände, das über die Kaltluft hinausragt, bremst sie
@@ -163,9 +167,9 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
         const ax = p.x - Z.rx, az = p.z - Z.rz, q2 = (ax * ax + az * az) / (Z.Rr * Z.Rr);
         if (q2 < 60) {
           const oben = basis - Z.tief + 0.35 * Z.hub, y = Math.max(0, p.y - hg), k = 900, u = klemme(y / k, 0, 1), auf = u * (2 - u), dAuf = u < 1 ? 2 * (1 - u) / k : 0, ab = 1 - glatt(oben, oben + 1500, p.y - Z.tief), dAb = -dGlatt(oben, oben + 1500, p.y - Z.tief);
-          const W = 6.5 * Z.s * Z.regen, g = Math.exp(-q2), h4 = (q2 / 10) ** 2, e4 = Math.exp(-h4);        // ausgeglichen im Umkreis von gut 3 Radien
+          const W = 6.5 * Z.s * Z.regen * (0.4 + 0.6 * Z.c.kalt), g = Math.exp(-q2), h4 = (q2 / 10) ** 2, e4 = Math.exp(-h4);        // ausgeglichen im Umkreis von gut 3 Radien
           aus.y -= W * auf * ab * (g - 2 * h4 / Math.max(1e-6, q2) * e4); const ur = W * (dAuf * ab + auf * dAb) * (e4 - g) / (2 * Math.max(0.02, q2)); aus.x += ur * ax; aus.z += ur * az;
-          const naess = Z.regen * Math.exp(-((q2 / 1.7) ** 2)) * ab; aus.regen = Math.max(aus.regen, naess); s2 += (1.6 * naess) ** 2; }
+          const naess = Z.regen * Math.exp(-((q2 / 1.7) ** 2)) * ab; aus.regen = Math.max(aus.regen, naess); s2 += (1.6 * naess * (0.4 + 0.6 * Z.c.kalt)) ** 2; }
       }
       // --- Kaltluft: Ausfluss am Boden, Hebung an der Front, Sinken dahinter
       if (Z.kalt > 0) {

@@ -81,12 +81,12 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const f = await werk.rechne(E);
     f.ecken = ecken; f.stand = stand; f.mx = f.x0 + f.n * f.dx / 2; f.mz = f.z0 + f.n * f.dx / 2; f.t = t; f.stufe = stufe; f.y1 = f.y0 + f.ny * f.dy;
     f.wStern = Math.cbrt(Math.max(0, G / 288 * f.mittelH * Math.max(200, stand.zi - stand.zb) / (RHO * CP)));
-    f.tag = E.tag; f.sprung = sprung(E.tag, stand.zi);
+    f.tag = E.tag; f.sprung = sprung(E.tag, stand.zi, stand.stunde);
     const neu = []; for (const b of f.baerte) schlauchFertig(b, f, neu); if (neu.length) G0.melde?.(neu);
     return f;
   }
   // Windunterschied (m/s) über die Obergrenze der Mischungsschicht hinweg: dort schert und ruckelt es
-  const sprung = (tg, zi) => { const o = tg.hoehenwind(zi + 75, zi), u = tg.hoehenwind(zi - 75, zi); return Math.hypot(o.x - u.x, o.z - u.z); };
+  const sprung = (tg, zi, h) => { const o = tg.hoehenwind(zi + 75, zi, h), u = tg.hoehenwind(zi - 75, zi, h); return Math.hypot(o.x - u.x, o.z - u.z); };
   // Zeit von Schub zu Schub: Die Luft braucht zi/w*, um die Mischungsschicht einmal zu durchlaufen (Deardorff), so lange dauert auch das Nachfüllen: morgens
   // flache Schicht, kurze schnelle Blasen (≈ 7 min), mittags 8–15 min (Georgii maß 12–15), gegen Abend lange, ruhige Schübe. Streuung und Grenzen [A]; Wind zerhackt
   const takt = (b, f, zufall) => (b.umkehr ? 40000 : klemme(Math.max(200, f.stand.zi - f.stand.zb) / Math.max(0.3, f.wStern) * mix(0.65, 1.5, zufall), 280, 1500) * (0.8 + 0.4 * b.anteil) * (0.5 + 0.5 * f.ruhig));
@@ -224,7 +224,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     c.lee += gew * drei(f.lee, n, n, ny, fx - 0.5, fy - 0.5, fz - 0.5) / 255; if (c.lee > 0.01) c.leeU = Math.max(c.leeU, drei(f.leeV, n, n, ny, fx - 0.5, fy - 0.5, fz - 0.5) / 8); c.leeN += gew * drei(f.leeS, n, n, ny, fx - 0.5, fy - 0.5, fz - 0.5) / 80;
     const gx = klemme(fx - 0.5, 0, n - 1.001), gz = klemme(fz - 0.5, 0, n - 1.001), i = gx | 0, j = gz | 0, u = gx - i, v = gz - j, q = j * n + i, zwei = (A) => (A[q] * (1 - u) + A[q + 1] * u) * (1 - v) + (A[q + n] * (1 - u) + A[q + n + 1] * u) * v;
     c.hx += gew * zwei(f.HX); c.hz += gew * zwei(f.HZ); c.hd += gew * zwei(f.HD);
-    if (y > f.y1) { const o2 = f.tag.hoehenwind(y, f.stand.zi), m = f.tag.hoehenwind(f.y1, f.stand.zi); c.u.x += gew * (o2.x - m.x); c.u.z += gew * (o2.z - m.z); }
+    if (y > f.y1) { const o2 = f.tag.hoehenwind(y, f.stand.zi, f.stand.stunde), m = f.tag.hoehenwind(f.y1, f.stand.zi, f.stand.stunde); c.u.x += gew * (o2.x - m.x); c.u.z += gew * (o2.z - m.z); }
   }
   // Schläuche, die um den Piloten infrage kommen: zweimal je Sekunde aus den ≈ 300 des Felds vorgewählt
   function vorwahl(f, p, t, merken) {
@@ -329,7 +329,10 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     // scharfe Wirbel: Rotoren im Lee und am Rand starker Bärte – dort reißt der Aufwind an der ruhigen Luft, umso wilder, je stärker er ist (Ringwirbel)
     const sx = Math.hypot(ctx.sx, W.turbulenz * BARTRAND * (S.rand * Math.min(S.rand, 5) + 0.3 * S.kern * Math.min(S.kern, 5)) / 4);
     if (sx > 0.15) { wirbel(wS, D_SCHARF, ZELLE_SCHARF, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W3); const f = sx * Math.exp(0.6 * klemme(W2.z, -2.5, 2.5) - 0.36) / sf; W1.x += f * W3.x; W1.y += f * W3.y; W1.z += f * W3.z; }
-    return { x: ctx.u.x + ctx.hang.x + S.x + sf * W1.x + gx, y: ctx.u.y + ctx.hang.y + S.y + (sf * W1.y + gy) * ctx.amBoden, z: ctx.u.z + ctx.hang.z + S.z + sf * W1.z + gz };
+    // Geschwindigkeiten in Turbulenz sind fast normalverteilt: Mehr als das Vier- bis Fünffache der Streuung kommt praktisch nicht vor, im Lee auch keine Böe, die viel stärker ist als der Wind darüber.
+    // Treffen ein kräftiges Paket und ein großer Wirbel zusammen, wird die Summe deshalb ab 3 σ weich auf 4,5 σ begrenzt
+    const bx = sf * W1.x + gx, by = sf * W1.y + gy, bz = sf * W1.z + gz, b = Math.hypot(bx, by, bz), s3 = 3 * Math.sqrt(ctx.sf ** 2 + sgw ** 2 + sx ** 2 + (W.turbulenz * 0.16 * S.oben) ** 2), zahm = b > s3 ? (s3 + 0.5 * s3 * Math.tanh((b - s3) / (0.5 * s3))) / b : 1;
+    return { x: ctx.u.x + ctx.hang.x + S.x + zahm * bx, y: ctx.u.y + ctx.hang.y + S.y + zahm * by * ctx.amBoden, z: ctx.u.z + ctx.hang.z + S.z + zahm * bz };
   };
   }
   const luft = fuehler();
@@ -347,7 +350,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const liste = schauer && f ? schauer.frontwolken(tagesZeit(t), f.stand.lcl) : []; if (!f) return liste; const tt = uhr * 3600 + t;
     for (const b of f.baerte) {
       if (!b.wolke) continue;
-      const k = klemme(Math.round((b.wolke.basis - b.h) / DZB), 1, b.n - 1), an = b.anteil * b.takt, nr0 = Math.floor((tt - b.lauf[k] + b.phase) / b.takt), wo = f.tag.hoehenwind(b.wolke.basis + 150, f.stand.zi);
+      const k = klemme(Math.round((b.wolke.basis - b.h) / DZB), 1, b.n - 1), an = b.anteil * b.takt, nr0 = Math.floor((tt - b.lauf[k] + b.phase) / b.takt), wo = f.tag.hoehenwind(b.wolke.basis + 150, f.stand.zi, f.stand.stunde);
       for (let nr = nr0; nr >= nr0 - 3; nr--) {
         const alter = tt - b.lauf[k] + b.phase - nr * b.takt, rest = 150 + 220 * streu(b.id, nr, 5) + 0.15 * (b.wolke.top - b.wolke.basis);      // zerfällt in 3–8 Minuten
         if (alter < 0 || alter > an + rest) continue;

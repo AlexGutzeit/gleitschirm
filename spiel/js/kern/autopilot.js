@@ -18,7 +18,7 @@ import { steigwert } from "./luft/schichtung.js";
 import { kronenhoehe } from "./umfeld.js";
 import { fange } from "./stoerung.js";
 
-const KN = 88, KC = 8, KARTEN = new WeakMap();      // Platzkarten: Felder je Seite, Feldgröße (m); gemeinsam für alle, die denselben Platz anfliegen
+const KN = 120, KC = 8, KARTEN = new WeakMap();      // Platzkarten: Felder je Seite, Feldgröße (m); gemeinsam für alle, die denselben Platz anfliegen
 const FAHRT = 10.8;       // m/s, Trimmgeschwindigkeit eines üblichen Schirms, für Abschätzungen
 const wink = (a) => ((a + 540) % 360 + 360) % 360 - 180, RAD = Math.PI / 180;
 
@@ -45,8 +45,8 @@ export function baueHaende() {
 }
 
 export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsinn = null, haende = true } = {}) {
-  const hand = haende ? baueHaende() : null; let dnGlatt = 0, drehGlatt = null, gasIst = 0, v = 0, vLang = 0, nickAlt = null, modus = "gleiten", seit = 0, richtung = 1, hAlt = null, i = 0, wx = 0, wz = 0, probe = 0, seite = 0, schaetz = 0, kern = null, vMax = 0, leer = 0; const spur = [];
-  const M = { modus, steigen: 0, lang: 0, kurbeln: 0, mitte: null, erwartet: 0 };
+  const hand = haende ? baueHaende() : null; let dnGlatt = 0, drehGlatt = null, gasIst = 0, v = 0, vLang = 0, nickAlt = null, modus = "gleiten", seit = 0, richtung = 1, hAlt = null, eAlt = null, i = 0, wx = 0, wz = 0, probe = 0, seite = 0, schaetz = 0, kern = null, vMax = 0, leer = 0; const spur = [];
+  const M = { modus, steigen: 0, lang: 0, kurbeln: 0, mitte: null, erwartet: 0, luft: 0 };
   /**
    * Wo sitzt der Kern? Glockenprofil an die letzten 40 s gelegt: Für jeden denkbaren Mittelpunkt im Umkreis wird ausgerechnet, wie gut ein Bart dort das
    * gemessene Steigen erklärt (kleinste Fehlerquadrate, frische Werte zählen mehr). mx, mz: Zug der Achse mit dem Wind (m/s)
@@ -75,6 +75,8 @@ export function bauePilot(S, { einstieg = 0.4, radius = 37, hoehe = null, drehsi
     drehGlatt = drehGlatt === null ? -m.drehrate : drehGlatt + (-m.drehrate - drehGlatt) * Math.min(1, dt / 0.35); const dn = dnGlatt, dreht = drehGlatt; /* rechtsherum positiv */
     const vz = hAlt === null ? 0 : (z.p.y - hAlt) / dt; hAlt = z.p.y; const vg = dreh(z.qq, z.vb);
     v += (vz - v) * Math.min(1, dt / 0.9); vLang += (vz - vLang) * Math.min(1, dt / 16); seit += dt;
+    // Trägt oder zieht die Luft? Steigen gegenüber dem Eigensinken, wie beim Vario mit Totalenergie-Ausgleich: Höhe, die nur gegen Fahrt getauscht wird, zählt nicht
+    const e = z.p.y + m.fahrt * m.fahrt / 19.62; if (eAlt !== null) M.luft += ((e - eAlt) / dt + 1.15 + 0.03 * Math.abs(dreht) - M.luft) * Math.min(1, dt / 3.5); eAlt = e;
     // Winddrift: Geschwindigkeit über Grund minus Fahrt in Blickrichtung, langsam gemittelt
     const kr = m.kurs * RAD; wx += (vg.x - Math.sin(kr) * m.fahrt - wx) * Math.min(1, dt / 8); wz += (vg.z + Math.cos(kr) * m.fahrt - wz) * Math.min(1, dt / 8);
     probe -= dt; if (probe <= 0) {
@@ -431,7 +433,7 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
     }
     return neu;
   }
-  /** Karte des Platzes (704 m, 8-m-Felder): Boden und höchstes Hindernis im Umkreis von 9 m. Wird beim Heranfliegen in Häppchen gefüllt, alle zwei Minuten neu (Bäume laden nach) */
+  /** Karte des Platzes (960 m, 8-m-Felder): Boden und höchstes Hindernis im Umkreis von 9 m. Wird beim Heranfliegen in Häppchen gefüllt, alle zwei Minuten neu (Bäume laden nach) */
   function platzkarte(l, t) {
     let K = KARTEN.get(l); if (!K || t - K.t > 120 || t < K.t) KARTEN.set(l, K = { alt: K?.da === KN * KN ? K : null, t, da: 0, x0: l.x - KN * KC / 2, z0: l.z - KN * KC / 2, boden: new Float32Array(KN * KN), oben: new Float32Array(KN * KN) });
     for (let n = 0; K.da < KN * KN && n < 250; n++, K.da++) { const x = K.x0 + (K.da % KN + 0.5) * KC, z = K.z0 + (Math.floor(K.da / KN) + 0.5) * KC; K.boden[K.da] = grund(x, z); K.oben[K.da] = Math.max(hindernis ? hindernis(x, z, 11) : -1e9, steht(x, z, 9)); }
@@ -446,16 +448,18 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
   function plane(p, jetzt, t) {
     const l = L.landen, K = platzkarte(l, t); if (!K) return null; const feld = (x, z) => { const i = Math.floor((x - K.x0) / KC), j = Math.floor((z - K.z0) / KC); return i < 0 || j < 0 || i >= KN || j >= KN ? -1 : j * KN + i; }; if (feld(p.x, p.z) < 0) return null;
     const w = wind(), dt = 0.8, sink = klemme(FAHRT * 0.76 / gleiten, 0.8, 1.35), r0 = klemme(P.zustand.dreht || 0, -20, 20), hoehe = (x, z) => { const q = feld(x, z); return q < 0 ? 1e4 : K.boden[q]; };
+    // Eine Blase am Landeplatz trägt noch ein paar Sekunden weiter, zum Boden hin immer weniger; wer das nicht einrechnet, schwebt über den Platz hinaus in die Bäume [A]
+    const trag = klemme(P.zustand.luft, -0.7, 1.5), hier = Math.max(8, p.y - K.boden[feld(p.x, p.z)]);
     const wert = (k1, T1, k2) => {
-      let { x, y, z } = p, k = jetzt, r = r0, eng = 12, gerade = 0, T = 0, q = 0;
+      let { x, y, z } = p, k = jetzt, r = r0, eng = 12, gerade = 0, T = 0, q = feld(p.x, p.z);
       for (; T < 110; T += dt) {
-        r += (klemme(wink((T < T1 ? k1 : k2) - k) * 0.6, -18, 18) - r) * 0.4; k += r * dt; const vk = FAHRT * (1 + 0.009 * Math.abs(r)); x += (Math.sin(k * RAD) * vk + w.x) * dt; z += (-Math.cos(k * RAD) * vk + w.z) * dt; y -= (sink + 0.03 * Math.abs(r)) * dt; gerade = Math.abs(r) < 4 ? gerade + dt : 0;
-        q = feld(x, z); if (q < 0) return -500 + 4 * T; const m = y - K.oben[q]; if (m < 5) return -400 + 4 * T; if (m < eng) eng = m; if (y < K.boden[q] + 0.7) break;
+        r += (klemme(wink((T < T1 ? k1 : k2) - k) * 0.6, -18, 18) - r) * 0.4; k += r * dt; const vk = FAHRT * (1 + 0.009 * Math.abs(r)); x += (Math.sin(k * RAD) * vk + w.x) * dt; z += (-Math.cos(k * RAD) * vk + w.z) * dt; y -= (sink + 0.03 * Math.abs(r) - trag * Math.exp(-T / 9) * klemme((y - K.boden[q]) / hier, 0, 1)) * dt; gerade = Math.abs(r) < 4 ? gerade + dt : 0;
+        q = feld(x, z); const m = q < 0 ? 0 : y - K.oben[q]; if (m < 1.5) return (q < 0 ? -500 : -420) + 4 * T - 0.3 * Math.hypot(x - l.x, z - l.z); if (m < eng) eng = m; if (y < K.boden[q] + 0.7) break;
       }
       const fx = Math.sin(k * RAD), fz = -Math.cos(k * RAD), rueck = w.x * fx + w.z * fz, lg = (hoehe(x + fx * 24, z + fz * 24) - hoehe(x - fx * 24, z - fz * 24)) / 48, qu = (hoehe(x - fz * 20, z + fx * 20) - hoehe(x + fz * 20, z - fx * 20)) / 40;
       const ab = Math.min(lg, (hoehe(x + fx * 60, z + fz * 60) - hoehe(x, z)) / 60);      // hinter dem Aufsetzpunkt bergab: dort schwebt er weiter
-      let s = -0.35 * Math.max(0, Math.hypot(x - l.x, z - l.z) - 12) - 500 * Math.max(0, -0.02 - ab) - 6 * rueck - 3 * Math.max(0, rueck - 1) ** 2 - 250 * Math.max(0, lg - 0.1) - 150 * Math.max(0, Math.abs(qu) - 0.08) - 15 * Math.max(0, 3 - gerade) - 5 * Math.max(0, 11 - eng) - 8 * Math.max(0, 8 - eng) - 0.15 * Math.min(T1, T);
-      for (const d of [8, 16, 24, 32, 42]) { const f = feld(x + fx * d, z + fz * d); if (f < 0 || K.oben[f] > K.boden[f] + 1) { s -= 160 - 3.4 * d; break; } }      // ausschweben
+      let s = -0.35 * Math.max(0, Math.hypot(x - l.x, z - l.z) - 12) - 500 * Math.max(0, -0.02 - ab) - 6 * rueck - 3 * Math.max(0, rueck - 1) ** 2 - 250 * Math.max(0, lg - 0.1) - 150 * Math.max(0, Math.abs(qu) - 0.08) - 15 * Math.max(0, 3 - gerade) - 5 * Math.max(0, 11 - eng) - 8 * Math.max(0, 8 - eng) - 45 * Math.max(0, 5 - eng) - 0.15 * Math.min(T1, T);
+      for (const d of [8, 16, 24, 32, 42, 54]) { const f = feld(x + fx * d, z + fz * d); if (f < 0 || K.oben[f] > K.boden[f] + 1) { s -= 175 - 3 * d; break; } }      // ausschweben
       return s;
     };
     const alt = an.plan, T0 = alt ? Math.max(0, alt.bis - t) : 0; let best = alt ? { k1: alt.k1, T1: T0, k2: alt.k2 } : { k1: jetzt, T1: 0, k2: jetzt }, w0 = wert(best.k1, best.T1, best.k2) + (alt ? 8 : 0);
@@ -501,7 +505,7 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
     if (an.ende && a < -50 && agl > 25 && !(agl < 50 && geradeausFrei(p, kf))) { an.ende = false; if (l.wiese) l.wert = -1e9; }      // darüber hinausgeschwebt: neu ansetzen bzw. eine andere Wiese
     if (steht && agl < 220) platzkarte(l, z.t); an.geplant = false;
     // Am Hang zählt auch die Höhe über dem Platz: Fällt das Gelände davor ab, hat er dort noch viel Luft unter sich, zurück zum Platz reicht sie aber nicht mehr
-    if (steht && (agl < 50 || h < 55 && d < 330) && agl > 6) { const k = plane(p, jetzt, z.t); if (k !== null) { an.geplant = true; an.ende = false; L.bremse = 0; return an.tief = k; } } else if (agl > 60 && h > 65) an.plan = null;
+    if (steht && (agl < 50 || h < 55 && d < 460) && agl > 6) { const k = plane(p, jetzt, z.t); if (k !== null) { an.geplant = true; an.ende = false; L.bremse = 0; return an.tief = k; } } else if (agl > 60 && h > 65) an.plan = null;
     if (agl < 7) return an.tief ?? kf;
     if (agl < 30 && !an.ende || an.ende && a < 20 || an.tief !== undefined && agl < 35) { L.bremse = Math.min(L.bremse, 0.2); return an.tief = heileRichtung(p, jetzt, agl, an.tief ?? (an.ende ? kf : null)); }
     an.tief = undefined; if (agl < 12) return kf;

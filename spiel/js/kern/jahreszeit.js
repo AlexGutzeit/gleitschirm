@@ -12,6 +12,9 @@
 import { glatt } from "./mathe.js";
 
 const GRENZE = {           // monat (0 = Januar, wie im Menü) → [Nordhang, Südhang] in m
+  0: [ 500,  850],         // Januar (Messung wie unten: jeder zweite Tag Schnee ab 500 m; Dezember 580 m, Februar 500 m)
+  1: [ 500,  900],         // Februar: Südhänge apern an sonnigen Tagen schon aus [A]
+  11: [ 600, 1000],        // Dezember
   2: [ 850, 1250],         // März
   3: [1250, 1650],         // April
   4: [1700, 2050],         // Mai
