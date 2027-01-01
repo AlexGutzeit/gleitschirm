@@ -66,6 +66,7 @@ const GEBIETE = { koessen: "Kössen und Chiemgau (Unterberghorn, Hochries, Kampe
   vorarlberg: "Vorarlberg und Alpstein (Andelsbuch, Bezau, Diedamskopf, Pfänder, Schnifis, Ebenalp, Hoher Kasten)",
   zentralschweiz: "Zentralschweiz und Glarnerland (Rotenflue, Stoos, Hoch-Ybrig, Andermatt, Disentis, Flims, Braunwald, Amden)",
   bernina: "Oberengadin, Bernina und Veltlin (Muottas Muragl, Corvatsch, Diavolezza, Livigno, Savognin, Puschlav, Sondrio, Comer See Nord)",
+  tessin: "Tessin, Lago Maggiore und Comer See (Bellinzona, Locarno, Monte Tamaro, Monte Lema, Monte Generoso, Misox, Laveno, Cornizzolo)",
   tauern: "Innsbruck bis Gastein (Nordkette, Stubai, Oetz, Zillertal, Gerlos, Gastein, Lungau)",
   meran: "Davos bis Meran (Klosters, Unterengadin, Reschen, Vinschgau, Sölden, Passeier, Sterzing)",
   gardasee: "Gardasee und westliches Trentino (Malcesine, Monte Baldo, Etschtal, Molveno, Paganella, Val di Sole)",

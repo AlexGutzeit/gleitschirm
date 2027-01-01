@@ -7,7 +7,8 @@ import { GEBIETE } from "./gebietsliste.mjs";
 import fs from "node:fs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
 const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`, alle = new Map();
-for (const g of ["pustertal", "grappa", "allgaeu", "tegernsee", "salzburg", "koessen", "vorarlberg", "tauern", "meran", "gardasee", "kaernten", "julisch"].filter((g) => GEBIETE.includes(g))) {
+const VORAN = ["pustertal", "grappa", "allgaeu", "tegernsee", "salzburg", "koessen", "vorarlberg", "tauern", "meran", "gardasee", "kaernten", "julisch"];      // feste Reihenfolge der ersten zwölf, alle weiteren aus der Gebietsliste
+for (const g of [...VORAN.filter((g) => GEBIETE.includes(g)), ...GEBIETE.filter((g) => !VORAN.includes(g))]) {
   const B = `${DATEN}/kacheln/${g}/`, G = JSON.parse(fs.readFileSync(B + "gebiet.json")), H = new Hoehen(G, async (p) => { const b = fs.readFileSync(B + p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); });
   const roh = JSON.parse(fs.readFileSync(`${DATEN}/quellen/osm/${g}-gipfel.json`)).elements.filter((e) => e.tags?.natural === "peak" && e.tags.name);
   let n = 0;
@@ -18,6 +19,8 @@ for (const g of ["pustertal", "grappa", "allgaeu", "tegernsee", "salzburg", "koe
     let h = -1e9; for (const a of [-60, -30, 0, 30, 60]) for (const b of [-60, -30, 0, 30, 60]) { const v = H.hoehe(w.x + a, w.z + b); if (v > h) h = v; }
     // deutscher Name zuerst (Südtirol: „Sass Rigais – …“), sonst der Teil vor dem Schrägstrich
     const name = (e.tags["name:de"] || e.tags.name).split(/ [-–/] |\//)[0].trim(); if (!(h > 0) || name.length < 3 || name.length > 28) continue;
+    // amtliche Höhe aus OSM, wenn sie zum Gelände passt: Das Gitter schneidet Spitzen ab, sonst gewinnt ein Nebengipfel (Monte Generoso 1701 m gegen Baraghetto 1694 m)
+    const amtlich = parseFloat(String(e.tags.ele || "").replace(",", ".")); if (Math.abs(amtlich - h) < 160) h = amtlich;
     alle.set(e.id, { name, lat: e.lat, lon: e.lon, h: Math.round(h), g }); n++;
   }
   console.log(g, roh.length, "Gipfel, davon neu", n); H.daten.clear();

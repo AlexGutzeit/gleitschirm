@@ -48,6 +48,7 @@ const ORTSWINDE = [
   [45.80, 10.85, 24, 2, 9, "<b>Ora:</b> Ab etwa 11 Uhr zieht kräftiger Südwind vom Gardasee herauf, bis die Sonne weg ist; früh weht der Pelér aus Norden."],
   [46.06, 8.74, 22, 3, 9, "<b>Inverna:</b> Am Nachmittag zieht Südwind über den Lago Maggiore ins Gebirge, ab Locarno als kräftiger Talwind aus Westen bis Bellinzona; nachts und früh weht die Tramontana aus Norden."],
   [46.14, 9.42, 17, 2, 9, "<b>Breva:</b> Ab etwa 11 Uhr weht Südwind vom Comer See herauf, ins Veltlin und nach Chiavenna hinein; nachts und früh kommt der Tivano aus Norden."],
+  [45.84, 10.13, 17, 3, 9, "<b>Iseosee und Val Camonica:</b> Nachmittags zieht Südwind über den See ins Tal hinauf, bei Darfo Boario um 17 km/h am Boden."],
   [46.46, 9.80, 14, 3, 9, "<b>Malojawind:</b> Im Oberengadin weht es nachmittags verkehrt herum, von Maloja talab über die Seen (um 20 km/h)."],
   [46.72, 9.55, 9, 3, 9, "<b>Lenzerheide:</b> Der Talwind aus Chur schwappt nachmittags über den Sattel nach Süden (um 20 km/h aus Nord)."],
   [46.88, 9.52, 12, 3, 9, "<b>Churer Rheintal:</b> einer der stärksten Talwinde der Ostschweiz, nachmittags um 20 km/h am Boden, Böen über 40."],

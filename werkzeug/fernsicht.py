@@ -17,7 +17,8 @@ from PIL import Image, ImageChops, ImageFilter
 
 GEBIET = sys.argv[1]; PX, N, FELD = 512, 17, 32
 DATEN = os.environ.get("GLEITSCHIRM_DATEN") or os.path.expanduser("~/.local/share/gleitschirm-daten")
-K = f"{DATEN}/kacheln/{GEBIET}"; ALLE = [GEBIET] + [g for g in ("koessen", "allgaeu", "tegernsee", "salzburg", "pustertal", "grappa", "vorarlberg", "tauern", "meran", "gardasee", "kaernten", "julisch") if g != GEBIET]
+K = f"{DATEN}/kacheln/{GEBIET}"; # alle Gebiete mit fertigen feinen Bildern (zeichnung.json schreibt farbe.py am Ende eines vollen Laufs)
+ALLE = [GEBIET] + sorted(g for g in os.listdir(f"{DATEN}/kacheln") if g != GEBIET and os.path.exists(f"{DATEN}/kacheln/{g}/zeichnung.json"))
 pruef = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest(); LISTE = f"{K}/bild-fern.json"; liste = json.load(open(LISTE)) if os.path.exists(LISTE) else {}; t0 = time.time()
 
 

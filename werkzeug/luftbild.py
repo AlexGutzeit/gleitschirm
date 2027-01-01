@@ -325,13 +325,14 @@ def maske_at(z, x, y, art):
         return Image.new("L", (512, 512), 255)
     if art == "x":
         return Image.new("L", (512, 512), 0)
-    return Image.open(f"{KACHELN}/maske/{z}/{x}/{y}.pgm").resize((512, 512), Image.BILINEAR)
+    p = f"{KACHELN}/maske/{z}/{x}/{y}.pgm"
+    return Image.open(p).resize((512, 512), Image.BILINEAR) if os.path.exists(p) else Image.new("L", (512, 512), 255)
 
 
-def weiss(bild):
+def weiss(bild, ab=244):
     """Maske der fast weißen Pixel (basemap.at füllt das Ausland weiß)."""
     r, g, b = bild.split()
-    f = lambda k: k.point(lambda v: 255 if v > 244 else 0)
+    f = lambda k: k.point(lambda v: 255 if v > ab else 0)
     return ImageChops.multiply(ImageChops.multiply(f(r), f(g)), f(b))
 
 
@@ -398,7 +399,9 @@ def kachelliste(zs):
 
 def feinbild(z, x, y, art, luts, lut_s2):
     """Orthofoto einer Kachel z13–z15 aus allen Quellen zusammengesetzt (512² RGB, Farbe noch nicht vereinheitlicht)"""
-    bild = None
+    bild = a = None
+    if art == "a" and "bayern" in QUELLEN and weiss(mosaik("bm", z, x, y), 252).filter(ImageFilter.MinFilter(9)).getbbox():
+        art = "m"                             # laut Höhenmaske ganz in Österreich, das Bild reicht aber nicht so weit: Nachbarbild mit ansehen
     if art != "a":
         a = None
         for q in reversed(QUELLEN):           # niedrigster Vorrang zuerst, die nächste deckt darüber
@@ -421,6 +424,10 @@ def feinbild(z, x, y, art, luts, lut_s2):
             band = ImageChops.subtract(at.filter(ImageFilter.MaxFilter(15)), at.filter(ImageFilter.MinFilter(15)))
             band = band.point(lambda v: 255 if v > 0 else 0)
             raus = ImageChops.multiply(weiss(bm).filter(ImageFilter.MaxFilter(3)), band)
+            # und weiter draußen: Wo basemap.at großflächig reinweiß ist und eine andere Quelle ein Bild hat, gilt das andere Bild (Lücke bei Freilassing, 500 m breit, 01.01.2027)
+            if a is not None:
+                leer = weiss(bm, 252).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.MaxFilter(27))
+                raus = ImageChops.lighter(raus, ImageChops.multiply(leer, a.point(lambda v: 255 if v == 255 else 0)))
             alpha = ImageChops.multiply(at, ImageChops.invert(raus)).filter(ImageFilter.GaussianBlur(1.5))
             bild = Image.composite(bm, bild, alpha)
     return bild

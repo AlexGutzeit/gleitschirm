@@ -193,7 +193,22 @@ def sollbilder(bed):
             bed.point([255 if v in (10, 20, 30, 90, 100) else 0 for v in range(256)])]
 
 
-def band(aus, soll, hoch, hang):
+def herbstlage(ortho, bed):
+    """Wo ist das Laub im Luftbild großflächig braun oder kahl? L-Bild 0–255 in Feldpixeln. Italiens Befliegung 2024 mischt Sommer- und Spätherbststreifen;
+    dort wird das Farbband der Wälder enger, sonst bleibt der Streifen neben dem Sommerbild stumpf und rötlich (Comer See, 01.01.2027)."""
+    wald = bed.point([255 if v == 10 else 0 for v in range(256)]).convert("L").resize(ortho.size, Image.BOX); f = ImageFilter.GaussianBlur(HERBST_WEITE)
+    r, g = [ImageMath.lambda_eval(lambda e: (e["a"] / 255.0) ** 2.2, a=ortho.getchannel(k).convert("F")) for k in (0, 1)]
+    # gewichtet nach Wald und Licht, denn im Schatten sagt der Farbton nichts
+    acht = lambda q: ImageMath.lambda_eval(lambda e: e["min"](e["q"] * 1700.0, 255.0), q=q).convert("L").filter(f).convert("F")
+    w = ImageMath.lambda_eval(lambda e: e["w"] / 255.0 * e["min"](e["g"], 0.1) * glatt(e, 0.004, 0.02, e["g"]), w=wald.convert("F"), g=g)
+    q = ImageMath.lambda_eval(lambda e: e["w"] * e["min"](e["r"] / e["max"](e["g"], 0.002), 1.5) / 1.5, r=r, g=g, w=w)
+    return ImageMath.lambda_eval(lambda e: glatt(e, 0.80, 0.98, 1.5 * e["q"] / e["max"](e["w"], 1.0)) * glatt(e, 1.5, 6.0, e["w"]) * 255.0, q=acht(q), w=acht(w)).convert("L")
+
+
+HERBST_WEITE = 6                                       # Gauß-Radius in Feldpixeln (≈ 300 m)
+
+
+def band(aus, soll, hoch, hang, herbst=None):
     """aus: drei L-Bilder (sRGB); soll: acht Bilder der Kachel (sollbilder); hoch: F Meter; hang: F 0–1 (0 = Steilwand)"""
     r, g, b = [ImageMath.lambda_eval(lambda e: e["max"]((e["a"] / 255.0) ** 2.2, 0.0004), a=c.convert("F")) for c in aus]
     helligkeit = lambda e: e["r"] * 0.2126 + e["g"] * 0.7152 + e["b"] * 0.0722
@@ -205,6 +220,9 @@ def band(aus, soll, hoch, hang):
     lr, lb1 = ln(r, g), ln(b, g)
     # Graues auf bewachsenem Grund (Weg, Fels, Kies, Dach) bleibt grau, außer im Dunkeln: dort ist Grau nur Himmelslicht im Schatten. An Steilwänden bleibt Fels Fels.
     grau = ImageMath.lambda_eval(lambda e: glatt(e, -0.36, -0.18, e["b"]) * glatt(e, -0.20, -0.06, e["r"]) * e["max"](glatt(e, 0.045, 0.09, e["y"]), 1.0 - e["h"]) * e["v"] / 255.0, b=lb1, r=lr, y=Y, v=veg, h=hang)
+    if herbst is not None:                       # F 0–1: braunes oder kahles Laub, nur Wald und nicht an Felswänden
+        eng = ImageMath.lambda_eval(lambda e: e["x"] * e["h"], x=herbst, h=hang)
+        br, bb = [ImageMath.lambda_eval(lambda e: e["b"] * (1.0 - 0.75 * e["x"]), b=q, x=eng) for q in (br, bb)]; grau = ImageMath.lambda_eval(lambda e: e["g"] * (1.0 - 0.7 * e["x"]), g=grau, x=eng)
     w = ImageMath.lambda_eval(lambda e: e["a"] / 255.0 * (1.0 - e["g"]), a=an, g=grau)
     # Abweichung x: bis zur Bandbreite unverändert, danach auslaufend auf höchstens Band + AUSLAUF
     def stauche(l, z, breite, nur_hoch=None):
@@ -477,6 +495,15 @@ def stehend(r, b):
     return ImageChops.multiply(r, ImageChops.invert(b)).point([max(0, round((v - 72) * 255 / 183)) for v in range(256)])
 
 
+def ohne_violett(aus, steht):
+    """Dunkles Moorwasser (Abtsdorfer See, Torfstiche) ist in den bayerischen Orthofotos violett. Wasser schluckt Rot am stärksten: Wo Rot und Blau über Grün liegen, dunkles Blaugrün gleicher Helligkeit"""
+    r, g, b = aus; viel = ImageChops.multiply(steht, ImageChops.subtract(ImageChops.darker(r, b), g).point([min(255, v * 42) for v in range(256)]))
+    if viel.getextrema()[1] < 40:
+        return aus
+    m = ImageMath.lambda_eval(lambda e: (e["r"] + e["g"] + e["b"]) / 3.0, r=r.convert("F"), g=g.convert("F"), b=b.convert("F"))
+    return [Image.composite(ImageMath.lambda_eval(lambda e: e["min"](e["m"] * k + 0.5, 255.0), m=m).convert("L"), c, viel) for c, k in zip(aus, (0.82, 1.02, 1.16))]
+
+
 def see_malen(aus, vor, see, z, x, y, fx, fy, w):
     """aus: drei L-Bilder nach allen Regeln; vor: dieselben vor den Regeln gegen Schatten und Blaustich. Stehendes Wasser: am Ufer vor, ab 30 m Abstand die Seefarbe"""
     p = f"{K}/wasser/{z}/{x}/{y}.png"
@@ -491,7 +518,7 @@ def see_malen(aus, vor, see, z, x, y, fx, fy, w):
         if da.getextrema()[1]:
             offen = ImageChops.multiply(ImageChops.multiply(steht, da), g.point([round(255 * min(1.0, max(0.0, (v / 255.0 - 0.15) / 0.85)) ** 0.8) for v in range(256)]))
             aus = [Image.composite(ImageMath.lambda_eval(lambda e: e["s"] + 0.5, s=s.transform((512, 512), Image.EXTENT, kasten, Image.BILINEAR)).convert("L"), a, offen) for s, a in zip(see[0], aus)]
-    return aus
+    return ohne_violett(aus, steht)
 
 
 def hat_see(z, x, y):
@@ -739,6 +766,7 @@ def main():
     # zur Kontrolle: Feld als Bild (1.0 = Grau 128)
     Image.merge("RGB", [ImageMath.lambda_eval(lambda e: e["f"] * 128, f=f).convert("L") for f in feld]).save(f"{K}/farbfeld.png")
     bed = Image.open(f"{K}/bedeckung.png")
+    herbst = herbstlage(ortho0.point(dunst_o), bed); bed_wald = bed.point([255 if v == 10 else 0 for v in range(256)])
     bed_veg = bed.point([round(255 * VEG.get(v, 0.0)) for v in range(256)])
     bed_baum = bed.point([255 if v in (10, 20) else 0 for v in range(256)])
     bed_offen = bed.point([{50: 255, 40: 180, 30: 120}.get(v, 0) for v in range(256)])
@@ -793,7 +821,8 @@ def main():
         fein = feinzeichnung(roh, mittel.transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR), teil) if mittel and schattenfeld(x // teil, y // teil) else None
         aus = schatten_heben(aus, *lage, fein)
         aus = sommergruen(gruen_entblauen(aus, hole(bed_blatt)), hole(bed_gruen), sommerziel(z, x, y))
-        aus = band(aus, [hole(q) for q in soll], hoehenbild(z, x, y, lambda m: m), hang)
+        aus = band(aus, [hole(q) for q in soll], hoehenbild(z, x, y, lambda m: m), hang,
+                   ImageMath.lambda_eval(lambda e: e["h"] * e["w"] / 65025.0, h=herbst.transform((512, 512), Image.EXTENT, (fx, fy, fx + w, fy + w), Image.BILINEAR).convert("F"), w=hole(bed_wald).convert("F")))
         aus = see_malen(aus, vor, see, z, x, y, fx, fy, w)
         Image.merge("RGB", aus).save(ziel, "JPEG", quality=84, optimize=True)
         return 1

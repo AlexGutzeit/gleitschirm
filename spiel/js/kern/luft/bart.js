@@ -67,12 +67,13 @@ export function steige(Q, z0, b0, stand, scherung = null, w0 = 0.8, grenze = 0) 
 }
 
 /**
- * Umkehrthermik: Abends fließt Kaltluft von beiden Hängen ins Tal und hebt dort die noch warme Talluft an – großflächig, ruhig, schwach.
- * Keine Fahne vom Boden (die Bodeninversion würde sie ersticken), sondern ein fester Aufbau: 900 m hoch, 300 m Radius, kern in m/s [A].
+ * Umkehrthermik: Abends fließt Kaltluft von beiden Hängen ins Tal und hebt dort die noch warme Talluft an – breit, ruhig, schwach.
+ * Keine Fahne vom Boden (die Bodeninversion würde sie ersticken), sondern ein fester Aufbau: hoch in m, 130–180 m Radius, kern (Steigen der Luft) in m/s [A].
+ * Mit diesem Radius passt der Volumenstrom zur Kaltluft der Hänge: 1,5 m/s · π · (150 m)² ≈ 105.000 m³/s, bei 2 km Abstand gut 25 m²/s je Talseite (Hangabwind 1 m/s, 25–50 m dick).
  */
-export function umkehr(z0, kern) {
-  const n = 37, V = [], R = [], wk = [];
-  for (let i = 0; i < n; i++) { const x = i / (n - 1), w = kern * Math.sqrt(Math.sin(Math.PI * Math.min(0.999, Math.max(0.001, x)))), r = 230 + 100 * x; wk.push(w); R.push(r); V.push(Math.PI * r * r * w); }
+export function umkehr(z0, kern, hoch) {
+  const n = Math.round(hoch / DZB) + 1, V = [], R = [], wk = [];
+  for (let i = 0; i < n; i++) { const x = i / (n - 1), w = kern * Math.sqrt(Math.sin(Math.PI * Math.min(0.999, Math.max(0.001, x)))), r = 130 + 50 * x; wk.push(w); R.push(r); V.push(Math.PI * r * r * w); }
   V[n - 1] = wk[n - 1] = 0;
   return { n, V, R, wk, z0, top: z0 + (n - 1) * DZB, wolke: null };
 }

@@ -230,11 +230,11 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const vx = (mix(streu(b.id, P.nr, 1), streu(b.id, P.nr + 1, 1), P.neu) - 0.5) * 0.9 * R, vz = (mix(streu(b.id, P.nr, 2), streu(b.id, P.nr + 1, 2), P.neu) - 0.5) * 0.9 * R;
     const steig = (k) => (k < 1 ? b.V[1] - b.V[0] : b.V[Math.min(b.n - 1, k)] - b.V[Math.min(b.n - 1, k) - 1]) / DZB, m = u - 0.5, dV = m < 0 ? mix(steig(i + 1), steig(i), -m) : mix(steig(i + 1), steig(i + 2), m);      // Zuwachs von Stufenmitte zu Stufenmitte
     const V = V0 * s, Vz = dV * s + V0 * am * 2 * zr / 3600, dLauf = (b.lauf[i + 1] - b.lauf[i]) / DZB;
-    return { cx: l(b.cx) + vx, cz: l(b.cz) + vz, R, V: V * P.e * gew, Vz: (Vz * P.e - V * P.de * dLauf) * gew, Vm: Vz * b.anteil * gew, dR: (b.R[i + 1] - b.R[i]) / DZB / R, ring, b, w: l(b.wk) * P.e * gew, boden: 1 - Math.exp(-hag / 20), lx: 0, lz: 0,
+    return { cx: l(b.cx) + vx, cz: l(b.cz) + vz, R, V: V * P.e * gew, Vz: (Vz * P.e - V * P.de * dLauf) * gew, Vm: Vz * b.anteil * gew, dR: (b.R[i + 1] - b.R[i]) / DZB / R, ring, b, w: l(b.wk) * P.e * gew * (b.umkehr ? 0.35 : 1), boden: 1 - Math.exp(-hag / 20), lx: 0, lz: 0,
       // Enge, kräftige Bärte drehen sich nahe am Boden (8 von 10 vermessenen, 1,4–2,7 m/s am Rand: KIT, „Thermik von A bis Z“; DHV-Magazin 251), Richtung und Stärke je Schub verschieden, nach oben läuft es aus
       dreh: b.umkehr ? 0 : klemme((2 * streu(b.id, P.nr, 5) - 1) * 0.45 * l(b.wk) * P.e, -2.5, 2.5) * (1 - glatt(250, 650, zr)) * am2(zr) * gew,
       // stößt die Blase ohne Wolke an die Sperrschicht, zerfällt sie: ruppiges oberes Ende (DHV-info 254)
-      oben: b.wolke ? 0 : glatt(b.top - 260, b.top - 60, y) };
+      oben: b.wolke || b.umkehr ? 0 : glatt(b.top - 260, b.top - 60, y) };
   }
   const am2 = (zr) => glatt(10, 60, zr);
   const S = { x: 0, y: 0, z: 0, rand: 0, kern: 0 };

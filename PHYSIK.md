@@ -216,7 +216,11 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
   Julitag rund 6 m/s im Kern) zählt zusätzliches Steigen nur noch zu 30 %, der Volumenstrom bleibt gleich (Annahme).
 - Aufwind, Zustrom und Abwindring stammen aus einer Stromfunktion und passen deshalb zusammen.
 - Unter mächtigen Wolken zieht es auf den letzten 400 m kräftiger. Wolken werfen Schatten auf ihren eigenen Auslöser.
-- Abends fließt Kaltluft von den Hängen und hebt die warme Talluft: großflächige, ruhige Umkehrthermik.
+- Abends fließt Kaltluft von den Hängen und hebt die warme Talluft: breite, ruhige Umkehrthermik. Wer vorsichtig kreist, steigt typisch mit 0,4 m/s, an
+  guten Stellen mit 0,8. Die Luft selbst steigt dort mit 1 bis 1,5 m/s, selten mit 2, denn das Eigensinken im Kreis (1,2 m/s) kommt dazu. Wie stark,
+  hängt von der Kaltluft der Hänge im Umkreis von 1,5 km ab; über weiten Talböden ist es fast nichts. Sie sammelt sich auf gut 300 m Breite über der
+  Talmitte (so passt der Volumenstrom zum Hangabwind), setzt im Juli gegen 18:30 Uhr ein, ist gegen 20 Uhr am stärksten und reicht bis knapp unter die
+  Kämme. Die Stärke stammt aus Pilotenerfahrung, nachgeflogen mit `test/umkehr_kreis.mjs`.
 
 ### Lee und Turbulenz (`turbulenz.js`)
 
@@ -309,7 +313,7 @@ Messstellen das Raster, dort überwiegt beim Talwind die eigene Rechnung.
 - Wie viel Wärme im geordneten Kern eines Barts aufsteigt, ist geschätzt und an üblichen Steigwerten der Ostalpen geeicht.
 - Rotoren sind scharfe Wirbel und Gegenströmung, keine einzelne stehende Walze.
 - Es fehlen: Wolkenstraßen, Leewellen, Gletscherwind, Seewindfront und der Unterschied zwischen nassem und dürrem Boden.
-- Geschätzt und ohne belegte Zahl: Stärke der Umkehrthermik am Abend (bis 1,1 m/s, eine reine Massenbilanz gäbe weniger), Wolkensog, Stärke der Kanten-Auslöser, Drehung am Boden.
+- Geschätzt und ohne belegte Zahl: Wolkensog, Stärke der Kanten-Auslöser, Drehung am Boden.
 
 ### Messwerte und Quellen
 

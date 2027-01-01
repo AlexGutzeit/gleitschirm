@@ -78,7 +78,7 @@ def main():
         if len(s) < MINDEST:
             break
         o, q = [median([farbe[p][0][c] for p in s]) for c in range(3)], [median([farbe[p][1][c] for p in s]) for c in range(3)]
-        f = [round(255.0 * (0.5 * (lin(o[c]) + lin(q[c]))) ** (1 / 2.2)) for c in range(3)]; hell = sum(lin(v + 1) * a for v, a in zip(q, (0.2126, 0.7152, 0.0722)))
+        f = [round(255.0 * (0.5 * (lin(o[c]) + lin(q[c]))) ** (1 / 2.2)) for c in range(3)]; f = [round(sum(f) / 3 * k) for k in (0.82, 1.02, 1.16)] if min(f[0], f[2]) > f[1] + 2 else f; hell = sum(lin(v + 1) * a for v, a in zip(q, (0.2126, 0.7152, 0.0722)))
         mx, my = s[len(s) // 2]; lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * my / G / 8192))))
         for p in s:
             k = f"{p[0] // G}/{p[1] // G}"; l = proben.setdefault(k, [])

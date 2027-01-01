@@ -20,7 +20,7 @@
 //  5. Massenerhalt: kleinste Änderung des Anfangsfelds, sodass überall gleich viel Luft hinein- wie herausströmt (Sasaki-Verfahren wie
 //     WindNinja): Potentialgleichung mit den Quellen und Senken der Hangwindschicht und der Schläuche. Stabile Luft weicht seitlich
 //     aus statt hinüber (kleineres K senkrecht). Daraus folgen Hangaufwind, Düsen, Absinken über der Talmitte am Tag, Aufsteigen am Abend.
-import { klemme, glatt } from "../mathe.js";
+import { klemme, mix, glatt } from "../mathe.js";
 import { einstrahlung, himmelslicht } from "../sonne.js";
 import { schneeAnteil } from "../jahreszeit.js";
 import { G, CP, RHO, hangOben, hangluft as hangluftBei } from "./schichtung.js";
@@ -406,11 +406,15 @@ export function rechneFeld(E) {
     return C;
   };
   const weich = (A) => { const m = Math.max(1, Math.round(700 / dx)); return kasten(kasten(A, m), m); };
-  // Umkehrthermik: wenn die Hänge abends auskühlen, aber der Tag gut geheizt hat, über dem Talgrund mit dem stärksten Kaltluftzufluss
+  // Umkehrthermik: wenn die Hänge abends auskühlen, aber der Tag gut geheizt hat, über dem Talgrund. Wie stark, entscheidet die Kaltluft der Hänge im Umkreis von 1,5 km:
+  // enge, tiefe Täler mehr, weite Talböden kaum. Maßstab ist das Vario: Wer ruhig kreist, steigt typisch mit 0,4 m/s (Erfahrungswert Alex, 01.01.2027), nach Tagen mit hoher
+  // Durchmischung auch mit 0,8 m/s. Die Luft selbst steigt um das Eigensinken schneller, also 1 bis 1,5 m/s, selten 2. Dafür reicht die Kaltluft nur, wenn sich das Steigen auf einen
+  // gut 300 m breiten Streifen über der Talmitte sammelt (bart.js). Sie reicht bis knapp unter Kammhöhe, höher hebt die einfließende Luft die Talluft nicht
   const Hf = E.stand.H ?? 100, um = nm * (1 - glatt(10, 60, Hf)) * glatt(-58, -35, Hf) * glatt(500, 1200, stand.zi - stand.zb) * (1 - glatt(4, 8, windBetrag(stand.zb + 600)));
   if (um > 0.05) {
-    const orte = [], passt = (c, mind) => { const i = c % n, j = (c - i) / n; return i > 3 && j > 3 && i < n - 4 && j < n - 4 && F.hm[c] < tal[c] + 90 && kamm[c] - tal[c] > 500 && ab.W[c] > mind; };
-    const setze = (x, z, c, id) => { const kern = 1.1 * um * glatt(8e6, 5e7, ab.W[c]); if (kern < 0.15 || orte.some((o) => Math.hypot(o.x - x, o.z - z) < 2000)) return; orte.push({ x, z }); const h = F.hm[c] + 120; baerte.push({ x, z, h, Q: ab.W[c], anteil: 0.98, bart: umkehr(h, kern), id, umkehr: true }); };
+    const haenge = new Float32Array(N), gut = mix(0.7, 1.3, glatt(1000, 2800, stand.zi - stand.zb)); for (let k = 0; k < N; k++) if (F.hm[k] > tal[k] + 60) haenge[k] = kalt[k] / (dx * dx);
+    const zufluss = kasten(haenge, Math.round(1500 / dx)), orte = [], passt = (c, mind) => { const i = c % n, j = (c - i) / n; return i > 3 && j > 3 && i < n - 4 && j < n - 4 && F.hm[c] < tal[c] + 90 && kamm[c] - tal[c] > 500 && ab.W[c] > mind; };
+    const setze = (x, z, c, id) => { const kern = 2.1 * Math.tanh(0.07 * um * gut * zufluss[c]); if (kern < 0.5 || orte.some((o) => Math.hypot(o.x - x, o.z - z) < 2000)) return; orte.push({ x, z }); const h = F.hm[c] + 120; baerte.push({ x, z, h, Q: ab.W[c], anteil: 0.98, bart: umkehr(h, kern, klemme(0.9 * (kamm[c] - tal[c]), 450, 1200)), id, umkehr: true }); };
     for (const v of E.vorher || []) if (v.umkehr) { const i = Math.floor((v.x - x0) / dx), j = Math.floor((v.z - z0) / dx); if (i > 0 && j > 0 && i < n && j < n) setze(v.x, v.z, j * n + i, v.id); }
     const k2 = []; for (let c = 0; c < N; c++) if (passt(c, 1e7)) k2.push(c);
     for (const c of k2.sort((a, b) => ab.W[b] - ab.W[a])) setze(x0 + (c % n + 0.5) * dx, z0 + (Math.floor(c / n) + 0.5) * dx, c);

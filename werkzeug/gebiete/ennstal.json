@@ -1,0 +1,233 @@
+{
+ "name": "Ennstal, Pyhrn-Priel und Gesäuse",
+ "untertitel": "Hinterstoder · Micheldorf · Liezen · Admont · Gesäuse · Niedere Tauern",
+ "ursprung": {
+  "lat": 47.58,
+  "lon": 14.37,
+  "hinweis": "Mitte der Region (bei Liezen/Pyhrnpass)"
+ },
+ "wolkenbasisPlus": 100,
+ "wolkenbasisHinweis": "ANNAHME: wie Salzburg, zwischen feuchtem Nordrand und trockenerem oberen Murtal",
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    46.7,
+    48.3
+   ],
+   "lon": [
+    13.1,
+    15.8
+   ],
+   "hinweis": "Fernsicht: Dachstein, Hohe Tauern Ost, Hochschwab, Seetaler Alpen, Alpenvorland"
+  },
+  {
+   "z": 12,
+   "lat": [
+    47.0,
+    48.15
+   ],
+   "lon": [
+    13.5,
+    15.25
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.2201,
+    47.9306
+   ],
+   "lon": [
+    13.9754,
+    14.7648
+   ],
+   "hinweis": "x 4414–4431, y 2850–2873: Totes Gebirge Ost, Pyhrn-Priel, Ennstal von Irdning bis Gesäuse, Niedere Tauern; schließt östlich an Salzburg und nördlich an Kärnten an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.2201,
+    47.9306
+   ],
+   "lon": [
+    13.9754,
+    14.7648
+   ],
+   "hinweis": "x 4414–4431, y 2850–2873: Totes Gebirge Ost, Pyhrn-Priel, Ennstal von Irdning bis Gesäuse, Niedere Tauern; schließt östlich an Salzburg und nördlich an Kärnten an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.2201,
+    47.9306
+   ],
+   "lon": [
+    13.9754,
+    14.7648
+   ],
+   "hinweis": "x 4414–4431, y 2850–2873: Totes Gebirge Ost, Pyhrn-Priel, Ennstal von Irdning bis Gesäuse, Niedere Tauern; schließt östlich an Salzburg und nördlich an Kärnten an"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Höss West (Hinterstoder)",
+   "lat": 47.66485,
+   "lon": 14.16955,
+   "richtung": "W",
+   "quelle": "skisport.com/hinterstoder (01.01.2027): Weststart an der Höss, nachmittags starker Talwind. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Höss Nord (Hinterstoder)",
+   "lat": 47.66844,
+   "lon": 14.17655,
+   "richtung": "N",
+   "quelle": "skisport.com/hinterstoder (01.01.2027): Nordstart an der Höss, nicht bei Südlagen. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Kleinerberg West (Rosenau)",
+   "lat": 47.73467,
+   "lon": 14.36564,
+   "richtung": "W",
+   "quelle": "tips.at, 16.02.2021: Sender Kleinerberg, Ost-, West- und Südstart. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Kleinerberg Süd (Rosenau)",
+   "lat": 47.73355,
+   "lon": 14.36631,
+   "richtung": "S",
+   "quelle": "tips.at, 16.02.2021: Sender Kleinerberg, Ost-, West- und Südstart. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Kleinerberg Ost (Rosenau)",
+   "lat": 47.73489,
+   "lon": 14.36931,
+   "richtung": "O",
+   "quelle": "tips.at, 16.02.2021: Sender Kleinerberg, Ost-, West- und Südstart. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Hirschwaldstein (Micheldorf)",
+   "lat": 47.88472,
+   "lon": 14.16938,
+   "richtung": "SW",
+   "quelle": "tips.at 16.02.2021 und oberoesterreich.at: Starts „Süd“ und „Hirschwaldstein“ des Vereins in Micheldorf. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Sandkogel (Oberwölz)",
+   "lat": 47.22801,
+   "lon": 14.16072,
+   "richtung": "S",
+   "quelle": "aufwind.at (31.12.2026): 1740 m, SO bis SW"
+  },
+  {
+   "name": "Pöls",
+   "lat": 47.24062,
+   "lon": 14.59247,
+   "richtung": "S",
+   "quelle": "aufwind.at (31.12.2026): 1190 m, SO bis SW"
+  },
+  {
+   "name": "Lahngangkogel (Kaiserau)",
+   "lat": 47.52805,
+   "lon": 14.50717,
+   "richtung": "W",
+   "quelle": "ANNAHME: beliebter Wiesenberg über der Kaiserau bei Admont. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Riesneralm (Donnersbachwald)",
+   "lat": 47.37032,
+   "lon": 14.09349,
+   "richtung": "O",
+   "quelle": "ANNAHME: Schiberg, im Tourismusverzeichnis bei den Flugbergen der Region genannt. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Frauenkar (Wurzeralm)",
+   "lat": 47.65227,
+   "lon": 14.26,
+   "richtung": "O",
+   "quelle": "ANNAHME: Schihang über der Wurzeralm. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Hinteregg (Liezen)",
+   "lat": 47.60674,
+   "lon": 14.20302,
+   "richtung": "S",
+   "quelle": "ANNAHME: Almwiesen über Weißenbach bei Liezen. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Lachtal Süd",
+   "lat": 47.23871,
+   "lon": 14.35471,
+   "richtung": "S",
+   "quelle": "ANNAHME: freier Südhang unter dem Schigebiet Lachtal. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Hinterstoder",
+   "lat": 47.69883,
+   "lon": 14.15125,
+   "quelle": "OSM: Windsack – Landeplatz Paragleiter; große Wiese neben dem Gemeindeamt"
+  },
+  {
+   "name": "Roßleithen (Villa Sonnwend)",
+   "lat": 47.73506,
+   "lon": 14.3258,
+   "quelle": "tips.at, 16.02.2021: Landung bei der Villa Sonnwend. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Micheldorf",
+   "lat": 47.88736,
+   "lon": 14.13313,
+   "quelle": "ANNAHME nahe Treffpunkt Weißenhof. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Sankt Peter am Kammersberg (Sandkogel)",
+   "lat": 47.18511,
+   "lon": 14.18352,
+   "quelle": "aufwind.at (31.12.2026): 815 m"
+  },
+  {
+   "name": "Pöls",
+   "lat": 47.22911,
+   "lon": 14.59178,
+   "quelle": "aufwind.at (31.12.2026): 790 m"
+  },
+  {
+   "name": "Kaiserau",
+   "lat": 47.52849,
+   "lon": 14.48103,
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Admont",
+   "lat": 47.57586,
+   "lon": 14.46112,
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Donnersbachwald",
+   "lat": 47.37445,
+   "lon": 14.1212,
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Spital am Pyhrn",
+   "lat": 47.66561,
+   "lon": 14.33868,
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Wurzeralm",
+   "lat": 47.65033,
+   "lon": 14.2884,
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  },
+  {
+   "name": "Weißenbach bei Liezen",
+   "lat": 47.56602,
+   "lon": 14.20432,
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+  }
+ ]
+}
