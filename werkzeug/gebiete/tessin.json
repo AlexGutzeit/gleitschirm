@@ -327,6 +327,66 @@
    "lat": 45.92792,
    "lon": 8.97907,
    "quelle": "OSM (Auszug 28.–30.12.2026): „Laube“"
+  },
+  {
+   "name": "Motto (Bleniotal)",
+   "lat": 46.43134,
+   "lon": 8.96115,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Cannobio, Wiese am Cannobino",
+   "lat": 46.06078,
+   "lon": 8.69073,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Laveno – Cittiglio (Icaro 2000)",
+   "lat": 45.89715,
+   "lon": 8.63873,
+   "quelle": "https://icaro2000.com/Atterraggio/Atterraggio.htm (01.01.2027): 3 ha, zwischen Laveno und Cittiglio"
+  },
+  {
+   "name": "Lostallo (Misox)",
+   "lat": 46.30109,
+   "lon": 9.18163,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Mendrisio (Alpe del Caviano)",
+   "lat": 45.85502,
+   "lon": 8.96819,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Ronago (Monte Bisbino)",
+   "lat": 45.82563,
+   "lon": 8.99047,
+   "quelle": "Landung Ronago, Val Mulini (Notiz vom 31.12.2026); die genaue Wiese ist ANNAHME nach Luftbild (01.01.2027)"
+  },
+  {
+   "name": "Boffalora (Lanzo d'Intelvi)",
+   "lat": 45.9704,
+   "lon": 9.0254,
+   "quelle": "https://valleintelviturismo.it/en/?p=22698 nennt Boffalora; Wiese neben dem Hubschrauberplatz am Luftbild (01.01.2027)"
+  },
+  {
+   "name": "Castiglione d'Intelvi (Capanna Bruno)",
+   "lat": 45.9574,
+   "lon": 9.0826,
+   "quelle": "ANNAHME: Hangwiese am Luftbild gesucht (01.01.2027); die Seite valleintelviturismo.it nennt „Capanne Sparse“ ohne Koordinaten"
+  },
+  {
+   "name": "Cesana Brianza, Wiese am Pusiano-See",
+   "lat": 45.81119,
+   "lon": 9.29481,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Novazzano, Wiesen am Wald",
+   "lat": 45.83644,
+   "lon": 8.99199,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
   }
  ]
 }
