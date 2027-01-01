@@ -152,7 +152,7 @@ export function hangOben(st, h) {
  *  (Feuchte fällt in der freien Luft auf rund 2500 m Höhe auf ein Drittel), die Basis liegt dort entsprechend höher */
 export function hangluft(st, h) {
   const o = hangOben(st, h); if (o <= st.zi + 1) return st; const t = st.theta(o);
-  return { ...st, zi: o, lcl: st.zb + 125 * Math.max(0, t - 0.0098 * st.zb + 0.7 - st.taupunkt + 14.5 * Math.max(0, h - st.zi) / 2500), theta: (y) => (y < o ? Math.max(t, st.theta(y)) : st.theta(y)) };
+  return { ...st, zi: o, lcl: st.gemessen ? st.lcl : st.zb + 125 * Math.max(0, t - 0.0098 * st.zb + 0.7 - st.taupunkt + 14.5 * Math.max(0, h - st.zi) / 2500), theta: (y) => (y < o ? Math.max(t, st.theta(y)) : st.theta(y)) };
 }
 /** Quellwolken: 0 keine, 1 einzelne kleine, 2 gut entwickelte; luft: Luft über dem Hang (hangluft), sonst die des Tals */
 export function wolkenArt(st, luft = st) { const d = luft.zi - luft.lcl; return steigwert(st) < 0.3 || d < -240 ? 0 : d < -130 ? 1 : 2; }

@@ -1,7 +1,7 @@
 // platz.js – Speicherplatz auf diesem Gerät (Idee Alex, 30.12.2026): keine feste Begrenzung; wird es zu viel, sagt das Spiel Bescheid. Dann kann man Flüge löschen (vorher als Datei sichern)
 // oder das gespeicherte Gelände, das sich jederzeit neu laden lässt. Im Flug stört nichts, der Hinweis kommt erst im Hauptmenü.
 // Wie viel ein Gerät hergibt, sagt der Browser (navigator.storage.estimate, für alle Seiten derselben Adresse zusammen und nur ungefähr).
-import { vorrat } from "./welt/vorrat.js";
+import { vorrat } from "./welt/vorrat.js"; import { wetterspeicher } from "./wetterabruf.js";
 // Gebiete einzeln (Wunsch Alex, 30.12.2026: „oft geflogene behalten und nur mal ausprobierte wieder löschen“): je Gebiet Größe, eigene Flüge, „Schützen“ und „Löschen“. Nichts verschwindet von selbst; geschützte Gebiete lässt „Alle löschen“ stehen (hieß zuerst „Behalten“, das verstand Alex als Pflicht).
 // Gespeichert ist je Gebiet nur, was man überflogen hat, nicht das ganze Gebiet.
 const KNAPP = 0.8, REST = 300e6, WIEDER = 3 * 864e5, MERKER = "gleitschirm.platzSpaeter", BEHALTEN = "gleitschirm.behalten", LOHNT = 20e6;
@@ -21,9 +21,9 @@ export function installierePlatz({ ort, feld, liste, zahl: kurz, flaechen, gebie
   const behalten = liesBehalten();
   const text = ort.querySelector("b"), info = feld.querySelector("p"), k = (w, art) => w.querySelector(`[data-${art}]`); let stand = null, offen = false, arbeitet = false; const wartend = [];      // Flüge, die nicht mehr hineinpassten: { noch, datei }
   async function messe() {
-    const [e, f, g] = await Promise.all([navigator.storage?.estimate?.().catch(() => null), speicher.groesse().catch(() => ({ n: 0, bytes: 0 })), gelaendeImSpeicher().catch(() => ({ n: 0, bytes: 0, grund: 0, je: new Map() }))]), je = await jeGebiet(g).catch(() => []);
+    const [e, f, g, w] = await Promise.all([navigator.storage?.estimate?.().catch(() => null), speicher.groesse().catch(() => ({ n: 0, bytes: 0 })), gelaendeImSpeicher().catch(() => ({ n: 0, bytes: 0, grund: 0, je: new Map() })), wetterspeicher()]), je = await jeGebiet(g).catch(() => []);
     const rest = je.filter((q) => !behalten.has(q.id)); g.frei = { n: rest.reduce((a, q) => a + q.n, 0), bytes: rest.reduce((a, q) => a + q.bytes, 0) };
-    return stand = { je, belegt: e?.usage ?? 0, grenze: e?.quota ?? 0, fluege: f, gelaende: g };
+    return stand = { je, belegt: e?.usage ?? 0, grenze: e?.quota ?? 0, fluege: f, gelaende: g, wetter: w };
   }
   /** eine Zeile je Gebiet: Größe, dort gestartete Flüge, letzter Flug. Ordner, die es im Spiel nicht mehr gibt, stehen zusammen in einer */
   async function jeGebiet(g) {
@@ -58,7 +58,7 @@ export function installierePlatz({ ort, feld, liste, zahl: kurz, flaechen, gebie
     if (offen && !arbeitet) { text.textContent = wartend.length ? (wartend.length > 1 ? `${wartend.length} Flüge passen` : "Dein letzter Flug passt") + " nicht mehr auf dieses Gerät. Schaffe Platz oder sichere als Datei." : `Der Speicher auf diesem Gerät wird knapp: ${gross(s.belegt)} von ${gross(s.grenze)} belegt.${haelt ? " Geschützte Gebiete bleiben." : ""}${L.bytes >= LOHNT ? "" : " Flüge kannst du vor dem Löschen als Datei sichern."}`;
       k(ort, "gelaende").hidden = L.bytes < LOHNT; k(ort, "gelaende").textContent = `${haelt ? "Übriges Gelände" : "Gelände"} löschen (${gross(L.bytes)})`; k(ort, "buch").hidden = !F.n && !wartend.length; k(ort, "buch").textContent = wartend.length ? "Als Datei sichern" : "Flüge löschen"; }
     if (arbeitet) return;
-    info.innerHTML = `${G.n ? `<b>${gross(G.bytes)} geladen.</b> Dort fliegst du ohne neue Daten, auch ganz ohne Netz. Auf der 3D-Karte ist es grün umrandet. Es bleibt, bis du es löschst; „Schützen“ nimmt ein Gebiet von „Alle löschen“ aus.` : "<b>Noch kein Gelände geladen.</b> Es kommt beim Fliegen von selbst dazu."}<br><span>${G.grund ? `Dazu ${gross(G.grund)} für Menü und 3D-Karte. ` : ""}${F.n ? `${F.n === 1 ? "1 Flug" : `${F.n} Flüge`} im Flugbuch (${gross(F.bytes)}).` : "Noch keine Flüge im Flugbuch."}${s.grenze ? ` Der Browser erlaubt bis ${gross(s.grenze)}, belegt sind ${gross(s.belegt)}.` : ""}</span>`;
+    info.innerHTML = `${G.n ? `<b>${gross(G.bytes)} geladen.</b> Dort fliegst du ohne neue Daten, auch ganz ohne Netz. Auf der 3D-Karte ist es grün umrandet. Es bleibt, bis du es löschst; „Schützen“ nimmt ein Gebiet von „Alle löschen“ aus.` : "<b>Noch kein Gelände geladen.</b> Es kommt beim Fliegen von selbst dazu."}<br><span>${G.grund ? `Dazu ${gross(G.grund)} für Menü und 3D-Karte. ` : ""}${s.wetter?.bytes ? `Gemerktes Wetter echter Tage: ${gross(s.wetter.bytes)}, räumt sich selbst auf. ` : ""}${F.n ? `${F.n === 1 ? "1 Flug" : `${F.n} Flüge`} im Flugbuch (${gross(F.bytes)}).` : "Noch keine Flüge im Flugbuch."}${s.grenze ? ` Der Browser erlaubt bis ${gross(s.grenze)}, belegt sind ${gross(s.belegt)}.` : ""}</span>`;
     zeigeGebiete(); k(feld, "gelaende").hidden = !L.n || s.je.length < 2; k(feld, "gelaende").textContent = haelt ? `Alle übrigen löschen (${gross(L.bytes)})` : `Alle löschen (${gross(L.bytes)})`; k(feld, "buch").hidden = !F.n;
   }
   async function raeume() {

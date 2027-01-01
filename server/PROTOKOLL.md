@@ -9,24 +9,27 @@ Auch die Luft rechnet jeder selbst, sie kommt aber überall gleich heraus (`spie
 
 - Uhrzeit und Wetter gibt die Runde vor, die Uhr läuft in Echtzeit ab dem Eröffnen (`uhr`).
 - Das Strömungsfeld entsteht in festen Kacheln von 4 km und zu festen Zeiten (alle 120 s); an den Kachelgrenzen wird weich überblendet.
+- Ein Feld hängt nur von seiner Kachel und seiner Zeitstufe ab, nie davon, welche Felder ein Rechner vorher schon gerechnet hat. Was es vom vorigen Zustand braucht (Ablösestellen, Schatten der
+  Wolken), kommt aus einem „Vorlauf“ derselben Kachel, der alle zehn Minuten neu entsteht. Wer später einsteigt, kommt damit auf dieselben Zahlen.
 - Kennung, Takt und Phase eines Barts folgen aus seinem Ort und der Kennung der Runde (`seed`). Wer eine Ablösestelle zuerst findet, meldet sie (`baerte`); die
-  erste Meldung gilt. Gerechnet wird immer mit den Stellen aus früheren Zeitstufen, damit es auf die Laufzeit der Meldung nicht ankommt.
+  erste Meldung gilt, und zwar ab der nächsten Zeitstufe, zu der sie mit 10 s Reserve bei allen angekommen ist (`stufe`; Stellen außerhalb der eigenen Kachel eine Stufe später).
+- Eine Wolke gehört der Kachel, in der ihr Bart steht. Die Kacheln ringsum rechnet jeder im Leerlauf mit, damit auch dort alle dieselben Wolken sehen. Blitze folgen aus Zelle und Alter des Schauers.
 - Böen sind für jeden Schirm eigene (wie draußen), ihre Stärke ist gleich.
 
-Prüfung: `test/gemeinsam.mjs` (zwei Rechner, einer kommt später dazu) und `test/runde.mjs` (zwei Browser).
+Prüfung: `test/gleicheluft.mjs` (fünf Rechner, vier davon steigen später ein; Prüfsumme jedes Felds), `test/gemeinsam.mjs` (zwei Rechner, einer kommt später dazu) und `test/runde.mjs` (zwei Browser).
 
 ## Nachrichten (JSON)
 
 | vom Browser | Bedeutung |
 |---|---|
 | `liste {v}` | Runden mitlesen; `v` ist der Stand des Protokolls |
-| `erstelle {name, runde?, gebiet, ort, wetter, bots, offen, kraft}` | Runde eröffnen; `kraft` 1 (Handy) oder 2 (Rechner): Anteil an den Bots |
+| `erstelle {name, runde?, gebiet, ort, wetter, bots, offen, kraft}` | Runde eröffnen; `kraft` 1 (Handy) oder 2 (Rechner): Anteil an den Bots. `wetter` darf `datum` (JJJJ-MM-TT) enthalten: Dann fliegen alle im echten Wetter dieses Tages, jeder Browser holt es selbst |
 | `anfragen {runde, name, kraft}` / `zuruecknehmen` | mitfliegen; ist die Runde `offen`, sofort |
 | `antwort {id, ja}`, `offen {an}` | nur wer die Runde leitet |
 | `zurueck {schluessel}` | nach einem Abriss auf den alten Platz (120 s lang) |
 | `flieger {neu: [{k, schirm, bot, farben, helm, jacke, ab}]}`, `fort {k: […]}` | Schirme an- und abmelden; `k` 0 ist der eigene, 1–31 sind Bots; `ab`: neuer Flug, die Spur beginnt von vorn |
 | `rechnet {an}` | gelandet: übernimmt keine Bots mehr |
-| `baerte {neu: [[id, x, z, h, umkehr, stufe, takt], …]}` | neue Ablösestellen |
+| `baerte {neu: [[id, x, z, h, umkehr, stufe, takt], …]}` | neue Ablösestellen; `stufe`: letzte Zeitstufe, für die sie noch nicht gilt |
 | `funk {text}`, `uhr {c}`, `verlasse` | |
 
 Zurück kommen `runden`, `drin` (alles zum Einsteigen), `piloten`, `flieger`, `fort`, `anteil`, `baerte`, `anfrage`, `anfrageWeg`, `warte`, `absage`, `funk`, `melde`, `uhr`, `vorbei`, `fehler`.

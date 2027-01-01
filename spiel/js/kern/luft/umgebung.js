@@ -1,6 +1,7 @@
 // umgebung.js – stellt die Eingabe für das Strömungsfeld (feld.js) zusammen: Geländehöhen, Bodenwärme, Talwind, Tagesgang der Luft.
 // Lädt die nötigen Kacheln nach. Ohne three.js (läuft auch in Node).
 import { baueTag, hypsometrie } from "./schichtung.js";
+import { baueEchtTag, talfaktor } from "../wetter/tagesgang.js";
 import { klemme, glatt } from "../mathe.js";
 
 const FELD = 64;                         // Felder je Bodenkachel (Stufe 12, ≈ 104 m)
@@ -74,13 +75,15 @@ export function tagUm(H, x, z, wahl, stufe = 12, schritt = 400) {
   const L = [], r = 8000; for (let b = -r; b <= r; b += schritt) for (let a = -r; a <= r; a += schritt) { const h = H.hoehe(x + a, z + b, stufe); if (h > -400) L.push(h); }
   L.sort((a, b) => a - b);
   const g = H.weltZuGeo(x, z);
+  // echter Tag: aus Messwerten, wenn es am Ort welche gibt (sonst das eingestellte Wetter)
+  const mess = wahl.echt?.ort(x, z); if (mess) return baueEchtTag({ lat: g.lat, lon: g.lon, x: mess.x, z: mess.z, talboden: L.length ? L[Math.floor(L.length * 0.04)] : 600, hypso: hypsometrie(L), ...wahl });
   return baueTag({ lat: g.lat, lon: g.lon, talboden: L.length ? L[Math.floor(L.length * 0.04)] : 600, hypso: hypsometrie(L), ...wahl });
 }
 
 /** Eingabe für rechneFern: 48 km im 750-m-Raster, auf 6 km eingerastet (alle Rechner einer Runde bekommen dasselbe); null, wenn ringsum zu wenig Gelände da ist */
 export const fernOrt = (x, z) => ({ cx: Math.round(x / 6000) * 6000, cz: Math.round(z / 6000) * 6000 });
 export async function fernEingabe({ H, x, z, uhr, wahl }) {
-  const { cx, cz } = fernOrt(x, z), n = 64, dx = 750, dy = 150, x0 = cx - n * dx / 2, z0 = cz - n * dx / 2, e = n + 1, stufe = Math.max(11, H.zMin); await H.ladeUm(cx, cz, n * dx / 2 + 400, stufe);
+  const { cx, cz } = fernOrt(x, z), n = 64, dx = 750, dy = 150, x0 = cx - n * dx / 2, z0 = cz - n * dx / 2, e = n + 1, stufe = Math.max(11, H.zMin); await Promise.all([H.ladeUm(cx, cz, n * dx / 2 + 400, stufe), H.ladeUm(cx, cz, 8200, 12), wahl.echt?.ladeUm(cx, cz, 35000)]);      // Stufe 12 für tagUm: sonst hinge der Tag davon ab, was zufällig schon geladen ist
   const ecken = new Float32Array(e * e).fill(NaN); let da = 0, summe = 0;
   for (let j = 0; j < e; j++) { if (typeof window !== "undefined" && j % 8 === 7) await new Promise((r) => setTimeout(r)); for (let i = 0; i < e; i++) { let s = 0, m = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const h = H.hoehe(x0 + i * dx + a * 250, z0 + j * dx + b * 250, stufe); if (h > -400) { s += h; m++; } } if (m) { ecken[j * e + i] = s / m; da++; summe += s / m; } } }
   if (da < 0.45 * e * e) return null;
@@ -98,11 +101,11 @@ export function fernAusschnitt(f, x0, z0, breit) {
 
 const tabelle = (f, y0, dy, n) => Float32Array.from({ length: n }, (_, i) => f(y0 + i * dy));
 
-/** Eingabe für rechneFeld rund um (x, z); wahl: { monat, thermik, wind (m/s), windRichtung, bezugHoehe, schneePlus }, uhr: Ortszeit in Stunden;
+/** Eingabe für rechneFeld rund um (x, z); wahl: { monat, thermik, wind (m/s), windRichtung, bezugHoehe, schneePlus, echt (Messwerte eines Tages, wetter/echt.js) }, uhr: Ortszeit in Stunden;
  *  vorher: Schläuche des letzten Felds (bleiben, wo sie sind, solange sie genug Wärme bekommen), wolkenZeit: Quellwolken zu mehreren Zeiten (werfen Schatten auf den Boden, siehe feld.js) */
 export async function eingabe({ H, daten, x, z, uhr, wahl, vorher = null, wolkenZeit = null, fern = null, n = 96, dx = 125, dy = 75, runden = 60 }) {
   const raster = 8 * dx, x0 = Math.round((x - n * dx / 2) / raster) * raster, z0 = Math.round((z - n * dx / 2) / raster) * raster, r = n * dx / 2 + 400;
-  await Promise.all([H.ladeUm(x0 + n * dx / 2, z0 + n * dx / 2, Math.max(r, 8200), 12), daten.ladeUm(x0 + n * dx / 2, z0 + n * dx / 2, r)]);
+  await Promise.all([H.ladeUm(x0 + n * dx / 2, z0 + n * dx / 2, Math.max(r, 8200), 12), daten.ladeUm(x0 + n * dx / 2, z0 + n * dx / 2, r), wahl.echt?.ladeUm(x0 + n * dx / 2, z0 + n * dx / 2, 35000)]);
   const e = n + 1, ecken = new Float32Array(e * e), boden = new Uint8Array(n * n), boden2 = new Uint8Array(n * n), boden3 = new Uint8Array(n * n), tal = new Uint8Array(n * n * 4), t = [0, 0, 0, 0];
   // läuft im Vordergrund: alle paar Zeilen kurz abgeben, sonst ruckelt das Bild (am Handy ≈ 0,2 s am Stück)
   const luftholen = typeof window === "undefined" ? null : () => new Promise((r) => setTimeout(r));
@@ -119,13 +122,14 @@ export async function eingabe({ H, daten, x, z, uhr, wahl, vorher = null, wolken
   } }
   if (luftholen) await luftholen();
   let talgross = 0; for (let k = 0; k < n * n; k += 7) { const g = glatt(900, 1600, tal[k * 4 + 3] * 10) * glatt(3, 5.5, Math.hypot(tal[k * 4] - 128, tal[k * 4 + 1] - 128) / 14); if (g > talgross) talgross = g; }      // großes Haupttal in der Nähe?
-  const tag = tagUm(H, x0 + n * dx / 2, z0 + n * dx / 2, { ...wahl, talgross }), st = tag.stand(uhr);
+  if (luftholen) await luftholen();
+  const mx = x0 + n * dx / 2, mz = z0 + n * dx / 2, tag = tagUm(H, mx, mz, { ...wahl, talgross, gemessen: wahl.echt && ((utc) => talfaktor(wahl.echt.M, daten, mx, mz, utc)) }), st = tag.stand(uhr); if (luftholen) await luftholen();
   const { theta, temperatur, ...rest } = st;
   const E = {
     n, dx, dy, x0, z0, ecken, boden, boden2, boden3, tal, runden, ring: 0.65, sonne: tag.sonne(uhr).richtung, sonneFrueher: tag.sonne(uhr - 1.5).richtung, schnee: tag.schnee, monat: wahl.monat,
     stand: { ...rest, thetaTab: { y0: 0, dy: 25, v: tabelle(theta, 0, 25, 240) } }, talwind: st.talwind,
     wind: { x: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi, uhr).x, 0, 100, 60) }, z: { y0: 0, dy: 100, v: tabelle((y) => tag.hoehenwind(y, st.zi, uhr).z, 0, 100, 60) } },
-    bewoelkung: 0.45 * glatt(-100, 900, st.zi - st.lcl), vorher, wolkenZeit, fern: fern && fernAusschnitt(fern, x0, z0, n * dx),
+    bewoelkung: tag.echt ? 0 : 0.45 * glatt(-100, 900, st.zi - st.lcl), licht: tag.echt ? wahl.echt.lichtfeld(x0, z0, n, dx, uhr, st) : null, vorher, wolkenZeit, fern: fern && fernAusschnitt(fern, x0, z0, n * dx),
   };
   Object.defineProperty(E, "tag", { value: tag, enumerable: false });      // nur hier im Vordergrund brauchbar (Funktionen gehen nicht zum Arbeiter)
   return E;

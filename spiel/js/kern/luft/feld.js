@@ -306,7 +306,7 @@ export function rechneFeld(E) {
     const speicher = klemme(0.10 + 0.28 * wald + 0.35 * glatt(0.36, 0.42, w), 0, 0.4);     // Wald und Fels geben Wärme verzögert ab
     waermeAnteil(E.boden[k], E.boden2?.[k] || 0, E.boden3?.[k] || 0, F.hm[k], E.monat ?? 6, E.stand.jahrF, WA);
     // nachmittags verdunstet der Bewuchs immer mehr: Über Talwiesen kippt der Wärmestrom schon gegen 17 Uhr, über Wald, Fels und an Südhängen erst gegen 19–20 Uhr (i-Box; Riviera-Projekt)
-    const voll = (I1[k] * (1 - speicher) + I0[k] * speicher) * (WA[0] * (1 - 0.6 * nm) + WA[1] * (1 - 0.18 * nm)) * (1 - schnee * (0.9 - 0.55 * wald)) * (1 - truebe); let H = voll - 32 - 30 * nm;
+    const voll = (I1[k] * (1 - speicher) + I0[k] * speicher) * (WA[0] * (1 - 0.6 * nm) + WA[1] * (1 - 0.18 * nm)) * (1 - schnee * (0.9 - 0.55 * wald)) * (1 - truebe) * (E.licht ? E.licht[k] : 1); let H = voll - (32 + 30 * nm) * (E.licht ? 0.4 + 0.6 * Math.min(1, E.licht[k]) : 1);
     // Setzt der Talwind ein, bringt er kühlere Luft über den Talboden: Mittagsflaute bis zu einer Stunde (DHV-info 170, 192)
     if (einsatz > 0 && H > 0 && E.tal[k * 4 + 3]) H *= 1 - 0.55 * einsatz * glatt(1, 3, Math.hypot(E.tal[k * 4] - 128, E.tal[k * 4 + 1] - 128) / 14) * (1 - glatt(60, 220, F.hm[k] - E.tal[k * 4 + 2] * 16));
     if (flecken) {

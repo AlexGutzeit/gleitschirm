@@ -12,6 +12,9 @@ import { rauschGLSL } from "./rauschen.js";
 import { zufall, glatt, klemme } from "../kern/mathe.js";
 
 const SCHEIBEN = 4, ZELLEN = 16, TROPFEN = 900, FALL = 7.5;
+const BLITZTAKT = 40;      // s: im Mittel ein Blitz je hoher Zelle
+/** fester Zufall 0 … 1 aus Zelle, Zeitfenster und Zweck */
+const wuerfel = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const SCHAUER_AB = 1500;            // m Wolkenhöhe, ab der eine Wolke als Schauerwolke gilt (dunkle Unterseite, wolken.js)
 
 /** Fester Wurf 0…1 zu Saat und Nummer. Bauschen würfeln nie der Reihe nach: Käme einer dazu, bekämen alle folgenden andere Werte und die ganze Wolke spränge um */
@@ -122,10 +125,10 @@ void main() {
 const TROPFEN_FRAG = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
-uniform vec3 himmelFarbe; uniform vec3 dunstFarbe; varying float vA;
+uniform vec3 himmelFarbe; uniform vec3 dunstFarbe; uniform float weiss; varying float vA;
 void main() {
   #include <logdepthbuf_fragment>
-  gl_FragColor = vec4(himmelFarbe * 0.9 + dunstFarbe * 0.95, vA);
+  gl_FragColor = vec4((himmelFarbe * 0.9 + dunstFarbe * 0.95) * (1.0 + 0.5 * weiss), vA);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -171,7 +174,7 @@ export class Wetterbild {
     // Tropfen
     const t = new THREE.InstancedBufferGeometry(), z = zufall(99); t.setIndex([0, 1, 2, 0, 2, 3]); t.setAttribute("position", g.attributes.position);
     instanz(t, "iSaat", Float32Array.from({ length: TROPFEN * 3 }, z), 3, false); t.instanceCount = 0;
-    this.tropfen = netz(t, TROPFEN_VERT, TROPFEN_FRAG, { himmelFarbe: L.himmelFarbe, dunstFarbe: L.dunstFarbe, weg: { value: new THREE.Vector3() }, strich: { value: new THREE.Vector3(0, -0.1, 0) }, punkt: { value: new THREE.Vector2() }, dichte: { value: 0.3 } }, 8);
+    this.tropfen = netz(t, TROPFEN_VERT, TROPFEN_FRAG, { himmelFarbe: L.himmelFarbe, dunstFarbe: L.dunstFarbe, weg: { value: new THREE.Vector3() }, strich: { value: new THREE.Vector3(0, -0.1, 0) }, punkt: { value: new THREE.Vector2() }, dichte: { value: 0.3 }, weiss: { value: 0 } }, 8);
     // Nebel
     const e = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(2, 2); e.index = p.index; e.setAttribute("position", p.attributes.position);
     instanz(e, "iEbene", new Float32Array([140, 1, 45, 0.55, 16, 0.2]), 2, false); e.instanceCount = 3;
@@ -180,8 +183,8 @@ export class Wetterbild {
   }
 
   leeren() {
-    this.regen = this.nebel = this.duester = 0; this.neu = true; this.blitz.value.w = 0; this.blitzT = -1; this.blitzNaechste = 0; this.donner = null;
-    for (const m of [this.schleier, this.tropfen, this.dunst]) m.visible = false; this.wolken.mesh.visible = true; this.himmel.trueb(0, 0);
+    this.regen = this.nebel = this.duester = this.schnee = this.prasseln = 0; this.licht = 1; this.ueber = 3; this.weg = { x: 0, z: 0 }; this.oben = null; this.himmelT = 0; this.bedeckt = false; this.neu = true; this.blitz.value.w = 0; this.blitzT = -1; this.blitzNr = new Map(); this.donner = null;
+    for (const m of [this.schleier, this.tropfen, this.dunst]) m.visible = false; this.wolken.mesh.visible = true; this.himmel.bedecke(1); this.himmel.trueb(0, 0);
   }
 
   /** je Bild. atmo, t: Luft und Flugzeit; kam: Kamera; wind: Wind am Piloten; breite: Bildpunkte { b, h } */
@@ -192,9 +195,16 @@ export class Wetterbild {
     // unter und neben einer Schauerwolke fehlt auch viel Himmelslicht
     let dunkel = 0; for (const c of Z) dunkel = Math.max(dunkel, c.dichte * (1 - 0.8 * c.aus) * glatt(600, 3000, c.hub) * (1 - glatt(1.0 * c.R, 4.5 * c.R, Math.hypot(k.x - c.x, k.z - c.z)))); if (k.y > basis) dunkel *= 1 - glatt(basis, basis + 2500, k.y);
     this.duester += (dunkel - this.duester) * (this.neu ? 1 : nah);
-    this.himmel.trueb(this.regen, this.duester);
+    // Schichtwolken, dazu Schnee statt Regen, wo es kalt genug ist (Übergang um 1 °C)
+    const jetzt = performance.now(); if (this.neu || jetzt - this.himmelT > 1500) { this.himmelT = jetzt; this.oben = atmo.himmelBei?.(k, t) ?? null; }
+    const B = this.oben, licht = B ? B.licht : 1; this.licht += (licht - this.licht) * (this.neu ? 1 : 1 - Math.exp(-dt / 6)); if (Math.abs(this.licht - licht) < 0.002) this.licht = licht;
+    if (B?.zug) { this.weg.x += B.zug.x * dt / 1000; this.weg.z += B.zug.z * dt / 1000; } this.ueber += ((B ? B.ueber : 3000) / 1000 - this.ueber) * (this.neu ? 1 : 1 - Math.exp(-dt / 6));
+    this.schnee += ((B ? 1 - glatt(0.2, 1.8, B.grad) : 0) - this.schnee) * (this.neu ? 1 : 1 - Math.exp(-dt / 4)); this.prasseln = this.regen * (1 - this.schnee);
+    if (this.licht < 1 || this.bedeckt) { this.bedeckt = this.licht < 1; this.himmel.bedecke(this.licht, { ueber: this.ueber, wegX: this.weg.x - k.x / 1000, wegZ: this.weg.z - k.z / 1000 }); }
+    this.himmel.trueb(Math.min(1.6, this.regen * (1 + 1.2 * this.schnee)), this.duester, this.regen * (1 - 0.6 * this.schnee) * (B?.zug ? 0.4 : 1));      // Schneefall nimmt mehr Sicht als Regen
     // Nebel: Lage der Kamera in Quell- und Schauerwolken
-    const N = this.wolken.nebelBei(k), nb = N.dicht; this.nebel += (nb - this.nebel) * (this.neu ? 1 : 1 - Math.exp(-dt / 0.35)); const u = this.dunst.material.uniforms;
+    // Schichtregen: Über der zerfransten Untergrenze steckt man in den Wolken
+    const N = this.wolken.nebelBei(k); if (B?.zug && W && 0.93 * W.wolke > N.dicht) { N.dicht = 0.93 * W.wolke; N.licht = 0.75; } const nb = N.dicht; this.nebel += (nb - this.nebel) * (this.neu ? 1 : 1 - Math.exp(-dt / 0.35)); const u = this.dunst.material.uniforms;
     this.dunst.visible = this.nebel > 0.01; u.nebel.value = this.nebel; u.licht.value += (N.licht - u.licht.value) * (this.neu ? 1 : nah);
     const hy = Math.tan(kam.fov * Math.PI / 360); u.weite.value.set(hy * kam.aspect, hy); this.wolken.mesh.visible = this.nebel < 0.985;
     // Regenschleier (die Kamera selbst steckt nicht drin: dort Tropfen und Dunst)
@@ -209,18 +219,19 @@ export class Wetterbild {
     // Tropfen am Piloten
     const T = this.tropfen, v = T.material.uniforms; T.visible = this.regen > 0.03;
     if (T.visible) {
-      const h = Math.max(dt, 1e-3), sprung = this.neu || k.distanceTo(this.kam) > 40, vx = (wind?.x || 0) - (sprung ? 0 : (k.x - this.kam.x) / h), vy = -FALL - (sprung ? 0 : (k.y - this.kam.y) / h), vz = (wind?.z || 0) - (sprung ? 0 : (k.z - this.kam.z) / h), w = v.weg.value;
+      const h = Math.max(dt, 1e-3), sprung = this.neu || k.distanceTo(this.kam) > 40, vx = (wind?.x || 0) - (sprung ? 0 : (k.x - this.kam.x) / h), vy = -(FALL + (1.2 - FALL) * this.schnee) - (sprung ? 0 : (k.y - this.kam.y) / h), vz = (wind?.z || 0) - (sprung ? 0 : (k.z - this.kam.z) / h), w = v.weg.value;
       this.vRel = this.vRel || new THREE.Vector3(vx, vy, vz); this.vRel.lerp(new THREE.Vector3(vx, vy, vz), Math.min(1, dt * 5));
       w.x = ((w.x + vx * dt) % 17 + 17) % 17; w.y = ((w.y + vy * dt) % 13 + 13) % 13; w.z = ((w.z + vz * dt) % 17 + 17) % 17;
-      v.strich.value.copy(this.vRel).multiplyScalar(1 / 55); v.punkt.value.set(1.1 / groesse.b, 1.1 / groesse.h).multiplyScalar(Math.max(1, groesse.h / 900)); v.dichte.value = 0.2 + 0.24 * this.regen; T.geometry.instanceCount = Math.round(TROPFEN * Math.min(1, 0.15 + this.regen));
+      v.strich.value.copy(this.vRel).multiplyScalar(1 / (55 + 90 * this.schnee)); v.punkt.value.set(1.1 / groesse.b, 1.1 / groesse.h).multiplyScalar(Math.max(1, groesse.h / 900) * (1 + 1.3 * this.schnee)); v.dichte.value = (0.2 + 0.24 * this.regen) * (1 + 0.9 * this.schnee); v.weiss.value = this.schnee; T.geometry.instanceCount = Math.round(TROPFEN * Math.min(1, 0.15 + this.regen));
     }
     this.kam.copy(k);
-    // Blitze: nur in hohen Zellen mit Regen; ein bis drei kurze Aufhellungen, der Donner kommt mit dem Schall nach
-    if (t >= this.blitzNaechste || t < this.blitzNaechste - 60) {
-      const hoch = Z.filter((c) => c.hub > 4600 && c.regen > 0.35 && c.auf > 0.05);
-      if (hoch.length && !this.neu) { const c = hoch[Math.floor(Math.random() * hoch.length)], a = Math.random() * 6.283, r = c.R * Math.random(), y = basis + c.hub * (0.15 + 0.35 * Math.random()); this.blitz.value.set(c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 0); this.blitzT = 0; this.schlaege = 1 + Math.floor(3 * Math.random());
-        const d = Math.hypot(k.x - this.blitz.value.x, k.y - y, k.z - this.blitz.value.z); this.donner = { d, x: this.blitz.value.x, z: this.blitz.value.z }; }
-      this.blitzNaechste = t + (hoch.length ? 12 + 50 * Math.random() / hoch.length : 5);
+    // Blitze: nur in hohen Zellen mit Regen, je Zelle im Mittel alle 40 s; ein bis drei kurze Aufhellungen, der Donner kommt mit dem Schall nach. Wann und wo, folgt aus Zelle und Alter:
+    // In einer gemeinsamen Runde sehen alle denselben Blitz
+    for (const c of Z) {
+      if (!(c.hub > 4600 && c.regen > 0.35 && c.auf > 0.05)) continue; const n = Math.floor(c.a / BLITZTAKT), seit = c.a - (n + 0.05 + 0.9 * wuerfel(c.id, n, 1)) * BLITZTAKT; if (seit < 0 || this.blitzNr.get(c.id) === n) continue;
+      this.blitzNr.set(c.id, n); if (seit > 1.5 || this.neu) continue;      // eben erst dazugekommen: nichts nachholen
+      const a = 6.283 * wuerfel(c.id, n, 2), r = c.R * wuerfel(c.id, n, 3), y = basis + c.hub * (0.15 + 0.35 * wuerfel(c.id, n, 4)); this.blitz.value.set(c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 0); this.blitzT = 0; this.schlaege = 1 + Math.floor(3 * wuerfel(c.id, n, 5));
+      const d = Math.hypot(k.x - this.blitz.value.x, k.y - y, k.z - this.blitz.value.z); this.donner = { d, x: this.blitz.value.x, z: this.blitz.value.z };
     }
     if (this.blitzT >= 0) { this.blitzT += dt; const x = this.blitzT / 0.13, i = Math.floor(x); this.blitz.value.w = i >= this.schlaege ? 0 : Math.exp(-(x - i) * 3.2) * (1 - 0.25 * i) * (2.2 - 1.7 * Math.min(1, this.himmel.sonne.intensity / 1.6));      /* bei Tageslicht hellt ein Blitz die besonnte Wolke kaum auf */ if (i >= this.schlaege) this.blitzT = -1; }
     this.neu = false;

@@ -24,8 +24,8 @@ export class Runde {
   /** Ortszeit der Runde in Stunden */
   zeit() { return this.wetter.zeit + this.ms() / 3.6e6; }
   /** für baueAtmosphaere: gemeinsame Zeitstufen und Ablösestellen */
-  luft() { return { uhr0: this.wetter.zeit, stellen: this.stellen, melde: (L) => { this.unterwegs.push(...L); this.meldeStellen(); } }; }
-  meldeStellen() { while (this.unterwegs.length && this.funk.stand === "drin" && this.funk.offen) this.funk.sende({ t: "baerte", neu: this.unterwegs.splice(0, 150).map((s) => [s.id, +s.x.toFixed(2), +s.z.toFixed(2), +s.h.toFixed(2), s.umkehr ? 1 : 0, s.stufe, s.takt]) }); }
+  luft() { return { uhr0: this.wetter.zeit, stellen: this.stellen, jetzt: () => this.ms() / 1000, melde: (L) => { this.unterwegs.push(...L); this.meldeStellen(); } }; }
+  meldeStellen() { while (this.unterwegs.length && this.funk.stand === "drin" && this.funk.offen) this.funk.sende({ t: "baerte", neu: this.unterwegs.splice(0, 150).map((s) => [s.id, s.x, s.z, s.h, s.umkehr ? 1 : 0, s.stufe, s.takt]) }); }
 
   // ---------------------------------------------------------------- Nachrichten
   nimm(n) {
@@ -97,7 +97,7 @@ export class Runde {
   baue() {
     const q = this.q; q("#rName").value = localStorage.getItem(NAME) || ""; q("#rName").addEventListener("input", () => { localStorage.setItem(NAME, q("#rName").value.trim()); this.zeige(); }); q("#rName").addEventListener("change", () => this.trittBei());
     q("#rundeAuf").onclick = q("#rbAuf").onclick = () => this.oeffne(); q("#rZu").onclick = () => this.schliesse(); q("#rundentafel").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.code === "Escape") this.schliesse(); });
-    q("#rNeu").onclick = () => { if (this.brauchtName()) return; const w = this.w.wetter(); this.funk.sende({ t: "erstelle", name: this.eigen(), gebiet: this.w.gebiet, ort: this.w.ort(), wetter: w, bots: +q("#rBots").value, offen: q("#rOffen").checked, kraft: this.funk.kraft }); };
+    q("#rNeu").onclick = () => { if (this.brauchtName()) return; const w = this.w.wetter(); if (!w) return this.sage("Mit Freunden geht das Wetter von heute und morgen noch nicht: Die Vorhersage ändert sich alle drei Stunden, dann flögen nicht alle in derselben Luft. Nimm einen vergangenen Tag oder stell das Wetter selbst ein."); this.funk.sende({ t: "erstelle", name: this.eigen(), gebiet: this.w.gebiet, ort: this.w.ort(), wetter: w, bots: +q("#rBots").value, offen: q("#rOffen").checked, kraft: this.funk.kraft }); };
     q("#rVerlassen").onclick = q("#rbVerlassen").onclick = () => this.trenne(); q("#rLink").onclick = () => this.teile(); q("#rFertig").onclick = () => this.schliesse(); q("#rZurueck").onclick = () => { this.funk.sende({ t: "zuruecknehmen" }); this.wartet = null; this.zeige(); };
     for (const id of ["#rJederDarf", "#pJederDarf"]) q(id).addEventListener("change", (e) => { this.funk.sende({ t: "offen", an: e.target.checked }); this.fassung.offen = e.target.checked; this.zeige(); });
     const S = q("#pSprueche"); SPRUECHE.forEach((t, i) => { const b = el("button", null, t); b.title = `Taste ${i + 1}`; b.onclick = () => this.sprich(t); S.append(b); }); const F = q("#pFunkText"); F.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); if (this.sprich(F.value)) F.value = ""; } }); q("#pFunkAb").onclick = () => { if (this.sprich(F.value)) F.value = ""; };
@@ -131,7 +131,7 @@ export class Runde {
     q("#rStand").textContent = { verbindet: "Verbinde …", fehlt: "Der Dienst für gemeinsame Flüge antwortet gerade nicht.", weg: "Verbindung weg, ich versuche es wieder …" }[F.stand] || ""; q("#rStand").hidden = !q("#rStand").textContent; q("#rNeu").disabled = F.stand !== "offen";
     if (!drin) {
       const L = q("#rListe"); L.textContent = ""; for (const r of this.liste) {
-        const e = el("div", "rZeile"), t = el("div"); t.append(el("b", null, r.name), el("span", null, `${r.ort || this.w.gebiete[r.gebiet] || r.gebiet} · ${uhr(r.wetter.zeit + r.uhr / 3.6e6)} Uhr · ${r.piloten === 1 ? "eine Person" : `${r.piloten} Leute`}${r.bots ? ` und ${r.bots} andere Schirme` : ""}`));
+        const e = el("div", "rZeile"), t = el("div"); t.append(el("b", null, r.name), el("span", null, `${r.ort || this.w.gebiete[r.gebiet] || r.gebiet} · ${uhr(r.wetter.zeit + r.uhr / 3.6e6)} Uhr${r.wetter.datum ? `, Wetter vom ${r.wetter.datum.split("-").reverse().map(Number).join(".")}` : ""} · ${r.piloten === 1 ? "eine Person" : `${r.piloten} Leute`}${r.bots ? ` und ${r.bots} andere Schirme` : ""}`));
         const b = el("button", null, r.piloten >= r.max ? "voll" : r.offen ? "Mitfliegen" : "Anfragen"); b.disabled = r.piloten >= r.max || !(r.gebiet in this.w.gebiete); b.onclick = () => this.frage(r); e.append(t, b); L.append(e);
       } if (!this.liste.length && F.stand === "offen") L.append(el("p", "grau", "Gerade fliegt niemand. Eröffne eine Runde und schick deinen Freunden den Link."));
     }

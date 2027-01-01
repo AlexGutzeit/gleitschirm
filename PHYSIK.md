@@ -248,6 +248,44 @@ Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht 
 - Aufwind, Regenschacht und Ausfluss stammen wie die Bärte aus Stromfunktionen; es strömt überall so viel hinein wie heraus.
 - Regen macht das Obersegel rau, die Strömung reißt früher ab [A].
 
+### Echtes Wetter eines Tages (`kern/wetter/`)
+
+Statt Monat und Reglern gelten Messwerte eines Tages. Das Strömungsfeld, die Bärte, Lee und Turbulenz rechnen genauso wie sonst, nur ihre Eingaben kommen aus drei Quellen:
+
+- **INCA** (GeoSphere Austria): stündlich auf 1 km Temperatur, Taupunkt, Wind, Sonne und Regen, aus Stationen, Radar, Satellit und Wettermodell. Reicht von der Zentralschweiz bis hinter Wien und im Süden
+  bis etwa Rovereto; darüber hinaus gelten die nächsten Messpunkte.
+- **Ballonaufstiege** rund um die Alpen (IGRA): Schichtung und Wind in der Höhe, zwischen den Orten und Zeiten gemittelt.
+- **SNOWGRID**: Welche Höhe trennt verschneite und schneefreie Punkte am besten? Westlich von 9,6° und südlich von 46,2° gilt der Monatswert.
+
+Daraus entstehen (`tagesgang.js`, `echt.js`):
+
+- *Morgenprofil* aus den Hangpunkten des Rasters und dem Ballon; tagsüber ändert es sich mit den späteren Aufstiegen.
+- *Höhe der Thermik* wie in der Segelflug-Wetterberatung: Luft mit der gemessenen Temperatur in 2 m Höhe (Tal und Hänge, dazu 0,5 K für die Feuchte) steigt, bis sie so warm ist wie ihre Umgebung. Zu einem Fünftel zählt die eigene
+  Wärmebilanz aus der gemessenen Sonne. Geprüft an 22 Tagen 2026 gegen die Wolkenmeldungen der Flugplätze Innsbruck und Salzburg: An den zwölf Tagen mit Quellwolken endet die Thermik im Mittel 130 m über deren Untergrenze und
+  zeigt in 71 % der Stunden Wolken, an den zehn wolkenlosen Tagen in 15 %. Nasser Boden heizt weniger.
+- *Wolkenuntergrenze* aus Temperatur und Taupunkt, gemittelt über Tal und Hänge bis 1300 m darüber. An 14 Tagen gegen die gemessene Untergrenze der Flugplätze: Salzburg im Mittel 40 m daneben (Streuung 60 m),
+  Innsbruck 11 m (Streuung 240 m).
+- *Wind* aus Ballon und Raster; der Talwind aus dem Druckunterschied wie sonst, zur Hälfte nach den Messwerten im Tal verschoben, wenn dort genug Punkte liegen.
+- *Sonne* je Ort (gut 5 km): heizt den Hang und bestimmt, wie bedeckt der Himmel aussieht. Quellwolken zeichnet das Spiel selbst; ihr Schatten zählt deshalb nur einmal [A].
+- *Schauer*: Zellen stehen, wo und wann das Raster nasse Stunden zeigt (ab 0,2 mm), und ziehen mit dem Wind in 3 bis 4 km. Fällt der Regen flächig, ist es Schichtregen ohne Böenfront. Unter etwa 1 °C schneit es.
+
+**Heute und morgen** (`vorhersage.js`): Am Boden tritt die stündliche Vorhersage der GeoSphere (nwp-v2, 1 km) an die Stelle der Messwerte, heute ab der laufenden Stunde, davor gilt INCA. Der Übergang
+klingt über drei Stunden ab. Schichtung und Höhenwind liefert das Wettermodell ICON über Open-Meteo, alle drei Stunden ein Profil an bis zu fünf Orten. Die Rechnung danach ist dieselbe. Wie gut das trifft
+(`test/vorhersage.mjs`: Vortageslauf ICON-D2 gegen INCA, Juni bis August 2026, 18 Orte, 8 bis 17 Uhr UTC; die Vorhersage der GeoSphere selbst hat kein Archiv, ICON-D2 steht stellvertretend [A]):
+
+| Größe | mittlerer Fehler | 80 % der Stunden unter |
+|---|---|---|
+| Temperatur | 1,2 °C | 2,0 °C |
+| Taupunkt | 1,7 °C | 2,7 °C |
+| Wind am Startplatz / Landeplatz | 5,7 / 3,6 km/h | 9,0 / 5,8 km/h |
+| Wolkenuntergrenze (trockene Mittagsstunden) | 300 m, im Mittel 120 m zu tief | 480 m |
+| Sonne am ganzen Tag | 9 % (Median) | 24 % |
+
+Ob es an einem Ort regnet (ab 1 mm), stimmt an 85 % der Tage. Wo und wann ein einzelner Schauer fällt, weiß keine Vorhersage. Fürs Spiel reicht das, für die Entscheidung am Startplatz nicht.
+
+Grenzen: Ein Raster von 1 km und einer Stunde kennt keine einzelne Böe und keine Kaltfront auf die Minute. Blitze sind nicht gemessen, das Spiel setzt sie nach der Stärke des Schauers. Westlich von Vorarlberg stützen wenige
+Messstellen das Raster, dort überwiegt beim Talwind die eigene Rechnung.
+
 ### Andere Piloten (`mitflieger.js`, `autopilot.js`)
 
 - Jeder Mitflieger rechnet dasselbe Flugmodell in derselben Luft, nur gröber: 10 statt 24 Flügelstücke, 50 statt 150 Schritte je Sekunde.
@@ -265,7 +303,7 @@ Bei Blauthermik wächst nichts. Der Zufall steht für das, was man vorher nicht 
 
 ### Annahmen und Grenzen
 
-- Monatswerte für Temperatur und Feuchte gelten für fliegbare Schönwettertage der Ostalpen. Wetterfronten und Föhn gibt es nicht; Schauer haben keine Windscherung, keinen Hagel.
+- Monatswerte für Temperatur und Feuchte gelten für fliegbare Schönwettertage der Ostalpen. Wetterfronten und Föhn gibt es nur im echten Wetter eines Tages; Schauer haben keine Windscherung, keinen Hagel.
 - Das Gitter hat 125 m Maschenweite. Kleinere Kanten kennt die Thermik nicht; eine ortsfeste Streuung steht dafür.
 - Wie viel Wärme im geordneten Kern eines Barts aufsteigt, ist geschätzt und an üblichen Steigwerten der Ostalpen geeicht.
 - Rotoren sind scharfe Wirbel und Gegenströmung, keine einzelne stehende Walze.
@@ -284,6 +322,8 @@ Gemessen (selbst ausgezählt):
 - Talwind, Winde aus dem Flachland und Schauerböen, Stundenwerte 2022–2026: MeteoSchweiz (CC BY 4.0, https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn), GeoSphere Austria (CC BY 4.0, https://data.hub.geosphere.at),
   Deutscher Wetterdienst (CC BY 4.0, https://opendata.dwd.de/climate_environment/CDC/); Sommer 2026: Autonome Provinz Bozen (CC0, https://mobility.api.opendatahub.com), ARPA Lombardia (CC0, https://www.dati.lombardia.it)
 - i-Box, Inntal 2014–2020: Wärmestrom über Wiesen und Hängen (https://zenodo.org/records/7845856)
+- Echtes Wetter: INCA (https://data.hub.geosphere.at/dataset/inca-v1-1h-1km) und SNOWGRID (https://data.hub.geosphere.at/dataset/snowgrid_cl-v2-1d-1km), GeoSphere Austria, CC BY 4.0; Vorhersage: nwp-v2-1h-1km (https://data.hub.geosphere.at/dataset/nwp-v2-1h-1km) und ICON über Open-Meteo (https://open-meteo.com), beide CC BY 4.0; Ballonaufstiege: Integrated Global Radiosonde
+  Archive Version 2, NOAA NCEI, Durre u. a. 2016 (https://doi.org/10.7289/V5X63K0Q); Wolkenuntergrenze zum Prüfen: METAR Innsbruck und Salzburg 2026 (https://mesonet.agron.iastate.edu)
 
 Boden und Wärme:
 

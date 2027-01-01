@@ -31,6 +31,7 @@ import { tagUm } from "./umgebung.js";
 import { steigwert } from "./schichtung.js";
 import { einstrahlung } from "../sonne.js";
 import { schneeAnteil } from "../jahreszeit.js";
+import { RR, T as TEMP, H0 as UTC0, NH as STUNDEN } from "../wetter/messraster.js";
 
 // Neigung zu Wärmegewittern über das Jahr, zusätzlich zu dem, was Temperatur und Feuchte des Monats ohnehin hergeben. Geeicht, bis die Häufigkeit zu den Messwerten passt:
 // Tage mit sonnigem Vormittag und Regen danach in Kössen, Kufstein, Kitzbühel 2010–2025 (GeoSphere Austria): April 7, Mai 18, Juni 22, Juli 24, August 20, September 10 %
@@ -38,6 +39,7 @@ const MONATE = [0, 0, 0.2, 0.8, 0.95, 1, 1, 0.9, 0.85, 0.3, 0, 0];
 const RATE = 0.20, H0 = 11, NH = 19, DH = 0.5;                       // je Stunde bei vollen Bedingungen, geeicht: An einem durchschnittlichen Julitag mit sonnigem Morgen (Neigung 1) trifft der Regen einen Ort mit rund 25 % Wahrscheinlichkeit; Stundenraster ab 11 Uhr
 const RASTER = 9000, WEIT = 42000, NA = 48, NT = 90, DTF = 60;         // m Planfeld, m Umkreis; Fronttabelle: Richtungen, Schritte je 60 s
 const T_AUF = 1200, T_REIF = 1500, T_AUS = 1500, T_POOL = T_AUF + 180;  // s
+const T_MITTE = T_AUF + 750;                                           // s: Mitte des kräftigen Regens
 const LEBEN = T_POOL + NT * DTF;                                       // so lange wirkt die Zelle samt Ausfluss nach
 // Wie kalt der Ausfluss wird, hängt daran, wie trocken die Luft unter und neben der Wolke ist und wie dicht der Regen fällt; das weiß man vorher nicht. Spanne geeicht an 9.657 Schauern
 // nach sonnigem Vormittag, Mai–September, 13–20 Uhr, an Talstationen (MeteoSchweiz, GeoSphere Austria, DWD 2022–2026): stärkste Böe beim Schauer im Viertel der Fälle unter 28 km/h, in der
@@ -63,8 +65,8 @@ export function verlauf(a) {
 
 /** wahl: { labil 0…2 (0 = keine Überentwicklung), monat, wind (m/s), windRichtung (°) }; Zeiten in Sekunden seit Mitternacht (Ortszeit) */
 export function baueSchauer({ hoehen, wahl, seed = 7 }) {
-  const labil = klemme(wahl.labil || 0, 0, 2), neigung = labil * MONATE[wahl.monat ?? 6]; if (!(neigung > 0.02)) return null;
-  const a0 = (wahl.windRichtung || 0) * Math.PI / 180, U = 1.4 * (wahl.wind || 0), zug = { x: -Math.sin(a0) * U * 0.8, z: Math.cos(a0) * U * 0.8 };      // Zellen ziehen mit dem Wind in der Höhe
+  const echt = wahl.echt || null, labil = echt ? 1.3 : klemme(wahl.labil || 0, 0, 2), neigung = echt ? 1 : labil * MONATE[wahl.monat ?? 6]; if (!(neigung > 0.02)) return null;
+  const a0 = (wahl.windRichtung || 0) * Math.PI / 180, hoch = echt?.zugwind(), U = hoch ? Math.hypot(hoch.x, hoch.z) / 0.8 : 1.4 * (wahl.wind || 0), zug = hoch ?? { x: -Math.sin(a0) * U * 0.8, z: Math.cos(a0) * U * 0.8 };      // Zellen ziehen mit dem Wind in der Höhe
   const felder = new Map(); let alle = [], plant = null, fern = null;
   const h11 = (x, z) => { const h = hoehen.hoehe(x, z, 11); return h > -400 ? h : null; };
 
@@ -89,13 +91,15 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
     const OBEN = { x: 0, y: 1, z: 0 };
     return (h) => { const s = T.tag.sonne(h - 0.75).richtung, flach = einstrahlung(OBEN, s, 1500); if (!F.length || flach < 1) return 0; let q = 0; for (const f of F) q += einstrahlung(f.N, s, 1500) * f.frei; return Math.min(1.6, q / F.length / flach); };      // der Boden gibt die Wärme etwas verzögert ab
   }
-  /** kraft 0…1: was Tag und Berg hergeben, bestimmt die Höhe des Turms mit (null: ausgewachsene Schauerzelle, für Prüfungen) */
-  function neueZelle(id, ort, t0, staerke, gen, kraft = null) {
+  /** kraft 0…1: was Tag und Berg hergeben, bestimmt die Höhe des Turms mit (null: ausgewachsene Schauerzelle, für Prüfungen).
+   *  mess { nass, kalt }: gemessener Schauer; dann ist ort die Mitte des Regens zur Zeit seiner größten Stärke (T_MITTE nach t0) */
+  function neueZelle(id, ort, t0, staerke, gen, kraft = null, mess = null) {
     let tief = 1e9; for (let k = 0; k < 24; k++) for (const r of [1500, 3000, 4500]) { const h = h11(ort.x + r * Math.cos(k * Math.PI / 12), ort.z + r * Math.sin(k * Math.PI / 12)); if (h !== null) tief = Math.min(tief, h); }
     const c = { id, x: ort.x, z: ort.z, h: ort.h, tief: tief < 1e8 ? tief : ort.h, t0, s: staerke, gen, seite: zufallswert(id, 21) * 2 * Math.PI, hub: (kraft === null ? mix(3600, 6400, zufallswert(id, 22)) : mix(1400, 6400, kraft * zufallswert(id, 22) ** 0.7)) * (0.75 + 0.25 * labil), front: new Float32Array(NA * NT) };
-    c.nass = kraft === null ? 1 : glatt(2500, 3700, c.hub * c.s); c.kalt = kraft === null ? 1 : mix(KALT[0], KALT[1], zufallswert(id, 24) ** KALT[2]); c.sk = c.s * mix(0.55, 1, c.nass) * c.kalt; c.eile = mix(1.5, 1, c.nass);      // sk: Stärke der Kaltluft, eile: trockene Türme leben kürzer
+    c.nass = kraft === null ? 1 : glatt(2500, 3700, c.hub * c.s); c.kalt = kraft === null ? 1 : mix(KALT[0], KALT[1], zufallswert(id, 24) ** KALT[2]); if (mess) { c.nass = mess.nass; c.kalt = mess.kalt; } c.sk = c.s * mix(0.55, 1, c.nass) * c.kalt; c.eile = mix(1.5, 1, c.nass);      // sk: Stärke der Kaltluft, eile: trockene Türme leben kürzer
     // Regen fällt neben dem Aufwind, meist zur Leeseite hin versetzt
     const w = U > 1.5 ? Math.atan2(zug.z, zug.x) + (zufallswert(id, 23) - 0.5) * 1.2 : c.seite; c.rx = Math.cos(w) * 1300 * staerke; c.rz = Math.sin(w) * 1300 * staerke;
+    if (mess) { c.x -= c.rx + zug.x * T_MITTE; c.z -= c.rz + zug.z * T_MITTE; }
     // Weg der Front je Richtung: Gelände, das über die Kaltluft hinausragt, bremst sie
     for (let k = 0; k < NA; k++) { const ca = Math.cos(k * 2 * Math.PI / NA), sa = Math.sin(k * 2 * Math.PI / NA); let r = 900 * staerke, hoch = -1e9;
       const X = c.x + c.rx + zug.x * T_POOL, Z = c.z + c.rz + zug.z * T_POOL;
@@ -111,8 +115,22 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
     const a = ((w / (2 * Math.PI)) % 1 + 1) % 1 * NA, i = Math.floor(a), u = a - i, n = klemme(tau / DTF, 0, NT - 1.001), m = Math.floor(n), v = n - m, A = (i % NA) * NT + m, B = ((i + 1) % NA) * NT + m, F = c.front;
     return { r: (F[A] * (1 - u) + F[B] * u) * (1 - v) + (F[A + 1] * (1 - u) + F[B + 1] * u) * v, c: ((F[A + 1] - F[A]) * (1 - u) + (F[B + 1] - F[B]) * u) / DTF };
   }
+  /** Echter Tag: Schauer stehen dort und dann, wo Radar und Stationen Regen gemessen haben. Je Planfeld und Stunde zählt der stärkste Punkt, wenn er alles im Umkreis von 5 km
+   *  übertrifft und deutlich nasser ist als die weitere Umgebung; gleichmäßiger Regen über der Fläche ist kein Schauer (echt.flaechenregen). Wie kalt der Ausfluss wird, sagt der gemessene
+   *  Temperatursturz (7 K = mittlerer Schauer, siehe KALT) */
+  function planeGemessen(i, j) {
+    const M = echt.M, L = [], fz = 12 - echt.utc(12), RING = [[1.6, 6], [3.2, 8], [5, 12]];
+    for (let s = 1; s < STUNDEN; s++) { let b = null; const regen = (x, z) => { const r = M.wert(RR, x, z, UTC0 + s); return r === r ? r : 0; };
+      for (let q = 0; q < 8; q++) for (let p = 0; p < 8; p++) { const x = (i + (p + 0.5) / 8) * RASTER, z = (j + (q + 0.5) / 8) * RASTER, r = regen(x, z); if (r >= 1 && (!b || r > b.r)) b = { x, z, r }; } if (!b) continue;
+      let hoechst = true; for (const [km, n] of RING) for (let k = 0; k < n && hoechst; k++) if (regen(b.x + km * 1000 * Math.cos(k * 2 * Math.PI / n), b.z + km * 1000 * Math.sin(k * 2 * Math.PI / n)) > b.r) hoechst = false; if (!hoechst) continue;
+      let fern = 0; for (let k = 0; k < 12; k++) fern += regen(b.x + 10000 * Math.cos(k * Math.PI / 6), b.z + 10000 * Math.sin(k * Math.PI / 6)) / 12; if (b.r < 2 * fern) continue;
+      const id = Math.floor(zufallswert(i * 64 + s, j, 4711) * 1073741824), sturz = M.wert(TEMP, b.x, b.z, UTC0 + Math.max(0, s - 2)) - M.wert(TEMP, b.x, b.z, UTC0 + s), h = h11(b.x, b.z); if (h === null) continue;
+      L.push(neueZelle(id, { x: b.x, z: b.z, h }, (UTC0 + s - 0.5 + fz) * 3600 - T_MITTE + (zufallswert(id, 2) - 0.5) * 1200, mix(0.72, 1.22, glatt(1, 22, b.r)), 0, glatt(0.5, 12, b.r), { nass: glatt(0.4, 2.5, b.r), kalt: klemme((sturz === sturz ? sturz : 4) / 7, 0.25, 1.6) })); }
+    return L;
+  }
   /** Zellen eines Planfelds samt ihrer Ableger */
   function planeFeld(i, j) {
+    if (echt) return planeGemessen(i, j);
     const id = Math.floor(zufallswert(i, j, seed) * 1073741824), L = [], ort = gipfel((i + 0.5) * RASTER, (j + 0.5) * RASTER, RASTER * 0.42); if (!ort) return L;
     const basis = RATE * neigung * (0.35 + 0.65 * glatt(700, 1600, ort.h)), ziel = -Math.log(1 - zufallswert(id, 3)); if (ziel > basis * NH * DH * 1.6) return L;        // mehr gibt kein Tag her
     const T = tagBei(i, j), heiz = heizung(ort, T); let summe = 0, t0 = null, K = 0;
@@ -129,7 +147,7 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
   /** Umkreis des Piloten planen; lädt dafür die groben Höhen nach */
   async function plane(x, z) {
     const lauf = []; for (let j = Math.floor((z - WEIT) / RASTER); j <= Math.floor((z + WEIT) / RASTER); j++) for (let i = Math.floor((x - WEIT) / RASTER); i <= Math.floor((x + WEIT) / RASTER); i++) if (!felder.has(`${i},${j}`)) lauf.push([i, j]);
-    fern = { x, z }; if (!lauf.length) return; await hoehen.ladeUm?.(x, z, WEIT + 20000, 11);
+    fern = { x, z }; if (!lauf.length) return; await Promise.all([hoehen.ladeUm?.(x, z, WEIT + 20000, 11), echt?.ladeUm(x, z, WEIT + 13000)]);
     for (const [i, j] of lauf) { felder.set(`${i},${j}`, planeFeld(i, j)); if (typeof window !== "undefined") await new Promise((r) => setTimeout(r)); }
     for (const k of [...felder.keys()]) { const [i, j] = k.split(",").map(Number); if (Math.hypot((i + 0.5) * RASTER - x, (j + 0.5) * RASTER - z) > 2.2 * WEIT) felder.delete(k); }
     alle = [...felder.values()].flat(); merk.t = NaN;
@@ -182,8 +200,11 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
         aus.thermik *= (1 - 0.93 * S * Z.kalt * (1 - 0.6 * glatt(2700, 5400, Z.tau))) * (1 + 0.5 * kraft * (1 - S) * Math.exp(-(((r - f.r - 1000) / 1000) ** 2))); aus.kalt = Math.max(aus.kalt, S * Z.kalt);
       }
     }
+    if (echt) { const r = nass(p, t, aus); if (r > 0) { const unter = 1 - glatt(basis + 1200, basis + 2600, p.y); aus.regen = Math.max(aus.regen, r * unter); aus.wolke = Math.max(aus.wolke, glatt(basis + 50, basis + 450, p.y) * (1 - glatt(basis + 2200, basis + 3200, p.y)) * Math.min(1, 4 * r)); } }
     aus.sigma = Math.sqrt(s2); return aus;
   }
+  // Landregen am Ort (0…1): ändert sich langsam, also je Fühler nur alle 20 s oder 300 m neu gelesen
+  const nassMerk = new WeakMap(); function nass(p, t, wer) { let m = nassMerk.get(wer); if (!m || Math.abs(t - m.t) > 20 || Math.abs(p.x - m.x) + Math.abs(p.z - m.z) > 300) nassMerk.set(wer, m = { t, x: p.x, z: p.z, r: echt.flaechenregen(p.x, p.z, t / 3600) }); return m.r; }
 
   /** Anteil Kaltluft am Boden (0…1) an einem Ort: dort stehen keine neuen Bärte und Quellwolken */
   function kaltBei(x, z, t) {

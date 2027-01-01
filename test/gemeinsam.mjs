@@ -1,17 +1,20 @@
 // gemeinsam.mjs – fliegen zwei Rechner einer Runde in derselben Luft? A fliegt von Anfang an, B kommt später dazu, beide treffen sich.
-// Aufruf: node test/gemeinsam.mjs [gebiet] [Startplatz] [Stunde]
+// Aufruf: [MONAT=6 | TAG=2026-07-18] node test/gemeinsam.mjs [gebiet] [Startplatz] [Stunde]   (TAG: echtes Wetter, jeder Rechner holt es für sich, der zweite von einem anderen Startplatz aus)
 import { readFileSync, promises as fsp } from "node:fs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
 import { Luftdaten } from "../spiel/js/kern/luft/umgebung.js";
-import { baueAtmosphaere } from "../spiel/js/kern/atmosphaere.js";
+import { baueAtmosphaere } from "../spiel/js/kern/atmosphaere.js"; import { EchtesWetter } from "../spiel/js/kern/wetter/echt.js"; import { holen as holeWetter, holenEigen } from "./wetterquelle.mjs";
 const DATEN = `${process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`}/kacheln`, [geb = "koessen", ort = "Unterberghorn", uhr0 = "13"] = process.argv.slice(2);
 const holen = async (p) => { const b = await fsp.readFile(`${DATEN}/${geb}/${p}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }, G = JSON.parse(readFileSync(`${DATEN}/${geb}/gebiet.json`)), H = new Hoehen(G, holen), D = new Luftdaten(H, holen);
 const sp = G.startplaetze.find((s) => s.name.includes(ort)), w = H.geoZuWelt(sp.lat, sp.lon), h0 = sp.hoehe ?? 1500, wahl = { monat: +(process.env.MONAT ?? 6), wind: 2, windRichtung: 315, bezugHoehe: h0, thermik: 1 };
 const punkt = (dx, dz) => ({ x: w.x + dx, y: h0 + 300, z: w.z + dz });
 const raum = new Map(), alle = [];                                  // der „Raumdienst“: die erste Meldung gilt, mit 100 ms Laufzeit
+const TAG = process.env.TAG?.split("-").map(Number); if (TAG) wahl.monat = TAG[1] - 1; const echt = [];
+async function wetterFuer(ort) { const E = new EchtesWetter({ jahr: TAG[0], monat: TAG[1] - 1, tag: TAG[2], uhr: +uhr0, hoehen: H, holen: holeWetter, holenEigen }); if (!await E.bereite(ort.x, ort.z, true)) throw new Error("keine Messwerte"); echt.push(E); }
+if (TAG) { const q = G.startplaetze.map((s) => H.geoZuWelt(s.lat, s.lon)).sort((a, b) => Math.hypot(b.x - w.x, b.z - w.z) - Math.hypot(a.x - w.x, a.z - w.z))[0]; await wetterFuer(w); await wetterFuer(q); }
 function rechner(name, uhr) {
   const stellen = new Map([...raum].map(([k, s]) => [k, { ...s }])), R = { name };
-  R.A = baueAtmosphaere({ hoehen: H, daten: D, wahl, uhr, seed: 4711, gemeinsam: { uhr0: +uhr0, stellen, melde: (neu) => R.post.push(...neu.map((s) => ({ ...s }))) } }); R.post = []; alle.push(R); return R;
+  R.A = baueAtmosphaere({ hoehen: H, daten: D, wahl: TAG ? { ...wahl, jahr: TAG[0], tag: TAG[2], echt: echt[alle.length % 2] } : wahl, uhr, seed: 4711, gemeinsam: { uhr0: +uhr0, stellen, melde: (neu) => R.post.push(...neu.map((s) => ({ ...s }))) } }); R.post = []; alle.push(R); return R;
 }
 function funke() { for (const R of alle) { const P = R.post; R.post = []; for (const s of P) { const g = raum.get(s.id); if (g) { R.A.nimmStellen([{ ...g }]); continue; } raum.set(s.id, s); for (const Q of alle) if (Q !== R) Q.A.nimmStellen([{ ...s }]); } } }
 function vergleiche(A, B, pA, pB, tA, tB) {

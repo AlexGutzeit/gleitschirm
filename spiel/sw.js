@@ -3,7 +3,7 @@
 // dateien.json (werkzeug/dateien.mjs) zählt alle Dateien mit Kennung auf, geholt wird nur, was sich geändert hat, und erst wenn alles da ist, ersetzt es die alte Fassung in einem Zug.
 // So passen Seite und Skripte im Speicher immer zusammen. Gelände geht hier nicht durch, das macht js/welt/vorrat.js.
 // Eigene Datenbank statt Cache API: Der Service Worker einer Seite drumherum räumt fremde Zwischenspeicher derselben Adresse vielleicht weg.
-const WURZEL = new URL("./", self.location.href), WARTEN = 4000, WARTEN_TEIL = 20000, NIE = /^(kacheln\/|fassung\.json$|dateien\.json$|sw\.js$)/;
+const WURZEL = new URL("./", self.location.href), WARTEN = 4000, WARTEN_TEIL = 20000, NIE = /^(kacheln\/|sonden\/|fassung\.json$|dateien\.json$|sw\.js$)/;
 const versprich = (a) => new Promise((ja, nein) => { a.onsuccess = () => ja(a.result); a.onerror = () => nein(a.error); });
 let offen = null; const db = () => offen ??= (() => { const a = indexedDB.open("gleitschirm-programm", 1); a.onupgradeneeded = () => a.result.createObjectStore("datei"); return versprich(a).then((d) => { d.onversionchange = () => { d.close(); offen = null; }; return d; }, (e) => { offen = null; throw e; }); })();
 const lies = async (pfad) => { try { const d = await versprich((await db()).transaction("datei").objectStore("datei").get(pfad)); return d && new Response(d.b, { headers: { "Content-Type": d.typ } }); } catch { return undefined; } };

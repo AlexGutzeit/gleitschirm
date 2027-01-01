@@ -64,6 +64,8 @@
       <button id="rundeAuf" class="breit" title="Eine Runde eröffnen oder bei einer mitfliegen"><b>Mit Freunden fliegen</b><small>Zusammen in derselben Luft, dazu auf Wunsch andere Schirme</small></button>
       <label class="breit">Gebiet <select id="wGebiet"></select></label>
       <label class="breit">Startplatz <select id="wStart"></select></label>
+      <label class="breit">Wetter <select id="wArt"><option value="selbst" selected>selbst einstellen</option><option value="heute">heute (gemessen, dann Vorhersage)</option><option value="morgen">morgen (Vorhersage)</option><option value="echt">echtes Wetter eines Tages</option></select></label>
+      <label hidden>Tag <input id="wTag" type="date"></label>
       <label>Monat <select id="wMonat">
         <option value="0">Januar</option><option value="1">Februar</option><option value="2">März</option><option value="3">April</option><option value="4">Mai</option><option value="5">Juni</option><option value="6" selected>Juli</option>
         <option value="7">August</option><option value="8">September</option><option value="9">Oktober</option><option value="10">November</option><option value="11">Dezember</option></select></label>
@@ -123,7 +125,10 @@
   </details>
   <details>
     <summary>Quellen</summary>
-    <p>Gelände: Datenquelle geoland.at / Land Kärnten (CC BY 4.0); Geländemodell Südtirol: Autonome Provinz Bozen – Südtirol (CC0);
+    <p>Echtes Wetter eines Tages: Messwerte INCA und SNOWGRID, <a href="https://data.hub.geosphere.at" target="_blank" rel="noopener">GeoSphere Austria</a> (CC BY 4.0, umgerechnet); Ballonaufstiege:
+      <a href="https://doi.org/10.7289/V5X63K0Q" target="_blank" rel="noopener">IGRA v2</a>, NOAA NCEI. Heute und morgen: Vorhersage NWP, GeoSphere Austria (CC BY 4.0, umgerechnet); Schichtung und Höhenwind ICON, Deutscher
+      Wetterdienst, über <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0, umgerechnet). Nur in diesen Einstellungen fragt dein Browser direkt bei diesen Diensten an.<br>
+      Gelände: Datenquelle geoland.at / Land Kärnten (CC BY 4.0); Geländemodell Südtirol: Autonome Provinz Bozen – Südtirol (CC0);
       Geländemodell Trentino: Provincia Autonoma di Trento (CC BY 4.0);
       Geländemodell DGM1 Bayern (bearbeitet): Bayerische Vermessungsverwaltung – www.geodaten.bayern.de (CC BY 4.0);
       Venetien, Friaul und Lombardei: Tarquini S., I. Isola, M. Favalli, A. Battistini, G. Dotta (2023), TINITALY 1.1, INGV,

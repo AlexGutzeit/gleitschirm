@@ -18,6 +18,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Luft, die sich selbst erklärt.** Sonne und Boden heizen, Hangwind und Bärte saugen Luft an, der Talwind strömt nach. Dazu Lee,
   Turbulenz und Wolken mit der passenden Basis
 - **Alle zwölf Monate.** Schneegrenze nach Messwerten, verschneite Täler und Wälder im Winter, braune Wiesen, gelbe Lärchen, kahle Laubbäume, und die Thermik passt dazu
+- **Echtes Wetter eines Tages.** Datum und Uhrzeit wählen und in dem Wetter fliegen, das an diesem Tag war: Wind, Temperatur, Wolken und Basis, Sonne, Regen, Schauer und Schneegrenze nach Messwerten,
+  im ganzen Umkreis und über den ganzen Tag. Das geht vom 16. März 2011 bis gestern, und mit der Vorhersage auch für heute und morgen
 - **Zuschauen.** Auf Wunsch fliegt der Autopilot: plant eine Runde über die Gipfel, fliegt sie über Stunden und landet. Übernehmen kann man jederzeit
 - **Karte im Flug.** Eigene Position, Flugspur und Flugplanung auf der 3D-Karte. Der Schirm fliegt weiter, eine Pausentaste gibt es draußen auch nicht
 - **Flugbuch.** Jeder Flug lässt sich als IGC-Datei speichern und noch einmal ansehen, bis zu sechs nebeneinander, auch echte Flüge vom eigenen Vario
@@ -71,7 +73,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
 ## 🎯 Fliegen
 
-Im Menü wählt man auf der 3D-Karte oder in der Liste Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind, Thermik, Schauerneigung und wie viele andere Piloten unterwegs sind; ein Wetterbericht zeigt, was daraus
+Im Menü wählt man auf der 3D-Karte oder in der Liste Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind, Thermik, Schauerneigung (oder statt des Wetters einen echten Tag) und wie viele andere Piloten unterwegs sind; ein Wetterbericht zeigt, was daraus
 wird. Der Wind kommt von selbst passend zum Startplatz, also
 von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem Startplatz.
 
@@ -198,6 +200,10 @@ die Seite selbst ohne Netz startet, braucht der Browser https (oder `127.0.0.1`)
 **Gemeinsame Flüge** brauchen zusätzlich den Dienst aus `server/`: `cd server && npm install && node rundendienst.mjs`. Der Webserver muss `…/ws` neben der Seite
 dorthin weiterreichen, siehe [server/PROTOKOLL.md](server/PROTOKOLL.md). Ohne ihn läuft alles andere wie gewohnt.
 
+**Echtes Wetter** (ein vergangener Tag, heute, morgen) braucht keinen eigenen Dienst: Nur in diesen Einstellungen fragt der Browser selbst bei [GeoSphere Austria](https://data.hub.geosphere.at) und, für die jüngsten Tage, bei der
+[NOAA](https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive) nach, für heute und morgen zusätzlich bei [Open-Meteo](https://open-meteo.com) (Tag und Kartenausschnitt, 1,5 bis 4,5 MB je Flug) und merkt sich das Ergebnis auf dem Gerät. GeoSphere erlaubt
+240 Abrufe je Stunde und Anschluss, das reicht für gut zwanzig verschiedene Tage. Die Ballonaufstiege bis Ende 2026 liegen in `spiel/sonden/` (8,5 MB); fehlt der Ordner, fliegt es sich trotzdem. Auffrischen: `node werkzeug/sonden.mjs`, auf einem Server täglich mit `node werkzeug/sonden-taeglich.mjs spiel/sonden/`. Open-Meteo ist für nicht kommerzielle Nutzung frei.
+
 Bitte die Kartendienste schonen: Die Werkzeuge fragen langsam ab und heben alles in einem Zwischenspeicher auf.
 
 ## 🧪 Prüfen
@@ -218,9 +224,12 @@ node test/landen.mjs         # Landeanflüge des Autopiloten: Abstand zum Platz,
 node test/aussen.mjs         # Außenlandungen: findet er eine ebene Wiese statt Wald und Hang?
 node test/strecke.mjs        # Der Autopilot fliegt eine Strecke, Stunden in wenigen Minuten
 node test/kurbeln.mjs        # Wie gut nutzt er einen Bart?
+node test/messwetter.mjs 2026-07-18 14   # echtes Wetter dieses Tages in allen Gebieten gegen die Messwerte
+node test/vorhersage.mjs     # Wie gut trifft die Vorhersage für morgen?
 node test/umfeld.mjs         # Bäume und Häuser als Hindernisse, freie Start- und Landeplätze
 node test/leitungen.mjs      # Leitungen und Seilbahnen: Bodenfreiheit, Hineinfliegen wird bemerkt
 node test/gemeinsam.mjs      # Mehrspieler: Fliegen zwei Rechner in derselben Luft?
+node test/gleicheluft.mjs    # … Zahl für Zahl, auf verschiedenen Wegen und mit Späteinsteiger (knapp 10 Minuten)
 node test/netz.mjs           # … und wie ruhig sieht man die anderen über eine schlechte Leitung?
 node server/probe.mjs        # der Vermittlungsdienst (vorher npm install in server/)
 node test/flugdatei.mjs      # IGC schreiben und lesen, Auswertung
@@ -249,5 +258,6 @@ Nennungen stehen in [QUELLEN.md](QUELLEN.md) und im Spiel unter „Quellen“.
   [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)
 - Wald und Bodenbedeckung: © ESA WorldCover project 2021 (CC BY 4.0)
 - Gebäude, Gewässer, Leitungen, Seilbahnen, Zäune, Gipfel, Start- und Landeplätze, Namen in der Kartensuche: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright) (ODbL)
+- Echtes Wetter: INCA und SNOWGRID © [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0, umgerechnet) · Vorhersage: [GeoSphere Austria](https://data.hub.geosphere.at/dataset/nwp-v2-1h-1km) und [Weather data by Open-Meteo.com](https://open-meteo.com) (CC BY 4.0) · Ballonaufstiege: IGRA v2, NOAA NCEI (Durre u. a. 2016, DOI 10.7289/V5X63K0Q)
 - Drache: This work is based on ["Dragon Flying Cycle"](https://sketchfab.com/3d-models/dragon-flying-cycle-ae0831702eac462a9969ff4f8bd57710) by [RedCoreTimber](https://sketchfab.com/RedCoreTimber) licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/)
 - Bodentextur: [Poly Haven](https://polyhaven.com) (CC0) · Grafik: [three.js](https://threejs.org) (MIT) · Vermittlungsdienst: [ws](https://github.com/websockets/ws) (MIT)

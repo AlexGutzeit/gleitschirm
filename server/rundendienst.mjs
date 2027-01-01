@@ -12,7 +12,7 @@ const PORT = U("PORT", 8791), HOST = process.env.HOST || "127.0.0.1", PFAD = "/w
 const MAX_RUNDEN = U("GS_RUNDEN", 8), MAX_PILOTEN = U("GS_PILOTEN", 16), MAX_FLIEGER = U("GS_FLIEGER", 32);
 const MAX_VERBINDUNGEN = U("GS_VERBINDUNGEN", 200), MAX_PRO_ADRESSE = U("GS_PRO_ADRESSE", 20), RUNDEN_PRO_ADRESSE = U("GS_RUNDEN_PRO_ADRESSE", 3);
 const PROXY = process.env.GS_PROXY === "1", HERKUNFT = (process.env.GS_HERKUNFT || "").split(",").map((s) => s.trim()).filter(Boolean);
-const MAX_BAERTE = U("GS_BAERTE", 12000);
+const MAX_BAERTE = U("GS_BAERTE", 40000);      // gut 10 je km² und mit der Sonne mehr: reicht für lange Strecken
 const GNADE = U("GS_GNADE", 120) * 1000, LEER = U("GS_LEER", 300) * 1000, HERZ = U("GS_HERZ", 15000), TAKT = 100;      // ms
 export const EINTRAG = 40;                                                // Byte je Lagemeldung
 
@@ -28,7 +28,7 @@ const kennung = (t) => (typeof t === "string" && /^[a-z0-9_-]{1,32}$/i.test(t) ?
 const farbe = (x) => (Number.isInteger(x) && x >= 0 && x <= 0xffffff ? x : 0xffffff);
 function pruefeWetter(w) {
   const o = w && typeof w === "object" ? w : {}; const windaus = o.windaus === "auto" ? "auto" : zahl(+o.windaus, 0, 360);
-  const r = { monat: zahl(o.monat, 0, 11), zeit: zahl(o.zeit, 6, 20), wind: zahl(o.wind, 0, 60), thermik: zahl(o.thermik, 0.3, 1.6), labil: zahl(o.labil, 0, 2, 0), windaus, windgrad: zahl(o.windgrad, 0, 360, 315), hoehe: zahl(o.hoehe, 0, 4000, 1500) };
+  const r = { monat: zahl(o.monat, 0, 11), zeit: zahl(o.zeit, 6, 20), wind: zahl(o.wind, 0, 60), thermik: zahl(o.thermik, 0.3, 1.6), labil: zahl(o.labil, 0, 2, 0), windaus, windgrad: zahl(o.windgrad, 0, 360, 315), hoehe: zahl(o.hoehe, 0, 4000, 1500), datum: typeof o.datum === "string" && /^20\d\d-[01]\d-[0-3]\d$/.test(o.datum) ? o.datum : "" };      // datum: echtes Wetter dieses Tages, "" = eingestelltes
   return Object.values(r).some((x) => x === null) ? null : r;
 }
 const zeigeFlieger = (p, f) => ({ k: f.k, schirm: f.schirm, bot: f.bot, farben: f.farben, helm: f.helm, jacke: f.jacke, name: f.name, nr: p.nr * 32 + f.k, spur: f.k ? undefined : p.spur });
@@ -109,7 +109,7 @@ const TUN = {
     const R = L.runde; if (!R || !Array.isArray(n.neu)) return; const neu = [], schon = [];
     for (const b of n.neu.slice(0, 200)) {
       if (!Array.isArray(b)) continue; const [id, x, z, h, um, stufe, takt] = b; if (!Number.isInteger(id) || id < 0 || id > 0xffffffff || [x, z, h, stufe, takt].some((q) => typeof q !== "number" || !Number.isFinite(q) || Math.abs(q) > 2e6)) continue;
-      const da = R.baerte.get(id); if (da) { if (da[6] !== takt) schon.push(da); continue; } if (R.baerte.size >= MAX_BAERTE) continue; const e = [id, x, z, h, um ? 1 : 0, Math.max(0, Math.floor(stufe)), Math.max(100, takt)]; R.baerte.set(id, e); neu.push(e);
+      const da = R.baerte.get(id); if (da) { if (da[6] !== takt || da[5] !== stufe) schon.push(da); continue; } if (R.baerte.size >= MAX_BAERTE) continue; const e = [id, x, z, h, um ? 1 : 0, Math.max(0, Math.floor(stufe)), Math.max(100, takt)]; R.baerte.set(id, e); neu.push(e);
     }
     if (neu.length) anAlle(R, { t: "baerte", neu }, L.pilot); if (schon.length) sende(ws, { t: "baerte", neu: schon });      // zwei zugleich gefunden: Die erste Fassung gilt
   },

@@ -86,6 +86,20 @@ Nicht verwendet: Messarchiv der slowenischen Umweltagentur ARSO (keine Lizenz ge
 | ARPA Lombardia / Regione Lombardia, „Dati sensori meteo“ (82 Windstationen, Sommer 2026): https://www.dati.lombardia.it (647i-nhxk, nf78-nj6b) | Talwind, Ora | CC0 1.0 |
 | i-Box, Universität Innsbruck: https://zenodo.org/records/7845856 | Wärmestrom im Inntal | siehe Datensatz |
 
+## Echtes Wetter eines Tages (31.12.2026)
+
+Nur in den Einstellungen „heute“, „morgen“ und „echtes Wetter eines Tages“ holt der Browser diese Daten, und zwar selbst und direkt bei den Diensten (`spiel/js/wetterabruf.js`): je Flug rund 1,5 bis 4,5 MB, danach auf dem Gerät gemerkt.
+Übertragen wird nur, was für die Abfrage nötig ist: Tag, Stunden und Kartenausschnitt.
+
+| Quelle | Wofür | Lizenz | Nennung |
+|---|---|---|---|
+| GeoSphere Austria, INCA (stündlich, 1 km, seit 16.03.2011): https://data.hub.geosphere.at/dataset/inca-v1-1h-1km , https://data.hub.geosphere.at/dataset/inca-v2-1h-1km | Temperatur, Taupunkt, Wind, Sonne, Regen | CC BY 4.0 | „GeoSphere Austria“, umgerechnet; im Spiel unter „Quellen“. Grenzen des Dienstes: 5 Abrufe je Sekunde, 240 je Stunde |
+| GeoSphere Austria, SNOWGRID-CL (täglich, 1 km): https://data.hub.geosphere.at/dataset/snowgrid_cl-v2-1d-1km | Schneegrenze des Tages | CC BY 4.0 | wie oben |
+| Integrated Global Radiosonde Archive (IGRA) Version 2, NOAA National Centers for Environmental Information: https://www.ncei.noaa.gov/pub/data/igra/ ; neun Stationen rund um die Alpen, auf Höhenstufen gekürzt mitgeliefert als `spiel/sonden/JJJJ-MM.bin` (`werkzeug/sonden.mjs`) | Schichtung und Wind in der Höhe | frei (CC0 laut https://catalog.data.gov/dataset/integrated-global-radiosonde-archive-igra-version-2) | Durre u. a. 2016, DOI 10.7289/V5X63K0Q |
+| GeoSphere Austria, Vorhersage nwp-v2 (stündlich, 1 km, alle 3 Stunden neu): https://data.hub.geosphere.at/dataset/nwp-v2-1h-1km | „heute“ und „morgen“: Temperatur, Taupunkt, Wind, Sonne, Regen am Boden | CC BY 4.0 | „GeoSphere Austria“, im Wetterbericht verlinkt |
+| Open-Meteo, Wettermodell ICON des Deutschen Wetterdienstes: https://open-meteo.com/en/licence , Bedingungen https://open-meteo.com/en/terms | „heute“ und „morgen“: Schichtung und Wind in der Höhe; Previous-Runs-Archiv nur zum Prüfen der Genauigkeit (`test/vorhersage.mjs`) | CC BY 4.0; der freie Zugang gilt nur für **nicht kommerzielle** Nutzung, höchstens 10.000 Abrufe am Tag | „Weather data by Open-Meteo.com“ mit Link, im Wetterbericht und unter „Quellen“ |
+| Flugplatzwetter (METAR) Innsbruck und Salzburg, April bis September 2026, Archiv des Iowa Environmental Mesonet: https://mesonet.agron.iastate.edu/request/download.phtml | nur zum Prüfen der Wolkenuntergrenze, nichts davon im Spiel | – | – |
+
 Fachaufsätze und fliegerische Literatur (DHV-Magazin, KIT, FAA, Cross Country u. a.) stehen mit Adressen am Ende von PHYSIK.md; übernommen sind nur Sachverhalte und Zahlen.
 
 ## Schirmdaten (technische Kennwerte)
