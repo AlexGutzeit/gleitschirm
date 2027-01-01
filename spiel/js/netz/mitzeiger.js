@@ -1,5 +1,5 @@
 // mitzeiger.js – wo sind die Freunde? Im Blickfeld ein Namensschild über ihrem Schirm, sonst ein Pfeil am Bildrand mit Name, Entfernung und Höhenunterschied (Alex, 30.12.2026).
-// Hinter einem Berg blasser und gestrichelt. Schilder und Pfeile, die sich decken würden, rücken auseinander.
+// Hinter einem Berg, in oder hinter einer Wolke blasser und gestrichelt. Schilder und Pfeile, die sich decken würden, rücken auseinander.
 import * as THREE from "../../vendor/three.module.js";
 const klemme = (x, a, b) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemme((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const el = (art, klasse) => { const e = document.createElement(art); if (klasse) e.className = klasse; return e; };
@@ -18,8 +18,8 @@ export function randpunkt(ri, mx, my, R) {
 }
 
 export class MitZeiger {
-  /** feld: Element über dem ganzen Bild; hoehe(x, z): Gelände (für „steht ein Berg davor?“) */
-  constructor(feld, hoehe) { this.feld = feld; this.hoehe = hoehe; this.nach = new Map(); this._v = new THREE.Vector3(); this.tText = 0; }
+  /** feld: Element über dem ganzen Bild; hoehe(x, z): Gelände (für „steht ein Berg davor?“); klar(o, x, y, z): wie viel man durch die Wolken dazwischen noch sieht (0…1) */
+  constructor(feld, hoehe, klar) { this.feld = feld; this.hoehe = hoehe; this.klar = klar; this.nach = new Map(); this._v = new THREE.Vector3(); this.tText = 0; }
   leere() { for (const s of this.nach.values()) s.e.remove(); this.nach.clear(); }
   /** L: Mitspieler { name, kennfarbe, p, gelandet }, kam: Kamera, ich: eigener Ort, oben: { l, r } Höhe, bis zu der links und rechts Anzeigen stehen */
   zeige(L, kam, ich, jetzt, oben = { l: 0, r: 0 }) {
@@ -32,7 +32,7 @@ export class MitZeiger {
       const vk = { x: v.x, y: v.y, z: v.z }, c = v.applyMatrix4(kam.projectionMatrix), px = (c.x + 1) / 2 * W, py = (1 - c.y) / 2 * H, drin = vk.z < -1 && px > 8 && px < W - 8 && py > 34 && py < H - 6;
       if (text || s.drin !== drin) {
         const h = a.p.y - ich.y, hoch = Math.abs(h) >= 15 ? ` ${h > 0 ? "↑" : "↓"}${Math.round(Math.abs(h) / 10) * 10} m` : "", neu = drin && d < 200 ? "" : `${weit(d)}${drin ? "" : hoch}`; if (s.m.textContent !== neu) { s.m.textContent = neu; s.b = 0; }
-        s.frei = this.freieSicht(kam.position, a.p.x, y, a.p.z); s.e.classList.toggle("verdeckt", drin && !s.frei);
+        s.frei = this.freieSicht(kam.position, a.p.x, y, a.p.z) && (this.klar?.(kam.position, a.p.x, y, a.p.z) ?? 1) > 0.2; s.e.classList.toggle("verdeckt", drin && !s.frei);
         if (s.drin !== drin) { s.drin = drin; s.e.classList.toggle("rand", !drin); s.b = 0; s.e.classList.add("wechsel"); clearTimeout(s.t); s.t = setTimeout(() => s.e.classList.remove("wechsel"), 260); }      // vom Schirm an den Rand gleiten statt springen
       }
       if (!s.b) { s.b = s.e.offsetWidth; s.h = s.e.offsetHeight; }

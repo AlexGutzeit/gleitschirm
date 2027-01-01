@@ -61,7 +61,7 @@ uniform float muster;
 uniform float zellen;
 uniform float deckkraft;
 uniform vec3 dunstFarbe;
-uniform float dunstWeite;
+uniform float dunstWeiteNah;
 uniform float dunstSkala;
 uniform float dunstBoden;
 ${dunstTonGLSL}
@@ -96,7 +96,7 @@ void main() {
   float oeff = unten * smoothstep(0.012, 0.022, x) * (1.0 - smoothstep(0.050, 0.062, x)) * smoothstep(0.10, 0.18, rand);
   vec3 c = mix(f * licht, vec3(0.012, 0.013, 0.016) + f * 0.05, oeff * mix(0.55, 1.0, nah));
   float dx = (vWelt.y - cameraPosition.y) / dunstSkala, dk = abs(dx) > 1e-3 ? (1.0 - exp(-dx)) / dx : 1.0;
-  c = mix(c, dunstTon(normalize(vWelt - cameraPosition)), 1.0 - exp(-length(vWelt - cameraPosition) / dunstWeite * exp(-(cameraPosition.y - dunstBoden) / dunstSkala) * dk));
+  c = mix(c, dunstTon(normalize(vWelt - cameraPosition)), 1.0 - exp(-length(vWelt - cameraPosition) / dunstWeiteNah * exp(-(cameraPosition.y - dunstBoden) / dunstSkala) * dk));
   gl_FragColor = vec4(c, deckkraft);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

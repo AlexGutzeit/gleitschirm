@@ -15,10 +15,10 @@ export const LAUF_ABSTAND = 3, LAEUFE = 6, FRISCH = 50 * 60000;      // h zwisch
 /** −1: vergangen (Messwerte), 0: heute, 1: morgen, mehr: zu weit weg. Maßgebend ist der Kalendertag in Mitteleuropa */
 export function tagesart(jahr, monat, tag, jetzt = Date.now()) { const d = new Date(jetzt), h = new Date(jetzt + utcVersatz(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12) * 36e5); return Math.round((Date.UTC(jahr, monat, tag) - Date.UTC(h.getUTCFullYear(), h.getUTCMonth(), h.getUTCDate())) / 864e5); }
 
-/** Abruf-Adresse einer Kachel (Stufe z) für die Stunden h0…h0 + nh − 1 (UTC); frueher: so viele Läufe zurück */
-export function adresse(jahr, monat, tag, z, kx, ky, h0, nh, frueher = 0) {
+/** Abruf-Adresse einer Kachel (Stufe z) für die Stunden h0…h0 + nh − 1 (UTC); frueher: so viele Läufe zurück; namen: gewünschte Größen */
+export function adresse(jahr, monat, tag, z, kx, ky, h0, nh, frueher = 0, namen = NAMEN) {
   const n = 2 ** z, r = 0.03, d = new Date(Date.UTC(jahr, monat, tag)).toISOString().slice(0, 10), zz = (h) => String(h).padStart(2, "0");
-  return `${SATZ}?parameters=${NAMEN.join(",")}&start=${d}T${zz(h0)}:00&end=${d}T${zz(h0 + nh - 1)}:00&bbox=${[vZuLat((ky + 1) / n) - r, uZuLon(kx / n) - r, vZuLat(ky / n) + r, uZuLon((kx + 1) / n) + r].map((q) => q.toFixed(3)).join(",")}&output_format=netcdf${frueher ? `&forecast_offset=${frueher}` : ""}`;
+  return `${SATZ}?parameters=${namen.join(",")}&start=${d}T${zz(h0)}:00&end=${d}T${zz(h0 + nh - 1)}:00&bbox=${[vZuLat((ky + 1) / n) - r, uZuLon(kx / n) - r, vZuLat(ky / n) + r, uZuLon((kx + 1) / n) + r].map((q) => q.toFixed(3)).join(",")}&output_format=netcdf${frueher ? `&forecast_offset=${frueher}` : ""}`;
 }
 const taupunkt = (t, rf) => { const g = Math.log(Math.max(1, Math.min(100, rf)) / 100) + 17.67 * t / (243.5 + t); return 243.5 * g / (17.67 - g); };
 

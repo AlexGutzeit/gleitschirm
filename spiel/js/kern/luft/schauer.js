@@ -66,7 +66,7 @@ export function verlauf(a) {
 /** wahl: { labil 0…2 (0 = keine Überentwicklung), monat, wind (m/s), windRichtung (°) }; Zeiten in Sekunden seit Mitternacht (Ortszeit) */
 export function baueSchauer({ hoehen, wahl, seed = 7 }) {
   const echt = wahl.echt || null, labil = echt ? 1.3 : klemme(wahl.labil || 0, 0, 2), neigung = echt ? 1 : labil * MONATE[wahl.monat ?? 6]; if (!(neigung > 0.02)) return null;
-  const a0 = (wahl.windRichtung || 0) * Math.PI / 180, hoch = echt?.zugwind(), U = hoch ? Math.hypot(hoch.x, hoch.z) / 0.8 : 1.4 * (wahl.wind || 0), zug = hoch ?? { x: -Math.sin(a0) * U * 0.8, z: Math.cos(a0) * U * 0.8 };      // Zellen ziehen mit dem Wind in der Höhe
+  const a0 = (wahl.windRichtung || 0) * Math.PI / 180, hoch = echt?.zugwind(), U = hoch ? Math.hypot(hoch.x, hoch.z) / 0.8 : 1.4 * (wahl.wind || 0), zugAlle = hoch ?? { x: -Math.sin(a0) * U * 0.8, z: Math.cos(a0) * U * 0.8 };      // Zellen ziehen mit dem Wind in der Höhe
   const felder = new Map(); let alle = [], plant = null, fern = null;
   const h11 = (x, z) => { const h = hoehen.hoehe(x, z, 11); return h > -400 ? h : null; };
 
@@ -92,11 +92,12 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
     return (h) => { const s = T.tag.sonne(h - 0.75).richtung, flach = einstrahlung(OBEN, s, 1500); if (!F.length || flach < 1) return 0; let q = 0; for (const f of F) q += einstrahlung(f.N, s, 1500) * f.frei; return Math.min(1.6, q / F.length / flach); };      // der Boden gibt die Wärme etwas verzögert ab
   }
   /** kraft 0…1: was Tag und Berg hergeben, bestimmt die Höhe des Turms mit (null: ausgewachsene Schauerzelle, für Prüfungen).
-   *  mess { nass, kalt }: gemessener Schauer; dann ist ort die Mitte des Regens zur Zeit seiner größten Stärke (T_MITTE nach t0) */
+   *  mess { nass, kalt, zug }: gemessener Schauer; dann ist ort die Mitte des Regens zur Zeit seiner größten Stärke (T_MITTE nach t0), zug seine eigene Zugbahn (m/s) */
   function neueZelle(id, ort, t0, staerke, gen, kraft = null, mess = null) {
     let tief = 1e9; for (let k = 0; k < 24; k++) for (const r of [1500, 3000, 4500]) { const h = h11(ort.x + r * Math.cos(k * Math.PI / 12), ort.z + r * Math.sin(k * Math.PI / 12)); if (h !== null) tief = Math.min(tief, h); }
     const c = { id, x: ort.x, z: ort.z, h: ort.h, tief: tief < 1e8 ? tief : ort.h, t0, s: staerke, gen, seite: zufallswert(id, 21) * 2 * Math.PI, hub: (kraft === null ? mix(3600, 6400, zufallswert(id, 22)) : mix(1400, 6400, kraft * zufallswert(id, 22) ** 0.7)) * (0.75 + 0.25 * labil), front: new Float32Array(NA * NT) };
     c.nass = kraft === null ? 1 : glatt(2500, 3700, c.hub * c.s); c.kalt = kraft === null ? 1 : mix(KALT[0], KALT[1], zufallswert(id, 24) ** KALT[2]); if (mess) { c.nass = mess.nass; c.kalt = mess.kalt; } c.sk = c.s * mix(0.55, 1, c.nass) * c.kalt; c.eile = mix(1.5, 1, c.nass);      // sk: Stärke der Kaltluft, eile: trockene Türme leben kürzer
+    const zug = c.zug = mess?.zug ?? zugAlle;
     // Regen fällt neben dem Aufwind, meist zur Leeseite hin versetzt
     const w = U > 1.5 ? Math.atan2(zug.z, zug.x) + (zufallswert(id, 23) - 0.5) * 1.2 : c.seite; c.rx = Math.cos(w) * 1300 * staerke; c.rz = Math.sin(w) * 1300 * staerke;
     if (mess) { c.x -= c.rx + zug.x * T_MITTE; c.z -= c.rz + zug.z * T_MITTE; }
@@ -125,7 +126,9 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
       let hoechst = true; for (const [km, n] of RING) for (let k = 0; k < n && hoechst; k++) if (regen(b.x + km * 1000 * Math.cos(k * 2 * Math.PI / n), b.z + km * 1000 * Math.sin(k * 2 * Math.PI / n)) > b.r) hoechst = false; if (!hoechst) continue;
       let fern = 0; for (let k = 0; k < 12; k++) fern += regen(b.x + 10000 * Math.cos(k * Math.PI / 6), b.z + 10000 * Math.sin(k * Math.PI / 6)) / 12; if (b.r < 2 * fern) continue;
       const id = Math.floor(zufallswert(i * 64 + s, j, 4711) * 1073741824), sturz = M.wert(TEMP, b.x, b.z, UTC0 + Math.max(0, s - 2)) - M.wert(TEMP, b.x, b.z, UTC0 + s), h = h11(b.x, b.z); if (h === null) continue;
-      L.push(neueZelle(id, { x: b.x, z: b.z, h }, (UTC0 + s - 0.5 + fz) * 3600 - T_MITTE + (zufallswert(id, 2) - 0.5) * 1200, mix(0.72, 1.22, glatt(1, 22, b.r)), 0, glatt(0.5, 12, b.r), { nass: glatt(0.4, 2.5, b.r), kalt: klemme((sturz === sturz ? sturz : 4) / 7, 0.25, 1.6) })); }
+      // Wann in dieser Stunde? Wenn das wandernde Regenband hier am kräftigsten ist; mit ihm zieht auch die Zelle
+      let wann = s - 0.5 + (zufallswert(id, 2) - 0.5) / 3, r0 = 0.5; for (let k = 0; k <= 12; k++) { const r = echt.R.regen(b.x, b.z, UTC0 + s - 1 + k / 12); if (r > r0) { r0 = r; wann = s - 1 + k / 12; } } const v = r0 > 0.5 ? echt.R.zug(b.x, b.z, Math.max(0, Math.min(STUNDEN - 2, Math.floor(wann)))) : null, bahn = v ? { x: v.x, z: v.z } : null;
+      L.push(neueZelle(id, { x: b.x, z: b.z, h }, (UTC0 + wann + fz) * 3600 - T_MITTE, mix(0.72, 1.22, glatt(1, 22, b.r)), 0, glatt(0.5, 12, b.r), { nass: glatt(0.4, 2.5, b.r), kalt: klemme((sturz === sturz ? sturz : 4) / 7, 0.25, 1.6), zug: bahn })); }
     return L;
   }
   /** Zellen eines Planfelds samt ihrer Ableger */
@@ -139,7 +142,7 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
     L.push(neueZelle(id, ort, t0, klemme(0.68 + 0.3 * K + 0.24 * zufallswert(id, 4), 0.7, 1.22), 0, K));
     // Ableger: wo die Front warme Luft gegen einen Berg hebt
     for (let q = 0; q < L.length && L.length < 5; q++) { const e = L[q]; if (e.gen >= 2 || e.nass < 0.3) continue;
-      for (let n = 0; n < 3; n++) { const s = e.id * 7 + n + 1, tau = mix(720, 1800, zufallswert(s, 5)), w = zufallswert(s, 6) * 2 * Math.PI, r = frontBei(e, w, tau).r, X = e.x + e.rx + zug.x * T_POOL + Math.cos(w) * r, Z = e.z + e.rz + zug.z * T_POOL + Math.sin(w) * r, o = gipfel(X, Z, 1400), t0 = e.t0 + T_POOL + tau + 240, r0 = tagesgang(T, t0 / 3600);
+      for (let n = 0; n < 3; n++) { const s = e.id * 7 + n + 1, tau = mix(720, 1800, zufallswert(s, 5)), w = zufallswert(s, 6) * 2 * Math.PI, r = frontBei(e, w, tau).r, X = e.x + e.rx + e.zug.x * T_POOL + Math.cos(w) * r, Z = e.z + e.rz + e.zug.z * T_POOL + Math.sin(w) * r, o = gipfel(X, Z, 1400), t0 = e.t0 + T_POOL + tau + 240, r0 = tagesgang(T, t0 / 3600);
         if (!o || r < 3200 || zufallswert(s, 7) > 0.27 * neigung * Math.min(1.2, r0) * (0.5 + 0.5 * glatt(200, 900, o.h - e.tief)) || L.some((g) => Math.hypot(g.x - o.x, g.z - o.z) < 3500)) continue;
         L.push(neueZelle(Math.floor(zufallswert(s, 8) * 1073741824), o, t0, e.s * mix(0.8, 1.08, zufallswert(s, 9)), e.gen + 1, klemme(r0, 0, 1))); } }
     return L;
@@ -159,8 +162,8 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
   /** alle Zellen, die gerade leben oder deren Kaltluft noch läuft, mit Ort, Verlauf und Radien */
   function zellen(t) {
     if (Math.abs(t - merk.t) < 0.25) return merk.L; merk.t = t; merk.L = [];
-    for (const c of alle) { const a = t - c.t0; if (a < 0 || a > LEBEN) continue; const v = verlauf(a * c.eile), tau = a - T_POOL, zeitZug = Math.min(a, T_AUF + T_REIF + T_AUS);
-      v.regen *= c.nass; v.amboss *= c.nass; merk.L.push({ c, id: c.id, a, ...v, nass: c.nass, s: c.s, gen: c.gen, h: c.h, tief: c.tief, x: c.x + zug.x * zeitZug, z: c.z + zug.z * zeitZug, rx: c.x + c.rx + zug.x * zeitZug, rz: c.z + c.rz + zug.z * zeitZug, R: 1150 * c.s, Rr: 950 * c.s, hub: c.hub * c.s * v.turm,
+    for (const c of alle) { const a = t - c.t0; if (a < 0 || a > LEBEN) continue; const v = verlauf(a * c.eile), zug = c.zug, tau = a - T_POOL, zeitZug = Math.min(a, T_AUF + T_REIF + T_AUS);
+      v.regen *= c.nass; v.amboss *= c.nass; merk.L.push({ c, zug, id: c.id, a, ...v, nass: c.nass, s: c.s, gen: c.gen, h: c.h, tief: c.tief, x: c.x + zug.x * zeitZug, z: c.z + zug.z * zeitZug, rx: c.x + c.rx + zug.x * zeitZug, rz: c.z + c.rz + zug.z * zeitZug, R: 1150 * c.s, Rr: 950 * c.s, hub: c.hub * c.s * v.turm,
         px: c.x + c.rx + zug.x * T_POOL, pz: c.z + c.rz + zug.z * T_POOL, tau, kalt: tau > 0 && c.nass > 0.05 ? c.nass * glatt(0, 240, tau) * (1 - glatt(NT * DTF - 1500, NT * DTF, tau)) : 0 }); }
     return merk.L;
   }
@@ -219,7 +222,7 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
       for (let n = Math.max(0, Math.floor((Z.tau - DAUER) / TAKT)); n * TAKT <= Z.tau; n++) for (let k = 0; k < 14; k++) {
         const s = Z.id * 31 + n * 14 + k; if (zufallswert(s, 31) > 0.30 + 0.16 * labil) continue; const w = (k + zufallswert(s, 32)) * 2 * Math.PI / 14, tau = n * TAKT, a = Z.tau - tau, f = frontBei(Z.c, w, tau); if (a > DAUER || f.c < 2.5) continue;
         const X = Z.px + Math.cos(w) * (f.r + 350), Y = Z.pz + Math.sin(w) * (f.r + 350), voll = glatt(0, 240, a) * (1 - glatt(DAUER - 330, DAUER, a)), dick = mix(250, 1300, zufallswert(s, 33) ** 1.5) * glatt(0, 420, a) + 80;
-        L.push({ id: 5e9 + s % 1e9, x: X + zug.x * a, z: Y + zug.z * a, basis, dick, R: (170 + 0.42 * dick) * (0.6 + 0.4 * voll), voll, zieht: a < 400 }); } }
+        L.push({ id: 5e9 + s % 1e9, x: X + Z.zug.x * a, z: Y + Z.zug.z * a, basis, dick, R: (170 + 0.42 * dick) * (0.6 + 0.4 * voll), voll, zieht: a < 400 }); } }
     return L;
   }
   /** Schatten der Schauerwolken für die Bodenheizung, im Format der Quellwolken */
@@ -233,5 +236,5 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
       const n = { id: Z.id, d, x: Z.x, z: Z.z, a: Z.a, front, regen: Z.regen }; if (!best || Math.min(n.d / 9, n.front) < Math.min(best.d / 9, best.front)) best = n; }
     return best;
   }
-  return { plane, verwalten, zellen, wirkung, kaltBei, frontwolken, schattenwolken, gefahr, frontBei, labil, neigung, zug, get alle() { return alle; }, /** nur für Prüfungen */ setze(L) { alle = L; merk.t = NaN; }, neueZelle };
+  return { plane, verwalten, zellen, wirkung, kaltBei, frontwolken, schattenwolken, gefahr, frontBei, labil, neigung, zug: zugAlle, get alle() { return alle; }, /** nur für Prüfungen */ setze(L) { alle = L; merk.t = NaN; }, neueZelle };
 }

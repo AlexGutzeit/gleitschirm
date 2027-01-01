@@ -14,7 +14,7 @@ export class Runde {
   /** w: { gebiet, gebiete, H, touch, test, wetter(): eigene Menü-Einstellungen, ort(): Name des Startplatzes, wechsle(): Runde betreten oder verlassen (Menü anpassen),
    *       stellen(L): neue Ablösestellen, notiz(text, s), waehleGebiet(g) } */
   constructor(w) {
-    this.w = w; this.mit = new Mitpiloten(); this.stellen = new Map(); this.liste = []; this.piloten = []; this.leiter = null; this.anfragen = []; this.bots = new Map(); this.unterwegs = []; this.flug = null; this.anteil = 0; this.akku = 0; this.nr = 0; this.tHud = 0; this.zeiger = new MitZeiger(this.q("#mitNamen"), (x, zz) => { const h = w.H.hoehe(x, zz); return h > -400 ? h : -1e9; }); this.fassung = null;
+    this.w = w; this.mit = new Mitpiloten(); this.stellen = new Map(); this.liste = []; this.piloten = []; this.leiter = null; this.anfragen = []; this.bots = new Map(); this.unterwegs = []; this.flug = null; this.anteil = 0; this.akku = 0; this.nr = 0; this.tHud = 0; this.zeiger = new MitZeiger(this.q("#mitNamen"), (x, zz) => { const h = w.H.hoehe(x, zz); return h > -400 ? h : -1e9; }, w.klar); this.fassung = null;
     this.funk = new Funkstrecke({ adresse: dienstAdresse(), hoere: { nachricht: (n) => this.nimm(n), lagen: (d) => this.mit.nimm(d, this.ms()), stand: () => this.zeige() } }); this.funk.kraft = w.touch ? 1 : 2;
     this.baue(); const g = this.funk.gemerkt(), b = this.beitritt(); if (g && g.gebiet !== w.gebiet) this.funk.vergiss(); if (b || (g && g.gebiet === w.gebiet)) { if (b) this.oeffne(); this.funk.oeffne(); }
   }

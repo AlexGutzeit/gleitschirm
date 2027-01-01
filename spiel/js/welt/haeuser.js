@@ -10,6 +10,7 @@
 // nur in der Nähe. Am Rand des Sichtkreises wachsen die Häuser aus dem Boden (kein Aufploppen).
 import * as THREE from "../../vendor/three.module.js";
 import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
+import { fernregenVertGLSL, fernregenFragGLSL } from "./fernregen.js";
 import { bergLichtGLSL } from "./bergschatten.js";
 import { schlagGLSL, schalteSchlag } from "./schlagschatten.js";
 import { abruf, PAUSE_NACH_FEHLER } from "./abruf.js";
@@ -29,6 +30,8 @@ uniform vec3 kamPos;
 uniform float radius;
 ${wolkenSchattenGLSL(true)}
 ${bergLichtGLSL}
+${fernregenVertGLSL}
+varying vec4 vRegen;
 varying float vWolke;
 varying float vHimmel;
 varying vec3 vOrt;
@@ -53,7 +56,7 @@ void main() {
   vHoehe = w.y;
 #ifndef SCHATTEN
   vec2 berg = bergLicht(w.xyz);
-  vWolke = (1.0 - 0.88 * wolkenDeckung(w.xyz)) * (0.05 + 0.95 * berg.x); vHimmel = mix(0.5, 1.06, berg.y); vOrt = w.xyz;
+  vWolke = (1.0 - 0.88 * wolkenDeckung(w.xyz)) * (0.05 + 0.95 * berg.x); vHimmel = mix(0.5, 1.06, berg.y); vOrt = w.xyz; vRegen = regenBis(w.xyz); vWolke *= vRegen.a;
 #endif
   vec4 mv = viewMatrix * w;
   vSicht = mv.xyz;
@@ -79,6 +82,8 @@ uniform vec2 schneeGrenze;
 uniform vec4 jahr;
 ${schlagGLSL}
 ${dunstTonGLSL}
+${fernregenFragGLSL}
+varying vec4 vRegen;
 varying float vWolke;
 varying float vHimmel;
 varying vec3 vOrt;
@@ -189,7 +194,7 @@ void main() {
   float x = dh / dunstSkala;
   float k = abs(x) > 1e-3 ? (1.0 - exp(-x)) / x : 1.0;
   float tau = d / dunstWeite * a * k;
-  c = mix(c, dunstTon((vOrt - cameraPosition) / max(d, 0.01)), 1.0 - exp(-tau));
+  c = hinterRegen(mix(c, dunstTon((vOrt - cameraPosition) / max(d, 0.01)), 1.0 - exp(-tau)), vRegen);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -9,6 +9,7 @@
 import * as THREE from "../../vendor/three.module.js";
 import { dunstTonGLSL, wolkenSchattenGLSL } from "./himmel.js";
 import { rauschGLSL } from "./rauschen.js";
+import { Fernregen, fernregenVertGLSL, fernregenFragGLSL } from "./fernregen.js";
 import { zufall, glatt, klemme } from "../kern/mathe.js";
 
 const SCHEIBEN = 4, ZELLEN = 16, TROPFEN = 900, FALL = 7.5;
@@ -61,8 +62,10 @@ const REGEN_VERT = /* glsl */`
 attribute vec4 iOrt;       // Mitte x, z, Radius, Scheibe (Abstand von der Mitte in Radien, + = zur Kamera)
 attribute vec4 iMass;      // unten, oben, Lichtweg dieser Scheibe, Zufallswert
 attribute vec2 iSchraeg;   // Versatz am Boden gegenüber der Basis (m)
-varying vec3 vWelt; varying vec3 vSpalte; varying vec4 vMass;
+varying vec3 vWelt; varying vec3 vSpalte; varying vec4 vMass; varying vec4 vRegen;
+${fernregenVertGLSL}
 void main() {
+  vRegen = regenBis(vec3(iOrt.x, 0.0, iOrt.y));
   vec2 zu = normalize(cameraPosition.xz - iOrt.xy), quer = vec2(-zu.y, zu.x);
   float u = position.x * 2.1, y = mix(iMass.x, iMass.y, position.y);
   vec2 m = iOrt.xy + zu * iOrt.w * iOrt.z + quer * u * iOrt.z + iSchraeg * (0.5 - position.y);
@@ -74,7 +77,8 @@ const REGEN_FRAG = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
 uniform vec3 sonneFarbe; uniform vec3 himmelFarbe; uniform vec3 dunstFarbe; uniform float dunstWeite; uniform float zeit; uniform vec4 blitz;
-varying vec3 vWelt; varying vec3 vSpalte; varying vec4 vMass;
+varying vec3 vWelt; varying vec3 vSpalte; varying vec4 vMass; varying vec4 vRegen;
+${fernregenFragGLSL}
 ${dunstTonGLSL.replace("uniform float sonneFrei;", "uniform float sonneFrei; uniform vec3 sonneRichtung;")}
 ${rauschGLSL}
 ${wolkenSchattenGLSL()}
@@ -97,7 +101,7 @@ void main() {
   float g = degrees(acos(clamp(dot(sicht, -sonneRichtung), -1.0, 1.0)));
   c += sonneFarbe * hellS * (bogen(g, 40.4, 42.4) * 0.34 + 0.07 * (1.0 - smoothstep(39.0, 41.5, g)) + bogen(g, 54.0, 50.4) * 0.10);
   c += vec3(0.75, 0.82, 1.0) * blitz.w * 0.5 * exp(-dot(vWelt - blitz.xyz, vWelt - blitz.xyz) / 9.0e6);
-  c = mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6)));
+  c = hinterRegen(mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6))), vRegen);
   gl_FragColor = vec4(c, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -170,7 +174,7 @@ export class Wetterbild {
     // Regenschleier: Rechteck −1…1 × 0…1
     const g = new THREE.InstancedBufferGeometry(), N = ZELLEN * SCHEIBEN; g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
     this.ort = instanz(g, "iOrt", new Float32Array(N * 4), 4); this.mass = instanz(g, "iMass", new Float32Array(N * 4), 4); this.schraeg = instanz(g, "iSchraeg", new Float32Array(N * 2), 2); g.instanceCount = 0;
-    this.schleier = netz(g, REGEN_VERT, REGEN_FRAG, { ...gemeinsam, dunstWeite: L.dunstWeite, sonneFrei: L.sonneFrei, rauschTex: L.rauschTex, wolkenKarte: L.wolkenKarte, wolkenLage: L.wolkenLage, zeit: { value: 0 } }, 6);
+    this.schleier = netz(g, REGEN_VERT, REGEN_FRAG, { ...gemeinsam, dunstWeite: L.dunstWeite, regenBild: L.regenBild, regenAn: L.regenAn, regenTon: L.regenTon, sonneFrei: L.sonneFrei, rauschTex: L.rauschTex, wolkenKarte: L.wolkenKarte, wolkenLage: L.wolkenLage, zeit: { value: 0 } }, 6);
     // Tropfen
     const t = new THREE.InstancedBufferGeometry(), z = zufall(99); t.setIndex([0, 1, 2, 0, 2, 3]); t.setAttribute("position", g.attributes.position);
     instanz(t, "iSaat", Float32Array.from({ length: TROPFEN * 3 }, z), 3, false); t.instanceCount = 0;
@@ -179,11 +183,11 @@ export class Wetterbild {
     const e = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(2, 2); e.index = p.index; e.setAttribute("position", p.attributes.position);
     instanz(e, "iEbene", new Float32Array([140, 1, 45, 0.55, 16, 0.2]), 2, false); e.instanceCount = 3;
     this.dunst = netz(e, NEBEL_VERT, NEBEL_FRAG, { ...gemeinsam, weite: { value: new THREE.Vector2(1, 1) }, nebel: { value: 0 }, licht: { value: 1 } }, 7);
-    this.kam = new THREE.Vector3(); this.leeren();
+    this.kam = new THREE.Vector3(); this.fern = new Fernregen(himmel); this.leeren();
   }
 
   leeren() {
-    this.regen = this.nebel = this.duester = this.schnee = this.prasseln = 0; this.licht = 1; this.ueber = 3; this.weg = { x: 0, z: 0 }; this.oben = null; this.himmelT = 0; this.bedeckt = false; this.neu = true; this.blitz.value.w = 0; this.blitzT = -1; this.blitzNr = new Map(); this.donner = null;
+    this.regen = this.nebel = this.duester = this.schnee = this.prasseln = 0; this.licht = 1; this.ueber = 3; this.weg = { x: 0, z: 0 }; this.oben = null; this.himmelT = 0; this.bedeckt = false; this.neu = true; this.blitz.value.w = 0; this.blitzT = -1; this.blitzNr = new Map(); this.donner = null; this.fern.leeren();
     for (const m of [this.schleier, this.tropfen, this.dunst]) m.visible = false; this.wolken.mesh.visible = true; this.himmel.bedecke(1); this.himmel.trueb(0, 0);
   }
 
@@ -200,8 +204,9 @@ export class Wetterbild {
     const B = this.oben, licht = B ? B.licht : 1; this.licht += (licht - this.licht) * (this.neu ? 1 : 1 - Math.exp(-dt / 6)); if (Math.abs(this.licht - licht) < 0.002) this.licht = licht;
     if (B?.zug) { this.weg.x += B.zug.x * dt / 1000; this.weg.z += B.zug.z * dt / 1000; } this.ueber += ((B ? B.ueber : 3000) / 1000 - this.ueber) * (this.neu ? 1 : 1 - Math.exp(-dt / 6));
     this.schnee += ((B ? 1 - glatt(0.2, 1.8, B.grad) : 0) - this.schnee) * (this.neu ? 1 : 1 - Math.exp(-dt / 4)); this.prasseln = this.regen * (1 - this.schnee);
+    this.fern.aktualisiere(dt, atmo, t, k, B, this.licht, this.schnee);      // Regenfront und Wolkendecke ringsum
     if (this.licht < 1 || this.bedeckt) { this.bedeckt = this.licht < 1; this.himmel.bedecke(this.licht, { ueber: this.ueber, wegX: this.weg.x - k.x / 1000, wegZ: this.weg.z - k.z / 1000 }); }
-    this.himmel.trueb(Math.min(1.6, this.regen * (1 + 1.2 * this.schnee)), this.duester, this.regen * (1 - 0.6 * this.schnee) * (B?.zug ? 0.4 : 1));      // Schneefall nimmt mehr Sicht als Regen
+    this.himmel.trueb(Math.min(1.6, this.regen * (1 + 1.2 * this.schnee)), this.duester, this.regen * (1 - 0.6 * this.schnee) * (B?.zug ? 0.4 : 1), this.fern.an ? this.fern.hier * (1 + 1.2 * this.schnee) : 0);      // Schneefall nimmt mehr Sicht als Regen
     // Nebel: Lage der Kamera in Quell- und Schauerwolken
     // Schichtregen: Über der zerfransten Untergrenze steckt man in den Wolken
     const N = this.wolken.nebelBei(k); if (B?.zug && W && 0.93 * W.wolke > N.dicht) { N.dicht = 0.93 * W.wolke; N.licht = 0.75; } const nb = N.dicht; this.nebel += (nb - this.nebel) * (this.neu ? 1 : 1 - Math.exp(-dt / 0.35)); const u = this.dunst.material.uniforms;

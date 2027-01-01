@@ -53,7 +53,7 @@ export function talfaktor(M, daten, x, z, utc) {
 export function baueEchtTag({ echt, lat, lon, x, z, monat, talboden: zb, hypso = () => 1, bezugHoehe = 1500, talgross = 0.4, gemessen = null }) {
   const { M, S, jahr, tag } = echt, fz = utcVersatz(jahr, monat, tag, 12), jahrF = JAHR_F[monat], sonne = (h) => sonnenstand(lat, lon, jahr, monat, tag, h), region = { ...regionalOrt(lat, lon), nord: 0, sued: 0 };
   const sg = echt.schnee(lat, lon, monat), schneefrei = klemme((hypso(sg.nord) + hypso(sg.sued)) / 2, 0, 1), schneeF = 1 - 0.45 * glatt(0.6, 1, 1 - schneefrei);
-  const stu = (h) => klemme(h - fz - H0, 0, NH - 1.001), inZeit = (a, h) => { const q = stu(h), i = Math.floor(q); return a[i] + (a[i + 1] - a[i]) * (q - i); };
+  const stu = (h) => echt.uebergang(x, z, klemme(h - fz - H0, 0, NH - 1.001)), inZeit = (a, h) => { const q = stu(h), i = Math.floor(q); return a[i] + (a[i + 1] - a[i]) * (q - i); };
 
   // ---- Stundenwerte des Gebiets: Sonne (Anteil am klaren Himmel), Regen, Temperatur und Taupunkt im Tal, Kondensationsniveau
   const gl = new Float32Array(NH), rr = new Float32Array(NH), tTal = new Float32Array(NH), tdTal = new Float32Array(NH), basis = new Float32Array(NH), P = profile(M, x, z); const nah = [], mess = M.naechst(x, z); M.punkte(mess.x, mess.z, 12000, (K, k) => { if (K.h?.[k] > -400) nah.push([K, k, K.h[k]]); });
@@ -93,7 +93,7 @@ export function baueEchtTag({ echt, lat, lon, x, z, monat, talboden: zb, hypso =
     const los = glatt(250 + 350 * talgross, 700 + 600 * talgross, spitze - zb), ziel = H > 0 ? kraft * H * antrieb / 215 * los : -0.21 * (0.3 + 0.7 * licht(h)); tw += (ziel - tw) * DT / (H > 0 ? traege : 1.8 + 2.4 * talgross); talw[i] = tw;
   }
   const lies = (a, h) => { const q = klemme(h / DT, 0, NT - 1.001), i = Math.floor(q); return a[i] + (a[i + 1] - a[i]) * (q - i); };
-  const talwindBei = (h) => { const m = lies(talw, h), g = gemessen?.(h - fz); return g ? mix(m, g.a, g.g) : m; };
+  const talwindBei = (h) => { const m = lies(talw, h), g = gemessen?.(H0 + stu(h)); return g ? mix(m, g.a, g.g) : m; };
 
   function stand(h) {
     const H = waermeFlach(h), zi = lies(ziT, h), dW = inZeit(wandel, h), abend = h > 12 ? glatt(0, 1, -H / 28) : 0;

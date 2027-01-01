@@ -273,6 +273,11 @@ Daraus entstehen (`tagesgang.js`, `echt.js`):
 - *Temperatur am Start* im Wetterbericht: Median der Messpunkte im Umkreis von 3 km und 300 Höhenmetern, auf die Starthöhe umgerechnet. Liegt Kaltluft im Tal, ist es oben so mild wie gemessen.
 - *Sonne* je Ort (gut 5 km): heizt den Hang und bestimmt, wie bedeckt der Himmel aussieht. Quellwolken zeichnet das Spiel selbst; ihr Schatten zählt deshalb nur einmal [A].
 - *Schauer*: Zellen stehen, wo und wann das Raster nasse Stunden zeigt (ab 0,2 mm), und ziehen mit dem Wind in 3 bis 4 km. Fällt der Regen flächig, ist es Schichtregen ohne Böenfront. Unter etwa 1 °C schneit es.
+- *Regenfront* (`regenzug.js`): Das Raster kennt nur Stundensummen. Blendet man dazwischen über, regnet es überall zugleich stärker. Deshalb sucht das Spiel, wohin sich das Muster von Stunde zu Stunde verschoben hat
+  (Fenster ±24 km, bis 54 km/h, leichte Vorgabe zum Höhenwind), und schärft die Stundensumme entlang dieses Wegs zurück (Entfaltung nach Richardson 1972 und Lucy 1974). Die Summe je Stunde bleibt gleich. Wer weiter vorn
+  steht, bekommt die Front zuerst und sieht sie vorher als dunkle Wand. Fällt die Temperatur dabei um mehr als 3 bis 5 K, springen Temperatur, Wind und Licht mit dem Regen.
+  Geprüft an 10-Minuten-Werten von 17 Stationen um Kössen: Der Regenbeginn liegt am 14.07.2026 im Mittel 13 statt 39 Minuten daneben, am 31.05.2026 11 statt 24. An Tagen mit einzelnen Schauern bringt es wenig:
+  Der Beginn stimmt gleich gut oder besser, die Menge 5 bis 11 % schlechter.
 
 **Heute und morgen** (`vorhersage.js`): Am Boden tritt die stündliche Vorhersage der GeoSphere (nwp-v2, 1 km) an die Stelle der Messwerte, heute ab der laufenden Stunde, davor gilt INCA. Der Übergang
 klingt über drei Stunden ab. Schichtung und Höhenwind liefert das Wettermodell ICON über Open-Meteo, alle drei Stunden ein Profil an bis zu fünf Orten. Die Rechnung danach ist dieselbe. Wie gut das trifft
@@ -288,7 +293,7 @@ klingt über drei Stunden ab. Schichtung und Höhenwind liefert das Wettermodell
 
 Ob es an einem Ort regnet (ab 1 mm), stimmt an 85 % der Tage. Wo und wann ein einzelner Schauer fällt, weiß keine Vorhersage. Fürs Spiel reicht das, für die Entscheidung am Startplatz nicht.
 
-Grenzen: Ein Raster von 1 km und einer Stunde kennt keine einzelne Böe und keine Kaltfront auf die Minute. Blitze sind nicht gemessen, das Spiel setzt sie nach der Stärke des Schauers. Westlich von Vorarlberg stützen wenige
+Grenzen: Ein Raster von 1 km und einer Stunde kennt keine einzelne Böe und keine Kaltfront auf die Minute; auf rund eine Viertelstunde stimmt sie (siehe Regenfront). Blitze sind nicht gemessen, das Spiel setzt sie nach der Stärke des Schauers. Westlich von Vorarlberg stützen wenige
 Messstellen das Raster, dort überwiegt beim Talwind die eigene Rechnung.
 
 ### Andere Piloten (`mitflieger.js`, `autopilot.js`)

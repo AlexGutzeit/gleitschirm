@@ -4,6 +4,7 @@
 import * as THREE from "../../vendor/three.module.js";
 import { tiefeVertKopf, tiefeVert, tiefeFragKopf, tiefeFrag } from "./tiefe.js";
 import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
+import { fernregenVertGLSL, fernregenFragGLSL } from "./fernregen.js";
 import { rauschGLSL } from "./rauschen.js";
 import { bergLichtGLSL } from "./bergschatten.js";
 import { schlagGLSL, schalteSchlag } from "./schlagschatten.js";
@@ -69,13 +70,15 @@ varying float vHoehe;
 varying vec2 vWelt;
 attribute float schuerze;
 varying float vSchuerze;
+varying vec4 vRegen;
+${fernregenVertGLSL}
 void main() {
   vUv = uv; vSchuerze = schuerze;
   vN = normal;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vSicht = mv.xyz;
   vec4 w = modelMatrix * vec4(position, 1.0);
-  vHoehe = w.y; vWelt = w.xz;
+  vHoehe = w.y; vWelt = w.xz; vRegen = regenBis(w.xyz);
   gl_Position = projectionMatrix * mv;
 ${tiefeVert}
 }`;
@@ -117,6 +120,8 @@ ${bergLichtGLSL}
 ${schlagGLSL}
 ${schirmSchattenGLSL}
 ${dunstTonGLSL}
+${fernregenFragGLSL}
+varying vec4 vRegen;       // Regen davor, Sonne dort (fernregen.js)
 ${jahresfarbeGLSL}
 varying float vSchuerze;
 varying vec2 vUv;
@@ -242,7 +247,7 @@ ${tiefeFrag}
   float l = max(dot(nl, sonneRichtung), 0.0);
   vec3 ort = P;
   vec2 berg = bergLicht(ort);                                        // Bergschatten, Himmelsanteil
-  float wolke = (1.0 - 0.88 * wolkenDeckung(ort)) * (0.05 + 0.95 * berg.x), hi = mix(0.5, 1.06, berg.y);
+  float wolke = (1.0 - 0.88 * wolkenDeckung(ort)) * (0.05 + 0.95 * berg.x) * vRegen.a, hi = mix(0.5, 1.06, berg.y);
   if (berg.x > 0.0) wolke *= schirmSonne(ort) * (0.1 + 0.9 * schlagSonne(ort + n * 0.15, 0.25));
   vec3 licht = himmelFarbe * (0.45 + 0.25 * nl.y) * hi + sonneFarbe * (0.25 + 0.75 * l) * wolke;
   // Schnee trägt keine Schatten aus dem Luftbild → voll beleuchten: Sonnenhang hell, Schattenhang nur Himmelslicht (bläulich). Das Auge regelt bei
@@ -313,6 +318,7 @@ ${tiefeFrag}
   vec3 dahinter = blick.y < 0.0 ? dunstFarbe * (1.0 - 0.25 * min(1.0, -blick.y * 4.0)) : mix(dunstFarbe, zenitFarbe, pow(blick.y, 0.45));
   c = mix(c, dahinter + dunstTon(blick) - dunstFarbe, leer);
 #endif
+  c = hinterRegen(c, vRegen);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -18,6 +18,7 @@
 // Ein Baum wächst über die letzten 30 % seiner Reichweite heraus – bei 1000 m sind das 300 m Flugweg, also kein Aufploppen.
 import * as THREE from "../../vendor/three.module.js";
 import { wolkenSchattenGLSL, dunstTonGLSL } from "./himmel.js";
+import { fernregenVertGLSL, fernregenFragGLSL } from "./fernregen.js";
 import { rauschGLSL } from "./rauschen.js";
 import { bergLichtGLSL } from "./bergschatten.js";
 import { schlagGLSL, schalteSchlag } from "./schlagschatten.js";
@@ -53,6 +54,8 @@ ${wolkenSchattenGLSL(true)}
 ${bergLichtGLSL}
 ${jahresfarbeGLSL}
 uniform vec2 schneeGrenze;
+${fernregenVertGLSL}
+varying vec4 vRegen;
 varying float vSchnee;
 varying float vKahl;
 varying float vWolke;
@@ -79,7 +82,7 @@ void main() {
   if (vMisch.x <= 0.0 || vMisch.y <= 0.0 || wuchs < 0.02) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
 #ifndef SCHATTEN
   vec2 berg = bergLicht(vec3(fuss.x, fuss.y + position.y * aPos.w, fuss.z));
-  vWolke = (1.0 - 0.88 * wolkenDeckung(fuss.xyz)) * (0.05 + 0.95 * berg.x); vHimmel = mix(0.5, 1.06, berg.y);
+  vWolke = (1.0 - 0.88 * wolkenDeckung(fuss.xyz)) * (0.05 + 0.95 * berg.x); vHimmel = mix(0.5, 1.06, berg.y); vRegen = regenBis(fuss.xyz); vWolke *= vRegen.a;
 #endif
   float c = cos(aForm.y), s = sin(aForm.y);
   mat2 dreh = mat2(c, -s, s, c);
@@ -151,6 +154,8 @@ uniform float kameraHoehe;
 uniform float hell;
 ${schlagGLSL}
 ${dunstTonGLSL}
+${fernregenFragGLSL}
+varying vec4 vRegen;
 varying float vWolke;
 varying float vHimmel;
 varying vec3 vFarbe;
@@ -222,7 +227,7 @@ ${tiefeFrag}
   float x = dh / dunstSkala;
   float k = abs(x) > 1e-3 ? (1.0 - exp(-x)) / x : 1.0;
   float tau = d / dunstWeite * a * k;
-  c = mix(c, dunstTon((vWp - cameraPosition) / max(d, 0.01)), 1.0 - exp(-tau));
+  c = hinterRegen(mix(c, dunstTon((vWp - cameraPosition) / max(d, 0.01)), 1.0 - exp(-tau)), vRegen);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

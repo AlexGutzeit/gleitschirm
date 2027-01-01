@@ -35,12 +35,12 @@ void main() {
 const KOPF_F = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
-uniform vec3 sonneRichtung; uniform vec3 sonneFarbe; uniform vec3 himmelFarbe; uniform vec3 dunstFarbe; uniform float dunstWeite; uniform float dunstSkala; uniform float dunstBoden; uniform float kameraHoehe; uniform float hell;
+uniform vec3 sonneRichtung; uniform vec3 sonneFarbe; uniform vec3 himmelFarbe; uniform vec3 dunstFarbe; uniform float dunstWeiteNah; uniform float dunstSkala; uniform float dunstBoden; uniform float kameraHoehe; uniform float hell;
 ${dunstTonGLSL}
 varying float vWolke; varying float vHimmel; varying vec3 vOrt; varying vec3 vSicht;
 vec3 fertig(vec3 c) {
   float d = length(vSicht), x = (vOrt.y - kameraHoehe) / dunstSkala, k = abs(x) > 1e-3 ? (1.0 - exp(-x)) / x : 1.0;
-  return mix(c * hell, dunstTon((vOrt - cameraPosition) / max(d, 0.01)), 1.0 - exp(-d / dunstWeite * exp(-(kameraHoehe - dunstBoden) / dunstSkala) * k));
+  return mix(c * hell, dunstTon((vOrt - cameraPosition) / max(d, 0.01)), 1.0 - exp(-d / dunstWeiteNah * exp(-(kameraHoehe - dunstBoden) / dunstSkala) * k));
 }`;
 const FRAG = /* glsl */`
 ${KOPF_F}

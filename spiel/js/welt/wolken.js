@@ -18,6 +18,7 @@
 // (max) nicht, rückt die ganze Vereinfachung langsam näher (spar) und danach das Ende der Sicht (weite), statt hinten hart abzuschneiden. Aufgebaut wird über drei Bilder verteilt.
 import * as THREE from "../../vendor/three.module.js";
 import { dunstTonGLSL } from "./himmel.js";
+import { fernregenVertGLSL, fernregenFragGLSL } from "./fernregen.js";
 import { WolkenSchatten } from "./wolkenschatten.js";
 import { zufall, glatt } from "../kern/mathe.js";
 import { turmFlocken, wurf, SCHAUER_AB } from "./wetterbild.js";
@@ -37,6 +38,8 @@ varying vec2 vTex;             // Flockenbild je Quelle anders gedreht, sonst si
 varying vec4 vWerte;
 varying vec4 vWolke;
 varying vec3 vWelt;
+varying vec4 vRegen;
+${fernregenVertGLSL}
 void main() {
   vUv = uv;
   vec3 zug = vec3(iZug.x, 0.0, iZug.y) * seit;
@@ -46,7 +49,7 @@ void main() {
   vec3 rechts = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 oben = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec3 p = iMitte + zug + (iWerte.w < -0.5 ? vec3(position.x, 0.0, position.y) : rechts * position.x + oben * position.y) * iWerte.x;
-  vWelt = p;
+  vWelt = p; vRegen = regenBis(iMitte + zug);
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   #include <logdepthbuf_vertex>
@@ -64,6 +67,8 @@ uniform vec3 dunstFarbe;
 uniform float dunstWeite;
 uniform vec4 blitz;            // Ort, Stärke
 ${dunstTonGLSL}
+${fernregenFragGLSL}
+varying vec4 vRegen;
 varying vec2 vUv;
 varying vec2 vTex;
 varying vec4 vWerte;
@@ -88,7 +93,7 @@ void main() {
     float dicht = clamp(vWerte.y / 380.0, 0.0, 1.0) * smoothstep(0.2, 0.8, form), beule = (n2 - 0.5) * 0.5 + (n3 - 0.5) * 0.35;
     vec3 c = sonneFarbe * mix(0.46, 0.13, dicht) * (1.0 + beule) + mix(himmelFarbe, zenitFarbe, 0.35) * mix(0.72, 0.55, dicht) * (1.0 + 0.35 * beule) + vec3(0.03, 0.03, 0.025);
     c = c * mix(1.0, 0.36 + 0.25 * beule, schwer) + funke;
-    c = mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6)));
+    c = hinterRegen(mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6))), vRegen);
     gl_FragColor = vec4(c, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -123,7 +128,7 @@ void main() {
   float vor = pow(mu, 10.0) * (0.25 + saum * max(vWerte.w, 0.0) * 1.1) * mix(0.35, 1.0, h);
   vec3 c = sonneFarbe * (direkt * 0.95 + vor) + mix(himmelFarbe, zenitFarbe, 0.35) * mix(0.55, 0.9, h) + vec3(0.03, 0.03, 0.025);
   c = c * mix(1.0, mix(0.55, 1.0, smoothstep(0.0, 0.3, h)), schwer) + funke;
-  c = mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6)));
+  c = hinterRegen(mix(c, dunstTon(sicht), 1.0 - exp(-length(vWelt - cameraPosition) / (dunstWeite * 1.6))), vRegen);
   // Kamera in der Wolke: Das Licht kommt vielfach gestreut von allen Seiten – gleichmäßiges, neutrales Grauweiß, nach oben heller
   vec3 k = (cameraPosition - vWolke.xyz) / vec3(vWolke.w, max(vWerte.y * 0.7, 40.0), vWolke.w);
   float innen = (1.0 - smoothstep(0.75, 1.15, length(k))) * (1.0 - smoothstep(300.0, 900.0, length(vWelt - cameraPosition)));
@@ -171,7 +176,7 @@ export class Wolken {
     geo.setAttribute("iWerte", new THREE.InstancedBufferAttribute(this.werte, 4));
     geo.instanceCount = 0;
     this.uniforms = { flocke: { value: flockenTextur() }, basis: { value: 2500 }, sonneRichtung: licht.sonneRichtung, sonneFarbe: licht.sonneFarbe,
-      himmelFarbe: licht.himmelFarbe, zenitFarbe: licht.zenitFarbe, sonneFrei: licht.sonneFrei, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite, blitz: { value: new THREE.Vector4() }, seit: { value: 0 } };
+      himmelFarbe: licht.himmelFarbe, zenitFarbe: licht.zenitFarbe, sonneFrei: licht.sonneFrei, dunstFarbe: licht.dunstFarbe, dunstWeite: licht.dunstWeite, regenBild: licht.regenBild, regenAn: licht.regenAn, regenTon: licht.regenTon, blitz: { value: new THREE.Vector4() }, seit: { value: 0 } };
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, transparent: true, depthWrite: false }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
     szene.add(this.mesh);
@@ -190,6 +195,13 @@ export class Wolken {
     for (const w of this.liste) { if (w.dick < y) continue; const q = Math.hypot(p.x - w.x, p.z - w.z) / w.R; if (q > 0.95) continue; const oben = w.dick * (1 - 0.55 * q * q), d = auf * (1 - glatt(0.72, 0.95, q)) * (1 - glatt(oben - 50, oben + 10, y)) * Math.min(1, w.v * 1.4) * glatt(20, 120, w.dick); if (d > N.dicht) { N.dicht = d; N.licht = 0.72 + 0.28 * Math.min(1, y / Math.max(60, w.dick)); } }
     for (const Z of this.tuerme) { if (Z.hub < y) continue; const q = Math.hypot(p.x - Z.x, p.z - Z.z) / (Z.R * 1.55), f = y / Z.hub, rad = 1 - 0.42 * f ** 1.6, d = auf * (1 - glatt(0.88 * rad, 1.02 * rad, q)) * (1 - glatt(Z.hub - 250, Z.hub, y)) * Z.dichte * (1 - Z.aus * (1 - glatt(0.45, 0.85, f))); if (d > N.dicht) { N.dicht = d; N.licht = 0.24 + 0.7 * glatt(0.1, 1, f) + 0.25 * glatt(0.6, 1, q) * (1 - f); } }
     return N;
+  }
+
+  /** Wie viel sieht man von o aus durch die Wolken bis zum Punkt (x, y, z)? 1 = freie Sicht, 0 = nichts mehr. In der Wolke reicht der Blick rund 50 m */
+  klarBis(o, x, y, z) {
+    const unten = this.basis - 15; if (!(Math.max(o.y, y) > unten)) return 1; const hy = y - o.y, k = Math.abs(hy) > 0.01 ? (unten - o.y) / hy : -1;
+    const a = o.y > unten ? 0 : Math.max(0, k), b = y > unten ? 1 : Math.min(1, k), d = Math.hypot(x - o.x, hy, z - o.z) * (b - a), n = Math.min(160, Math.max(3, Math.ceil(d / 60))), q = this._klar || (this._klar = { x: 0, y: 0, z: 0 }); let tief = 0;
+    for (let i = 0; i < n && tief < 4; i++) { const t = a + (b - a) * (i + 0.5) / n; q.x = o.x + (x - o.x) * t; q.y = o.y + hy * t; q.z = o.z + (z - o.z) * t; tief += this.nebelBei(q).dicht * d / n / 50; } return Math.exp(-tief);
   }
 
   leeren() { this.stand.clear(); this.atmo = null; this.liste = []; this.tuerme = []; this.geo.instanceCount = 0; this.phase = 0; this.spar = 1; this.weite = WEIT_MAX; this.turmStand.clear(); this.turmOrt.clear(); this.flecken = []; this.schatten.leeren(); }

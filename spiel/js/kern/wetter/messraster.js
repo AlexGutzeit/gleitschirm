@@ -23,11 +23,11 @@ const FAKTOR = [100, 100, 100, 100, 10, 100], LEER = -32768;
 export const ERSTER_TAG = FASSUNG[1].ab;
 const tagText = (j, m, t) => `${j}-${String(m + 1).padStart(2, "0")}-${String(t).padStart(2, "0")}`;
 
-/** Abruf-Adressen für eine Kachel, die beste zuerst; leer, wenn sie außerhalb der Daten liegt */
-export function adressen(jahr, monat, tag, kx, ky, bis = H0 + NH - 1) {
-  const n = 2 ** Z, rand = 0.02, w = Math.max(WEST, uZuLon(kx / n) - rand), o = Math.min(OST, uZuLon((kx + 1) / n) + rand), nord = Math.min(NORD, vZuLat(ky / n) + rand), L = [], heute = Date.UTC(jahr, monat, tag);
+/** Abruf-Adressen für eine Kachel (Stufe z), die beste zuerst; leer, wenn sie außerhalb der Daten liegt. nur: "regen" holt allein die Regensummen (regenzug.js) */
+export function adressen(jahr, monat, tag, kx, ky, bis = H0 + NH - 1, { z = Z, nur = null } = {}) {
+  const n = 2 ** z, rand = 0.02, w = Math.max(WEST, uZuLon(kx / n) - rand), o = Math.min(OST, uZuLon((kx + 1) / n) + rand), nord = Math.min(NORD, vZuLat(ky / n) + rand), L = [], heute = Date.UTC(jahr, monat, tag);
   for (const f of [2, 1]) { const F = FASSUNG[f]; if (heute < Date.UTC(...F.ab)) continue; const s = Math.max(F.sued, vZuLat((ky + 1) / n) - rand); if (nord - s < 0.05 || o - w < 0.05) continue;
-    const d = tagText(jahr, monat, tag), zz = (h) => String(h).padStart(2, "0"); L.push({ f, url: `${WURZEL}${F.satz}?parameters=${F.namen.join(",")}&start=${d}T${zz(H0)}:00&end=${d}T${zz(bis)}:00&bbox=${[s, w, nord, o].map((q) => q.toFixed(3)).join(",")}&output_format=netcdf` }); }
+    const d = tagText(jahr, monat, tag), zz = (h) => String(h).padStart(2, "0"); const namen = nur ? [F.namen[RR]] : F.namen; L.push({ f, regen: F.namen[RR], url: `${WURZEL}${F.satz}?parameters=${namen.join(",")}&start=${d}T${zz(H0)}:00&end=${d}T${zz(bis)}:00&bbox=${[s, w, nord, o].map((q) => q.toFixed(3)).join(",")}&output_format=netcdf` }); }
   return L;
 }
 

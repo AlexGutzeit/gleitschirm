@@ -880,7 +880,7 @@ function anzeige(m, hb) {
 
 // ------------------------------------------------------------------ Mit Freunden fliegen
 let eigeneFelder = null;
-runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz, ort: () => startplaetze[+$("wStart").value].name,
+runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz, klar: (o, x, y, z) => wolken.klarBis(o, x, y, z), ort: () => startplaetze[+$("wStart").value].name,
   wetter: () => { const e = leseMenue(); return vorhersagetag(e) ? null : { datum: e.datum, monat: e.monat, zeit: e.zeit, wind: e.wind, thermik: e.thermik, labil: e.labil, windaus: e.windaus === "auto" ? "auto" : +e.windaus, windgrad: e.richtung, hoehe: startplaetze[e.start].hoehe ?? 1500 }; },
   waehleGebiet: (g) => { $("wGebiet").value = g; $("wGebiet").dispatchEvent(new Event("change")); }, stellen: (L) => { flug?.e.runde && flug.atmo.nimmStellen(L); vorschau.atmo?.nimmStellen(L); },
   wechsle: (drin) => {                                              // Wetterfelder zeigen die Runde und sind so lange fest

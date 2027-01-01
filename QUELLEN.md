@@ -95,6 +95,7 @@ Nur in den Einstellungen „heute“, „morgen“ und „echtes Wetter eines Ta
 
 | Quelle | Wofür | Lizenz | Nennung |
 |---|---|---|---|
+| GeoSphere Austria, klima-v2-10min (17 Stationen um Kössen, fünf Tage 2026): https://data.hub.geosphere.at/dataset/klima-v2-10min | Regen, Temperatur, Wind alle 10 Minuten; nur zum Prüfen der wandernden Regenfront, nicht im Spiel | CC BY 4.0 | „GeoSphere Austria“ |
 | GeoSphere Austria, INCA (stündlich, 1 km, seit 16.03.2011): https://data.hub.geosphere.at/dataset/inca-v1-1h-1km , https://data.hub.geosphere.at/dataset/inca-v2-1h-1km | Temperatur, Taupunkt, Wind, Sonne, Regen | CC BY 4.0 | „GeoSphere Austria“, umgerechnet; im Spiel unter „Quellen“. Grenzen des Dienstes: 5 Abrufe je Sekunde, 240 je Stunde |
 | GeoSphere Austria, SNOWGRID-CL (täglich, 1 km): https://data.hub.geosphere.at/dataset/snowgrid_cl-v2-1d-1km | Schneegrenze des Tages | CC BY 4.0 | wie oben |
 | Integrated Global Radiosonde Archive (IGRA) Version 2, NOAA National Centers for Environmental Information: https://www.ncei.noaa.gov/pub/data/igra/ ; neun Stationen rund um die Alpen, auf Höhenstufen gekürzt mitgeliefert als `spiel/sonden/JJJJ-MM.bin` (`werkzeug/sonden.mjs`) | Schichtung und Wind in der Höhe | frei (CC0 laut https://catalog.data.gov/dataset/integrated-global-radiosonde-archive-igra-version-2) | Durre u. a. 2016, DOI 10.7289/V5X63K0Q |
