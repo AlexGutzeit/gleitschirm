@@ -18,6 +18,9 @@ Dateien: `spiel/js/kern/flugmodell.js`, `schirm-daten.js`, `schirm-eichung.js`, 
   Luft in der Kappe und knapp 40 kg senkrechte Scheinmasse.
 - **Strömungsabriss mit Verzug:** Die Strömung löst sich nicht im selben Augenblick ab, in dem der Anstellwinkel zu groß wird, und
   legt sich verzögert wieder an.
+- **Bremse und Klapper:** Eine gezogene Bremse wölbt das Profil, der Staupunkt bleibt auch bei kleinerem Anstellwinkel unter der Nase. Die Klappgrenze wandert deshalb um das 0,55-Fache der Verschiebung des
+  Nullauftriebs mit (Theorie dünner Profile, Glauert 1927, Klappe über 20 bis 30 % der Tiefe). Wirkung auf eine 40 m lange Abwindböe auf einer Seite (Codex L): Mit Händen oben klappt es ab 8,0 m/s, mit Nachziehen nach
+  0,4 s ab 9,0, vorgewarnt nach 0,1 s ab 9,6 m/s, und der Klapper bleibt kleiner. So beschreibt es der DHV (Info 186, Seitenklapper). Ständiges Anbremsen bringt wenig, weil der Anstellwinkel dabei sinkt (`test/boe_bremse.mjs`).
 - **Klapper:** Fällt der Anstellwinkel eines Stücks zu tief, klappt es ein und reißt Nachbarn mit. Geöffnet wird von innen nach außen
   wie ein Reißverschluss: Ein Stück füllt sich, wenn das nächste schon steht.
 - **Pilot:** hängt beweglich an den Karabinern. Er pendelt nach und kann sich gegen die Kappe verdrehen. Dreht sie nach einem Klapper

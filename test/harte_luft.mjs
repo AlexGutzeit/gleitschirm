@@ -1,5 +1,5 @@
 // harte_luft.mjs – Wie oft und wie schwer klappt ein Schirm im Lee bei starkem Wind und in kräftiger Thermik? Kurze Flüge ohne Eingreifen (oder mit dem Autopiloten).
-// Aufruf: node test/harte_luft.mjs [gebiet] [startplatz] [schirm,…] [flüge]
+// Aufruf: [RUNDE=1] node test/harte_luft.mjs [gebiet] [startplatz] [schirm,…] [flüge]      RUNDE: mit der Luft, wie sie in Runden gerechnet wird
 import fs from "node:fs";
 import { Hoehen } from "../spiel/js/kern/gelaende-daten.js";
 import { Luftdaten } from "../spiel/js/kern/luft/umgebung.js";
@@ -15,7 +15,7 @@ const holen = async (p) => { try { const b = fs.readFileSync(B + p); return b.bu
 const H = new Hoehen(G, holen), D = new Luftdaten(H, holen), sp = G.startplaetze.find((s) => s.name.includes(start)) || G.startplaetze[0], w = H.geoZuWelt(sp.lat, sp.lon); await H.ladeUm(w.x, w.z, 8000, 13); await H.ladeUm(w.x, w.z, 4500, 14);
 const hb = H.hoehe(w.x, w.z), prozent = (n, m) => `${(100 * n / m).toFixed(0).padStart(3)} %`, k = (x, n = 1) => x.toFixed(n).replace(".", ",");
 for (const [name, wind, thermik, monat, uhr, wo] of [["Lee, 20 km/h", 20, 1, 6, 13, "lee"], ["Lee, 28 km/h", 28, 1, 6, 13, "lee"], ["Lee, 35 km/h", 35, 1.3, 4, 13, "lee"], ["Thermik mittel, Juli", 6, 1, 6, 13, "bart"], ["Thermik kräftig, April", 8, 1.3, 3, 14, "bart"]].filter((f) => !process.env.FALL || f[0].includes(process.env.FALL))) {
-  const A = baueAtmosphaere({ hoehen: H, daten: D, uhr, seed: 3, wahl: { monat, wind: wind / 3.6, windRichtung: 200, bezugHoehe: hb, thermik, turbulenz: 1 } }); await A.bereite({ x: w.x, y: hb, z: w.z }); const zz = zufall(11), orte = []; let lee = 0, sig = 0;
+  const A = baueAtmosphaere({ hoehen: H, daten: D, uhr, seed: 3, wahl: { monat, wind: wind / 3.6, windRichtung: 200, bezugHoehe: hb, thermik, turbulenz: 1 }, ...(process.env.RUNDE && { gemeinsam: { uhr0: uhr, stellen: new Map(), melde: () => {} } }) }); await A.bereite({ x: w.x, y: hb, z: w.z }); const zz = zufall(11), orte = []; let lee = 0, sig = 0;
   for (let v = 0; v < 6000 && orte.length < +anzahl; v++) {
     const a = zz() * 2 * Math.PI, r = 3600 * Math.sqrt(zz()); let x = w.x + r * Math.cos(a), z = w.z + r * Math.sin(a), h = H.hoehe(x, z), y = h + 60 + 240 * zz() ** 1.5, kurs = zz() * 360;
     if (wo === "bart") { const L = A.baerte.filter((b) => !b.umkehr && b.wMax > 2 && Math.hypot(b.x - w.x, b.z - w.z) < 4000), b = L[Math.floor(zz() * L.length)]; if (!b) break; const i = Math.min(b.n - 1, 4 + Math.floor(zz() * (b.n - 6))), s = 90 * zz(), t = zz() * 2 * Math.PI; y = b.h + i * 25; x = b.cx[i] + s * Math.cos(t) - Math.sin(kurs * RAD) * 120; z = b.cz[i] + s * Math.sin(t) + Math.cos(kurs * RAD) * 120; }

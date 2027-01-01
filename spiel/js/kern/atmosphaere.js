@@ -30,6 +30,8 @@ import { kronenhoehe } from "./umfeld.js"; import { baueHindernisse, baueKanten,
 const ZELLE_FEIN = 3.5, ZELLE_GROB = 26, ZELLE_SCHARF = 1.1;      // Meter je Würfelzelle: Wirbel von 7 bis 220 m und von 55 bis 1700 m
 const BLENDE = 25, ALTER = 120, WEG = 1700;     // s Überblendung, s bis zur Neuberechnung, m vom Feldmittelpunkt
 const LEBEN_FEIN = 18, LEBEN_GROB = 110, LEBEN_SCHARF = 9;        // s, nach denen ein Wirbelmuster durch ein neues abgelöst ist (10–40-m-Wirbel leben Sekunden bis Zehntelminuten)
+// dasselbe in Runden: Wer 20 bis 50 m hinter einem Freund fliegt, trifft nach 2 bis 5 s auf denselben Wirbel (Umdrehzeit eines 40-m-Rotors mit 2–3 m/s: 13–20 s). Geprüft mit test/treffen.mjs und test/hintereinander.mjs
+const RUNDE_FEIN = 30, RUNDE_GROB = 80, RUNDE_SCHARF = 20;
 const RAND = 1.65;                              // Radius des Abwindrings (in Kernradien)
 let WUERFEL_DATEN = null;
 // Lage der Würfel: krumm gedreht, damit kein Kurs nach einer Kantenlänge (224 m) wieder dieselben Böen trifft
@@ -344,35 +346,40 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   // Turbulenz: Zwei Würfel (fein, grob) voller Wirbel, die mit der Luft ziehen – auch hinauf im Bart und am Hang; die feinen Wirbel tragen dabei
   // die großen mit („random sweeping“, Tennekes 1975). Und sie altern: Das Muster geht nach LEBEN_… Sekunden stufenlos in ein anderes über
   // (cos/sin-Gewichte halten die Stärke gleich). So trifft man beim nächsten Kreis nicht wieder dieselben Böen.
-  const wandel = (T0) => ({ T0, a: 1, b: 0, o: [0, 0, 0, 0, 0, 0] }), wF = wandel(LEBEN_FEIN), wG = wandel(LEBEN_GROB), wS = wandel(LEBEN_SCHARF);
-  function altern(w, t) { const u = t / w.T0, n = Math.floor(u), s = (u - n) * Math.PI / 2; w.a = Math.cos(s); w.b = Math.sin(s); for (let k = 0; k < 6; k++) w.o[k] = WUERFEL * streu(n + (k > 2 ? 1 : 0), k % 3, w.T0); }
+  // In Runden darf keine Böe davon abhängen, welchen Weg jemand geflogen ist, sonst spürt im selben Bart jeder andere Schläge: Dort zählt als Weg der Luft nur ihr Wind am Ort des Piloten mal der Zeit
+  // seit der Mitte des Musters (v, höchstens ein Musterleben, am Ende mit Gewicht null). Ort und gemeinsame Uhr legen damit jede Böe fest. Die großen Muster leben dafür kürzer, sonst verzerrt sie das Windgefälle
+  const wandel = (T0) => ({ T0, a: 1, b: 0, seit: 0, o: [0, 0, 0, 0, 0, 0] }), wF = wandel(gemeinsam ? RUNDE_FEIN : LEBEN_FEIN), wG = wandel(gemeinsam ? RUNDE_GROB : LEBEN_GROB), wS = wandel(gemeinsam ? RUNDE_SCHARF : LEBEN_SCHARF);
+  function altern(w, t) { const u = t / w.T0, n = Math.floor(u), s = (u - n) * Math.PI / 2; w.a = Math.cos(s); w.b = Math.sin(s); w.seit = (u - n) * w.T0; for (let k = 0; k < 6; k++) w.o[k] = WUERFEL * streu(n + (k > 2 ? 1 : 0), k % 3, w.T0); }
   const X1 = { x: 0, y: 0, z: 0 };
-  function wirbel(w, M, zelle, x, y, z, aus) {                   // Windkomponenten mit Streuung 1
-    const u = (M[0] * x + M[1] * y + M[2] * z) / zelle, v = (M[3] * x + M[4] * y + M[5] * z) / zelle, q = (M[6] * x + M[7] * y + M[8] * z) / zelle, o = w.o;
-    X1.x = X1.y = X1.z = 0; lesTurbulenz(T, u + o[0], v + o[1], q + o[2], w.a, X1); lesTurbulenz(T, u + o[3], v + o[4], q + o[5], w.b, X1);
+  function wirbel(w, M, zelle, x, y, z, aus, v1 = null) {        // Windkomponenten mit Streuung 1; v1: Wind, der die Muster in Runden trägt
+    const o = w.o; let u = (M[0] * x + M[1] * y + M[2] * z) / zelle, v = (M[3] * x + M[4] * y + M[5] * z) / zelle, q = (M[6] * x + M[7] * y + M[8] * z) / zelle, du = 0, dv = 0, dq = 0;
+    if (v1) { const k = w.T0 / zelle, f = w.seit / w.T0; du = k * (M[0] * v1.x + M[1] * v1.y + M[2] * v1.z); dv = k * (M[3] * v1.x + M[4] * v1.y + M[5] * v1.z); dq = k * (M[6] * v1.x + M[7] * v1.y + M[8] * v1.z); u -= f * du; v -= f * dv; q -= f * dq; }
+    X1.x = X1.y = X1.z = 0; lesTurbulenz(T, u + o[0], v + o[1], q + o[2], w.a, X1); lesTurbulenz(T, u + du + o[3], v + dv + o[4], q + dq + o[5], w.b, X1);
     aus.x = M[0] * X1.x + M[3] * X1.y + M[6] * X1.z; aus.y = M[1] * X1.x + M[4] * X1.y + M[7] * X1.z; aus.z = M[2] * X1.x + M[5] * X1.y + M[8] * X1.z;
   }
-  /** Fühler: liefert luft(p, t) für EINEN Piloten. Jeder merkt sich seine Umgebung und den Weg, um den die Luft die Würfel für ihn schon getragen hat. */
+  /** Fühler: liefert luft(p, t) für EINEN Piloten. Jeder merkt sich seine Umgebung und (allein) den Weg, um den die Luft die Würfel für ihn schon getragen hat. */
   function fuehler() {
-    const ctx = kontextNeu(), merk = new WeakMap(), trage = { x: 0, y: 0, z: 0 }, trageF = { x: 0, y: 0, z: 0 }; let ctxT = NaN, nr = -1;
+    const ctx = kontextNeu(), merk = new WeakMap(), trage = { x: 0, y: 0, z: 0 }, trageF = { x: 0, y: 0, z: 0 }, vG = gemeinsam ? { x: 0, y: 0, z: 0 } : null, vF = gemeinsam ? { x: 0, y: 0, z: 0 } : null; let ctxT = NaN, nr = -1;
   return function luft(p, t) {
     if (nr !== feldNr) { nr = feldNr; ctxT = NaN; }          // neues Feld: Umgebung frisch lesen
     const dt = t - ctxT, neu = t !== ctxT; if (neu) { kontext(ctx, p, t, merk); ctxT = t; } if (t !== wF.t) { wF.t = t; const r = rundenZeit(t); altern(wF, r); altern(wG, r); altern(wS, r); }
     schlaeuche(ctx.nah, p, S);
     // große Wirbel: in der Konvektionsschicht schief verteilt – schmale Heber, dazwischen breites, schwächeres Sinken (Mittel bleibt null)
-    wirbel(wG, D_GROB, ZELLE_GROB, p.x - trage.x, p.y - trage.y, p.z - trage.z, W2);
+    if (vG) { vG.x = ctx.frei.x; vG.y = 0; vG.z = ctx.frei.z; }
+    wirbel(wG, D_GROB, ZELLE_GROB, p.x - trage.x, p.y - trage.y, p.z - trage.z, W2, vG);
     const auf = klemme(W2.y, -3, 3), sg = Math.sqrt(ctx.sg ** 2 + (W.turbulenz * ctx.randF * (0.09 * S.rand + 0.05 * S.kern)) ** 2), sgw = Math.hypot(sg, ctx.sh), gx = sgw * W2.x, gz = sgw * W2.z, gy = sg * (auf + ctx.schief * (auf * auf - 1));
-    if (neu && dt > 0 && dt < 1) {
+    if (vF) { vF.x = ctx.u.x + ctx.hang.x; vF.y = ctx.u.y + ctx.hang.y; vF.z = ctx.u.z + ctx.hang.z; }
+    else if (neu && dt > 0 && dt < 1) {
       const ux = (ctx.u.x + ctx.hang.x + S.x) * dt, uy = (ctx.u.y + ctx.hang.y + S.y) * dt, uz = (ctx.u.z + ctx.hang.z + S.z) * dt;
       trage.x += ux; trage.y += uy; trage.z += uz; trageF.x += ux + gx * dt; trageF.y += uy + gy * dt; trageF.z += uz + gz * dt;
     }
     // kleine Wirbel kommen in Paketen (Turbulenz ist unstet): Stärke logarithmisch-normal um den Mittelwert, gesteuert vom großen Feld;
     // in der Scherschicht des Lees schärfer (bis ≈ 0,8 [A]): fast ruhig, dann ein Schlag. Die mittlere Energie bleibt gleich
     const sf = Math.sqrt(ctx.sf ** 2 + (W.turbulenz * ctx.randF * Math.hypot(0.13 * S.rand + 0.05 * S.kern, 0.16 * S.oben)) ** 2) * Math.exp(ctx.paket * klemme(W2.x, -2.5, 2.5) - ctx.paket * ctx.paket);
-    wirbel(wF, D_FEIN, ZELLE_FEIN, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W1);
+    wirbel(wF, D_FEIN, ZELLE_FEIN, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W1, vF);
     // scharfe Wirbel: Rotoren im Lee und am Rand starker Bärte – dort reißt der Aufwind an der ruhigen Luft, umso wilder, je stärker er ist (Ringwirbel)
     const sx = Math.hypot(ctx.sx, W.turbulenz * BARTRAND * (S.rand * Math.min(S.rand, 5) + 0.3 * S.kern * Math.min(S.kern, 5)) / 4);
-    if (sx > 0.15) { wirbel(wS, D_SCHARF, ZELLE_SCHARF, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W3); const f = sx * Math.exp(0.6 * klemme(W2.z, -2.5, 2.5) - 0.36) / sf; W1.x += f * W3.x; W1.y += f * W3.y; W1.z += f * W3.z; }
+    if (sx > 0.15) { wirbel(wS, D_SCHARF, ZELLE_SCHARF, p.x - trageF.x, p.y - trageF.y, p.z - trageF.z, W3, vF); const f = sx * Math.exp(0.6 * klemme(W2.z, -2.5, 2.5) - 0.36) / sf; W1.x += f * W3.x; W1.y += f * W3.y; W1.z += f * W3.z; }
     // Geschwindigkeiten in Turbulenz sind fast normalverteilt: Mehr als das Vier- bis Fünffache der Streuung kommt praktisch nicht vor, im Lee auch keine Böe, die viel stärker ist als der Wind darüber.
     // Treffen ein kräftiges Paket und ein großer Wirbel zusammen, wird die Summe deshalb ab 3 σ weich auf 4,5 σ begrenzt
     const bx = sf * W1.x + gx, by = sf * W1.y + gy, bz = sf * W1.z + gz, b = Math.hypot(bx, by, bz), s3 = 3 * Math.sqrt(ctx.sf ** 2 + sgw ** 2 + sx ** 2 + (W.turbulenz * 0.16 * S.oben) ** 2), zahm = b > s3 ? (s3 + 0.5 * s3 * Math.tanh((b - s3) / (0.5 * s3))) / b : 1;

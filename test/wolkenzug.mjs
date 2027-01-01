@@ -11,7 +11,7 @@ const rechner = async (name, ort) => {
 };
 const funke = () => { for (const R of alle) { if (R.ein.length) R.A.nimmStellen(R.ein); R.ein = []; } for (const R of alle) { const L = R.post; R.post = []; for (const s of L) { const g = raum.get(s.id); if (g) { R.ein.push({ ...g }); continue; } raum.set(s.id, s); for (const Q of alle) if (Q !== R) Q.ein.push({ ...s }); } } };
 const luv = AUS / 57.2958, lee = { x: -Math.sin(luv), z: Math.cos(luv) }, hoch = (x, z) => ({ x, z, y: Math.max(H.hoehe(x, z), h0) + 500 });      // „lee“: wohin der Wind weht; B fliegt 2 km in Lee von A
-const A = await rechner("A", hoch(w.x, w.z)), B = await rechner("B", hoch(w.x + 2000 * lee.x, w.z + 2000 * lee.z)), ENDE = 60 * +(process.env.MIN ?? 40), spur = new Map(), ungleich = []; let gesehen = 0, beide = 0;
+await H.ladeUm(w.x, w.z, 7000, 11); const A = await rechner("A", hoch(w.x, w.z)), B = await rechner("B", hoch(w.x + 2000 * lee.x, w.z + 2000 * lee.z)), ENDE = 60 * +(process.env.MIN ?? 40), spur = new Map(), ungleich = []; let gesehen = 0, beide = 0;
 // bestes Steigen 80 m unter der Basis: unter der Mitte und ringsum bis zum halben Radius, dazu im Luv
 const unter = (L, c, t) => { let best = -9, bei = null; for (const r of [0, 0.35, 0.7]) for (let i = 0; i < (r ? 8 : 1); i++) { const q = { x: c.x + r * c.R * Math.cos(i * Math.PI / 4), z: c.z + r * c.R * Math.sin(i * Math.PI / 4), y: c.basis - 80 }, s = L.teile(q, t).w; if (s > best) { best = s; bei = q; } } return { best, bei }; };
 for (let t = 0; t <= ENDE; t += 10) {

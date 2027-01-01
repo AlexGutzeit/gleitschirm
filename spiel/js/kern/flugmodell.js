@@ -38,6 +38,9 @@ import { retterSchritt, fuellgrenze } from "./rettung.js";
 
 export const G = 9.81;
 const RAD = Math.PI / 180;
+// Gezogene Bremse wölbt das Profil: Der Staupunkt bleibt auch bei kleinerem Anstellwinkel unter der Nase, die Klappgrenze wandert mit. Nach der Theorie dünner Profile (Glauert 1927, Klappe über 20–30 % der Tiefe)
+// um das 0,54- bis 0,56-Fache der Verschiebung des Nullauftriebs. Deshalb verhindert schnelles Nachziehen einen Klapper (DHV-Info 186), dauerndes Anbremsen aber kaum: Dabei sinkt der Anstellwinkel mit.
+const KLAPP_BREMSE = 0.55;
 const RHO0 = 1.10;         // Dichte für Scheinmasse und eingeschlossene Luft (≈ 1000 m)
 
 export function luftdichte(h) { return 1.225 * Math.pow(Math.max(0.3, 1 - 2.25577e-5 * h), 4.2559); }
@@ -412,7 +415,7 @@ export function schritt(S, z, ein, luft, dt) {
   for (let i = 0; i < S.N; i++) {
     const s = S.stuecke[i], ohr = z._ohrHalt[i] = z.ohren > 0.02 ? glatt(falte - 0.05, falte + 0.05, Math.abs(s.u)) : 0;
     if (ohr > 0 && z.f[i] > 1 - ohr) z.f[i] = Math.max(1 - ohr, z.f[i] - dt * 4);
-    const aK = (K.alphaKlapp - 1.5 * z._dB[i] - (K.ohrFest || 0) * glatt(0.8, 1.0, Math.abs(s.u))) * RAD;   // Stabilo: fester
+    const aK = (K.alphaKlapp + KLAPP_BREMSE * S.d.profil.bremseAlpha0 * z._dB[i] - (K.ohrFest || 0) * glatt(0.8, 1.0, Math.abs(s.u))) * RAD;   // Stabilo: fester
     if (W && s.seite === W.seite) z._krawatte[i] = glatt(1 - W.breite - 0.06, 1 - W.breite + 0.04, Math.abs(s.u));
     const a = z.alpha[i];
     if (a < aK && Vluft > 4) z.f[i] -= dt * Math.min(8, (aK - a) / RAD * 1.4);   // je tiefer unter der Schwelle, desto schneller
