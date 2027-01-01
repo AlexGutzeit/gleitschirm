@@ -18,6 +18,8 @@
   "schweiz",
   "tinitaly"
  ],
+ "farbBezug": "zentralschweiz",
+ "farbBezugHinweis": "kein basemap.at in dieser Region: Farbangleich Sentinel-2 und Dunstsockel aus der Nachbarregion Zentralschweiz, damit die Übergänge passen",
  "schweizFein": {
   "lon": [
    8.42,

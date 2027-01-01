@@ -1,6 +1,6 @@
 // sonden.mjs – presst die Ballonaufstiege des IGRA-Archivs (NOAA) in Monatsdateien für das Spiel: spiel/sonden/JJJJ-MM.bin und index.json
 // Aufruf: node werkzeug/sonden.mjs <Ordner mit <Station>.zip> [Zielordner]      Archive: https://www.ncei.noaa.gov/pub/data/igra/data/data-por/<Station>-data.txt.zip
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs"; import { join } from "node:path"; import { STATIONEN, lesIgra, ausZip, packe, SATZ } from "../spiel/js/kern/wetter/sonden.js";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs"; import { join } from "node:path"; import { STATIONEN, lesIgra, ausZip, packe, SATZ } from "../spiel/js/kern/wetter/igra.js";
 const quelle = process.argv[2], ziel = process.argv[3] || new URL("../spiel/sonden/", import.meta.url).pathname; mkdirSync(ziel, { recursive: true }); const M = new Map(); let bis = 0;
 for (let i = 0; i < STATIONEN.length; i++) { const s = STATIONEN[i], p = join(quelle, `${s.id}.zip`); if (!existsSync(p)) { console.log(s.name, "fehlt"); continue; } const b = readFileSync(p), text = await ausZip(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), L = lesIgra(text, 20110314, 99999999, s.hoehe);
   for (const a of L) { const k = `${a.jahr}-${String(a.monat + 1).padStart(2, "0")}`; if (!M.has(k)) M.set(k, []); M.get(k).push({ ...a, station: i }); if (i < 2) bis = Math.max(bis, Date.UTC(a.jahr, a.monat, a.tag)); }

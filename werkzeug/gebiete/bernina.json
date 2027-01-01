@@ -19,6 +19,8 @@
   "schweiz",
   "tinitaly"
  ],
+ "farbBezug": "meran",
+ "farbBezugHinweis": "kein basemap.at in dieser Region: Farbangleich Sentinel-2 und Dunstsockel aus der Nachbarregion Davos–Meran, damit die Übergänge passen",
  "schweizFein": {
   "lon": [
    9.3,
@@ -141,8 +143,8 @@
   {
    "name": "Corvatsch Mittelstation (Silvaplana)",
    "lat": 46.4306,
-   "lon": 9.8216,
-   "richtung": "S",
+   "lon": 9.8211,
+   "richtung": "SW",
    "quelle": "SHV-Infotafel „Samedan-Pontresina“ (shv-fsvl.ch, 31.12.2026): SW–SO, nur Sommer"
   },
   {
@@ -202,13 +204,6 @@
    "quelle": "OSM (Auszug 28.–30.12.2026); Richtung am Gelände gemessen (31.12.2026)"
   },
   {
-   "name": "Alpe Giumello (Casargo)",
-   "lat": 46.04557,
-   "lon": 9.36223,
-   "richtung": "SW",
-   "quelle": "OSM (Auszug 28.–30.12.2026) (Flylibell), Südwest laut Tourenbericht gulliver.it"
-  },
-  {
    "name": "Carnale (Montagna in Valtellina)",
    "lat": 46.18868,
    "lon": 9.88555,
@@ -220,42 +215,42 @@
    "lat": 46.53022,
    "lon": 10.11163,
    "richtung": "O",
-   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2296 m, Hang nach Osten (42–46 %); Luftbild noch zu prüfen"
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2296 m, Hang nach Osten (42–46 %)"
   },
   {
    "name": "Mottolino (Livigno)",
    "lat": 46.53584,
    "lon": 10.15564,
    "richtung": "W",
-   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2172 m, Hang nach Westen (42 %); Luftbild noch zu prüfen"
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2172 m, Hang nach Westen (42 %)"
   },
   {
    "name": "Corviglia (St. Moritz)",
    "lat": 46.50669,
    "lon": 9.82272,
    "richtung": "S",
-   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2415 m, Hang nach Süden (43 %), bei der Bergstation; Malojawind beachten; Luftbild noch zu prüfen"
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2415 m, Hang nach Süden (43 %), bei der Bergstation; Malojawind beachten"
   },
   {
    "name": "Diavolezza (Bernina)",
-   "lat": 46.41577,
-   "lon": 9.96044,
-   "richtung": "SW",
-   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 2998 m, Hang nach Südsüdwest (31 %) über dem Persgletscher; Luftbild noch zu prüfen"
+   "lat": 46.41514,
+   "lon": 9.97121,
+   "richtung": "NO",
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände und am Luftbild gesucht (01.01.2027): 2872 m, Geröllhang nach Nordosten, Landung Bernina Suot"
   },
   {
    "name": "Piazzo Cavalli (Caspoggio)",
    "lat": 46.27814,
    "lon": 9.88255,
    "richtung": "S",
-   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 1711 m, Hang nach Süden (41 %); Luftbild noch zu prüfen"
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 1711 m, Hang nach Süden (41 %)"
   },
   {
    "name": "Alpe Meriggio (Sondrio)",
    "lat": 46.12275,
    "lon": 9.81477,
    "richtung": "N",
-   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 1706 m, Hang nach Norden (56 %); Luftbild noch zu prüfen"
+   "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 1706 m, Hang nach Norden (56 %)"
   }
  ],
  "landeplaetze": [
@@ -294,6 +289,54 @@
    "lat": 46.1685,
    "lon": 9.89116,
    "quelle": "OSM (Auszug 28.–30.12.2026)"
+  },
+  {
+   "name": "Livigno",
+   "lat": 46.5417,
+   "lon": 10.1422,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "San Carlo (Puschlav)",
+   "lat": 46.3531,
+   "lon": 10.0674,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Pian di Spagna (Gera Lario)",
+   "lat": 46.16767,
+   "lon": 9.38753,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Dubino (Adda)",
+   "lat": 46.1503,
+   "lon": 9.4689,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Caspoggio Sportplatz (Valmalenco)",
+   "lat": 46.2682,
+   "lon": 9.8712,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Albosaggia (Sondrio)",
+   "lat": 46.16,
+   "lon": 9.8356,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Celerina",
+   "lat": 46.51665,
+   "lon": 9.86718,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
+  },
+  {
+   "name": "Bernina Suot",
+   "lat": 46.43792,
+   "lon": 9.98941,
+   "quelle": "ANNAHME: freie, ebene Wiese am Luftbild und im Höhenmodell gesucht (01.01.2027)"
   }
  ]
 }

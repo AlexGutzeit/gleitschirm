@@ -362,11 +362,11 @@ def treppe_messen(P):
     return [[round(x, 5), round(y, 5)] for x, y in aus]
 
 
-def treppen(L):
+def treppen(L, nur=""):
     """Handkanten (bloecke-hand.json) anhängen; sie kommen zuletzt, sehen also die anderen schon ausgeglichen"""
     H = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "bloecke-hand.json")))
     for h in H["treppen"]:
-        if not any((math.floor(x), math.floor(y)) in ort for x, y in h["punkte"]):
+        if nur not in h["name"] or not any((math.floor(x), math.floor(y)) in ort for x, y in h["punkte"]):
             continue
         print(f"Treppe {h['name']}", flush=True); P = h["punkte"] if h.get("genau") else treppe_messen(h["punkte"]); r = h.get("richtung", "s"); l = 0 if r == "w" else 1; a = {"richtung": r, "treppe": P, "von": P[0][l], "bis": P[-1][l], "stuecke": len(P) - 1, "guete": 0,
             "von_an": None, "bis_an": None, "von_ecke": False, "bis_ecke": False, "knoten": {}}

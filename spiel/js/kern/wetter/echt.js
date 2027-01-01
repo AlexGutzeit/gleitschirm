@@ -1,7 +1,7 @@
 // echt.js – das Wetter eines wirklichen Tages: hält Messraster, Ballonaufstiege und Schneelage zusammen. Ohne three.js (läuft auch in Node).
 // Für heute und morgen tritt die Vorhersage an die Stelle der Messung (vorhersage.js).
 // Wird als wahl.echt an die Atmosphäre gegeben; ohne Daten (kein Netz, Ort außerhalb) gilt das eingestellte Wetter.
-import { Messraster, GL, RR, H0 } from "./messraster.js";
+import { Messraster, T, GL, RR, H0 } from "./messraster.js";
 import { Hdf5 } from "./hdf5.js";
 import { Sonden } from "./sonden.js";
 import { sonnenstand, einstrahlung, utcVersatz } from "../sonne.js";
@@ -46,6 +46,13 @@ export class EchtesWetter {
     if (L.length < 200) return; L.sort((p, q) => p[0] - q[0]); let falsch = L.length - m, best = falsch, grenze = L[0][0] - 200; for (let k = 0; k < L.length; k++) { falsch += L[k][1] ? 1 : -1; if (falsch < best) { best = falsch; grenze = k + 1 < L.length ? L[k][0] : L[k][0] + 300; } }
     const g = schneeGrenze(this.monat, 0), halb = (g.sued - g.nord) / 2; if (m < 25) { const hoch = Math.max(g.nord + schneeVersatz(this.start.lat, this.start.lon, this.monat), L[L.length - 1][0] + 200); this.sg = { nord: hoch, sued: hoch + 2 * halb, halt: g.halt }; } else this.sg = { nord: grenze - halb, sued: grenze + halb, halt: g.halt };
     this.neuschnee = m ? neu / m : 0;      // m, Mittel der verschneiten Punkte in zwei Tagen: frisch verschneite Bäume
+  }
+  /** Lufttemperatur über dem Boden (2 m) an einem Ort der Höhe y zur Ortszeit h: Mitte der Messpunkte im Umkreis von 3 km, auf diese Höhe umgerechnet. Im Winter liegen Hänge in der Sonne oft
+   *  mehrere Grad über der freien Luft daneben, mit der die Atmosphäre rechnet. null, wenn es keine passenden Punkte gibt */
+  amBoden(x, z, y, h) {
+    const o = this.ort(x, z), L = []; if (!o) return null;
+    this.M.punkte(o.x, o.z, 3000, (K, k, d, X, Z) => { const a = K.h?.[k]; if (!(Math.abs(a - y) < 300)) return; const t = this.M.wert(T, X, Z, this.utc(h)); if (t === t) L.push(t + 0.0065 * (a - y)); });
+    return L.length > 2 ? L.sort((a, b) => a - b)[L.length >> 1] : null;
   }
   /** Ortszeit h → Stunde UTC */
   utc(h) { return h - utcVersatz(this.jahr, this.monat, this.tag, 12); }

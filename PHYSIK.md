@@ -266,6 +266,7 @@ Daraus entstehen (`tagesgang.js`, `echt.js`):
 - *Wolkenuntergrenze* aus Temperatur und Taupunkt, gemittelt über Tal und Hänge bis 1300 m darüber. An 14 Tagen gegen die gemessene Untergrenze der Flugplätze: Salzburg im Mittel 40 m daneben (Streuung 60 m),
   Innsbruck 11 m (Streuung 240 m).
 - *Wind* aus Ballon und Raster; der Talwind aus dem Druckunterschied wie sonst, zur Hälfte nach den Messwerten im Tal verschoben, wenn dort genug Punkte liegen.
+- *Temperatur am Start* im Wetterbericht: Median der Messpunkte im Umkreis von 3 km und 300 Höhenmetern, auf die Starthöhe umgerechnet. Liegt Kaltluft im Tal, ist es oben so mild wie gemessen.
 - *Sonne* je Ort (gut 5 km): heizt den Hang und bestimmt, wie bedeckt der Himmel aussieht. Quellwolken zeichnet das Spiel selbst; ihr Schatten zählt deshalb nur einmal [A].
 - *Schauer*: Zellen stehen, wo und wann das Raster nasse Stunden zeigt (ab 0,2 mm), und ziehen mit dem Wind in 3 bis 4 km. Fällt der Regen flächig, ist es Schichtregen ohne Böenfront. Unter etwa 1 °C schneit es.
 

@@ -2,7 +2,7 @@
 // Aufruf: node sonden-taeglich.mjs <Ordner sonden/> [--probe]      Muss nicht laufen: Was hier fehlt, holt das Spiel im Browser selbst (langsamer, und nur solange die NOAA die Datei führt).
 // Vorhandene Aufstiege bleiben immer stehen; jede Datei wird neu angelegt und dann umbenannt (Sicherungen mit harten Verweisen und laufende Abrufe sehen nie etwas Halbes).
 import { readFileSync, writeFileSync, renameSync, existsSync, unlinkSync } from "node:fs"; import { join } from "node:path";
-const { STATIONEN, lesIgra, ausZip, packe, entpacke, SATZ } = await import(existsSync(new URL("./sonden.js", import.meta.url)) ? "./sonden.js" : "../spiel/js/kern/wetter/sonden.js");
+const { STATIONEN, lesIgra, ausZip, packe, entpacke, SATZ } = await import(existsSync(new URL("./igra.js", import.meta.url)) ? "./igra.js" : "../spiel/js/kern/wetter/igra.js");
 const ziel = process.argv[2], probe = process.argv.includes("--probe"), WO = "https://www.ncei.noaa.gov/pub/data/igra/data/data-y2d/", warte = (ms) => new Promise((r) => setTimeout(r, ms)), TAG = 864e5; if (!ziel || !existsSync(ziel)) { console.error("Ordner fehlt"); process.exit(2); }
 const hole = async (u, art) => { for (let i = 1; ; i++) { try { const r = await fetch(u, { headers: { "user-agent": "gleitschirm-sim-datenkette" }, signal: AbortSignal.timeout(90000) }); if (r.status === 404) return null; if (!r.ok) throw new Error(`HTTP ${r.status}`); return await r[art](); } catch (e) { if (i >= 3) throw e; await warte(20000 * i); } } };
 const index = JSON.parse(readFileSync(join(ziel, "index.json"), "utf8")); if (index.satz !== SATZ) { console.error(`Dateien haben ein anderes Format (${index.satz} statt ${SATZ}): nichts angefasst`); process.exit(3); }
