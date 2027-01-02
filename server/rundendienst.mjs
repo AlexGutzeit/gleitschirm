@@ -117,7 +117,13 @@ const TUN = {
   liste(ws, L) { L.schaut = true; sende(ws, rundenListe()); },
   erstelle(ws, L, n) {
     if (L.runde) return; const name = sauber(n.name, 16), wetter = pruefeWetter(n.wetter), gebiet = kennung(n.gebiet); if (!name) return fehler(ws, "Bitte einen Namen eingeben."); if (!wetter || !gebiet) return fehler(ws, "Unvollständige Angaben.");
-    if (runden.size >= MAX_RUNDEN || [...runden.values()].filter((R) => R.adresse === L.adresse).length >= RUNDEN_PRO_ADRESSE) return fehler(ws, "Gerade sind schon zu viele Runden offen.");
+    // Verlassene Runden warten noch eine Weile auf Rückkehrer; sie sollen aber niemanden daran hindern, gleich eine neue zu eröffnen: die älteste leere derselben Adresse weicht
+    const eigene = [...runden.values()].filter((R) => R.adresse === L.adresse);
+    if (runden.size >= MAX_RUNDEN || eigene.length >= RUNDEN_PRO_ADRESSE) {
+      const leer = eigene.filter((R) => !da(R).length && R.leerAb).sort((q, r) => q.leerAb - r.leerAb)[0];
+      if (!leer) return fehler(ws, "Gerade sind schon zu viele Runden offen.");
+      schliesse(leer);
+    }
     const R = { id: neueId(5), name: sauber(n.runde, 28) || `Runde von ${name}`, gebiet, ort: sauber(n.ort, 60), wetter, seed: 1 + randomBytes(2).readUInt16LE(0), bots: zahl(n.bots, 0, 24, 0) | 0, offen: !!n.offen, ab: Date.now(), piloten: new Map(), anfragen: new Map(), baerte: new Map(), wolken: new Map(), wetterdateien: new Map(), felder: new Map(), leiter: null, leerAb: 0, adresse: L.adresse, takt: 0 };
     runden.set(R.id, R); L.kraft = zahl(n.kraft, 1, 2, 1); tritt(R, ws, L, name);
   },

@@ -68,6 +68,7 @@ const GEBIETE = { koessen: "Kössen und Chiemgau (Unterberghorn, Hochries, Kampe
   bernina: "Oberengadin, Bernina und Veltlin (Muottas Muragl, Corvatsch, Diavolezza, Livigno, Savognin, Puschlav, Sondrio, Comer See Nord)",
   tessin: "Tessin, Lago Maggiore und Comer See (Bellinzona, Locarno, Monte Tamaro, Monte Lema, Monte Generoso, Misox, Laveno, Cornizzolo)",
   bergamo: "Bergamasker Alpen und Iseosee (Valcava, Linzone, Presolana, Monte Farno, Bobbio, Monte Guglielmo, Brescia)",
+  ennstal: "Ennstal, Pyhrn-Priel und Gesäuse (Hinterstoder, Rosenau, Micheldorf, Kaiserau, Lachtal, Sandkogel, Pöls)",
   tauern: "Innsbruck bis Gastein (Nordkette, Stubai, Oetz, Zillertal, Gerlos, Gastein, Lungau)",
   meran: "Davos bis Meran (Klosters, Unterengadin, Reschen, Vinschgau, Sölden, Passeier, Sterzing)",
   gardasee: "Gardasee und westliches Trentino (Malcesine, Monte Baldo, Etschtal, Molveno, Paganella, Val di Sole)",

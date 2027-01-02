@@ -3,12 +3,15 @@
 // Aufruf:  [UHR=16 THERMIK=1 SEED=4 SCHIRM=codexL] node test/landen.mjs [Teil eines Platznamens → jeden Schritt ausgeben]      ALLE=. nimmt alle Plätze statt vier je Gebiet, ALLE="Sand|Alesso" nur passende
 // DAUER=1500 lässt länger Zeit (in tragender Luft kommt der Schirm in 500 s oft nicht herunter; dann steht da OBEN).
 // Vorgabe ist der ruhige Abend; nachmittags (UHR=16 THERMIK=1) stören Blasen und Talwind, so enden die Streckenflüge.
+import { Verbund } from "../spiel/js/kern/verbund.js";
 import { GEBIETE } from "../werkzeug/gebietsliste.mjs";
 import fs from "node:fs"; import { seilWache, ende } from "./seile.mjs"; const W = new URL("../spiel/js/kern/", import.meta.url).href;
 const { Hoehen } = await import(W + "gelaende-daten.js"), { Luftdaten } = await import(W + "luft/umgebung.js"), { baueAtmosphaere } = await import(W + "atmosphaere.js"), { baueAutopilot } = await import(W + "autopilot.js"), { SCHIRME, pilotFuer } = await import(W + "schirm-daten.js"), { baueSchirm, startZustand, schritt } = await import(W + "flugmodell.js"), { dreh } = await import(W + "mathe.js");
 const RAD = Math.PI / 180, DAUER = +(process.env.DAUER || 500), d = SCHIRME[process.env.SCHIRM || "epsilon"], S = baueSchirm(d, pilotFuer(d, (d.startgewicht[0] + d.startgewicht[1]) / 2), { stuecke: 10 }); let ein0 = { bremseL: 0, bremseR: 0 }, schlecht = 0, seile = 0; const fahrt = [], weit = [];
+// Landeplätze dicht hinter der Gebietsgrenze stehen auf Kacheln des Nachbarn: derselbe Verbund wie im Spiel
+const KACHELN = `${process.env.GLEITSCHIRM_DATEN || process.env.HOME + '/.local/share/gleitschirm-daten'}/kacheln/`, ALLEGEB = fs.readdirSync(KACHELN).filter((g) => fs.existsSync(`${KACHELN}${g}/gebiet.json`)).map((g) => ({ ordner: `${KACHELN}${g}/`, gebiet: JSON.parse(fs.readFileSync(`${KACHELN}${g}/gebiet.json`)) }));
 for (const geb of GEBIETE) {
-  const B = `${process.env.GLEITSCHIRM_DATEN || process.env.HOME + '/.local/share/gleitschirm-daten'}/kacheln/${geb}/`, G = JSON.parse(fs.readFileSync(B + "gebiet.json")), holen = async (p) => { try { const b = fs.readFileSync(B + p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } catch { throw Object.assign(new Error(p), { gibtEsNicht: true }); } }, H = new Hoehen(G, holen), D = new Luftdaten(H, holen);
+  const B = `${process.env.GLEITSCHIRM_DATEN || process.env.HOME + '/.local/share/gleitschirm-daten'}/kacheln/${geb}/`, G = JSON.parse(fs.readFileSync(B + "gebiet.json")), verbund = new Verbund([{ ordner: B, gebiet: G }, ...ALLEGEB.filter((g) => g.ordner !== B)]), holen = async (p) => { try { const b = fs.readFileSync(verbund.weiche(B + p)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } catch { throw Object.assign(new Error(p), { gibtEsNicht: true }); } }, H = new Hoehen({ ...G, stufen: verbund.stufen }, holen), D = new Luftdaten(H, holen);
   const lp = G.landeplaetze.map((q) => { const p = H.geoZuWelt(q.lat, q.lon); return { name: q.name, x: p.x, z: p.z, h: q.hoehe ?? null }; });
   for (const l of process.env.ALLE ? lp.filter((q) => new RegExp(process.env.ALLE).test(q.name)) : process.argv[2] ? lp.filter((q) => q.name.includes(process.argv[2])) : lp.slice(0, 4)) { await H.ladeUm(l.x, l.z, 6000, 13); await H.ladeUm(l.x, l.z, 2500, 14); l.h ??= H.hoehe(l.x, l.z);
     for (const [wind, ri] of [[8, 270], [16, 30]]) {

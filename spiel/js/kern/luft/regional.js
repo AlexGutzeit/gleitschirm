@@ -43,7 +43,7 @@ export function regionalWind(ort, z, kraft, h, grund = 0) {
 }
 
 // Örtliche Winde, die man vor dem Start kennen sollte (nur für den Wetterbericht; im Spiel stecken sie in der Talwindkarte). [Breite, Länge, Umkreis km, erster und letzter Monat, Text]
-// Quellen: Garda Trentino (Ora, Pelér), SRF Meteo (Malojawind), sonst eigene Auswertung der Messreihen (Wind in 10 m Höhe an Sonnentagen gegen 16 Uhr)
+// Quellen: Garda Trentino (Ora, Pelér), SRF Meteo (Malojawind), skisport.com/hinterstoder (Stodertal), sonst eigene Auswertung der Messreihen (Wind in 10 m Höhe an Sonnentagen gegen 16 Uhr)
 const ORTSWINDE = [
   [45.80, 10.85, 24, 2, 9, "<b>Ora:</b> Ab etwa 11 Uhr zieht kräftiger Südwind vom Gardasee herauf, bis die Sonne weg ist; früh weht der Pelér aus Norden."],
   [46.06, 8.74, 22, 3, 9, "<b>Inverna:</b> Am Nachmittag zieht Südwind über den Lago Maggiore ins Gebirge, ab Locarno als kräftiger Talwind aus Westen bis Bellinzona; nachts und früh weht die Tramontana aus Norden."],
@@ -57,6 +57,8 @@ const ORTSWINDE = [
   [46.79, 9.82, 9, 3, 9, "<b>Davos:</b> Nachmittags kommt der Prättigauer Talwind über Wolfgang und weht talab, aus Nordost."],
   [47.13, 10.22, 12, 3, 9, "<b>Arlberg:</b> Nachmittags schwappt Westwind über den Pass und weht in St. Anton talab."],
   [46.97, 10.19, 9, 3, 9, "<b>Galtür:</b> Nachmittags weht der Wind talab, aus Westsüdwest über die Bielerhöhe."],
+  [47.53, 14.18, 24, 3, 9, "<b>Mittleres Ennstal:</b> Nachmittags weht ein mäßiger Talwind aus Nordost, von Admont Richtung Gröbming (am Boden 5 bis 9 km/h)."],
+  [47.70, 14.15, 7, 3, 9, "<b>Stodertal:</b> Am Weststart der Höss wird nachmittags vor starkem Talwind gewarnt."],
   [46.66, 10.60, 20, 3, 9, "<b>Vinschgau:</b> eines der windigsten Täler Südtirols."],
 ];
 const RUND = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];

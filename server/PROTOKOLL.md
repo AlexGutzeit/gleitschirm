@@ -74,7 +74,7 @@ erleben, meldet jeder „verhängt“ in den Merkmalen; wer den anderen dann auc
 Schirmen dicht beieinander brauchen knapp 6 % eines Kerns und 80 MB, je Gerät 12 kB/s.
 
 Umgebung: `PORT`, `HOST`, `GS_HERKUNFT` (erlaubte Seiten, mit Komma getrennt), `GS_PROXY=1` (Adresse aus `X-Forwarded-For`), `GS_RUNDEN`, `GS_PILOTEN`, `GS_FLIEGER`,
-`GS_VERBINDUNGEN`, `GS_WETTER` (MB), `GS_PRO_ADRESSE`, `GS_RUNDEN_PRO_ADRESSE`, `GS_GNADE`, `GS_LEER`.
+`GS_VERBINDUNGEN`, `GS_WETTER` (MB), `GS_PRO_ADRESSE`, `GS_RUNDEN_PRO_ADRESSE`, `GS_GNADE`, `GS_LEER`. Je Adresse sind höchstens drei Runden offen; eine verlassene, auf Rückkehrer wartende Runde macht dabei sofort Platz für eine neue.
 
 ## Starten
 

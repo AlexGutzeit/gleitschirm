@@ -4,7 +4,7 @@
 // OHNE=grappa lässt zusätzlich eines aus. (Bis 30.12.2026 musste jedes halbfertige Gebiet von Hand mit OHNE genannt werden.)
 import fs from "node:fs";
 const DATEN = process.env.GLEITSCHIRM_DATEN || `${process.env.HOME}/.local/share/gleitschirm-daten`;
-const IN_ARBEIT = ["ennstal"], wahl = (n) => (process.env[n] || "").split(",");
+const IN_ARBEIT = [], wahl = (n) => (process.env[n] || "").split(",");
 export const GEBIETE = ["koessen", "allgaeu", "tegernsee", "salzburg", "pustertal", "grappa", "vorarlberg", "tauern", "meran", "gardasee", "kaernten", "julisch", "zentralschweiz", "bernina", "tessin", "bergamo", "ennstal"].filter((g) => !wahl("OHNE").includes(g) && (!IN_ARBEIT.includes(g) || wahl("MIT").includes(g)) && fs.existsSync(`${DATEN}/kacheln/${g}/gebiet.json`));
 // Kurze Namen für die Gebietsschilder der 3D-Karte am Handy (hochkant passen die langen nicht nebeneinander)
 export const KURZ = { koessen: "Kössen", allgaeu: "Allgäu", tegernsee: "Tegernsee", salzburg: "Salzburg", pustertal: "Dolomiten", grappa: "Bassano", vorarlberg: "Vorarlberg", tauern: "Innsbruck", meran: "Meran", gardasee: "Gardasee", kaernten: "Kärnten", julisch: "Tolmin", zentralschweiz: "Schwyz", bernina: "Engadin", bergamo: "Bergamo", tessin: "Tessin", ennstal: "Ennstal" };
