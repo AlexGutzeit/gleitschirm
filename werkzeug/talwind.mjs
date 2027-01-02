@@ -43,7 +43,7 @@ async function relief() {
 
 // ------------------------------------------------------------------ Gewässernetz: Senken füllen (Priority Flood), Abfluss, Einzugsgebiet
 const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function netz() {
+export function netz() {
   const roh = readFileSync(`${RELIEF}/alpen.bin`), f = new Float32Array(roh.buffer, roh.byteOffset, roh.byteLength / 4), n = NX * NY;
   const tief = f.subarray(0, n), mittel = f.subarray(n, 2 * n), hoch = f.subarray(2 * n, 3 * n);
   const ab = new Int32Array(n).fill(-1), fertig = new Uint8Array(n), reihe = new Int32Array(n);
@@ -163,12 +163,40 @@ function abstandZug(lat, lon, zug) {
   return { d, s };
 }
 
+/**
+ * Seewind: Über dem flachen Ufer eines großen Sees weht es tagsüber vom Wasser aufs Land, nachts schwächer zurück. Gemessen am Bodensee (133 trockene Sonnentage mit schwachem Höhenwind,
+ * Juni–August 2022–2026, gerichtetes Mittel in 10 m Höhe um 14 Uhr): Friedrichshafen 8 km/h aus 241°, gegenüber Güttingen 7 aus 53°, Steckborn 6 aus 51°, Altenrhein 7,5 aus 293°, Lindau 12 aus 274°;
+ * Konstanz zwischen zwei Seeteilen nur 1,6; Weingarten, 17 km landein, nichts mehr davon. Chieming am Chiemsee zeigt keinen Seewind, deshalb steht hier nur der Bodensee.
+ * Richtung und Stärke: Gefälle des geglätteten Seeanteils, zur Seemitte und landein auslaufend, in zwei Maßstäben: 2,2 km für das nahe Ufer, 9 km für den Zug längs des Sees zum Ostende.
+ * Angepasst an elf Stationen (Vektorfehler 3,7 statt 6,0 km/h ohne Seewind), nach Abzug des großräumigen Zugs zu den Alpen (Weingarten: 2,4 km/h aus 323°). Die Schicht ist flach (bis ≈ 300 m) [A].
+ */
+const SEEN = [{ name: "Bodensee", kmh: 4, glatt: 2200, lang: 9000, laengs: 4, tiefe: 600, saat: [[47.60, 9.40], [47.76, 9.12], [47.69, 8.99]] }];
+let SEEWIND = null;
+export function seewinde(R, liste = SEEN) {
+  if (SEEWIND && liste === SEEN) return SEEWIND; const fertig = [];
+  for (const see of liste) {
+    const k0 = Math.floor((N - see.saat[0][0]) * 3600 / PY) * NX + Math.floor((see.saat[0][1] - W) * 3600 / PX), zs = R.mittel[k0], nass = new Uint8Array(NX * NY), stapel = see.saat.map(([la, lo]) => Math.floor((N - la) * 3600 / PY) * NX + Math.floor((lo - W) * 3600 / PX));
+    let m = 0; while (stapel.length) { const k = stapel.pop(); if (nass[k] || Math.abs(R.mittel[k] - zs) > 1.5 || R.hoch[k] - R.tief[k] > 4) continue; nass[k] = 1; m++; stapel.push(k - 1, k + 1, k - NX, k + NX); }
+    let i0 = NX, i1 = 0, j0 = NY, j1 = 0; for (let k = 0; k < nass.length; k++) if (nass[k]) { const i = k % NX, j = (k - i) / NX; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+    const rand = Math.ceil(3.2 * see.lang / 450); i0 = Math.max(0, i0 - rand); j0 = Math.max(0, j0 - rand); i1 = Math.min(NX - 1, i1 + rand); j1 = Math.min(NY - 1, j1 + rand); const nx = i1 - i0 + 1, ny = j1 - j0 + 1, dx = dxBei(latVon((j0 + j1) >> 1));
+    const weich = (S) => { let A = new Float64Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) A[j * nx + i] = nass[(j + j0) * NX + i + i0];
+    for (const [schritt, d, laenge, weite] of [[1, dx, nx, ny], [nx, DY, ny, nx]]) { const B = new Float64Array(nx * ny), r = Math.ceil(3 * S / d), g = Array.from({ length: 2 * r + 1 }, (_, q) => Math.exp(-(((q - r) * d / S) ** 2) / 2)), sg = g.reduce((a, b) => a + b);
+      for (let q = 0; q < weite; q++) for (let p = 0; p < laenge; p++) { let sum = 0; for (let v = Math.max(-r, -p); v <= Math.min(r, laenge - 1 - p); v++) sum += g[v + r] * A[(schritt === 1 ? q * nx + p + v : (p + v) * nx + q)]; B[schritt === 1 ? q * nx + p : p * nx + q] = (schritt === 1 ? S : 1) * sum / sg; } A = B; } return A; };
+    const A = weich(see.glatt), A2 = weich(see.lang); for (let k = 0; k < A.length; k++) A[k] += see.laengs * A2[k];
+    fertig.push({ ...see, zs, nx, ny, flaeche: m * dx * DY / 1e6, bei(lat, lon, aus) {     // aus: [Ost, Nord] in m/s (Kartenwert), zum Land hin
+      const fx = (lon - W) * 3600 / PX - 0.5 - i0, fy = (N - lat) * 3600 / PY - 0.5 - j0; aus[0] = aus[1] = 0; if (fx < 1 || fy < 1 || fx > nx - 2.001 || fy > ny - 2.001) return aus; const i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j;
+      const an = (x, y) => A[y * nx + x], gx = (x, y) => (an(x + 1, y) - an(x - 1, y)) / (2 * dx), gy = (x, y) => (an(x, y - 1) - an(x, y + 1)) / (2 * DY), misch = (f) => (f(i, j) * (1 - a) + f(i + 1, j) * a) * (1 - b) + (f(i, j + 1) * (1 - a) + f(i + 1, j + 1) * a) * b, mal = -Math.sqrt(2 * Math.PI) * see.kmh / 3.6;
+      if (i < 1 || j < 1 || i > nx - 3 || j > ny - 3) return aus; aus[0] = misch(gx) * mal; aus[1] = misch(gy) * mal; return aus; } });
+  }
+  if (liste === SEEN) SEEWIND = fertig; return fertig;
+}
+
 // ------------------------------------------------------------------ Ausschnitt je Gebiet: Raster auf dem Kachelnetz (32 Felder je z11-Kachel ≈ 420 m)
-let LINIEN = null;
+let LINIEN = null, NETZ = null;
 function gebiet(name) {
   const AUS = process.env.AUS ? `${process.env.AUS}/${name}` : `${DATEN}/kacheln/${name}`, st = stufenHuelle(JSON.parse(readFileSync(`${DATEN}/kacheln/${name}/stufen.json`, "utf8")), 11);
   const K = 32, nx = (st.x[1] - st.x[0] + 1) * K, ny = (st.y[1] - st.y[0] + 1) * K;
-  const linien = LINIEN ??= taeler(netz());
+  const R0 = NETZ ??= netz(), linien = LINIEN ??= taeler(R0), seen = seewinde(R0);
   const lat1 = kachelZuLat(st.y[0], 11) + 0.08, lat0 = kachelZuLat(st.y[1] + 1, 11) - 0.08, lon0 = kachelZuLon(st.x[0], 11) - 0.1, lon1 = kachelZuLon(st.x[1] + 1, 11) + 0.1;
   const nah = linien.filter((t) => t.lat > lat0 && t.lat < lat1 && t.lon > lon0 && t.lon < lon1);
   const fx = (lon) => (lonZuKachel(lon, 11) - st.x[0]) * K, fy = (lat) => (latZuKachel(lat, 11) - st.y[0]) * K;
@@ -190,17 +218,22 @@ function gebiet(name) {
   // Ausgabe: je Feld vier Bytes: Wind nach Osten und nach Süden (Schritt 1/14 m/s, 128 = still; talauf bei vollem Tagesgang),
   // Talboden (16 m), Taltiefe bis zum niedrigeren Kamm (10 m; 0 = kein Tal)
   const aus = new Uint8Array(nx * ny * 4), byte = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  const sw = [0, 0]; let amSee = 0;
   for (let k = 0; k < nx * ny; k++) {
     aus[k * 4] = aus[k * 4 + 1] = 128;
-    if (!(g[0][k] > 0)) continue;
-    const s = glatt(0, 0.35, g[5][k]);
-    aus[k * 4] = byte(128 + 14 * g[1][k] / g[0][k] * s); aus[k * 4 + 1] = byte(128 - 14 * g[2][k] / g[0][k] * s);
-    aus[k * 4 + 2] = byte(g[3][k] / g[0][k] / 16); aus[k * 4 + 3] = byte(g[4][k] / g[0][k] / 10);
+    const s = g[0][k] > 0 ? glatt(0, 0.35, g[5][k]) : 0; let u = 0, v = 0, zf = 0, tiefe = 0;
+    if (g[0][k] > 0) { u = g[1][k] / g[0][k] * s; v = g[2][k] / g[0][k] * s; zf = g[3][k] / g[0][k]; tiefe = g[4][k] / g[0][k]; }
+    // Seewind nur, soweit dort kein Tal seinen eigenen Wind hat (matte Tallinien quer über den See und flache Mulden halten ihn nicht auf)
+    const frei = 1 - glatt(0.5, 2, Math.hypot(u, v)); if (frei > 0) for (const see of seen) { see.bei(kachelZuLat(st.y[0] + (Math.floor(k / nx) + 0.5) / K, 11), kachelZuLon(st.x[0] + (k % nx + 0.5) / K, 11), sw); const U = Math.hypot(sw[0], sw[1]) * frei; if (U < 0.12) continue;
+      const eigen = Math.hypot(u, v); u += sw[0] * frei; v += sw[1] * frei; amSee++; if (eigen < U) { zf = see.zs; tiefe = see.tiefe; } }
+    if (!tiefe) continue;
+    aus[k * 4] = byte(128 + 14 * u); aus[k * 4 + 1] = byte(128 - 14 * v);
+    aus[k * 4 + 2] = byte(zf / 16); aus[k * 4 + 3] = byte(tiefe / 10);
   }
   mkdirSync(`${AUS}/luft`, { recursive: true });
   writeFileSync(`${AUS}/luft/talwind.bin`, Buffer.from(aus.buffer));
   writeFileSync(`${AUS}/luft/talwind.json`, JSON.stringify({ z: 11, x: st.x[0], y: st.y[0], felder: K, nx, ny }));
-  console.log(`${name}: ${nah.length} Tallinien-Punkte, Raster ${nx}×${ny} (${(aus.byteLength / 1024).toFixed(0)} KB), Zelle ${zelle.toFixed(0)} m`);
+  console.log(`${name}: ${nah.length} Tallinien-Punkte, Raster ${nx}×${ny} (${(aus.byteLength / 1024).toFixed(0)} KB), Zelle ${zelle.toFixed(0)} m${amSee ? `, Seewind in ${amSee} Feldern (${seen.map((q) => `${q.name} ${q.flaeche.toFixed(0)} km²`).join(", ")})` : ""}`);
   return nah;
 }
 

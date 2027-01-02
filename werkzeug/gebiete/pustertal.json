@@ -40,7 +40,11 @@
     { "name": "Col dei Rossi (Canazei)", "lat": 46.4744, "lon": 11.79939, "richtung": "W", "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen 260 m vom Gipfel Col di Rosc" },
     { "name": "Lüsner Berg (Lüsen)", "lat": 46.76287, "lon": 11.75397, "richtung": "SW", "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen (ANNAHME: Name)" },
     { "name": "Ahornach (Sand in Taufers)", "lat": 46.92631, "lon": 11.96764, "richtung": "SW", "quelle": "OSM (Auszug 28.12.2026), Startplatz Ahornach" },
-    { "name": "Speikboden (Sand in Taufers)", "lat": 46.91495, "lon": 11.89782, "richtung": "S", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz SW bis SO (ANNAHME: Name nach dem Gipfel)" }
+    { "name": "Speikboden (Sand in Taufers)", "lat": 46.91495, "lon": 11.89782, "richtung": "S", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz SW bis SO (ANNAHME: Name nach dem Gipfel)" },
+    {"name": "Kölner Hütte (Rosengarten, Welschnofen)", "lat": 46.44231, "lon": 11.61137, "richtung": "W", "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"},
+    {"name": "Paolina (Rosengarten, Karersee)", "lat": 46.41542, "lon": 11.61552, "richtung": "W", "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"},
+    {"name": "Vallon (Corvara, Alta Badia)", "lat": 46.52186, "lon": 11.84979, "richtung": "SO", "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"},
+    {"name": "Arnbach (Flugschule, Sillian)", "lat": 46.75697, "lon": 12.41702, "richtung": "S", "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"}
   ],
   "landeplaetze": [
     { "name": "St. Ulrich (Seceda)", "lat": 46.57849, "lon": 11.68415, "quelle": "OSM, Seceda Glider Landing" },
@@ -56,6 +60,8 @@
     { "name": "Greifenburg Landeplatz", "lat": 46.74648, "lon": 13.19194, "quelle": "OSM, HG-GS Landeplatz" },
     { "name": "Sand in Taufers", "lat": 46.91193, "lon": 11.96127, "quelle": "OSM (Auszug 28.12.2026), sport=free_flying ohne Namen auf dem Talboden (ANNAHME: Landeplatz)" },
     { "name": "Rodeneck", "lat": 46.78599, "lon": 11.69538, "quelle": "OSM (Auszug 28.12.2026), Landeplatz ohne Namen unter dem Startplatz Fröllerberg (ANNAHME: Name)" },
-    { "name": "Spittal an der Drau", "lat": 46.79282, "lon": 13.48403, "quelle": "OSM (Auszug 28.12.2026), Landeplatz Spittal" }
+    { "name": "Spittal an der Drau", "lat": 46.79282, "lon": 13.48403, "quelle": "OSM (Auszug 28.12.2026), Landeplatz Spittal" },
+    {"name": "Welschnofen (Rosengarten)", "lat": 46.42789, "lon": 11.54234, "quelle": "ANNAHME: freie, flache Wiese nahe dem Startplatz, kein Landeplatz-Eintrag gefunden (02.01.2027)"},
+    {"name": "Corvara", "lat": 46.55069, "lon": 11.86991, "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"}
   ]
 }

@@ -245,6 +245,13 @@
    "lon": 11.0413,
    "richtung": "O",
    "quelle": "Tandemanbieter: Paganella 2125 m (30.12.2026), Richtung nicht genannt; Lage am Hang aus dem Höhenmodell gesucht (ANNAHME)"
+  },
+  {
+   "name": "Monte Pirello (Toscolano, Gardasee)",
+   "lat": 45.66561,
+   "lon": 10.56145,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
   }
  ],
  "landeplaetze": [
@@ -379,6 +386,12 @@
    "lat": 45.92111,
    "lon": 11.03285,
    "quelle": "Sportplatz am Luftbild ausgesucht, im Etschtal sonst fast nur Obst und Wein; kein offizieller Landeplatz (ANNAHME)"
+  },
+  {
+   "name": "Toscolano (Monte Pirello)",
+   "lat": 45.64182,
+   "lon": 10.55055,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
   }
  ]
 }

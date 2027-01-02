@@ -271,6 +271,13 @@
    "lon": 9.30196,
    "richtung": "S",
    "quelle": "OSM (Auszug 28.–30.12.2026): SO, S, SW"
+  },
+  {
+   "name": "Capanna Albagno (Bellinzona)",
+   "lat": 46.22273,
+   "lon": 8.95541,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
   }
  ],
  "landeplaetze": [

@@ -198,6 +198,76 @@
    "lon": 10.7241,
    "richtung": "SW",
    "quelle": "OSM (Auszug 28.12.2026), Hike & Fly Takeoff Thaneller (S bis W)"
+  },
+  {
+   "name": "Geißfuß (Nebelhorn, Oberstdorf)",
+   "lat": 47.41788,
+   "lon": 10.32629,
+   "richtung": "NW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Knobel (Weiherkopf, Bolsterlang)",
+   "lat": 47.46436,
+   "lon": 10.20684,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Hirschberg (Bad Hindelang)",
+   "lat": 47.52698,
+   "lon": 10.38965,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Jochschrofen (Bad Hindelang)",
+   "lat": 47.52382,
+   "lon": 10.39566,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Bleispitze (Bichlbach, zu Fuß)",
+   "lat": 47.39805,
+   "lon": 10.81806,
+   "richtung": "W",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Kohlbergspitze (Bichlbach, zu Fuß)",
+   "lat": 47.43756,
+   "lon": 10.79968,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Hönig (Berwang, zu Fuß)",
+   "lat": 47.3935,
+   "lon": 10.74149,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Roter Stein (Berwang, zu Fuß)",
+   "lat": 47.38199,
+   "lon": 10.77202,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 71 m auf freie Wiese versetzt"
+  },
+  {
+   "name": "Upsspitze (Lermoos, zu Fuß)",
+   "lat": 47.43098,
+   "lon": 10.87306,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Hohe Munde Ost (Leutasch, zu Fuß)",
+   "lat": 47.34698,
+   "lon": 11.08548,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
   }
  ],
  "landeplaetze": [
@@ -308,6 +378,12 @@
    "lat": 47.423,
    "lon": 10.78444,
    "quelle": "OSM (Auszug 28.12.2026), Landing Bichlbach"
+  },
+  {
+   "name": "Leutasch (Hohe Munde)",
+   "lat": 47.34519,
+   "lon": 11.12835,
+   "quelle": "ANNAHME: freie, flache Wiese nahe dem Startplatz, kein Landeplatz-Eintrag gefunden (02.01.2027)"
   }
  ],
  "bauwerke": [

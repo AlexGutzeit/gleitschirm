@@ -199,6 +199,13 @@
       "lon": 9.99047,
       "richtung": "S",
       "quelle": "ANNAHME (Claude, 01.01.2027): Lage auf der freien Gipfelwiese aus Höhenmodell und Luftbild; dass dort geflogen wird, laut visitbergamo.net (Tandemflüge)"
+    },
+    {
+     "name": "Linzone Süd (Palazzago)",
+     "lat": 45.76784,
+     "lon": 9.54906,
+     "richtung": "S",
+     "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
     }
   ],
   "landeplaetze": [
@@ -291,6 +298,18 @@
       "lat": 46.01373,
       "lon": 9.36585,
       "quelle": "ANNAHME (Claude, 01.01.2027): größte freie Wiese im Talboden südlich von Taceno, 180 m ringsum frei; am Luftbild geprüft"
+    },
+    {
+     "name": "Palazzago (Linzone)",
+     "lat": 45.74701,
+     "lon": 9.55539,
+     "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
+    },
+    {
+     "name": "Monasterolo Seeufer (Lago di Endine)",
+     "lat": 45.75628,
+     "lon": 9.91578,
+     "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
     }
   ]
 }

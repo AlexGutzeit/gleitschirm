@@ -162,3 +162,32 @@ export function relation(datei, kennung) {
   closeSync(fd);
   return { tags: fund.tags, wege: fund.w.map((w) => { const n = weg.get(w.id), p = n?.map((q) => ort.get(q)); return { rolle: w.rolle, punkte: p && p.every(Boolean) ? p : null }; }) };
 }
+
+/**
+ * Seltene Dinge im Kasten, ob als Punkt oder als Weg/Fläche eingetragen (z. B. Startplätze): ruf(art, id, tags mit allen Angaben, lat, lon) mit der Mitte der Punkte.
+ * schluessel: mindestens einer davon muss vorkommen; passt(tags) entscheidet. Merkt sich nur die Knoten der gefundenen Wege und braucht deshalb auch für ganze Länder wenig Speicher.
+ */
+export function seltene(datei, kasten, schluessel, passt, ruf) {
+  const fd = openSync(datei, "r"), B = bloecke(fd), will = new Set(schluessel), [S, W, N, O] = kasten, wege = [], ort = new Map(), knoten = []; let zahl = 0;
+  const drin = (la, lo) => la >= S && la <= N && lo >= W && lo <= O;
+  for (const b of B) {
+    const z = zerlege(lade(fd, b)); b.art = 0; let haupt = null; const istHaupt = (i) => { haupt ??= new Set(Array.from({ length: z.n }, (_, q) => q).filter((q) => will.has(z.text(q)))); return haupt.has(i); };
+    for (const g of z.gruppen) new Leser(g.b, g.p, g.e).felder((k, l) => {
+      if (k === 1 || k === 2) b.art |= 1; if (k !== 3) return false;
+      const w = l.teil(), key = [], val = []; let id = 0, refs = null;
+      w.felder((q, x) => { if (q === 1) id = x.u(); else if (q === 2) gepackt(x, (t) => key.push(t.u())); else if (q === 3) gepackt(x, (t) => val.push(t.u())); else if (q === 8) refs = x.teil(); else return false; return true; });
+      if (!refs || !key.some(istHaupt)) return true; const tags = Object.fromEntries(key.map((q, i) => [z.text(q), z.text(val[i])])); if (!passt(tags)) return true;
+      const n = []; let r = 0; while (refs.p < refs.e) { r += refs.s(); n.push(r); ort.set(r, null); } wege.push({ id, tags, n }); return true;
+    });
+  }
+  punkte(datei, kasten, schluessel, (id, tags, la, lo) => { if (passt(tags)) knoten.push([id, tags, la, lo]); });
+  for (const b of B) if (wege.length && b.art & 1) { const z = zerlege(lade(fd, b)); for (const g of z.gruppen) new Leser(g.b, g.p, g.e).felder((k, l) => {
+    if (k === 1) { let i = 0, la = 0, lo = 0; l.teil().felder((q, x) => { if (q === 1) i = x.s(); else if (q === 8) la = x.s(); else if (q === 9) lo = x.s(); else return false; return true; }); if (ort.has(i)) ort.set(i, [(z.la + la * z.g) * 1e-9, (z.lo + lo * z.g) * 1e-9]); return true; }
+    if (k !== 2) return false; let I = null, A = null, L = null; l.teil().felder((q, x) => { if (q === 1) I = x.teil(); else if (q === 8) A = x.teil(); else if (q === 9) L = x.teil(); else return false; return true; });
+    let i = 0, la = 0, lo = 0; while (I.p < I.e) { i += I.s(); la += A.s(); lo += L.s(); if (ort.has(i)) ort.set(i, [(z.la + la * z.g) * 1e-9, (z.lo + lo * z.g) * 1e-9]); } return true;
+  }); }
+  closeSync(fd);
+  for (const [id, tags, la, lo] of knoten) { ruf("node", id, tags, la, lo); zahl++; }
+  for (const { id, tags, n } of wege) { const p = (n[0] === n.at(-1) && n.length > 2 ? n.slice(1) : n).map((q) => ort.get(q)).filter(Boolean); if (!p.length) continue; const la = p.reduce((a, q) => a + q[0], 0) / p.length, lo = p.reduce((a, q) => a + q[1], 0) / p.length; if (drin(la, lo)) { ruf("way", id, tags, la, lo); zahl++; } }
+  return { zahl };
+}

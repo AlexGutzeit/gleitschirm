@@ -188,7 +188,10 @@ das Oberengadin (Malojawind), die Lenzerheide und Sterzing.
   Angepasst an 157 Talstationen in allen zwölf Monaten, mittlerer Fehler 11 % der Julistärke.
 - An gewöhnlichen Tagen füllt er nur das untere Viertel bis Drittel des Tals. Setzt er ein, bringt er kühlere Luft: Die Thermik über dem Talboden macht dann bis zu
   eine Stunde Pause.
-- Der Seewind weht nur, solange der Wind in der Höhe schwach ist.
+- **Seewind am Bodensee:** An sonnigen Tagen strömt die Luft vom kühlen See auf die Ufer, nachts schwächer zurück. An 133 trockenen Sonnentagen (Juni bis August 2022–2026, 14 Uhr)
+  wehten in Friedrichshafen 8 km/h aus Südwest, in Altenrhein 7,5 aus Nordwest, in Güttingen 7 aus Nordost, in Lindau 12 aus West; 17 km landein ist davon kaum noch etwas übrig.
+  Die Karte rechnet den Seewind aus der Form des Sees und trifft zehn Uferstationen im Mittel auf 3,9 km/h (vorher 6,2); in Lindau und Steckborn weht es im Spiel noch zu schwach.
+- Auch der Seewind weht nur, solange der Wind in der Höhe schwach ist.
 
 ### Winde aus dem Flachland (`regional.js`)
 

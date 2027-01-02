@@ -156,6 +156,20 @@
       "lon": 12.18442,
       "richtung": "SW",
       "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz SW/W"
+    },
+    {
+     "name": "Markbachjoch (Niederau, Wildschönau)",
+     "lat": 47.43213,
+     "lon": 12.09413,
+     "richtung": "N",
+     "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+    },
+    {
+     "name": "Zwieselalm (Bad Reichenhall)",
+     "lat": 47.74749,
+     "lon": 12.81561,
+     "richtung": "S",
+     "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
     }
   ],
   "landeplaetze": [
@@ -230,6 +244,12 @@
       "lat": 47.44136,
       "lon": 12.39039,
       "quelle": "OSM (Auszug 28.12.2026), Paragleiter Landeplatz Maurachfeld"
+    },
+    {
+     "name": "Niederau (Wildschönau)",
+     "lat": 47.44724,
+     "lon": 12.10023,
+     "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
     }
   ]
 }

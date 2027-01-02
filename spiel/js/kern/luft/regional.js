@@ -60,6 +60,7 @@ const ORTSWINDE = [
   [47.53, 14.18, 24, 3, 9, "<b>Mittleres Ennstal:</b> Nachmittags weht ein mäßiger Talwind aus Nordost, von Admont Richtung Gröbming (am Boden 5 bis 9 km/h)."],
   [47.70, 14.15, 7, 3, 9, "<b>Stodertal:</b> Am Weststart der Höss wird nachmittags vor starkem Talwind gewarnt."],
   [46.66, 10.60, 20, 3, 9, "<b>Vinschgau:</b> eines der windigsten Täler Südtirols."],
+  [47.58, 9.45, 30, 4, 9, "<b>Bodensee:</b> An sonnigen Tagen zieht ab dem späten Vormittag Seewind auf die Ufer, am Boden 6 bis 12 km/h: in Friedrichshafen und Lindau aus West bis Südwest, am Schweizer Ufer aus Nord bis Nordost. Nachts weht es vom Land zum See."],
 ];
 const RUND = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
 /** Hinweise für den Wetterbericht: Zusatzwind vom Flachland her und örtliche Winde. kraft: Stunde → m/s (baueTag().pumpe), uhr: Schreibweise der Zeit */

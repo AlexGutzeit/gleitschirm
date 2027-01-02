@@ -373,6 +373,11 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
   }
   const platzHoehe = (l) => { const h = grund(l.x, l.z); return h > -400 ? h : l.h ?? 1e9; };      // Gelände dort evtl. erst später geladen
   const nahPlatz = (p) => L.landen && Math.hypot(L.landen.x - p.x, L.landen.z - p.z) < 600;
+  /**
+   * Höhe (m), die er am gewählten Landeplatz übrig hätte, wenn er jetzt geradeaus hinflöge. Ist sie knapp, wird nicht mehr „noch ein bisschen“ gekreist: Ein
+   * schwacher Bart kostet beim Zentrieren schnell 50 m, und genau die fehlen dann über dem letzten Wald vor dem Platz
+   */
+  const reserve = (p) => { const l = L.landen; if (!l || l.wiese) return 1e9; const d = Math.hypot(l.x - p.x, l.z - p.z); return p.y - d / (gleitZu(p, l.x, l.z, d) * 0.9) - platzHoehe(l); };
   function lande(z) {
     const p = z.p; let best = null, d0 = 1e9;
     for (const l of landeplaetze) { if (beimSchauer(l.x, l.z, 2600)) continue; const d = Math.hypot(l.x - p.x, l.z - p.z), gz = gleitZu(p, l.x, l.z, d); if (d < d0 && p.y - d / (gz * 0.9) > platzHoehe(l) + 20 && frei(p, l.x, l.z, d, gz)) { d0 = d; best = l; } }
@@ -535,7 +540,7 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
       ohrenNoetig(z, agl, fort);
       if (unterwegs) { if (z.t < vorBis) L.wunsch = Math.atan2(-wind().x, wind().z) / RAD; }
       else if (P.zustand.modus === "gleiten") {
-        let am = z.t > Math.max(25, talBis) && agl < 500 && !(L.landen && agl < 60) && L.reise !== "fertig" && !fort ? soaren(z, jetzt) : null;
+        let am = z.t > Math.max(25, talBis) && agl < 500 && !(L.landen && (agl < 60 || !L.soart && reserve(p) < 120)) && L.reise !== "fertig" && !fort ? soaren(z, jetzt) : null;
         if (am === null) L.soart = 0;
         else if (P.zustand.lang < -0.5 && z.t - soartAb > 20 && agl < 150) { talBis = z.t + 50; L.soart = 0; am = null; }      // trägt nicht: raus ins Tal, solange noch Luft ist
         // Erst am Hang Höhe machen, solange es steigt, dann zum nächsten Bart
@@ -617,6 +622,8 @@ export function baueLotse({ H, A, P, kurs, verkehr = () => [], naeheZu = () => n
       L.gas = hin && d > 150 && p.y - grund(p.x, p.z) > 60 && p.y - platzHoehe(l) < d * 0.8 && !L.ausweichen ? klemme((gegen - 4.5) / 6, 0, 0.6) : 0;
     } else if (!strecke) L.gas = 0;
     if (L.schauer?.stufe === 2) will = false;
+    // Auf dem Weg zum Landeplatz mit knapper Höhe zählt nur ein Bart, der wirklich trägt; steigt es im Kreis nicht, sofort weiter
+    if (L.landen && reserve(p) < 120) { const Z = P.zustand; if (Z.modus === "kurbeln" ? Z.lang < 0.3 : Z.steigen < 1.3) will = false; }
     if (eng && P.zustand.modus === "gleiten") will = false;
     L.warum = !will ? L.reise === "fertig" ? "fertig" : "Strecke" : z.t <= hangBis ? L.hang || "Hang" : amHang ? "am Hang" : leeNah ? "Lee" : L.landen ? "landen" : "Basis";
     L.aufwind = will && z.t > 35 && z.t > hangBis && !amHang && !leeNah && !(L.landen && p.y - platzHoehe(L.landen) < 90) && p.y < A.stand.lcl - (L.schauer ? 450 : 120) - 25 * Math.max(0, P.zustand.lang);

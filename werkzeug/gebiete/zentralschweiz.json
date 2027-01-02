@@ -484,6 +484,90 @@
    "lon": 8.5752,
    "richtung": "NO",
    "quelle": "SHV-Infotafel „Oberrieden“ (shv-fsvl.ch, 31.12.2026): NO, Bisenstartplatz; nur bei Bise (Nordost) fliegbar, Startwiese ist auch Hauptlandeplatz"
+  },
+  {
+   "name": "Rossboden (Andermatt)",
+   "lat": 46.6366,
+   "lon": 8.62938,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Fürenalp (Engelberg)",
+   "lat": 46.8048,
+   "lon": 8.4653,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Niederbauen (Emmetten)",
+   "lat": 46.94675,
+   "lon": 8.53586,
+   "richtung": "NW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Rigi Scheidegg",
+   "lat": 47.02786,
+   "lon": 8.52065,
+   "richtung": "NO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 51 m auf freie Wiese versetzt"
+  },
+  {
+   "name": "Rigi Kulm Südwest",
+   "lat": 47.05444,
+   "lon": 8.48613,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 51 m auf freie Wiese versetzt"
+  },
+  {
+   "name": "Rigi Kulm Südost",
+   "lat": 47.05605,
+   "lon": 8.48688,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Rigi Kulm Nordost",
+   "lat": 47.05315,
+   "lon": 8.49111,
+   "richtung": "NO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Rigi Staffelhöhe",
+   "lat": 47.0478,
+   "lon": 8.4607,
+   "richtung": "NW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Rigi Edelweiss",
+   "lat": 47.04638,
+   "lon": 8.45969,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Schluchegg (Rigi, Küssnacht)",
+   "lat": 47.06317,
+   "lon": 8.45843,
+   "richtung": "NW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Aueren Unterstafel (Glarus)",
+   "lat": 47.0544,
+   "lon": 9.02392,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 203 m auf freie Wiese versetzt"
+  },
+  {
+   "name": "Walau (Mattstock, Amden)",
+   "lat": 47.16731,
+   "lon": 9.14202,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
   }
  ],
  "landeplaetze": [
@@ -660,6 +744,36 @@
    "lat": 46.48406,
    "lon": 8.78379,
    "quelle": "ANNAHME: große ebene Wiese im Talboden 1,7 km nordwestlich von Faido (Luftbild, 750 m); der Sportplatz im Ort ist für den Anflug zu klein"
+  },
+  {
+   "name": "Fürenalp Talstation (Engelberg)",
+   "lat": 46.79949,
+   "lon": 8.45468,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Emmetten",
+   "lat": 46.95822,
+   "lon": 8.51587,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Beckenried Allmend",
+   "lat": 46.96626,
+   "lon": 8.46736,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Weggis",
+   "lat": 47.0348,
+   "lon": 8.44,
+   "quelle": "ANNAHME: freie Wiese 200 m neben dem Landeplatz-Eintrag in OpenStreetMap (ODbL, 02.01.2027)"
+  },
+  {
+   "name": "Küssnacht am Rigi, Wiese",
+   "lat": 47.0715,
+   "lon": 8.444,
+   "quelle": "ANNAHME: freie, flache Wiese nahe dem Startplatz, kein Landeplatz-Eintrag gefunden (02.01.2027)"
   }
  ]
 }

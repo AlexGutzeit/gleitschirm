@@ -111,6 +111,76 @@
    "lon": 8.67112,
    "richtung": "SW",
    "quelle": "Kartendatei des DGC Schaffhausen (dgcsh.ch, 02.01.2027): Start von der Straße am Waldrand, etwa 80 m Höhenunterschied"
+  },
+  {
+   "name": "Stettelberg (Ludwigshafen am Bodensee)",
+   "lat": 47.81359,
+   "lon": 9.07567,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (eingetragene Fläche, 02.01.2027): Schneise über dem Überlinger See, Windsack daneben; Luftbild und Höhe (582 m) geprüft"
+  },
+  {
+   "name": "Rebberg (Radolfzell, Bodanrück)",
+   "lat": 47.76875,
+   "lon": 8.96824,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (Tafel „Gleitschirm Startplatz Rebberg“, Windsack, 02.01.2027): 470 m, rund 50 m Höhenunterschied, Übungs- und Soaringhang"
+  },
+  {
+   "name": "Fürstenberg Süd (Hüfingen, Baar)",
+   "lat": 47.88952,
+   "lon": 8.5626,
+   "richtung": "S",
+   "quelle": "Baar-Flieger (baar-flieger.de, 02.01.2027): 910 m, SO–SW, 160 m Höhenunterschied; Lage OpenStreetMap (eingetragene Fläche, 02.01.2027)"
+  },
+  {
+   "name": "Fürstenberg Nord (Hüfingen, Baar)",
+   "lat": 47.89265,
+   "lon": 8.56195,
+   "richtung": "N",
+   "quelle": "Baar-Flieger (baar-flieger.de, 02.01.2027): 835 m, NO–NW, 80 m Höhenunterschied; Lage OpenStreetMap (eingetragene Fläche, 02.01.2027)"
+  },
+  {
+   "name": "Fürstenberg Nord-Ost (Hüfingen, Baar)",
+   "lat": 47.89146,
+   "lon": 8.56573,
+   "richtung": "NO",
+   "quelle": "Baar-Flieger (baar-flieger.de, 02.01.2027): NO–NW, 120 m Höhenunterschied, Schneise; Lage OpenStreetMap (eingetragene Fläche, 02.01.2027)"
+  },
+  {
+   "name": "Hubertushütte (Geisingen, Baar)",
+   "lat": 47.94392,
+   "lon": 8.63265,
+   "richtung": "SW",
+   "quelle": "Baar-Flieger (baar-flieger.de, 02.01.2027): 885 m, SW–W, 190 m Höhenunterschied, Schneise, bei NW Leewirbel; Lage OpenStreetMap (eingetragene Fläche, 02.01.2027), Richtung dort 157–247°"
+  },
+  {
+   "name": "Dreifaltigkeitsberg (Spaichingen)",
+   "lat": 48.08396,
+   "lon": 8.76023,
+   "richtung": "SW",
+   "quelle": "Spaichinger Drachenflieger (drachenflieger-spaichingen.de, 02.01.2027): 998 m, 235°, 220 m Höhenunterschied; Lage OpenStreetMap (eingetragene Fläche, 02.01.2027)"
+  },
+  {
+   "name": "Kolbingen (Mühlheim an der Donau)",
+   "lat": 48.04415,
+   "lon": 8.89429,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (Startfläche und Windsack, 02.01.2027); 820 m, Soaringgelände über dem Donautal"
+  },
+  {
+   "name": "Meßstetter Berg (Albstadt)",
+   "lat": 48.20266,
+   "lon": 8.99308,
+   "richtung": "NO",
+   "quelle": "OpenStreetMap (eingetragene Fläche, 02.01.2027) „Startplatz Skilift“"
+  },
+  {
+   "name": "Renhardsweiler (Bad Saulgau)",
+   "lat": 47.99878,
+   "lon": 9.57117,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (eingetragene Fläche, 02.01.2027): Übungshang, 663 m, rund 55 m Höhenunterschied"
   }
  ],
  "landeplaetze": [
@@ -131,6 +201,60 @@
    "lat": 47.6424,
    "lon": 8.667,
    "quelle": "Kartendatei des DGC Schaffhausen (dgcsh.ch, 02.01.2027): LP 1/LP 2, kein offizieller Landeplatz"
+  },
+  {
+   "name": "Ludwigshafen (Stettelberg)",
+   "lat": 47.8089,
+   "lon": 9.072,
+   "quelle": "OpenStreetMap (eingetragene Fläche, 02.01.2027) „Stettelberg Landeplatz“, auf den freien Streifen zwischen den Obstkulturen gerückt"
+  },
+  {
+   "name": "Radolfzell (Rebberg)",
+   "lat": 47.76692,
+   "lon": 8.96742,
+   "quelle": "OpenStreetMap (Tafel „Gleitschirm Landeplatz Rebberg“, 02.01.2027)"
+  },
+  {
+   "name": "Fürstenberg Süd",
+   "lat": 47.88449,
+   "lon": 8.56039,
+   "quelle": "OpenStreetMap (eingetragene Fläche, 02.01.2027)"
+  },
+  {
+   "name": "Fürstenberg Nord",
+   "lat": 47.8962,
+   "lon": 8.5612,
+   "quelle": "ANNAHME: Wiese nördlich des Startplatzes, 754 m (passt zu den 80 m Höhenunterschied der Baar-Flieger); am Luftbild gewählt"
+  },
+  {
+   "name": "Geisingen (Hubertushütte)",
+   "lat": 47.9368,
+   "lon": 8.6327,
+   "quelle": "ANNAHME: Wiese am Wanderparkplatz unter der Hubertushütte (Baar-Flieger nennen „Landewiese am Wanderparkplatz“); am Luftbild gewählt"
+  },
+  {
+   "name": "Spaichingen",
+   "lat": 48.07483,
+   "lon": 8.74963,
+   "quelle": "ANNAHME: Wiese am östlichen Ortsrand unter dem Dreifaltigkeitsberg; am Luftbild gewählt"
+  },
+  {
+   "name": "Mühlheim an der Donau (Kolbingen)",
+   "lat": 48.03833,
+   "lon": 8.89189,
+   "quelle": "Erlaubnisbescheid laut DHV (Landeplatz 48°02'18,0\" N, 8°53'30,8\" O, 649 m)"
+  },
+  {
+   "name": "Meßstetter Berg (Albstadt)",
+   "lat": 48.20615,
+   "lon": 8.99661,
+   "quelle": "OpenStreetMap (eingetragene Fläche, 02.01.2027) „Landeplatz“"
+  },
+  {
+   "name": "Renhardsweiler",
+   "lat": 47.99435,
+   "lon": 9.56824,
+   "quelle": "ANNAHME: ebene Wiese südwestlich des Übungshangs; am Luftbild gewählt"
   }
  ]
 }

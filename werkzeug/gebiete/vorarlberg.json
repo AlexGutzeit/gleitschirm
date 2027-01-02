@@ -354,6 +354,69 @@
    "lon": 9.4237,
    "richtung": "NO",
    "quelle": "SHV-Infotafel „Studnerberg“ (shv-fsvl.ch, 31.12.2026): NO, einfach"
+  },
+  {
+   "name": "Jöchelspitze (Bach, Lechtal)",
+   "lat": 47.27802,
+   "lon": 10.36998,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Venet Süd (Krahberg, Zams)",
+   "lat": 47.14626,
+   "lon": 10.63039,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Venet West (Krahberg, Zams)",
+   "lat": 47.1453,
+   "lon": 10.62518,
+   "richtung": "W",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Venet Nordost (Krahberg, Zams)",
+   "lat": 47.14708,
+   "lon": 10.63032,
+   "richtung": "NO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 43 m auf freie Wiese versetzt"
+  },
+  {
+   "name": "Venet Nordwest (Zams)",
+   "lat": 47.153,
+   "lon": 10.61754,
+   "richtung": "NW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 15 m auf freie Wiese versetzt"
+  },
+  {
+   "name": "Hochimst – Alpjoch (Imst)",
+   "lat": 47.25537,
+   "lon": 10.67698,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Schönjoch Süd (Fiss)",
+   "lat": 47.07477,
+   "lon": 10.58891,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Schönjoch Südost (Fiss)",
+   "lat": 47.07663,
+   "lon": 10.59868,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Schönjoch Nord (Fiss)",
+   "lat": 47.07845,
+   "lon": 10.59867,
+   "richtung": "N",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
   }
  ],
  "landeplaetze": [
@@ -476,6 +539,30 @@
    "lat": 47.1761,
    "lon": 9.456,
    "quelle": "SHV-Infotafel „Studnerberg“ (shv-fsvl.ch, 31.12.2026): einfach"
+  },
+  {
+   "name": "Bach im Lechtal (Jöchelspitze)",
+   "lat": 47.26745,
+   "lon": 10.39921,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Zams (Venet)",
+   "lat": 47.15497,
+   "lon": 10.5806,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Ried im Oberinntal (Fiss)",
+   "lat": 47.05946,
+   "lon": 10.65523,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Fiss",
+   "lat": 47.06025,
+   "lon": 10.62388,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
   }
  ]
 }

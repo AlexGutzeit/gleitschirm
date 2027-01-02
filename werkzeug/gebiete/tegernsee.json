@@ -27,7 +27,10 @@
     { "name": "Sulzberg (Brannenburg)", "lat": 47.74479, "lon": 12.06271, "richtung": "NO", "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz N, NO, O" },
     { "name": "Vorderunnutz (Achenkirch, zu Fuß)", "lat": 47.51389, "lon": 11.7381, "richtung": "SW", "quelle": "OSM (Auszug 28.12.2026), Startmöglichkeit Vorderunnutz (SW)" },
     { "name": "Zwölferkopf (Pertisau)", "lat": 47.42745, "lon": 11.69632, "quelle": "OSM (Auszug 28.12.2026), offizieller Startplatz (ANNAHME: Name nach dem Gipfel)" },
-    { "name": "Rofan (Maurach)", "lat": 47.44157, "lon": 11.76257, "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen bei der Bergstation (ANNAHME: Name)" }
+    { "name": "Rofan (Maurach)", "lat": 47.44157, "lon": 11.76257, "quelle": "OSM (Auszug 28.12.2026), Startplatz ohne Namen bei der Bergstation (ANNAHME: Name)" },
+    {"name": "Roßkopf (Wildschönau)", "lat": 47.42647, "lon": 12.07061, "richtung": "NO", "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"},
+    {"name": "Thaurer Alm (Innsbruck Nordkette)", "lat": 47.31469, "lon": 11.4539, "richtung": "S", "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 115 m auf freie Wiese versetzt"},
+    {"name": "Hinterhorn (Gnadenwald)", "lat": 47.33305, "lon": 11.56433, "richtung": "S", "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 80 m auf freie Wiese versetzt"}
   ],
   "landeplaetze": [
     { "name": "Lenggries (Brauneck)", "lat": 47.6741, "lon": 11.558, "quelle": "OSM (Auszug 28.12.2026), Gleitschirm Landeplatz" },
@@ -37,6 +40,7 @@
     { "name": "Pertisau", "lat": 47.43573, "lon": 11.70203, "quelle": "OSM (Auszug 28.12.2026), Landeplatz ohne Namen (ANNAHME: Name)" },
     {"name": "Bayrischzell (Sudelfeld)", "lat": 47.66845, "lon": 12.01814, "quelle": "ANNAHME: ebene Wiese südlich des Orts (795 m, ringsum 160 m frei), aus OSM-Auszug und DGM ausgesucht; amtlicher Landeplatz nicht bekannt"},
     {"name": "Klarerhof (Osterhofen)", "lat": 47.6844, "lon": 11.9792, "quelle": "Aushang des Drachen- und Gleitschirmflieger Clubs Bayrischzell (DHV, 05/2026): empfohlener Außenlandeplatz beim Klarerhof; Lage aus der Skizze abgegriffen, etwa ± 50 m"},
-    {"name": "Rottach-Egern (Wallberg)", "lat": 47.67826, "lon": 11.76962, "quelle": "ANNAHME: ebene Wiese 650 m westlich der Talstation der Wallbergbahn (745 m, ringsum 95 m frei), aus OSM-Auszug und DGM ausgesucht; amtlicher Landeplatz nicht bekannt"}
+    {"name": "Rottach-Egern (Wallberg)", "lat": 47.67826, "lon": 11.76962, "quelle": "ANNAHME: ebene Wiese 650 m westlich der Talstation der Wallbergbahn (745 m, ringsum 95 m frei), aus OSM-Auszug und DGM ausgesucht; amtlicher Landeplatz nicht bekannt"},
+    {"name": "Gnadenwald", "lat": 47.32201, "lon": 11.56093, "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"}
   ]
 }

@@ -12,3 +12,4 @@ for (let dz = -R; dz <= +R; dz += 20) for (let dx = -R; dx <= +R; dx += 20) {
 }
 aus.sort((a, b) => b.luft - a.luft); const w = []; for (const q of aus) { if (w.every((e) => Math.hypot(e.x - q.x, e.z - q.z) > 60)) w.push(q); if (w.length >= +N) break; }
 console.log(aus.length, "Stellen ohne Bäume"); for (const q of w) { const g = H.weltZuGeo(q.x, q.z); console.log(g.lat.toFixed(5), g.lon.toFixed(5), q.h.toFixed(0) + " m", "Kurs", q.ri.toFixed(0), "Luft", q.luft.toFixed(0), "m bei", q.wo, "m, Neigung", (q.st * 100).toFixed(0) + " %"); }
+process.exit(0);   // der Bildleser in umfeld-node.mjs hielte das Programm sonst offen

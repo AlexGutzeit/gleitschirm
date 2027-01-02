@@ -469,6 +469,48 @@
    "lon": 9.5099,
    "richtung": "W",
    "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 2300 m, SW–NW, leicht"
+  },
+  {
+   "name": "Furggabüel – Dreibündenstein (Chur)",
+   "lat": 46.80452,
+   "lon": 9.49516,
+   "richtung": "NW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Schatzalp (Davos)",
+   "lat": 46.80785,
+   "lon": 9.81351,
+   "richtung": "O",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Gniepe (Davos)",
+   "lat": 46.81798,
+   "lon": 9.87932,
+   "richtung": "NW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Madrisa Ziegenhüttli (Klosters)",
+   "lat": 46.90434,
+   "lon": 9.87929,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Nova Stoba (Gaschurn, Montafon)",
+   "lat": 46.98031,
+   "lon": 9.99357,
+   "richtung": "NO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Sonnenbahn (Silvretta Montafon)",
+   "lat": 46.98503,
+   "lon": 9.96408,
+   "richtung": "W",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 51 m auf freie Wiese versetzt"
   }
  ],
  "landeplaetze": [
@@ -609,6 +651,24 @@
    "lat": 46.7637,
    "lon": 9.5623,
    "quelle": "SHV-Infotafel „Lenzerheide“ (shv-fsvl.ch, 31.12.2026): 1495 m"
+  },
+  {
+   "name": "Chur Spitäler",
+   "lat": 46.86789,
+   "lon": 9.54539,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Gaschurn (Montafon)",
+   "lat": 46.98221,
+   "lon": 10.02976,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027; auf freie Wiese versetzt"
+  },
+  {
+   "name": "St. Gallenkirch (Montafon)",
+   "lat": 47.01975,
+   "lon": 9.97074,
+   "quelle": "ANNAHME: freie, flache Wiese nahe dem Startplatz, kein Landeplatz-Eintrag gefunden (02.01.2027)"
   }
  ]
 }

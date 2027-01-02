@@ -407,6 +407,13 @@
    "lon": 12.09203,
    "richtung": "S",
    "quelle": "zillertalarena.com: Sommerflüge von der Königsleitenspitze (2315 m); Hangstelle aus Höhenmodell gewählt (werkzeug/wiesen.mjs), 2210 m; Lage ANNAHME"
+  },
+  {
+   "name": "Abtenau Nord",
+   "lat": 47.54614,
+   "lon": 13.3582,
+   "richtung": "N",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; Skihang 150 m neben dem Eintrag"
   }
  ],
  "landeplaetze": [
@@ -589,6 +596,12 @@
    "lat": 47.24105,
    "lon": 12.1155,
    "quelle": "zillertalarena.com nennt die Landung in Königsleiten; Lage ANNAHME: freie Wiese am Durlaßboden (1475 m), nach Luftbild und Höhenmodell gewählt"
+  },
+  {
+   "name": "Abtenau Nord",
+   "lat": 47.55597,
+   "lon": 13.35271,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
   }
  ]
 }

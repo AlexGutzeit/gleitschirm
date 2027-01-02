@@ -289,6 +289,20 @@
    "lon": 10.94948,
    "richtung": "SW",
    "quelle": "OSM (Auszug 28./29.12.2026), „Startplatz MAGIX Bichl“"
+  },
+  {
+   "name": "Rotkopf (Lanersbach, Tux)",
+   "lat": 47.18218,
+   "lon": 11.7502,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Krukarkogel (Lanersbach, Tux)",
+   "lat": 47.19332,
+   "lon": 11.76313,
+   "richtung": "W",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
   }
  ],
  "landeplaetze": [
@@ -393,6 +407,18 @@
    "lat": 47.0911,
    "lon": 13.6612,
    "quelle": "ANNAHME, ebene freie Felder an der Mur (1038 m) aus Höhenmodell und Luftbild (werkzeug/wiesen.mjs)"
+  },
+  {
+   "name": "Lanersbach (Tux)",
+   "lat": 47.16105,
+   "lon": 11.7405,
+   "quelle": "ANNAHME: freie, flache Wiese nahe dem Startplatz, kein Landeplatz-Eintrag gefunden (02.01.2027)"
+  },
+  {
+   "name": "Imst Süd, Wiese",
+   "lat": 47.22955,
+   "lon": 10.73911,
+   "quelle": "ANNAHME: freie, flache Wiese nahe dem Startplatz, kein Landeplatz-Eintrag gefunden (02.01.2027)"
   }
  ]
 }

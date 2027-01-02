@@ -153,6 +153,20 @@
    "lon": 14.3512,
    "richtung": "S",
    "quelle": "ANNAHME: freier Südhang unter dem Schigebiet Lachtal. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
+  },
+  {
+   "name": "Thurnhamberg (Micheldorf)",
+   "lat": 47.8725,
+   "lon": 14.09345,
+   "richtung": "O",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 63 m auf freie Wiese versetzt"
+  },
+  {
+   "name": "Steinkogel (Micheldorf)",
+   "lat": 47.88377,
+   "lon": 14.18197,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
   }
  ],
  "landeplaetze": [
@@ -227,6 +241,12 @@
    "lat": 47.22894,
    "lon": 14.35408,
    "quelle": "ANNAHME: große Wiese am Teich unterhalb des Schigebiets, 97 m ringsum frei, 9 % geneigt; am Luftbild geprüft (02.01.2027)."
+  },
+  {
+   "name": "Micheldorf Ost",
+   "lat": 47.89202,
+   "lon": 14.1075,
+   "quelle": "OpenStreetMap (ODbL), Landeplatz-Eintrag, 02.01.2027"
   }
  ]
 }

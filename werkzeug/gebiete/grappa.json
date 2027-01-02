@@ -249,6 +249,34 @@
    "lon": 11.50313,
    "richtung": "NW",
    "quelle": "OSM (Auszug 28.12.2026), Decollo Paion (N, NW)"
+  },
+  {
+   "name": "Monte Zanchi Süd (Bielli, Bassano West)",
+   "lat": 45.78857,
+   "lon": 11.63765,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Monte Zanchi Südost (Bielli, Bassano West)",
+   "lat": 45.78752,
+   "lon": 11.63592,
+   "richtung": "SO",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Baita Camol (Grappa)",
+   "lat": 45.83979,
+   "lon": 11.78563,
+   "richtung": "SW",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027"
+  },
+  {
+   "name": "Col Manzon (Meduno)",
+   "lat": 46.21083,
+   "lon": 12.85934,
+   "richtung": "S",
+   "quelle": "OpenStreetMap (ODbL), Startplatz-Eintrag, 02.01.2027; 58 m auf freie Wiese versetzt"
   }
  ],
  "landeplaetze": [
