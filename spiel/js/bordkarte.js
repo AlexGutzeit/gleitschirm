@@ -2,11 +2,11 @@
 // den eigenen Ort, die bisherige Spur und die anderen; hier wird die weitere Strecke geplant. Nach der Landung stehen hier Auswertung und Flugdatei.
 import { steigFarbe } from "./instrument.js";
 import { zielText } from "./planung.js";
+import { Schirmmarken, schirmzeichen } from "./schirmmarken.js";
 
 const zahl = (x, n = 0, plus = false) => (x < 0 ? "−" : plus ? "+" : "") + Math.abs(x).toFixed(n).replace(".", ","), GERADE = "#ff56d6";
 const el = (art, klasse, text) => { const e = document.createElement(art); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
 const farbe = (v) => steigFarbe(v).match(/\d+/g).map((q) => q / 255);
-const SCHIRM = '<svg viewBox="-16 -16 32 32"><path d="M-14 3 Q-9 -8 0 -9 Q9 -8 14 3 Q7 -2 0 -2.5 Q-7 -2 -14 3Z" fill="currentColor" stroke="#000" stroke-width="1.6"/><path d="M0 -15 L3.4 -9.6 L-3.4 -9.6Z" fill="currentColor" stroke="#000" stroke-width="1.2"/></svg>';
 
 export class Bordkarte {
   /**
@@ -14,7 +14,7 @@ export class Bordkarte {
    * Der Flug bringt mit: z (Zustand), m (Messwerte), vario, hb (Boden), schrieb (Flugschreiber), plan (Flugplan), schwarm, freunde
    */
   constructor(w) {
-    this.w = w; this.art = "flug"; this.tafel = w.tafel; const q = this.q = (s) => w.tafel.querySelector(s);
+    this.w = w; this.art = "flug"; this.tafel = w.tafel; this.schirme = new Schirmmarken(w.H); const q = this.q = (s) => w.tafel.querySelector(s);
     q("#btVorschlag").onclick = () => this.vorschlag(); q("#btRueck").onclick = () => this.aendere((l) => l.slice(0, -1)); q("#btLeer").onclick = () => this.aendere(() => []);
     q("#btMitte").onclick = () => this.zuMir();
   }
@@ -23,7 +23,7 @@ export class Bordkarte {
   ort(p) { const g = this.w.H.weltZuGeo(p.x, p.z), o = this.w.karte.insel.geoZuOrt(g.lat, g.lon); return { x: o.x, z: o.z, y: p.y }; }
 
   beiOeffnen() {
-    const K = this.w.karte, f = this.flug; this.tSpur = this.tEnde = this.tWerte = this.tFreunde = 0; this.nSpur = 0; this.stand = null; K.geschoben = false; this.pins = [];
+    const K = this.w.karte, f = this.flug; this.tSpur = this.tEnde = this.tWerte = 0; this.schirme.neu(); this.nSpur = 0; this.stand = null; K.geschoben = false; this.pins = [];
     const o = this.ort(f.z.p), s = K.soll; if (f.gelandet) { this.ganzerFlug(); } else Object.assign(s, { x: o.x, z: o.z, a: this.weite(), n: 0.72 });
     s.g = Math.round(K.ist.g / (2 * Math.PI)) * 2 * Math.PI; Object.assign(K.ist, s, { a: s.a * 2.6, n: 0.95 });
     this.hinweis(f.gelandet ? "" : "Karte antippen = Zwischenziel setzen, Fähnchen antippen = entfernen", 12);
@@ -46,8 +46,8 @@ export class Bordkarte {
     const K = this.w.karte, I = K.insel, L = K.linien, f = this.flug; if (!f) return; const z = f.z, o = this.ort(z.p);
     const R = this.rand(), lage = `${Math.round(R.u + 10)}px ${Math.round(R.r)}px`; if (lage !== this.lage) { this.lage = lage; const h = K.q("#kartenwort").style; h.bottom = `calc(${Math.round(R.u + 10)}px + env(safe-area-inset-bottom))`; h.left = `${(innerWidth - R.r + R.l) / 2}px`; h.maxWidth = `${innerWidth - R.r - R.l - 28}px`; }
     if (!K.geschoben && !f.gelandet) { K.soll.x = o.x; K.soll.z = o.z; }
-    if (!this.ich) { this.ich = el("div", "marke ich"); this.ich.innerHTML = SCHIRM; } K.setzeMarke("ich", this.ich, o.x, o.z, o.y, { kurs: f.m?.kurs ?? f.kurs, frei: true });
-    this.zeigeAndere(K);
+    K.setzeMarke("ich", this.ich ??= schirmzeichen("ich"), o.x, o.z, o.y, { kurs: f.m?.kurs ?? f.kurs, frei: true });
+    this.schirme.zeige(K, f.freunde ?? [], f.schwarm?.alle ?? [], jetzt);
     const S = f.schrieb;
     if (jetzt > this.tSpur) {                                                 // die ganze Spur: alle 4 s neu, lange Flüge ausgedünnt
       this.tSpur = jetzt + 4000; const n = S.n, m = Math.max(1, Math.ceil(n / 5000)), l = [], v = []; for (let i = 0; i < n; i += m) { l.push({ ...I.geoZuOrt(S.lat[i], S.lon[i]), y: S.h[i] }); v.push(S.k.vario[i]); }
@@ -58,17 +58,6 @@ export class Bordkarte {
       L.setze("lot", [o, { ...o, y: I.hoehe(o.x, o.z) }], { farbe: "#ffffff", breite: 2, deck: 0.8 });
     }
     this.zeigePlan(K, jetzt, o);
-  }
-  zeigeAndere(K) {
-    const f = this.flug, da = new Set(); for (const a of [...(f.freunde ?? []), ...(f.schwarm?.alle ?? [])]) {
-      if (a.gelandet) continue; const id = a.name ? `f${a.id}` : `m${a.nr}`; da.add(id); let m = K.marken.get(id)?.e; if (!m) { m = el("div", a.name ? "marke freund" : "marke bot"); m.innerHTML = SCHIRM; if (a.name) { m.append(el("span", null, a.name)); m.style.color = a.kennfarbe; } }
-      const o = this.ort(a.p); K.setzeMarke(id, m, o.x, o.z, o.y, { kurs: Math.atan2(a.v.x, -a.v.z) * 180 / Math.PI });
-    }
-    for (const id of [...K.marken.keys()]) if (/^[fm]\d/.test(id) && !da.has(id)) K.nimmMarke(id);
-    // Flugspuren der Freunde, alle 4 s; auch die eines schon Gelandeten bleibt stehen
-    const jetzt = performance.now(); if (jetzt < (this.tFreunde || 0)) return; this.tFreunde = jetzt + 4000; const spuren = new Set();
-    for (const a of f.freunde ?? []) { if (!a.spur?.length) continue; const id = `freund${a.id}`; spuren.add(id); K.linien.setze(id, [...a.spur, a.p].map((p) => this.ort(p)), { farbe: a.kennfarbe, breite: K.w.touch ? 4 : 3, deck: 0.85 }); }
-    for (const id of [...K.linien.linien.keys()]) if (id.startsWith("freund") && !spuren.has(id)) K.linien.weg(id);
   }
   zeigePlan(K, jetzt, o) {
     const P = this.flug.plan, W = P?.da ? P.weg : null, stand = `${P?.stand}/${W?.naechste ?? -1}/${W?.punkte.length ?? 0}`; if (stand === this.stand && !(W && jetzt > this.tPlan)) return; this.tPlan = jetzt + 3000; const neu = stand !== this.stand; this.stand = stand;

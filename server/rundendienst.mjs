@@ -43,7 +43,7 @@ const da = (R) => [...R.piloten.values()].filter((p) => p.ws);
 const STUFE = U("GS_STUFE", 120), LEBEN = 15, stufeJetzt = (R) => Math.floor(uhr(R) / 1000 / STUFE);
 const raeume = (R) => { const st = stufeJetzt(R); if (R.geraeumt !== st) { R.geraeumt = st; for (const [id, e] of R.baerte) if (e[7] < st - 12) R.baerte.delete(id); } return R.baerte.size; };
 const anAlle = (R, o, ausser = null) => { const t = zeichen(o); for (const p of R.piloten.values()) if (p.ws && p !== ausser) sende(p.ws, t); };
-const pilotenListe = (R) => ({ t: "piloten", leiter: R.leiter, liste: [...R.piloten.values()].map((p) => ({ nr: p.nr, name: p.name, da: !!p.ws, fliegt: p.fliegt })) });
+const pilotenListe = (R) => ({ t: "piloten", leiter: R.leiter, liste: [...R.piloten.values()].map((p) => ({ nr: p.nr, name: p.name, da: !!p.ws, fliegt: p.fliegt, ...(p.start && p.flieger.has(0) && { start: p.start }) })) });
 const rundenListe = () => ({ t: "runden", v: VERSION, kann: KANN, liste: [...runden.values()].filter((R) => da(R).length).map((R) => ({ id: R.id, name: R.name, gebiet: R.gebiet, ort: R.ort, wetter: R.wetter, uhr: uhr(R), piloten: da(R).length, max: MAX_PILOTEN, bots: R.bots, offen: R.offen })) });
 let listeFaellig = false;
 function meldeListe() { if (listeFaellig) return; listeFaellig = true; setTimeout(() => { listeFaellig = false; const t = zeichen(rundenListe()); for (const [ws, L] of leitungen) if (!L.runde && L.schaut) sende(ws, t); }, 200); }
@@ -145,7 +145,7 @@ const TUN = {
   },
   flieger(ws, L, n) {                                                       // Schirme anmelden: k = 0 der eigene, 1–31 von diesem Browser gerechnete Piloten
     const R = L.runde, p = L.pilot; if (!R || !Array.isArray(n.neu)) return;
-    for (const roh of n.neu.slice(0, 32)) { const f = pruefeFlieger(roh); if (!f || (f.k === 0) === f.bot) continue; f.name = f.k === 0 ? p.name : ""; p.flieger.set(f.k, f); if (f.k === 0) { p.fliegt = true; if (roh.ab) { p.spur = []; p.spurTakt = 10000; p.spurAb = 0; } } anAlle(R, { t: "flieger", neu: [zeigeFlieger(p, f)] }, p); }
+    for (const roh of n.neu.slice(0, 32)) { const f = pruefeFlieger(roh); if (!f || (f.k === 0) === f.bot) continue; f.name = f.k === 0 ? p.name : ""; p.flieger.set(f.k, f); if (f.k === 0) { p.fliegt = true; if (roh.ab || !p.start) p.start = roh.start && typeof roh.start === "object" ? { gebiet: kennung(roh.start.gebiet), ort: sauber(roh.start.ort, 60), uhr: uhr(R) } : null; if (roh.ab) { p.spur = []; p.spurTakt = 10000; p.spurAb = 0; } } anAlle(R, { t: "flieger", neu: [zeigeFlieger(p, f)] }, p); }
     anAlle(R, pilotenListe(R)); verteile(R);
   },
   fort(ws, L, n) { const R = L.runde, p = L.pilot; if (!R || !Array.isArray(n.k)) return; for (const k of n.k.slice(0, 32)) if (p.flieger.delete(k)) { anAlle(R, { t: "fort", nr: p.nr * 32 + k }, p); if (k === 0) { p.fliegt = false; p.anteil = 0; verteile(R); anAlle(R, pilotenListe(R)); } } },
@@ -202,7 +202,7 @@ Object.defineProperty(TUN, "lagen", { value: nimmLagen, enumerable: false });
 // alle 100 ms: Nahes jedes Mal, bis 4 km dreimal je Sekunde, Fernes einmal je Sekunde
 function reiche() {
   for (const R of runden.values()) {
-    R.takt++; const alle = []; for (const q of R.piloten.values()) if (q.ws) for (const f of q.flieger.values()) if (f.lage) alle.push([q, f]); if (alle.length < 2) continue;
+    R.takt++; const alle = []; for (const q of R.piloten.values()) if (q.ws) for (const f of q.flieger.values()) if (f.lage) alle.push([q, f]); if (!alle.length) continue;      // auch einen Einzelnen: Wer im Menü dazukommt, will sehen, wo er fliegt
     for (const p of R.piloten.values()) {
       if (!p.ws || p.ws.bufferedAmount > 60000) continue;                      // lahme Leitung: Bilder auslassen statt stauen
       const ich = p.flieger.get(0), aus = [];

@@ -3,7 +3,7 @@
 import { Funkstrecke, dienstAdresse } from "./funkstrecke.js";
 import { Mitpiloten, schreibe, EINTRAG } from "./mitpiloten.js";
 import { MitZeiger } from "./mitzeiger.js";
-import { Wetterteiler } from "./wetterteiler.js"; import { dreh } from "../kern/mathe.js";
+import { flugWort } from "./rundenkarte.js"; import { Wetterteiler } from "./wetterteiler.js"; import { dreh } from "../kern/mathe.js";
 
 const SPRUECHE = ["Hier steigt’s!", "Ich warte auf dich", "Flieg weiter, ich komme nach", "Hier geht nichts", "Ich lande", "Schöner Flug!"], NAME = "gleitschirm.name", BEITRITT = "gleitschirm.beitritt";
 const el = (art, klasse, text) => { const e = document.createElement(art); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
@@ -11,7 +11,7 @@ const zahl = (x, n = 0) => x.toFixed(n).replace(".", ",").replace("-", "−"), w
 const uhr = (h) => { const m = Math.floor(h * 60 + 1e-6); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
 
 export class Runde {
-  /** w: { gebiet, gebiete, H, touch, test, wetter(): eigene Menü-Einstellungen, ort(): Name des Startplatzes, wechsle(): Runde betreten oder verlassen (Menü anpassen),
+  /** w: { gebiet, gebiete, H, touch, test, wetter(): eigene Menü-Einstellungen, ort(): Name des Startplatzes, wo(p): Lage in Worten, zeigeKarte(): 3D-Karte öffnen, wechsle(): Runde betreten oder verlassen (Menü anpassen),
    *       stellen(L): neue Ablösestellen, notiz(text, s), waehleGebiet(g) } */
   constructor(w) {
     this.w = w; this.mit = new Mitpiloten(); this.stellen = new Map(); this.wolken = new Map(); this.liste = []; this.piloten = []; this.leiter = null; this.anfragen = []; this.bots = new Map(); this.unterwegs = []; this.flug = null; this.anteil = 0; this.akku = 0; this.nr = 0; this.tHud = 0; this.zeiger = new MitZeiger(this.q("#mitNamen"), (x, zz) => { const h = w.H.hoehe(x, zz); return h > -400 ? h : -1e9; }, w.klar); this.fassung = null;
@@ -64,7 +64,7 @@ export class Runde {
   // ---------------------------------------------------------------- Eigener Flug
   /** Flug beginnt: f wie in haupt.js, S Schirm, art: Kennung des Schirms */
   beginne(f, S, art) { this.flug = f; this.S = S; this.art = art; this.bots.clear(); this.meldeFlug(true); }
-  meldeFlug(ab = false) { const F = this.S.d.farben; this.funk.sende({ t: "flieger", neu: [{ k: 0, ab, bot: false, schirm: this.art, farben: F, helm: 0.1, jacke: this.du }] }); if (this.flug.gelandet) this.funk.sende({ t: "rechnet", an: false }); }
+  meldeFlug(ab = false) { const F = this.S.d.farben; this.funk.sende({ t: "flieger", neu: [{ k: 0, ab, start: { gebiet: this.flug.startGebiet, ort: this.flug.startText }, bot: false, schirm: this.art, farben: F, helm: 0.1, jacke: this.du }] }); if (this.flug.gelandet) this.funk.sende({ t: "rechnet", an: false }); }
   gelandet() { this.gleich = 3; this.zeige(); this.funk.sende({ t: "rechnet", an: false }); this.funk.sende({ t: "fort", k: [...this.bots.values()] }); this.bots.clear(); this.anteil = 0; }
   beende() { if (!this.flug) return; this.flug = null; this.funk.sende({ t: "fort", k: [0, ...this.bots.values()] }); this.bots.clear(); this.anteil = 0; }
   stelleBots() { const s = this.flug?.schwarm; if (!s || this.flug.gelandet) return; s.anzahl = this.anteil; if (!s.alle.length && this.anteil) s.besetze(); }
@@ -112,7 +112,7 @@ export class Runde {
     const q = this.q; q("#rName").value = localStorage.getItem(NAME) || ""; q("#rName").addEventListener("input", () => { localStorage.setItem(NAME, q("#rName").value.trim()); this.zeige(); }); q("#rName").addEventListener("change", () => this.trittBei());
     q("#rundeAuf").onclick = q("#rbAuf").onclick = () => this.oeffne(); q("#rZu").onclick = () => this.schliesse(); q("#rundentafel").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.code === "Escape") this.schliesse(); });
     q("#rNeu").onclick = () => { if (this.brauchtName()) return; const w = this.w.wetter(); if (w.vorhersage && !this.teiltWetter) return this.sage("Dieser Rundendienst kann das Wetter von heute und morgen noch nicht weiterreichen. Nimm einen vergangenen Tag oder stell das Wetter selbst ein."); this.funk.sende({ t: "erstelle", name: this.eigen(), gebiet: this.w.gebiet, ort: this.w.ort(), wetter: w, bots: +q("#rBots").value, offen: q("#rOffen").checked, kraft: this.funk.kraft }); };
-    q("#rVerlassen").onclick = q("#rbVerlassen").onclick = () => this.trenne(); q("#rLink").onclick = () => this.teile(); q("#rFertig").onclick = () => this.schliesse(); q("#rZurueck").onclick = () => { this.funk.sende({ t: "zuruecknehmen" }); this.wartet = null; this.zeige(); };
+    q("#rVerlassen").onclick = q("#rbVerlassen").onclick = () => this.trenne(); q("#rLink").onclick = () => this.teile(); q("#rFertig").onclick = () => this.schliesse(); q("#rKarte").onclick = () => { this.schliesse(); this.w.zeigeKarte(); }; q("#rZurueck").onclick = () => { this.funk.sende({ t: "zuruecknehmen" }); this.wartet = null; this.zeige(); };
     for (const id of ["#rJederDarf", "#pJederDarf"]) q(id).addEventListener("change", (e) => { this.funk.sende({ t: "offen", an: e.target.checked }); this.fassung.offen = e.target.checked; this.zeige(); });
     const S = q("#pSprueche"); SPRUECHE.forEach((t, i) => { const b = el("button", null, t); b.title = `Taste ${i + 1}`; b.onclick = () => this.sprich(t); S.append(b); }); const F = q("#pFunkText"); F.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); if (this.sprich(F.value)) F.value = ""; } }); q("#pFunkAb").onclick = () => { if (this.sprich(F.value)) F.value = ""; };
     q("#anfrageJa").onclick = () => this.anfragen[0] && this.antworte(this.anfragen[0], true); q("#anfrageNein").onclick = () => this.anfragen[0] && this.antworte(this.anfragen[0], false);
@@ -137,6 +137,8 @@ export class Runde {
     try { if (this.w.touch && navigator.share) await navigator.share({ title: "Gleitschirm", text: `Flieg mit: ${this.fassung.name}`, url: u.href }); else { await navigator.clipboard.writeText(u.href); b.textContent = "Link kopiert"; setTimeout(() => { b.textContent = "Freunde einladen"; }, 2500); } }
     catch (e) { if (e?.name !== "AbortError") this.sage(`Link zum Weitergeben: ${u.href}`); }
   }
+  /** „Kössen und Chiemgau, Unterberghorn 1 und 2“ und die Uhrzeit des Starts */
+  startWort(s) { const g = this.w.gebiete[s.gebiet]?.split(" (")[0]; return `${s.ort}${g && !/neben/.test(s.ort) ? ` (${g})` : ""}${s.uhr != null ? `, ${uhr(this.wetter.zeit + s.uhr / 3.6e6)} Uhr` : ""}`; }
   /** Startort in der Luft: neben diesem Freund (oder null: am Startplatz) */
   neben() { const nr = this.q("#rNeben").value; return this.drin && nr !== "" ? this.mit.piloten().find((a) => String(a.id) === nr && !a.gelandet) ?? null : null; }
   zeige() {
@@ -151,7 +153,7 @@ export class Runde {
     }
     q("#rundenband").hidden = !drin; if (drin) {
       const text = `${uhr(this.zeit())} Uhr · ${da.length === 1 ? "nur du" : `${da.length} dabei`}`; q("#rbText").textContent = drin.name; q("#rbZahl").textContent = `${text}${F.stand === "weg" ? " · Verbindung weg …" : ""}`; q("#rDrinName").textContent = drin.name; q("#rDrinText").textContent = `${drin.ort} · ${text}${drin.bots ? ` · ${drin.bots} andere Schirme` : ""}`;
-      for (const id of ["#rPiloten", "#pPiloten"]) { const P = q(id); P.textContent = ""; for (const p of this.piloten) { const a = this.mit.piloten().find((b) => b.id >> 5 === p.nr); P.append(el("li", p.da ? "" : "grau", `${p.name}${p.nr === this.du ? " (du)" : ""}${p.nr === this.leiter ? " · leitet" : ""}${!p.da ? " · Verbindung weg" : (p.nr === this.du ? this.flug : a)?.gelandet ? " · gelandet" : a || (p.nr === this.du && this.flug) ? " · fliegt" : ""}`)); } }
+      for (const id of ["#rPiloten", "#pPiloten"]) { const P = q(id); P.textContent = ""; for (const p of this.piloten) { const a = this.mit.piloten().find((b) => b.id >> 5 === p.nr); const ich = p.nr === this.du, e = el("li", p.da ? "" : "grau", `${p.name}${ich ? " (du)" : ""}${p.nr === this.leiter ? " · leitet" : ""}${!p.da ? " · Verbindung weg" : (ich ? this.flug : a)?.gelandet ? " · gelandet" : a || p.start || (ich && this.flug) ? " · fliegt" : " · noch im Menü"}`); if (p.da && p.start) e.append(el("small", null, `gestartet: ${this.startWort(p.start)}${a ? ` · jetzt ${a.gelandet ? "" : `${flugWort(a)}, `}${this.w.wo(a.p)}` : ""}`)); P.append(e); } }
       const N = q("#rNeben"), alt = N.value; if (document.activeElement !== N) { N.textContent = ""; N.append(new Option("am gewählten Startplatz", "")); for (const a of this.mit.piloten()) if (!a.gelandet) N.append(new Option(`in der Luft neben ${a.name} (${Math.round(a.p.y / 10) * 10} m)`, a.id)); N.value = [...N.options].some((o) => o.value === alt) ? alt : ""; q("#rNebenFeld").hidden = N.options.length < 2; }
       for (const id of ["#rJederDarf", "#pJederDarf"]) { q(id).checked = drin.offen; q(id).parentElement.hidden = !leiter; }
     }

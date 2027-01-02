@@ -12,7 +12,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Es kann schiefgehen.** Im Lee und in harter Thermik klappt der Schirm, reißt ab oder verhängt sich in den eigenen Leinen. Auch Zusammenstöße mit
   anderen Schirmen sind möglich. Im Notfall bleibt der Rettungsschirm
 - **Mit Freunden.** Bis zu 16 Leute in einer Runde, dazu auf Wunsch andere Schirme. Alle fliegen in derselben Luft: Kreist jemand und steigt, dann steigt es
-  dort auch für dich. Einladen geht per Link, einsteigen auch mitten im Flug. Namensschilder und
+  dort auch für dich. Einladen geht per Link, einsteigen auch mitten im Flug. Jeder startet, wo er will, auch in einem ganz anderen Gebiet: Wer im Tessin losfliegt und wer im Ennstal startet,
+  fliegen in derselben Luft und können sich unterwegs im selben Bart treffen. Namensschilder und
   Pfeile am Bildrand zeigen, wo die anderen gerade sind. Die Wolken über einem Freund stehen auch aus der Ferne dort, wo er sie sieht, und wer sich
   nach Stunden getrennten Flugs trifft, kreist im selben Bart
 - **21 Schirme von EN A bis CCC.** Je heißer, desto schneller, und desto mehr passiert, wenn es klappt
@@ -27,7 +28,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 - **Leitungen und Seilbahnen.** Freileitungen, Lifte, Gondeln und Materialseilbahnen stehen, wo sie hingehören, und wer hineinfliegt, hat Pech
 - **Bäume und Häuser sind Hindernisse.** Jeder gezeichnete Baum und jedes Dach zählt, auch für Autopilot und Mitflieger: Sie suchen sich eine freie
   Landewiese und fliegen den Anflug voraus
-- **3D-Karte.** Alle Gebiete als schwebende Insel zum Drehen, Schieben und Zoomen. Von Weitem stehen nur die Gebiete da: Antippen fliegt hin und
+- **3D-Karte.** Alle Gebiete als schwebende Insel zum Drehen, Schieben und Zoomen. „Heute startbar“ zeigt nur Plätze, an denen der Wind am Start zur gewählten Uhrzeit passt (Hang-, Tal- und Höhenwind), dazu lässt sich die Startrichtung wählen. Auf Wunsch liegen Windpfeile über der ganzen Insel, in den Tälern oder in einer Höhe, gefärbt nach Stärke; Maus auf einen Pfeil (am Handy: Finger gedrückt halten) zeigt dort den Wind in allen Höhen. Von Weitem stehen nur die Gebiete da: Antippen fliegt hin und
   zeigt die Startplätze, Landeplätze lassen sich zuschalten. Die Suche kennt 47.000 Orte, Berge, Seen, Täler, Pässe, Hütten und Burgen und schwenkt die Kamera hin
 - **Grafik nach Gerät.** Fünf Stufen oder Automatik: vom sparsamen Flug am alten Laptop bis zu Schlagschatten, weitem Wald und Sonnenstrahlen
 - **Zwei Daumen genügen.** Am Handy sind die Daumen die beiden Bremsen, am Laptop fliegt die Maus
@@ -74,7 +75,7 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
 ## 🎯 Fliegen
 
-Im Menü wählt man auf der 3D-Karte oder in der Liste Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind, Thermik, Schauerneigung (oder statt des Wetters einen echten Tag) und wie viele andere Piloten unterwegs sind; ein Wetterbericht zeigt, was daraus
+Im Menü wählt man auf der 3D-Karte oder in der Liste Gebiet, Startplatz, Schirm, Startgewicht, Monat, Uhrzeit, Wind, Thermik, Schauerneigung (oder statt des Wetters einen echten Tag) und wie viele andere Piloten unterwegs sind; ein Wetterbericht samt Bild „Wind nach Höhe“ zeigt, was daraus
 wird. Der Wind kommt von selbst passend zum Startplatz, also
 von vorn; wer will, stellt ihn anders ein. Der Flug beginnt in der Luft vor dem Startplatz.
 
@@ -104,8 +105,9 @@ erlaubt der Browser das nicht, kommt ein Schlussbildschirm.
 **Kartenrand:** Zehn Kilometer vorher kommt ein Hinweis im Cockpit, dahinter verschwindet das Gelände im Dunst.
 Vario und Umgebungsgeräusche haben getrennte Regler im Menü und auf der Karte, dort steht auch die Grafikstufe. Ein weiterer Regler stellt ein, wie weit Maus oder Daumen bis zur vollen Bremse müssen.
 
-**Mit Freunden fliegen:** Im Menü eine Runde eröffnen und den Link verschicken. Uhrzeit und Wetter gelten für alle; wer später kommt, startet am Berg oder
-gleich in der Luft neben jemandem, der schon fliegt. Eine Liste zeigt Richtung, Entfernung, Höhenunterschied und Steigen der anderen, die Karte auch ihren Ort.
+**Mit Freunden fliegen:** Im Menü eine Runde eröffnen und den Link verschicken. Uhrzeit und Wetter gelten für alle, die Uhr läuft weiter: Wer eine Stunde später kommt, startet eine Stunde später am Tag.
+Die Runde zeigt, wer wo gestartet ist, und die 3D-Karte, wo jeder gerade fliegt. Den Startplatz sucht man sich dort frei aus, in der Nähe der anderen oder in einem anderen Gebiet, oder man steigt
+gleich in der Luft neben jemandem ein, der schon fliegt. Eine Liste zeigt Richtung, Entfernung, Höhenunterschied und Steigen der anderen, die Karte auch ihren Ort.
 Tasten 1 bis 6 sind fertige Funksprüche, auf der Karte kann man selbst etwas schreiben.
 
 **Als Drache** (in der Schirmauswahl ganz unten): Maus oder W/S und A/D steuern Nase und Kurve, Q/E Rolle, R oder rechte Maustaste Salto, Leertaste oder linke Maustaste Feuer bzw. Wasser,
@@ -176,6 +178,8 @@ Alles landet unter `~/.local/share/gleitschirm-daten/`: Rohdaten in `quellen/`, 
    node werkzeug/uebersicht.mjs && python3 -I werkzeug/uebersicht_bild.py && node werkzeug/uebersicht_vorschau.mjs
    node werkzeug/gipfel.mjs                                     # Gipfelnamen für Karte und Streckenplanung
    node werkzeug/suche.mjs                                      # Namensverzeichnis für die Suche auf der Karte
+   node werkzeug/inselwind.mjs                                  # Windpfeile über der Insel (darf fehlen)
+   node werkzeug/startwind.mjs rechne koessen && node werkzeug/startwind.mjs packe   # „Heute startbar“, gut 2 min je Startplatz (darf fehlen, dann zählt nur der Höhenwind)
    ```
 
    Die Region `allgaeu` braucht vor `hoehen.mjs` das bayerische Geländemodell: `bayern_dgm.mjs holen allgaeu`, danach `bayern_dgm.mjs gitter allgaeu`; `koessen` ebenso für seine bayerische Seite.

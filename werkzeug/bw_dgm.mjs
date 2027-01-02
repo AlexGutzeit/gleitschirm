@@ -3,9 +3,10 @@
 //         node werkzeug/bw_dgm.mjs gitter <gebiet>    daraus <gebiet>-10m und <gebiet>-40m bauen (Format wie bayern_dgm.mjs)
 // Im Zip liegen bis zu vier Textdateien „Ost Nord Höhe“ je 1 × 1 km (Bildpunktmitten, Zeile für Zeile von Nord nach Süd); sie bleiben nur im Speicher.
 // Ablage wie bei Bayern: Uint16 (h + 500)·10, 200 × 200, Zeile 0 = Nord, 0 = keine Daten → quellen/bw-dgm/5m/<E km>_<N km>.u16.
+// Jenseits der Landesgrenze (Bodensee) steht 0,00 m statt „keine Daten“; solche Punkte zählen nicht. Was vor dem 02.01.2027, 09 Uhr geholt wurde, hat bw_null.py bereinigt.
 // Eine Anfrage nach der anderen; ein abgebrochener Lauf macht dort weiter, wo er war (fertig.txt merkt sich auch leere Kacheln).
 import "./rohdaten.mjs";
-import { inflateRawSync } from "node:zlib";
+import { dateien } from "./zip.mjs";
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, renameSync } from "node:fs";
 import { gitterBauen } from "./bayern_dgm.mjs";
 
@@ -28,19 +29,6 @@ async function hole(url) {
     } catch (e) { if (versuch >= 5) throw e; await pause(4000 * 2 ** versuch); }
   }
 }
-/** Dateien eines Zips über das Inhaltsverzeichnis am Ende */
-function* dateien(b) {
-  let i = b.length - 22; while (i >= 0 && b.readUInt32LE(i) !== 0x06054b50) i--;
-  if (i < 0) throw new Error("kein Zip");
-  let p = b.readUInt32LE(i + 16);
-  for (let k = b.readUInt16LE(i + 10); k > 0; k--) {
-    if (b.readUInt32LE(p) !== 0x02014b50) throw new Error("Zip-Verzeichnis");
-    const art = b.readUInt16LE(p + 10), gepackt = b.readUInt32LE(p + 20), roh = b.readUInt32LE(p + 24), nl = b.readUInt16LE(p + 28), ort = b.readUInt32LE(p + 42);
-    const name = b.toString("latin1", p + 46, p + 46 + nl);
-    yield { name, roh, lies: () => { const a = ort + 30 + b.readUInt16LE(ort + 26) + b.readUInt16LE(ort + 28), d = b.subarray(a, a + gepackt); return art === 0 ? d : inflateRawSync(d, { maxOutputLength: 64e6 }); } };
-    p += 46 + nl + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32);
-  }
-}
 /** Textdatei → 200 × 200 Mittel; liefert null, wenn nichts darin steht */
 function mittel(t, e, n) {
   const s = new Float64Array(40000), m = new Uint8Array(40000); let p = 0, punkte = 0;
@@ -54,7 +42,7 @@ function mittel(t, e, n) {
     const E = zahl(), N = zahl(), h = zahl(); if (!E) break;
     const i = Math.floor((E - e * 1000) / 5), j = Math.floor(((n + 1) * 1000 - N) / 5);
     if (i < 0 || j < 0 || i > 199 || j > 199) throw new Error(`Punkt außerhalb ${E} ${N}`);
-    if (h > -400 && h < 3000) { s[j * 200 + i] += h; m[j * 200 + i]++; punkte++; }
+    if (h > 50 && h < 3000) { s[j * 200 + i] += h; m[j * 200 + i]++; punkte++; }
   }
   if (!punkte) return null;
   const g = new Uint16Array(40000); for (let k = 0; k < 40000; k++) if (m[k] > 12) g[k] = Math.round((s[k] / m[k] + 500) * 10);

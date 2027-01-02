@@ -1221,6 +1221,21 @@
     ]
    ],
    "genau": true
+  },
+  {
+   "name": "Baar, Befliegungsgrenze bei Donaueschingen (Westende)",
+   "punkte": [
+    [
+     4290.69,
+     2848.985
+    ],
+    [
+     4293.4375,
+     2848.985
+    ]
+   ],
+   "richtung": "w",
+   "genau": true
   }
  ]
 }

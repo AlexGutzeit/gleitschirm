@@ -86,6 +86,7 @@
     </div>
     <div class="wetterspalte">
       <canvas id="tagbild" hidden></canvas>
+      <figure id="windhoehe" hidden><figcaption>Wind nach Höhe <span id="windhoeheOrt"></span></figcaption><canvas id="windbild" role="img"></canvas></figure>
       <div id="briefing"></div>
     </div>
   </div>
@@ -204,7 +205,7 @@
     <h3>Offene Runden</h3>
     <div id="rListe"></div>
     <h3>Eigene Runde</h3>
-    <p class="grau">Gebiet, Startplatz, Uhrzeit und Wetter kommen aus dem Hauptmenü und gelten für alle.</p>
+    <p class="grau">Uhrzeit und Wetter kommen aus dem Hauptmenü und gelten für alle. Starten kann jeder, wo er will, auch in einem anderen Gebiet.</p>
     <label class="rFeld">Andere Schirme <select id="rBots"><option value="0">keine, nur wir</option><option value="6">6</option><option value="12" selected>12</option><option value="18">18</option><option value="24">24</option></select></label>
     <label class="haken"><input id="rOffen" type="checkbox"> Jeder darf sofort mitfliegen (sonst wirst du gefragt)</label>
     <div class="reihe"><button id="rNeu">Runde eröffnen</button></div>
@@ -216,7 +217,8 @@
     <ul id="rPiloten" class="rPiloten"></ul>
     <label id="rNebenFeld" class="rFeld" hidden>Losfliegen <select id="rNeben"></select></label>
     <label class="haken" hidden><input id="rJederDarf" type="checkbox"> Jeder darf sofort mitfliegen</label>
-    <div class="reihe"><button id="rFertig">Fertig</button><button id="rLink">Freunde einladen</button><button id="rVerlassen">Runde verlassen</button></div>
+    <p class="grau">Startplatz und Gebiet wählst du frei, im Menü oder auf der 3D-Karte. Dort siehst du auch, wo die anderen gerade fliegen.</p>
+    <div class="reihe"><button id="rKarte">3D-Karte</button><button id="rFertig">Fertig</button><button id="rLink">Freunde einladen</button><button id="rVerlassen">Runde verlassen</button></div>
   </div>
 </div>
 
@@ -228,7 +230,15 @@
   <div id="marken"></div>
   <div id="karteKopf"><b>3D-Karte</b><span class="fahne start">Start</span><button id="kLande" class="fahne lande" type="button" aria-pressed="false" title="Landeplätze ein- und ausblenden">Landung</button>
     <button id="kAlles">Ganze Insel</button><button id="kZu" title="Zurück zum Menü (Esc)">✕</button></div>
-  <button id="kGeladen" type="button" aria-pressed="true" title="Umrandet, was schon auf diesem Gerät liegt: Dort fliegst du ohne neue Daten, auch ohne Netz" hidden>Geladen</button>
+  <div id="kPillen">
+    <button id="kGeladen" type="button" aria-pressed="true" title="Umrandet, was schon auf diesem Gerät liegt: Dort fliegst du ohne neue Daten, auch ohne Netz" hidden>Geladen</button>
+    <button id="kWind" type="button" aria-pressed="false" title="Nur Startplätze zeigen, an denen man jetzt starten kann oder die in eine bestimmte Richtung schauen">Startbar?</button>
+    <select id="kHoehe" title="Windpfeile über der Insel ein- und ausblenden" aria-label="Windpfeile"><option value="" selected>Wind: aus</option><option value="tal">Wind: Täler</option><option value="1500">Wind: 1500 m</option><option value="2000">Wind: 2000 m</option><option value="2500">Wind: 2500 m</option><option value="3000">Wind: 3000 m</option><option value="4000">Wind: 4000 m</option></select>
+  </div>
+  <div id="kPfeiltext" hidden></div>
+  <div id="windinfo" hidden><i></i><div><b></b><table><tbody></tbody></table></div></div>
+  <div id="windfilter" hidden><button id="kHeute" type="button" aria-pressed="false">Heute startbar</button><p id="kWindText"></p><small>Nur Startplätze, die hierhin schauen:</small><div id="kRose"></div><button id="kWindAlle" type="button" hidden>Filter aus</button></div>
+  <div id="kMit" hidden></div>
   <div id="karteSuche"><input id="kSuche" type="text" inputmode="search" enterkeyhint="search" placeholder="Suchen: Ort, Berg, Startplatz …" aria-label="Auf der Karte suchen" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="kSucheLeer" title="Suche leeren" hidden>✕</button><ul id="kTreffer" hidden></ul></div>
   <div id="karteNordFeld" title="Norden"><div id="karteNord"><i></i><b>N</b></div></div>
   <div id="platzkarte" hidden><div><b id="platzName"></b><span id="platzText"></span></div><button id="kStarten">Hier starten</button><button id="kKarteZu" title="Auswahl schließen">✕</button></div>

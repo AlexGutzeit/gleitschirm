@@ -1,0 +1,123 @@
+{
+ "name": "Alpenvorland und München",
+ "untertitel": "Memmingen · Landsberg · Ammersee · Starnberger See · München",
+ "ursprung": {
+  "lat": 47.95,
+  "lon": 11.0,
+  "hinweis": "Mitte der Region (bei Landsberg/Ammersee)"
+ },
+ "wolkenbasisPlus": 0,
+ "wolkenbasisHinweis": "ANNAHME: Flachland vor den Alpen, wie Kössen",
+ "luftbildAusland": [
+  "bayern",
+  "bw"
+ ],
+ "hoehenAusland": [
+  "bayern",
+  "bw"
+ ],
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    47.2,
+    48.75
+   ],
+   "lon": [
+    9.3,
+    12.6
+   ],
+   "hinweis": "Fernsicht: Allgäuer Alpen bis Chiemgau, Donau"
+  },
+  {
+   "z": 12,
+   "lat": [
+    47.5,
+    48.5
+   ],
+   "lon": [
+    9.7,
+    12.2
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.7247,
+    48.2245
+   ],
+   "lon": [
+    10.0197,
+    11.3377
+   ],
+   "hinweis": "x 4324–4353, y 2840–2856: Memmingen, Mindelheim, Landsberg, Ammersee, Hohenpeißenberg; schließt östlich an Bodensee, nördlich an Allgäu an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.7838,
+    48.2245
+   ],
+   "lon": [
+    11.3381,
+    12.0848
+   ],
+   "hinweis": "x 4354–4370, y 2840–2854: Starnberger See, München, Ebersberg; schließt nördlich an Tegernsee an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.7247,
+    48.2245
+   ],
+   "lon": [
+    10.0197,
+    11.3377
+   ],
+   "hinweis": "x 4324–4353, y 2840–2856: Memmingen, Mindelheim, Landsberg, Ammersee, Hohenpeißenberg; schließt östlich an Bodensee, nördlich an Allgäu an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.7838,
+    48.2245
+   ],
+   "lon": [
+    11.3381,
+    12.0848
+   ],
+   "hinweis": "x 4354–4370, y 2840–2854: Starnberger See, München, Ebersberg; schließt nördlich an Tegernsee an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.7247,
+    48.2245
+   ],
+   "lon": [
+    10.0197,
+    11.3377
+   ],
+   "hinweis": "x 4324–4353, y 2840–2856: Memmingen, Mindelheim, Landsberg, Ammersee, Hohenpeißenberg; schließt östlich an Bodensee, nördlich an Allgäu an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.7838,
+    48.2245
+   ],
+   "lon": [
+    11.3381,
+    12.0848
+   ],
+   "hinweis": "x 4354–4370, y 2840–2854: Starnberger See, München, Ebersberg; schließt nördlich an Tegernsee an"
+  }
+ ],
+ "startplaetze": [],
+ "landeplaetze": [],
+ "farbBezug": "allgaeu",
+ "bayernNachbar": [
+  "allgaeu",
+  "tegernsee"
+ ]
+}

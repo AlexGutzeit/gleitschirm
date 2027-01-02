@@ -7,7 +7,9 @@
 
 Auch die Luft rechnet jeder selbst, sie kommt aber überall gleich heraus (`spiel/js/kern/atmosphaere.js`, Angabe `gemeinsam`):
 
-- Uhrzeit und Wetter gibt die Runde vor, die Uhr läuft in Echtzeit ab dem Eröffnen (`uhr`).
+- Uhrzeit und Wetter gibt die Runde vor, die Uhr läuft in Echtzeit ab dem Eröffnen (`uhr`). Wer eine Stunde später dazukommt, startet eine Stunde später am Tag.
+- Alle rechnen mit Nullpunkt und Maßstab des Gebiets, in dem die Runde eröffnet wurde (`gebiet`). Kennung, Takt und Kacheln der Luft hängen daran. Starten darf jeder, wo er will, auch in einem
+  anderen Gebiet: Das ändert nur seinen Startplatz, nicht seine Welt. Geprüft mit `test/fernstart.mjs`.
 - Das Strömungsfeld entsteht in festen Kacheln von 4 km und zu festen Zeiten (alle 120 s); an den Kachelgrenzen wird weich überblendet.
 - Ein Feld hängt nur von seiner Kachel und seiner Zeitstufe ab, nie davon, welche Felder ein Rechner vorher schon gerechnet hat. Was es vom vorigen Zustand braucht (Ablösestellen, Schatten der
   Wolken), kommt aus einem „Vorlauf“ derselben Kachel, der alle zehn Minuten neu entsteht. Wer später einsteigt, kommt damit auf dieselben Zahlen.
@@ -34,7 +36,7 @@ Prüfung: `test/gleicheluft.mjs` (fünf Rechner, vier davon steigen später ein;
 | `anfragen {runde, name, kraft}` / `zuruecknehmen` | mitfliegen; ist die Runde `offen`, sofort |
 | `antwort {id, ja}`, `offen {an}` | nur wer die Runde leitet |
 | `zurueck {schluessel}` | nach einem Abriss auf den alten Platz (120 s lang) |
-| `flieger {neu: [{k, schirm, bot, farben, helm, jacke, ab}]}`, `fort {k: […]}` | Schirme an- und abmelden; `k` 0 ist der eigene, 1–31 sind Bots; `ab`: neuer Flug, die Spur beginnt von vorn |
+| `flieger {neu: [{k, schirm, bot, farben, helm, jacke, ab, start}]}`, `fort {k: […]}` | Schirme an- und abmelden; `k` 0 ist der eigene, 1–31 sind Bots; `ab`: neuer Flug, die Spur beginnt von vorn; `start {gebiet, ort}`: wo er beginnt. Alle bekommen es mit der Uhrzeit in `piloten` (`start {gebiet, ort, uhr}`, `uhr` in ms seit Beginn der Runde) |
 | `rechnet {an}` | gelandet: übernimmt keine Bots mehr |
 | `baerte {neu: [[id, x, z, h, umkehr, stufe, takt], …]}` | neue Ablösestellen; `stufe`: letzte Zeitstufe, für die sie noch nicht gilt |
 | binär, erstes Byte 3 | Wolken einer Kachel (4 km) zu einer Zeitstufe, Aufbau in `spiel/js/kern/wolkenliste.js`. Zweites Byte 0: genau gerechnet, 1: Vorlauf eines Zehn-Minuten-Blocks (Stufe durch 5 teilbar), damit auch ein Späteinsteiger sofort denselben Himmel sieht. Wer eine Kachel gerechnet hat, schickt sie; der Dienst reicht die erste je Art, Kachel und Zeitstufe roh an alle anderen weiter und hält die zwei neuesten für Späteinsteiger bereit, höchstens neun Stufen alt. Nur, wenn `kann` in `drin` das Wort `wolken` enthält. Nur fürs Bild: Die Luft rechnet jedes Gerät selbst |

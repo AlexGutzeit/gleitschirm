@@ -51,11 +51,13 @@ import { Flugplan, zielText } from "./planung.js";
 import { Bordkarte } from "./bordkarte.js";
 import { Flugschreiber, schreibeIGC, werteAus } from "./kern/flugdatei.js";
 import { Flugspeicher, dateiname, ladeHerunter } from "./flugspeicher.js";
-import { Runde } from "./netz/runde.js";
+import { Runde } from "./netz/runde.js"; import { Rundenkarte } from "./netz/rundenkarte.js";
 import { installiereAktuell } from "./aktuell.js";
 import { installierePlatz, istVoll } from "./platz.js";
 import { installiereVollbild } from "./vollbild.js";
 import { zeichneTag, kennzeiten, steigwert, hangluft, wolkenArt, echtText, vorhersageText } from "./wetterbericht.js";
+import { windprofil, zeichneProfil, profilText, scherung } from "./windprofil.js";
+import { Startwindtafel, startwind, startbar, aufHoehe } from "./kern/startwind.js";
 import { EchtesWetter } from "./kern/wetter/echt.js"; import { ERSTER_TAG } from "./kern/wetter/messraster.js"; import { holeWetter, holeSonden } from "./wetterabruf.js";
 
 const $ = (id) => document.getElementById(id);
@@ -167,14 +169,16 @@ const nachbild = new Nachbild(renderer, himmel.licht);
 // Startplätze mit Höhe und Startrichtung: bergab nach dem Gelände; nennt die Quelle eine Himmelsrichtung (gebiet.json „richtung“), bleibt
 // die Startrichtung höchstens 35° neben ihr – auf Kuppen und schmalen Rücken zeigt das örtliche Gefälle sonst leicht zur falschen Seite
 const SEKTOR = { N: 0, NO: 45, O: 90, SO: 135, S: 180, SW: 225, W: 270, NW: 315 };
-const startplaetze = gebiet.startplaetze.map((s) => ({ ...s, sektor: SEKTOR[s.richtung], richtung: SEKTOR[s.richtung], welt: H.geoZuWelt(s.lat, s.lon) }));
+const platzListe = (g) => (verbund.gebiete.find((q) => q.ordner === (g === GEBIET ? BASIS : `kacheln/${g}/`))?.gebiet.startplaetze ?? []).map((s) => ({ ...s, sektor: SEKTOR[s.richtung], richtung: SEKTOR[s.richtung], welt: H.geoZuWelt(s.lat, s.lon) }));
+// Gebiet, aus dem die Startplätze im Menü stammen: das der Welt, nur in einer Runde darf es ein anderes sein (nimmStartGebiet)
+let startGebiet = GEBIET; const startplaetze = platzListe(GEBIET);
 
 // ------------------------------------------------------------------ Menü
 const einst = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}");
 for (const [id, k] of [["wMonat", "monat"], ["wZeit", "zeit"], ["wRichtung", "windaus"], ["wWind", "wind"], ["wThermik", "thermik"], ["wLabil", "labil"], ["wSicht", "sicht"], ["wPiloten", "piloten"], ["wStrecke", "strecke"], ["wArt", "wetterart"]])
   if (einst[k] != null) $(id).value = einst[k];
 // alphabetisch (bis zu 31 Plätze), vorgewählt bleibt der erste der Gebietsdatei
-startplaetze.map((s, i) => [s.name, i]).sort((a, b) => a[0].localeCompare(b[0], "de", { numeric: true })).forEach(([name, i]) => { const o = document.createElement("option"); o.value = i; o.textContent = name; $("wStart").append(o); }); $("wStart").value = 0;
+const fuelleStart = (nr = 0) => { $("wStart").textContent = ""; startplaetze.map((s, i) => [s.name, i]).sort((a, b) => a[0].localeCompare(b[0], "de", { numeric: true })).forEach(([name, i]) => { const o = document.createElement("option"); o.value = i; o.textContent = name; $("wStart").append(o); }); $("wStart").value = nr < startplaetze.length ? nr : 0; }; fuelleStart();
 const startFrueher = FRUEHER[GEBIET_ROH] ? startplaetze.findIndex((s) => s.name.includes(FRUEHER[GEBIET_ROH][1])) : -1;
 const startGemerkt = startFrueher >= 0 ? startFrueher : einst.startJe?.[GEBIET] ?? (GEBIET === "koessen" ? einst.start : null);
 if (startGemerkt != null && startGemerkt < startplaetze.length) $("wStart").value = startGemerkt;
@@ -208,16 +212,17 @@ zeigeSchirm();
 for (const [k, n] of Object.entries(GEBIETE)) { const o = document.createElement("option"); o.value = k; o.textContent = n; $("wGebiet").append(o); }
 $("wGebiet").value = GEBIET;
 $("wGebiet").addEventListener("change", () => {
+  if (runde?.drin) return void nimmStartGebiet($("wGebiet").value);
   localStorage.setItem("gleitschirm.gebiet", $("wGebiet").value);
   const u = new URL(location.href); if (u.searchParams.has("gebiet")) u.searchParams.set("gebiet", $("wGebiet").value);
   $("losfliegen").disabled = true; $("losfliegen").textContent = "Gebiet wird geladen …";
   location.href = u.href;
 });
 // 3D-Karte: alle Gebiete als schwebende Insel; ein Platz in einem anderen Gebiet lädt dieses gleich mit dem gewählten Start
-const karte = new Karte3D({ feld: $("karte"), renderer, nachbild, verbund, geladen, touch: istTouch, gebiet: GEBIET, start: () => +$("wStart").value || 0,
+const karte = new Karte3D({ feld: $("karte"), renderer, nachbild, verbund, geladen, touch: istTouch, get gebiet() { return startGebiet; }, ort: (lat, lon) => ortWort(H.geoZuWelt(lat, lon)), start: () => +$("wStart").value || 0, get begleiter() { return runde?.drin ? rundenkarte : null; }, wind: () => startwetter(),
   tag: () => { const { sonne, schnee } = wetterAus(leseMenue()); return { sonne, schnee, gruen: vegetation(leseMenue().monat) }; },
   nimm: (g, nr) => {
-    if (g === GEBIET) { $("wStart").value = nr; $("wStart").dispatchEvent(new Event("input", { bubbles: true })); return; }
+    if (g === startGebiet) { $("wStart").value = nr; $("wStart").dispatchEvent(new Event("input", { bubbles: true })); return; } if (runde?.drin) return void nimmStartGebiet(g, nr);
     leseMenue(); const e = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}"); e.startJe = { ...e.startJe, [g]: nr }; localStorage.setItem("gleitschirm.einst", JSON.stringify(e));
     $("wGebiet").value = g; $("wGebiet").dispatchEvent(new Event("change"));
   } });
@@ -227,10 +232,11 @@ const speicher = new Flugspeicher();
 const betrachter = new Betrachter({ feld: $("flugbuch"), karte, speicher, touch: istTouch, orte: verbund.gebiete.flatMap((g) => g.gebiet.startplaetze), zu: () => { if (flug?.gelandet) pause(true, ...flug.tafel); else zaehleFluege(); } });
 async function zaehleFluege() { const n = (await speicher.liste().catch(() => [])).length; $("buchZahl").textContent = n ? `${n === 1 ? "Ein Flug" : `${n} Flüge`} · ansehen, vergleichen, IGC laden` : "Flüge ansehen und vergleichen, IGC-Dateien laden"; }
 $("buchAuf").onclick = () => betrachter.oeffne(); zaehleFluege();
-const zeigeVorschau = () => vorschauPunkt($("karteAuf"), $("karteAufPunkt"), GEBIET, +$("wStart").value || 0);
+const zeigeVorschau = () => vorschauPunkt($("karteAuf"), $("karteAufPunkt"), startGebiet, +$("wStart").value || 0);
 zeigeVorschau(); $("wStart").addEventListener("input", zeigeVorschau); addEventListener("resize", zeigeVorschau);
-$("gebietTitel").textContent = `${gebiet.name} · ${gebiet.untertitel || gebiet.startplaetze[0]?.name || ""}`;
-document.title = `Gleitschirm – ${gebiet.name}`;
+function zeigeTitel() { const g = verbund.gebiete.find((q) => q.ordner === `kacheln/${startGebiet}/`)?.gebiet ?? gebiet; $("gebietTitel").textContent = `${g.name} · ${g.untertitel || g.startplaetze[0]?.name || ""}`; document.title = `Gleitschirm – ${g.name}`; } zeigeTitel();
+// Sonne am Ort: Zwischen dem Tessin und dem Ennstal liegen 22 Minuten Sonnenzeit
+const sonneAn = (p, e, stunde) => { const g = H.weltZuGeo(p.x, p.z), { jahr, monat, tag } = tagVon(e); return sonnenstand(g.lat, g.lon, jahr, monat, tag, stunde); };
 const uhr = (h) => { const m = Math.floor(h * 60 + 1e-6); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
 const RICHTUNG = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
 const himmelsrichtung = (g) => RICHTUNG[Math.round(((g % 360) + 360) % 360 / 45) % 8];
@@ -259,7 +265,7 @@ function begrenzeZeit(monat) {
 }
 // Runde mit Freunden (netz/runde.js): Uhrzeit und Wetter gelten für alle und kommen vom Rundendienst
 let runde = null;
-const WETTERFELDER = ["wGebiet", "wArt", "wTag", "wMonat", "wZeit", "wRichtung", "wWind", "wThermik", "wLabil", "wPiloten"];
+const WETTERFELDER = ["wArt", "wTag", "wMonat", "wZeit", "wRichtung", "wWind", "wThermik", "wLabil", "wPiloten"];
 // Echtes Wetter eines Tages: gestern ist der letzte vollständige Tag
 const tagText = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, zerlege = (t) => { const [jahr, m, tag] = t.split("-").map(Number); return { jahr, monat: m - 1, tag }; };
 // Heute und morgen: bis zur laufenden Stunde gemessen, danach die Vorhersage (kern/wetter/vorhersage.js)
@@ -283,9 +289,9 @@ function leseMenue() {
   const alt = JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}");
   if (runde?.drin) {                                                 // eigene Wettereinstellungen bleiben gemerkt, geflogen wird mit denen der Runde
     const W = runde.wetter; Object.assign(e, { runde: runde.fassung.id, datum: W.datum || "", monat: W.monat, zeit: runde.zeit(), richtung: W.windgrad, wind: W.wind, thermik: W.thermik, labil: W.labil || 0, bezug: W.hoehe, piloten: 0 }); const { sicht, schirm, gewicht, strecke } = e;
-    localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...alt, sicht, schirm, gewicht, strecke, startJe: { ...alt.startJe, [GEBIET]: e.start } })); return e;
+    localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...alt, sicht, schirm, gewicht, strecke, startJe: { ...alt.startJe, [startGebiet]: e.start } })); return e;
   }
-  localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...e, monat: +$("wMonat").value, wetterart: $("wArt").value, datum: $("wTag").value, tonstand: tonregler.s, grafik: grafik.s, empfindlich: empfindlich.s, startJe: { ...alt.startJe, [GEBIET]: e.start } }));
+  localStorage.setItem("gleitschirm.einst", JSON.stringify({ ...e, monat: +$("wMonat").value, wetterart: $("wArt").value, datum: $("wTag").value, tonstand: tonregler.s, grafik: grafik.s, empfindlich: empfindlich.s, startJe: { ...alt.startJe, [startGebiet]: e.start } }));
   return e;
 }
 // Schneegrenze am Ort: Nach Süden liegt sie anders als am Nordalpenrand; auf langen Flügen wandert sie mit
@@ -293,7 +299,7 @@ function schneeBei(p, e) { const g = H.weltZuGeo(p.x, p.z), E = echtVon(e); retu
 // Messwerte des gewählten Tages, einmal je Tag geholt; da: true = es gibt welche am Startplatz, false = kein Netz oder keine Daten
 const echtes = { datum: "", key: "", E: null, da: null, lauf: null, seit: 0, grund: "", frisch: "" };
 // Messung und Vorhersage von heute und morgen: jede Stunde neu
-const frischeVon = (e) => (e.runde ? `Runde ${e.runde}` : vorhersagetag(e) ? String(Math.floor(Date.now() / 36e5)) : ""), echtKey = (e) => `${e.datum}|${e.start}|${e.runde ? 1 : 0}|${frischeVon(e)}`, echtVon = (e) => (e.datum && echtes.da && echtes.key === echtKey(e) ? echtes.E : e.E ?? null);
+const frischeVon = (e) => (e.runde ? `Runde ${e.runde}` : vorhersagetag(e) ? String(Math.floor(Date.now() / 36e5)) : ""), echtKey = (e) => `${e.datum}|${startGebiet}/${e.start}|${e.runde ? 1 : 0}|${frischeVon(e)}`, echtVon = (e) => (e.datum && echtes.da && echtes.key === echtKey(e) ? echtes.E : e.E ?? null);
 function holeEcht(e) {
   const key = echtKey(e), w = startplaetze[e.start].welt; if (echtes.key === key && (echtes.da !== false || performance.now() - echtes.seit < 15000)) { if (echtes.E) echtes.E.uhr = e.zeit; return echtes.lauf; }
   const E = echtes.E && echtes.datum === e.datum && echtes.frisch === frischeVon(e) && !echtes.E.halb && !flug ? echtes.E : new EchtesWetter({ ...tagVon(e), hoehen: H, ...(e.runde ? { holen: (url, o) => runde.wetterdateien.holeDatei(url, o), neben: (url, o) => runde.wetterdateien.holeDatei(url, o, undefined, true), holenEigen: (pfad) => runde.wetterdateien.holeDatei(pfad, {}, holeSonden, true), jetzt: runde.ab } : { holen: holeWetter, holenEigen: holeSonden }) }); if (e.runde && E !== echtes.E) runde.wetterdateien.fehlt.clear(); E.uhr = e.zeit; Object.assign(echtes, { datum: e.datum, frisch: frischeVon(e), key, E, da: null, seit: performance.now() });
@@ -303,7 +309,7 @@ function holeEcht(e) {
 function wandereSchnee(p, e) { const s = schneeBei(p, e); himmel.licht.schneeGrenze.value.set(s.nord, s.sued); }
 // Wetter aus den Einstellungen: die Luft selbst (Schichtung, Basis, Talwind, Thermik) rechnet kern/luft/ aus Datum, Uhrzeit und Gelände
 function wetterAus(e) {
-  const { jahr, tag } = tagVon(e), sonne = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, jahr, e.monat, tag, e.zeit), schnee = schneeBei(startplaetze[e.start]?.welt ?? { x: 0, z: 0 }, e), echt = echtVon(e); if (echt) echt.uhr = e.zeit;
+  const { jahr, tag } = tagVon(e), wo = startplaetze[e.start]?.welt ?? { x: 0, z: 0 }, sonne = sonneAn(wo, e, e.zeit), schnee = schneeBei(wo, e), echt = echtVon(e); if (echt) echt.uhr = e.zeit;
   const wahl = { jahr, monat: e.monat, tag, echt, thermik: e.thermik, labil: e.labil, wind: e.wind / 3.6, windRichtung: e.richtung, bezugHoehe: e.bezug ?? startplaetze[e.start].hoehe ?? 1500, turbulenz: 1 };
   return { sonne, schnee, wahl };
 }
@@ -315,7 +321,7 @@ const windWort = (w) => { const U = Math.hypot(w.x, w.z) * 3.6; return U < 2 ? "
 // Vorschau: Das Strömungsfeld am Startplatz wird schon im Menü gerechnet (im Hintergrund) → Wind am Start und am Landeplatz im
 // Wetterbericht, und „Losfliegen“ muss nicht darauf warten.
 const vorschau = { key: "", atmo: null, fertig: null, uhr: 0 };
-const vorschauKey = (e) => (e.runde ? [e.runde, e.start, Math.floor(runde.ms() / 6e5), echtVon(e) ? 1 : 0] : echtVon(e) ? [e.start, e.datum, e.zeit, echtes.frisch] : [e.start, e.monat, e.zeit, e.richtung, e.wind, e.thermik, e.labil]).join("|");
+const vorschauKey = (e) => (e.runde ? [e.runde, startGebiet, e.start, Math.floor(runde.ms() / 6e5), echtVon(e) ? 1 : 0] : echtVon(e) ? [e.start, e.datum, e.zeit, echtes.frisch] : [e.start, e.monat, e.zeit, e.richtung, e.wind, e.thermik, e.labil]).join("|");
 function planeVorschau(e) {
   const key = vorschauKey(e); if (key === vorschau.key || !bereit) return;
   clearTimeout(vorschau.uhr);
@@ -339,24 +345,24 @@ function naechsterLandeplatz(sp) {
   return lp;
 }
 async function oertlicherWind(atmo, sp) {
-  const start = atmo.teile({ x: sp.welt.x, y: sp.hoehe + 25, z: sp.welt.z }, 0);
+  const start = atmo.teile({ x: sp.welt.x, y: sp.hoehe + 25, z: sp.welt.z }, 0); let profil = null; try { profil = windprofil(atmo, H, sp, atmo.uhrBei(0)); start.wind = profil.start; } catch (e) { console.warn("Wind nach Höhe:", e.message); }
   let landen = null; const lp = naechsterLandeplatz(sp); if (lp) landen = { hoehe: lp.hoehe, wind: atmo.teile({ x: lp.x, y: lp.hoehe + 10, z: lp.z }, 0).wind };
-  return { start, landen };
+  return { start, landen, profil };
 }
 let berichtTag = null, berichtKey = "";
 function briefing() {
   const e = leseMenue(), { sonne, schnee, wahl } = wetterAus(e), sp = startplaetze[e.start];
   $("zeitText").textContent = uhr(e.zeit); $("windText").textContent = `${e.wind} km/h`;
   if (!flug) { himmel.setzeSonne(sonne.richtung, sonne.hoehe); setzeJahreszeit(e, schnee); }
-  $("wRichtung").options[0].textContent = sp.richtung != null ? `${himmelsrichtung(sp.richtung)} (passend zum Start)` : "passend zum Start";
+  $("wRichtung").options[0].textContent = e.runde ? `${himmelsrichtung(e.richtung)} (gilt für die Runde)` : sp.richtung != null ? `${himmelsrichtung(sp.richtung)} (passend zum Start)` : "passend zum Start";
   if (!bereit) { $("briefing").innerHTML = "Wetterbericht kommt, sobald das Gelände geladen ist …"; return; }
   if (e.datum && (echtes.key !== echtKey(e) || echtes.da === null)) {      // Messwerte holen; beim Blättern durch die Tage nicht jeden
-    berichtKey = ""; $("tagbild").hidden = true; $("briefing").innerHTML = `<b>${tagWort(e)}:</b> ${vorhersagetag(e) ? "Messwerte und Vorhersage" : "Die Messwerte dieses Tages"} werden geholt …`; clearTimeout(echtes.uhr);
+    berichtKey = ""; $("tagbild").hidden = $("windhoehe").hidden = true; $("briefing").innerHTML = `<b>${tagWort(e)}:</b> ${vorhersagetag(e) ? "Messwerte und Vorhersage" : "Die Messwerte dieses Tages"} werden geholt …`; clearTimeout(echtes.uhr);
     echtes.uhr = setTimeout(() => { if (!flug) holeEcht(e).then(() => { if (!flug) briefing(); }); }, echtes.datum === e.datum || !echtes.E ? 50 : 600); return;
   }
   planeVorschau(e);
-  if (e.runde && e.datum && !echtVon(e)) { berichtKey = ""; $("tagbild").hidden = true; $("briefing").innerHTML = `<b>${tagWort(e)}:</b> Das Wetter dieser Runde ist gerade nicht zu bekommen. Es wird jede halbe Minute neu versucht, solange geht es nicht los.`; return; }      // nie mit dem Ersatzwetter vorrechnen: Die Ablösestellen daraus gälten für alle
-  const echt = echtVon(e), key = (echt ? [e.start, e.datum, echtes.frisch] : [e.start, e.monat, e.richtung, e.wind, e.thermik, e.labil]).join("|");
+  if (e.runde && e.datum && !echtVon(e)) { berichtKey = ""; $("tagbild").hidden = $("windhoehe").hidden = true; $("briefing").innerHTML = `<b>${tagWort(e)}:</b> Das Wetter dieser Runde ist gerade nicht zu bekommen. Es wird jede halbe Minute neu versucht, solange geht es nicht los.`; return; }      // nie mit dem Ersatzwetter vorrechnen: Die Ablösestellen daraus gälten für alle
+  const echt = echtVon(e), key = (echt ? [startGebiet, e.start, e.datum, echtes.frisch] : [startGebiet, e.start, e.monat, e.richtung, e.wind, e.thermik, e.labil]).join("|");
   if (key !== berichtKey) {
     berichtKey = key; berichtTag = null;
     H.ladeUm(sp.welt.x, sp.welt.z, 8300, 12).then(() => { if (berichtKey === key) { berichtTag = tagUm(H, sp.welt.x, sp.welt.z, wahl); briefing(); } });
@@ -364,12 +370,16 @@ function briefing() {
   if (!berichtTag) return;
   const st = berichtTag.stand(e.zeit), luft = hangluft(st, sp.hoehe), art = wolkenArt(st, luft), k = kennzeiten(berichtTag, sp.hoehe), v = steigwert(st), T = vorschau.key === vorschauKey(e) ? vorschau.tafel : null, rund = (x) => Math.round(x / 50) * 50, drunter = art > 0 && luft.lcl < sp.hoehe - 50;      // drunter: Die Wolken hängen tiefer als der Startplatz
   $("tagbild").hidden = false; zeichneTag($("tagbild"), { tag: berichtTag, stunde: e.zeit, startHoehe: sp.hoehe });
+  // Wind nach Höhe: solange neu gerechnet wird, bleibt das alte Bild blass stehen (sonst springt die Seite beim Schieben der Uhrzeit)
+  $("windhoehe").style.opacity = T?.profil ? 1 : 0.35; if (T?.profil) { $("windhoehe").hidden = false; $("windhoeheOrt").textContent = `vor ${sp.name}, ${uhr(e.zeit)} Uhr`; zeichneProfil($("windbild"), T.profil); } else if (vorschau.ort !== `${startGebiet}|${e.start}`) $("windhoehe").hidden = true;
+  if (T?.profil) vorschau.ort = `${startGebiet}|${e.start}`;
   let txt = (echt ? echtText(berichtTag, echt, sp, e.zeit, `${tagWort(e)}, ${uhr(e.zeit)} Uhr`, himmelsrichtung) : e.datum ? `<b>${tagWort(e)}:</b> ${echtes.grund === "pause" ? "Der Wetterdienst erlaubt je Stunde nur 240 Abrufe, die sind gerade verbraucht. Bis es weitergeht" : echtes.grund ? `${vorhersagetag(e) ? "Die Vorhersage ist" : "Die Messwerte dieses Tages sind"} gerade nicht zu bekommen (${echtes.grund === "dienst" ? "Störung beim Wetterdienst" : "kein Netz?"}). Bis dahin` : `Hier gibt es für diesen Tag keine ${vorhersagetag(e) ? "Vorhersage" : "Messwerte"}, darum`} gilt das eingestellte Wetter. ` : "") + `<b>${echt ? "Thermik" : `${uhr(e.zeit)} Uhr`}:</b> ${v < 0.3 ? "keine nutzbare Thermik" : `Steigen in guten Bärten etwa ${v.toFixed(1).replace(".", ",")} m/s, nutzbar bis rund ${rund(Math.min(luft.zi, luft.lcl))} m`}, `
     + `${["keine Quellwolken (Basis läge bei", "erste flache Quellwolken, Basis bei", "Quellwolken mit Basis bei"][art]} ${rund(luft.lcl)} m${drunter ? " (der Startplatz liegt darüber)" : art ? "" : ")"}, ${Math.round(echt?.amBoden(sp.welt.x, sp.welt.z, sp.hoehe, e.zeit) ?? st.temperatur(sp.hoehe))} °C am Start. `;
   if (k.ab != null) txt += `<b>Tag:</b> Thermik von etwa ${uhr(Math.round(k.ab * 2) / 2)} bis ${uhr(Math.round(k.bis * 2) / 2)} Uhr${k.wolke != null ? `, erste Quellwolken gegen ${uhr(Math.round(k.wolke * 2) / 2)}` : ", Blauthermik"}. `;
   if (T) {
     txt += `<b>Am Start</b> (${sp.hoehe.toFixed(0)} m, schaut nach ${himmelsrichtung(sp.richtung)}) ${windWort(T.start.wind)}${startUrteil(T.start.wind, sp.richtung)}${T.start.lee > 0.35 ? ", im Lee und verwirbelt" : ""}. `;
     if (T.landen) txt += `<b>Am Landeplatz</b> (${T.landen.hoehe.toFixed(0)} m) ${windWort(T.landen.wind)}. `;
+    if (T.profil) { const S = scherung(T.profil); $("windbild").setAttribute("aria-label", profilText(T.profil, himmelsrichtung).replace(/<[^>]*>/g, "")); if (S.length) txt += `<b>Windscherung</b> ${S.slice(0, 2).map(([a, b]) => `zwischen ${rund(a)} und ${rund(b)} m`).join(" und ")}: Dort reiben zwei Luftschichten aneinander, es wird unruhig. `; }
   } else txt += `<b>Start</b> ${sp.hoehe.toFixed(0)} m, schaut nach ${himmelsrichtung(sp.richtung)}; örtlicher Wind wird gerechnet … `;
   { const g = H.weltZuGeo(sp.welt.x, sp.welt.z); txt += regionalText(berichtTag.region, berichtTag.pumpe, g.lat, g.lon, e.monat, uhr); }
   if (echt) txt += schauerEcht(echt, e, sp, st); else if (e.labil > 0) txt += schauerText(e, sp);
@@ -403,21 +413,32 @@ for (const id of ["wArt", "wTag", "wStart", "wMonat", "wZeit", "wRichtung", "wWi
 
 // ------------------------------------------------------------------ Laden der Wurzelstufe (läuft, während das Menü offen ist)
 let bereit = false;
-gelaende.ladeWurzeln((f) => { $("losfliegen").textContent = `Gelände lädt … ${Math.round(f * 100)} %`; }, startplaetze[+$("wStart").value || 0].welt).then(async () => {
-  // Startplätze: Höhe und Startrichtung aus dem Gelände
-  for (const sp of startplaetze) {
-    await H.ladeUm(sp.welt.x, sp.welt.z, 600, H.feinsteStufe(sp.welt.x, sp.welt.z));
-    sp.hoehe = H.hoehe(sp.welt.x, sp.welt.z);
-    const g = H.gefaelle(sp.welt.x, sp.welt.z, 40);
-    let ri = Math.atan2(-g.x, g.z) * 180 / Math.PI;
-    if (sp.sektor != null) ri = sp.sektor + Math.max(-35, Math.min(35, ((ri - sp.sektor + 540) % 360) - 180));
-    sp.richtung = (ri + 360) % 360;
-    sp.bergab = { x: Math.sin(ri * Math.PI / 180), z: -Math.cos(ri * Math.PI / 180) };
-  }
+let startLauf = 0; const ladeWurzeln = () => gelaende.ladeWurzeln((f) => { $("losfliegen").textContent = `Gelände lädt … ${Math.round(f * 100)} %`; }, startplaetze[+$("wStart").value || 0].welt);
+/** Startplatz: Höhe und Startrichtung aus dem Gelände */
+async function richtePlatz(sp) {
+  await H.ladeUm(sp.welt.x, sp.welt.z, 600, H.feinsteStufe(sp.welt.x, sp.welt.z));
+  sp.hoehe = H.hoehe(sp.welt.x, sp.welt.z);
+  const g = H.gefaelle(sp.welt.x, sp.welt.z, 40);
+  let ri = Math.atan2(-g.x, g.z) * 180 / Math.PI;
+  if (sp.sektor != null) ri = sp.sektor + Math.max(-35, Math.min(35, ((ri - sp.sektor + 540) % 360) - 180));
+  sp.richtung = (ri + 360) % 360;
+  sp.bergab = { x: Math.sin(ri * Math.PI / 180), z: -Math.cos(ri * Math.PI / 180) };
+}
+async function ladeStartgebiet() {
+  const lauf = ++startLauf; bereit = false; $("losfliegen").disabled = $("zuschauen").disabled = true; await ladeWurzeln(); if (lauf !== startLauf) return;
+  const reihe = [...startplaetze]; await Promise.all(Array.from({ length: 5 }, async () => { while (reihe.length && lauf === startLauf) await richtePlatz(reihe.shift()); })); if (lauf !== startLauf) return;
   bereit = true;
   $("losfliegen").disabled = $("zuschauen").disabled = false; $("losfliegen").textContent = "Losfliegen"; zeigeSchirm();
   briefing();
-});
+}
+/** In einer Runde gelten für alle Nullpunkt und Maßstab des Gebiets, in dem sie eröffnet wurde, denn daran hängt jeder Bart und jede Böe. Starten darf jeder, wo er mag: Nur die Liste der Startplätze wechselt, die Welt bleibt dieselbe */
+async function nimmStartGebiet(g, nr = null) {
+  if (flug || !platzListe(g).length) { $("wGebiet").value = startGebiet; return; }
+  clearTimeout(vorschau.uhr); vorschau.atmo?.ende(); vorschau.atmo = vorschau.fertig = null; vorschau.key = berichtKey = ""; berichtTag = null;
+  startGebiet = g; startplaetze.splice(0, Infinity, ...platzListe(g)); fuelleStart(nr ?? JSON.parse(localStorage.getItem("gleitschirm.einst") || "{}").startJe?.[g] ?? 0); $("wGebiet").value = g;
+  if (runde?.drin) sessionStorage.setItem("gleitschirm.rundenstart", JSON.stringify({ id: runde.fassung.id, gebiet: g })); zeigeTitel(); zeigeVorschau(); ohneNetz.menue(); briefing(); await ladeStartgebiet();
+}
+ladeStartgebiet();
 briefing();
 
 // ------------------------------------------------------------------ Flug
@@ -469,7 +490,7 @@ async function ladeFlug(auto) {
   spiegel.aufwaermen(szene, kamera.kam); nachbild.aufwaermen(szene, kamera.kam); $("ladeText").textContent = "Bereite das Bild vor …"; await nachbild.uebersetzt();
   $("laden").hidden = true;
   if (e.runde) { if (!runde?.drin) Object.assign(e, { runde: null }); else { e.zeit = runde.zeit(); atmo.stelleUhr(e.zeit); } }      // Laden hat gedauert: Flugzeit 0 ist jetzt
-  flug = { z, atmo, e, drache, start: { x: sx, z: sz }, hMax: z.p.y, vario: 0, akku: 0, nachladen: 0, seilNr: 0, gelandet: false, wind: { x: 0, z: 0 }, sonneZeit: 0, anzeigeNr: 0, landeplatz: naechsterLandeplatz(sp) };
+  flug = { z, atmo, e, drache, start: { x: sx, z: sz }, startText: freund ? `in der Luft neben ${freund.name}` : sp.name, startGebiet, hMax: z.p.y, vario: 0, akku: 0, nachladen: 0, seilNr: 0, gelandet: false, wind: { x: 0, z: 0 }, sonneZeit: 0, anzeigeNr: 0, landeplatz: naechsterLandeplatz(sp) };
   mitflieger3d.leeren();
   flug.raffer = 1; flug.plan = new Flugplan({ H, A: atmo, uhr0: e.zeit, start: { x: sp.welt.x, z: sp.welt.z, name: sp.name }, orte: ORTE_WELT() });
   flug.schrieb = new Flugschreiber({ pilot: "", schirm: S.d.name, ort: sp.name, tag: Date.UTC(...Object.values(tagVon(e))), sim: true, versatz: utcVersatz(...Object.values(tagVon(e)), e.zeit) }, e.zeit, (x, zz) => H.weltZuGeo(x, zz));
@@ -521,7 +542,7 @@ function fliegeDrache(dt) {
   f.nachladen -= dt; if (f.nachladen < 0) {      // bis 96 m/s schnell: öfter und voraus laden
     f.nachladen = 1; const w = q.tempo * 8, x = z.p.x + Math.sin(q.yaw) * w, zz = z.p.z + Math.cos(q.yaw) * w, zf = H.feinsteStufe(x, zz); leitungen.ladeUm(z.p.x, z.p.z, 4200); H.ladeUm(x, zz, 1300, zf); H.ladeUm(x, zz, 3000, Math.max(H.zMin, zf - 1)); f.vergessen = (f.vergessen || 0) + 1; if (f.vergessen % 30 === 0) H.vergiss(z.p.x, z.p.z); }
   f.tonZeit = (f.tonZeit || 0) - dt; if (f.tonZeit < 0) { f.tonZeit = 0.25; warneRand(z); const tl = f.atmo.teile(z.p, z.t), k = z.t < 1 ? 1 : 0.12; f.sigma = 0; f.wind.x += (tl.wind.x - f.wind.x) * k; f.wind.z += (tl.wind.z - f.wind.z) * k; if (hb > -400) f.bodenwind = f.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind; }
-  if (z.t > f.sonneZeit + 0.5) { f.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, ...Object.values(tagVon(f.e)), f.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); wandereSchnee(z.p, f.e); }
+  if (z.t > f.sonneZeit + 0.5) { f.sonneZeit = z.t; const s = sonneAn(z.p, f.e, f.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); wandereSchnee(z.p, f.e); }
   const E = D.ereignis; if (E.knall) { E.knall = false; ton.stoss(12); } if (E.nein) { notiz(DRACHE_NEIN[E.nein], 2); E.nein = null; }
   hudZeit -= dt; if (hudZeit < 0) { hudZeit = 0.1; anzeige(m, hb); $("dKraft").style.width = `${q.boost * 100}%`; $("dKraft").classList.toggle("leer", q.boost < 0.35); }
 }
@@ -749,7 +770,7 @@ function fliege(dt) {
       flug.sigma = tl.sigma; flug.wind.x += (tl.wind.x - flug.wind.x) * f; flug.wind.z += (tl.wind.z - flug.wind.z) * f;
       if (hb > -100) flug.bodenwind = flug.atmo.teile({ x: z.p.x, y: hb + 10, z: z.p.z }, z.t).wind;
     }
-    if (z.t > flug.sonneZeit + 0.5) { flug.sonneZeit = z.t; const s = sonnenstand(gebiet.ursprung.lat, gebiet.ursprung.lon, ...Object.values(tagVon(flug.e)), flug.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); wandereSchnee(z.p, flug.e); }   // die Sonne wandert mit; in Stufen von 15 s rückten alle Wolkenschatten ein paar Meter auf einmal
+    if (z.t > flug.sonneZeit + 0.5) { flug.sonneZeit = z.t; const s = sonneAn(z.p, flug.e, flug.e.zeit + z.t / 3600); himmel.setzeSonne(s.richtung, s.hoehe); wandereSchnee(z.p, flug.e); }   // die Sonne wandert mit; in Stufen von 15 s rückten alle Wolkenschatten ein paar Meter auf einmal
     hudZeit -= dt;
     if (hudZeit < 0) { hudZeit = 0.1; anzeige(m, hb); }
   }
@@ -883,14 +904,37 @@ function anzeige(m, hb) {
 }
 
 // ------------------------------------------------------------------ Mit Freunden fliegen
-let eigeneFelder = null;
-runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz, klar: (o, x, y, z) => wolken.klarBis(o, x, y, z), ort: () => startplaetze[+$("wStart").value].name,
+let eigeneFelder = null, orteWelt = null; const rundenkarte = new Rundenkarte({ H, runde: () => runde, touch: istTouch, wo: ortWort });
+/** „4 km nordöstlich von Hochries“: Lage nach dem nächsten bekannten Start- oder Landeplatz */
+function ortWort(p) {
+  let n = null, d = Infinity; for (const o of orteWelt ??= ORTE_WELT()) { const w = Math.hypot(o.x - p.x, o.z - p.z); if (w < d) { d = w; n = o; } } if (!n) return ""; const name = n.name.replace(/ \(.*/, "");
+  const wohin = ["nördlich", "nordöstlich", "östlich", "südöstlich", "südlich", "südwestlich", "westlich", "nordwestlich"][Math.round((Math.atan2(p.x - n.x, n.z - p.z) * 180 / Math.PI + 360) / 45) % 8];
+  return d < 800 ? `bei ${name}` : `${d < 9500 ? (d / 1000).toFixed(1).replace(".", ",") : Math.round(d / 1000)} km ${wohin} von ${name}`;
+}
+/** Wetter für „Heute startbar“ auf der 3D-Karte: an(p) → Wind am Startplatz p (m/s, aus der vorgerechneten Tafel) und Höhenwind dort { grad, kmh }, von – bis = wann man dort starten kann.
+ *  Es gilt das Wetter des Menüs oder der Runde zur eingestellten Uhrzeit. null = noch nicht bekannt (echtes Wetter lädt noch) */
+let windtafel = null, windtafelDa = null;
+const holeWindtafel = () => windtafelDa ??= Promise.all([abruf("kacheln/uebersicht/startwind.json", "json"), abruf("kacheln/uebersicht/startwind.bin", "arrayBuffer")]).then(([k, b]) => { if (k && b) { windtafel = new Startwindtafel(k, b); karte.windNeu(); } }).catch((e) => { console.warn("Windtafel:", e.message); setTimeout(() => { windtafelDa = null; }, 60000); });      // fehlt sie ganz, zählt nur der Höhenwind
+function startwetter() {
+  const e = leseMenue(), r = !!runde?.drin, E = e.datum ? (echtes.datum === e.datum ? echtes.E : null) : null; holeWindtafel(); if (e.datum && !E?.S.L.length) return null;
+  const passend = !e.datum && !r && e.windaus === $("wRichtung").options[0].value, bezug = e.bezug ?? startplaetze[e.start].hoehe ?? 1500, mez = (h) => h - (e.monat > 2 && e.monat < 10 ? 1 : 0);
+  const hoch = (p, h) => (E ? E.windAn(p.lat, p.lon, p.hoehe, h) : passend ? { grad: p.richtung, kmh: e.wind } : aufHoehe(e.richtung, e.wind, bezug, p.hoehe));
+  const am = (p, h) => { const P = windtafel?.platz(p.gebiet, p.name), o = hoch(p, h); if (!o) return null; return { hoch: o, wind: P ? startwind(P, { monat: e.monat, mez: mez(h), grad: o.grad, kmh: o.kmh, waerme: E ? 1 : e.thermik }) : { x: -Math.sin(o.grad * Math.PI / 180) * o.kmh / 3.6, z: Math.cos(o.grad * Math.PI / 180) * o.kmh / 3.6 }, tafel: !!P }; };
+  return { uhr: uhr(e.zeit), runde: r, echt: !!E, passend, grad: e.richtung, kmh: e.wind, key: [e.datum || `${e.monat}|${e.richtung}|${e.wind}|${e.thermik}|${bezug}|${passend}`, e.zeit, E?.S.L.length, !!windtafel].join("|"),
+    // für die Windpfeile über der Insel: Wind in der Höhe y (freie Luft) und wie weit der Talwind gerade aufgewacht ist (Tagesgang am gewählten Start, gilt als Schätzung für alle Täler)
+    hochAn: (lat, lon, y) => (E ? E.windAn(lat, lon, y, e.zeit, true) : aufHoehe(e.richtung, e.wind, bezug, y)), tal: berichtTag?.stand(e.zeit).talwind ?? 0.5,
+    an(p) { const w = am(p, e.zeit); if (w) w.gut = startbar(w.wind, p.richtung); return w; },
+    zeiten(p) { const L = []; for (let h = 8; h <= 19.5; h += 0.5) { const w = am(p, h); if (w && startbar(w.wind, p.richtung) === 2) { const l = L.at(-1); if (l && l[1] === h - 0.5) l[1] = h; else L.push([h, h]); } } return L.filter((l) => l[1] > l[0]).map((l) => l.map(uhr)); } };
+}
+runde = new Runde({ gebiet: GEBIET, gebiete: GEBIETE, H, touch: istTouch, notiz, klar: (o, x, y, z) => wolken.klarBis(o, x, y, z), ort: () => startplaetze[+$("wStart").value].name, wo: ortWort, zeigeKarte: () => karte.oeffne(),
   holeWetter, wetter: () => { const e = leseMenue(); return { vorhersage: !!e.datum && vorhersagetag(e), datum: e.datum, monat: e.monat, zeit: e.zeit, wind: e.wind, thermik: e.thermik, labil: e.labil, windaus: e.windaus === "auto" ? "auto" : +e.windaus, windgrad: e.richtung, hoehe: startplaetze[e.start].hoehe ?? 1500 }; },
   waehleGebiet: (g) => { $("wGebiet").value = g; $("wGebiet").dispatchEvent(new Event("change")); }, stellen: (L) => { flug?.e.runde && flug.atmo.nimmStellen(L); vorschau.atmo?.nimmStellen(L); },
   wechsle: (drin) => {                                              // Wetterfelder zeigen die Runde und sind so lange fest
     document.body.classList.toggle("runde", drin); if (drin && !eigeneFelder) eigeneFelder = WETTERFELDER.map((id) => $(id).value);
     if (drin) { const W = runde.wetter; $("wArt").value = W.datum ? Object.keys(TAGE).find((k) => W.datum === inTagen(TAGE[k])) ?? "echt" : "selbst"; if (W.datum && $("wArt").value === "echt") $("wTag").value = W.datum; $("wMonat").value = W.monat; begrenzeZeit(W.monat); $("wZeit").value = W.zeit; $("wRichtung").value = W.windaus === "auto" ? "auto" : W.windaus; $("wWind").value = W.wind; $("wThermik").value = W.thermik; $("wLabil").value = [0, 0.5, 1, 2].reduce((a, b) => (Math.abs(b - (W.labil || 0)) < Math.abs(a - (W.labil || 0)) ? b : a)); $("wPiloten").value = 0; }
-    else if (eigeneFelder) { WETTERFELDER.forEach((id, i) => { $(id).value = eigeneFelder[i]; }); eigeneFelder = null; if (flug?.e.runde) { flug.e.runde = null; if (flug.schwarm) flug.schwarm.anzahl = Math.max(6, flug.schwarm.alle.length); if (flug.auto) $("kRaffer").hidden = false; } }
+    if (drin) { const g = JSON.parse(sessionStorage.getItem("gleitschirm.rundenstart") || "null"); if (g?.id === runde.fassung.id && g.gebiet !== startGebiet && g.gebiet in GEBIETE) nimmStartGebiet(g.gebiet); }      // Seite neu geladen: wieder das selbst gewählte Startgebiet
+    else if (startGebiet !== GEBIET) { localStorage.setItem("gleitschirm.gebiet", startGebiet); const u = new URL(location.href); if (u.searchParams.has("gebiet")) { u.searchParams.set("gebiet", startGebiet); history.replaceState(history.state, "", u); } }
+    if (!drin && eigeneFelder) { WETTERFELDER.forEach((id, i) => { $(id).value = eigeneFelder[i]; }); eigeneFelder = null; if (flug?.e.runde) { flug.e.runde = null; if (flug.schwarm) flug.schwarm.anzahl = Math.max(6, flug.schwarm.alle.length); if (flug.auto) $("kRaffer").hidden = false; } }
     for (const o of $("wSchirm").options) if (DRACHEN[o.value]) o.disabled = drin; if (drin && DRACHEN[$("wSchirm").value]) { $("wSchirm").value = meinSchirm; zeigeSchirm(); notizMenue(`In einer Runde fliegen alle mit dem Gleitschirm, du mit dem ${SCHIRME[meinSchirm].name}.`, 7); }
     zeigeWetterfelder(); for (const id of WETTERFELDER) $(id).disabled = drin; vorschau.key = ""; berichtKey = ""; if (!flug) briefing();
   } });

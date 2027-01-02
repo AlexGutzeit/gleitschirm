@@ -1,0 +1,25 @@
+// zittern.mjs – zittert das Bild weit weg vom Nullpunkt der Welt? In einer Runde rechnen alle mit dem Nullpunkt des Gebiets, in dem sie eröffnet wurde; wer 450 km weiter startet, hat Koordinaten, die 32-Bit-Zahlen nur noch auf 3 cm genau halten.
+// Derselbe Blick am selben Ort, einmal in der Welt des eigenen Gebiets (Nullpunkt daneben), einmal in einer fernen: Die Kamera rückt in Schritten von 1 cm zur Seite; gemessen wird, wie ungleichmäßig sich das Bild dabei ändert (zweite Differenz).
+// Aufruf: node test/zittern.mjs <Bildordner> [Welten=ennstal,koessen,tessin] [Breite,Länge=47.6899,14.1357] [Stufe=hoch]
+import { chromium } from "playwright"; import fs from "node:fs";
+const [aus = "bilder-test", welten = "ennstal,koessen,tessin", ort = "", stufe = "hoch"] = process.argv.slice(2), WEB = process.env.WEB || "http://127.0.0.1:8765/"; fs.mkdirSync(aus, { recursive: true });
+const S0 = JSON.parse(fs.readFileSync(new URL("../werkzeug/gebiete/ennstal.json", import.meta.url))).startplaetze[0], [lat, lon] = ort ? ort.split(",").map(Number) : [S0.lat, S0.lon];
+const browser = await chromium.launch({ args: ["--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-gpu"] }); let erst = null, schlecht = 0;
+for (const w of welten.split(",")) {
+  const s = await (await browser.newContext({ viewport: { width: 1000, height: 600 } })).newPage(); await s.goto(`${WEB}?test&gebiet=${w}&grafik=${stufe}`); await s.waitForFunction(() => window.__sim && !document.getElementById("losfliegen").disabled, null, { timeout: 180000 });
+  await s.click("#zuschauen"); await s.waitForFunction(() => window.__sim?.flug && document.getElementById("laden").hidden, null, { timeout: 180000 });
+  const weit = await s.evaluate(async ([lat, lon]) => { const S = window.__sim, q = S.H.geoZuWelt(lat, lon), z = S.flug.z; await S.H.ladeUm(q.x, q.z, 3000, 13); z.p.x = q.x; z.p.z = q.z; z.p.y = S.H.hoehe(q.x, q.z) + 500; return Math.hypot(q.x, q.z) / 1000; }, [lat, lon]);
+  await s.waitForTimeout(25000); await s.evaluate(async ([lat, lon]) => { const S = window.__sim, q = S.H.geoZuWelt(lat, lon), z = S.flug.z; z.p.x = q.x; z.p.z = q.z; z.p.y = S.H.hoehe(q.x, q.z) + 40; }, [lat, lon]); await s.waitForTimeout(600);
+  const M = await s.evaluate(async () => {
+    const S = window.__sim, N = S.nachbild, alt = N.zeichne.bind(N); let ruf = null; N.zeichne = (sz, k) => { alt(sz, k); ruf = [sz, k]; }; for (let i = 0; i < 100 && !ruf; i++) await new Promise((r) => setTimeout(r, 50)); if (!ruf) return null; S.pause(true); for (let e = document.getElementById("pMenue"); e && e !== document.body; e = e.parentElement) if (e.parentElement === document.body) e.style.display = "none";
+    const [sz, k] = ruf, gl = S.renderer.getContext(), b = gl.drawingBufferWidth, h = gl.drawingBufferHeight, B = [], z = S.flug.z.p; k.position.set(z.x + 2, z.y + 4, z.z + 14); k.up.set(0, 1, 0); k.lookAt(z.x - 3, z.y + 1, z.z); k.updateMatrixWorld(true); const p0 = k.position.clone(),      // fester Blick nach Norden, der Schirm im Bild
+      rechts = p0.clone().set(1, 0, 0).applyQuaternion(k.quaternion);
+    for (let i = 0; i < 14; i++) { k.position.copy(p0).addScaledVector(rechts, i * 0.01); k.updateMatrixWorld(true); alt(sz, k); const P = new Uint8Array(b * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, b, h, gl.RGBA, gl.UNSIGNED_BYTE, P); B.push(P); }
+    let d1 = 0, d2 = 0, hell = 0, n = 0, gr = 0; const J = [], W = new Float32Array(b * h); for (let i = 1; i < B.length - 1; i++) { let e = 0; for (let q = 1; q < b * h * 4; q += 4) { const a = B[i - 1][q], c = B[i][q], d = B[i + 1][q], z = Math.abs(a - 2 * c + d); d1 += Math.abs(c - a); d2 += z; e += z; W[q >> 2] = Math.max(W[q >> 2], z); hell += c; if (z > 24) gr++; n++; } J.push(+(e / (b * h)).toFixed(3)); }
+    const c = document.createElement("canvas"); c.width = b; c.height = h; const x = c.getContext("2d"), I = x.createImageData(b, h); for (let j = 0; j < h; j++) for (let i = 0; i < b; i++) { const o = ((h - 1 - j) * b + i) * 4, v = Math.min(255, W[j * b + i] * 8); I.data[o] = v; I.data[o + 1] = B[0][(j * b + i) * 4 + 1] >> 1; I.data[o + 2] = B[0][(j * b + i) * 4 + 1] >> 1; I.data[o + 3] = 255; } x.putImageData(I, 0, 0);      // rot: wo das Bild springt
+    return { bild: c.toDataURL("image/png").split(",")[1], schritt: d1 / n, ruck: d2 / n, hell: hell / n, grob: gr / n * 1e4, J, fps: S.fps };
+  });
+  await s.screenshot({ path: `${aus}/zittern-${w}.png` }); if (!M) { console.log(w, "kein Bild"); schlecht++; continue; } fs.writeFileSync(`${aus}/sprung-${w}.png`, Buffer.from(M.bild, "base64")); erst ??= M; const f = M.ruck / Math.max(1e-6, erst.ruck); if (f > 1.5) schlecht++;
+  console.log(`${w.padEnd(14)} ${weit.toFixed(0).padStart(4)} km vom Nullpunkt   Änderung je cm ${M.schritt.toFixed(3)}   ungleichmäßig ${M.ruck.toFixed(3)} (× ${f.toFixed(2)})   Punkte mit Sprung ${M.grob.toFixed(1)} von 10000   mittlere Helligkeit ${M.hell.toFixed(0)}   ${M.J.join(" ")}`); await s.context().close();
+}
+await browser.close(); console.log(schlecht ? "FEHLER: weit draußen zittert das Bild" : "alles gut"); process.exit(schlecht ? 1 : 0);

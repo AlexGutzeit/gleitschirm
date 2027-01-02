@@ -1,5 +1,5 @@
-// wetterbericht.js – Tagesverlauf und Höhenwind fürs Startmenü, aus derselben Rechnung wie die Luft im Flug (kern/luft/schichtung.js).
-// Links: nutzbare Höhe je Uhrzeit, gefärbt nach dem erwarteten Steigen, Wolken auf der Basis. Rechts: Wind je Höhe zur gewählten Zeit.
+// wetterbericht.js – Tagesverlauf fürs Startmenü, aus derselben Rechnung wie die Luft im Flug (kern/luft/schichtung.js).
+// Nutzbare Höhe je Uhrzeit, gefärbt nach dem erwarteten Steigen, Wolken auf der Basis. Den Wind je Höhe zeichnet windprofil.js.
 import { steigwert, kennzeiten, wolkenArt, hangluft } from "./kern/luft/schichtung.js";
 
 export { steigwert, kennzeiten, hangluft };
@@ -22,7 +22,7 @@ export function zeichneTag(leinwand, { tag, stunde, startHoehe }) {
   const dpr = Math.min(2.5, devicePixelRatio || 1), B = leinwand.clientWidth || 560, Hh = leinwand.clientHeight || 170;
   if (leinwand.width !== Math.round(B * dpr)) { leinwand.width = Math.round(B * dpr); leinwand.height = Math.round(Hh * dpr); }
   const g = leinwand.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, B, Hh);
-  const L = 40, R = 92, O = 10, U = 20, w = B - L - R, h = Hh - O - U, von = 8, bis = 20;
+  const L = 40, R = 14, O = 10, U = 20, w = B - L - R, h = Hh - O - U, von = 8, bis = 20;
   let oben = 0; const reihe = []; for (let s = von; s <= bis + 0.01; s += 0.5) { const st = tag.stand(s); reihe.push(st); oben = Math.max(oben, st.zi, st.lcl < st.zi + 250 ? st.lcl + 350 : 0); }
   const h0 = Math.floor(tag.zb / 500) * 500, h1 = Math.max(startHoehe + 700, Math.ceil((oben + 100) / 500) * 500), X = (s) => L + (s - von) / (bis - von) * w, Y = (z) => O + h - (z - h0) / (h1 - h0) * h;
   g.font = "10px system-ui, sans-serif"; g.textBaseline = "middle";
@@ -42,14 +42,6 @@ export function zeichneTag(leinwand, { tag, stunde, startHoehe }) {
   // Uhrzeiten und gewählte Zeit
   g.textAlign = "center"; for (let s = von; s <= bis; s += 2) { g.fillStyle = "rgba(255,255,255,.65)"; g.fillText(s, X(s), Hh - 8); }
   g.fillStyle = "#fff"; g.fillRect(X(stunde) - 1, O, 2, h);
-  // Höhenwind zur gewählten Zeit
-  const wx = L + w + 24; g.textAlign = "left"; g.strokeStyle = "#fff"; g.lineWidth = 1.5;
-  const ziJetzt = tag.stand(stunde).zi;
-  for (let z = Math.ceil((h0 + 300) / 500) * 500; z <= h1 - 50; z += h1 - h0 > 3200 ? 1000 : 500) {
-    const v = tag.hoehenwind(z, ziJetzt, stunde), y = Y(z), a = Math.atan2(v.z, v.x), l = 8; if (y < O + 6) continue;
-    if (v.U > 0.3) { const dx = Math.cos(a) * l, dy = Math.sin(a) * l; g.beginPath(); g.moveTo(wx - dx, y - dy); g.lineTo(wx + dx, y + dy); g.lineTo(wx + dx - 5 * Math.cos(a - 0.5), y + dy - 5 * Math.sin(a - 0.5)); g.moveTo(wx + dx, y + dy); g.lineTo(wx + dx - 5 * Math.cos(a + 0.5), y + dy - 5 * Math.sin(a + 0.5)); g.stroke(); }
-    g.fillStyle = "rgba(255,255,255,.85)"; g.fillText(`${Math.round(v.U * 3.6)} km/h`, wx + 14, y);
-  }
 }
 
 // 0 keine, 1 erste flache Quellwolken (nur die stärksten Bärte schießen bis zum Kondensationsniveau durch), 2 Quellwolken.

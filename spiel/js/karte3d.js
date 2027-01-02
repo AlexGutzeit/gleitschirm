@@ -5,6 +5,7 @@
 // ({ art, rand(), beiOeffnen(), bild(dt, jetzt), tippe(px, py, schild) → true, wenn erledigt, beiSchliessen() }) und legen ihre Tafeln über das Bild.
 import * as THREE from "../vendor/three.module.js";
 import { Insel } from "./welt/insel.js";
+import { Inselwind, WINDFARBEN, windfarbe } from "./welt/inselwind.js";
 import { Fluglinien } from "./welt/fluglinien.js";
 import { abruf } from "./welt/abruf.js";
 import { KartenSuche } from "./kartensuche.js";
@@ -41,7 +42,63 @@ export class Karte3D {
     // Was schon auf dem Gerät liegt, ist umrandet (Alex, 30.12.2026); der Schalter gilt auch für die Karte im Flug
     try { this.geladenAn = localStorage.getItem("gleitschirm.karteGeladen") !== "0"; } catch { this.geladenAn = true; } const gk = q("#kGeladen"); gk.setAttribute("aria-pressed", this.geladenAn);
     gk.onclick = () => { this.geladenAn = !this.geladenAn; gk.setAttribute("aria-pressed", this.geladenAn); try { localStorage.setItem("gleitschirm.karteGeladen", this.geladenAn ? "1" : "0"); } catch { /* privates Fenster */ } this.zeigeGeladen(); if (this.geladenAn) this.wort("Umrandet: schon auf diesem Gerät, dort fliegst du ohne neue Daten und auch ohne Netz"); };
-    this.bindeEingabe(); this.suche = new KartenSuche(this);
+    this.bindeWind(); this.bindeEingabe(); this.suche = new KartenSuche(this);
+  }
+  // ---- Filter für Startplätze (Alex, 02.01.2027): „Heute startbar“ = der Wind, der am Platz selbst anliegt (Hang-, Tal- und Höhenwind aus der
+  // vorgerechneten Tafel), passt zur eingestellten Uhrzeit; dazu frei wählbar, wohin der Startplatz schaut. Beides zusammen oder einzeln, aus = alle Plätze
+  get filterAn() { return this.heute || this.richt.size > 0; }
+  passt(p) { if (this.richt.size && !this.richt.has(Math.round(p.richtung / 45) % 8)) return false; if (!this.heute) return true; const w = this.windBei(p); return !w || w.gut === 2; }
+  windBei(p) { const T = this.startWetter; if (!T) return null; let w = T.merk.get(p); if (w === undefined) T.merk.set(p, w = T.an(p)); return w; }
+  /** Wetter des Menüs oder der Runde (haupt.js, startwetter); null, solange die Messwerte noch laden: holt schreibe() nach */
+  holeWind() { const w = this.w.wind?.() ?? null; this.wartetWind = !w; this.startWetter = !w ? null : this.startWetter?.key === w.key ? this.startWetter : { ...w, merk: new Map() }; return this.startWetter; }
+  /** die Tafel ist da oder das Wetter hat sich geändert */
+  windNeu() { if (!this.offen || !this.insel?.fertig) return; this.holeWind(); this.zeigeWind(); if (this.q("#kHoehe").value) this.zeigePfeile(); this.tOrdnen = 0; if (this.platz && !this.fund && !this.q("#platzkarte").hidden) this.zeigePlatz(this.gewaehlt); }
+  bindeWind() {
+    this.heute = false; this.richt = new Set(); const q = this.q, rose = q("#kRose"); ["N", "NO", "O", "SO", "S", "SW", "W", "NW"].forEach((t, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.nr = i; b.title = `Startplätze nach ${ROSE[i]}`; b.onclick = () => { if (!this.richt.delete(i)) this.richt.add(i); this.filterNeu(); }; rose.append(b); });
+    q("#kWind").onclick = () => { const zu = q("#windfilter").hidden; q("#windfilter").hidden = !zu; if (zu && !this.filterAn) this.heute = true; this.filterNeu(); };
+    q("#kHoehe").onchange = () => this.zeigePfeile(); q("#kHeute").onclick = () => { this.heute = !this.heute; this.filterNeu(); }; q("#kWindAlle").onclick = () => { this.heute = false; this.richt.clear(); q("#windfilter").hidden = true; this.filterNeu(); };
+  }
+  filterNeu() { this.zeigeWind(); this.tOrdnen = 0; }
+  // ---- Windpfeile über der Insel (Alex, 02.01.2027): aus, in den Tälern oder in einer Höhe
+  zeigePfeile() {
+    const q = this.q, h = q("#kHoehe").value, an = h !== "" && !this.aufsatz, L = q("#kPfeiltext"); q("#kHoehe").classList.toggle("an", h !== ""); this.zeigeWindinfo(null); if (!an) { this.pfeile?.setze(null, null); L.hidden = true; return; }
+    const w = this.holeWind(); this.pfeile ??= new Inselwind(this); this.pfeile.setze(h === "tal" ? "tal" : +h, w && { hoch: w.hochAn, tal: w.tal }); L.hidden = false;
+    L.textContent = !w ? "Das Wetter dieses Tages wird noch geholt …" : `${h === "tal" ? "Wind in den Tälern" : `Wind in ${h} m`}, ${w.uhr} Uhr${w.passend ? ` (Höhenwind ${ROSE[Math.round((((w.grad % 360) + 360) % 360) / 45) % 8]}, passend zum gewählten Start)` : ""}, km/h`;
+    if (!w) return; const s = document.createElement("span"), a = WINDFARBEN[0][0], b = WINDFARBEN.at(-1)[0], ort = (v) => `${((v - a) / (b - a) * 100).toFixed(1)}%`; s.className = "windskala"; s.style.backgroundImage = `linear-gradient(90deg, ${WINDFARBEN.map(([v, f]) => `${f} ${ort(v)}`).join(", ")})`;
+    for (const [v] of WINDFARBEN) { const i = document.createElement("i"); i.style.left = ort(v); i.textContent = v === b ? `${v}+` : v; s.append(i); }
+    const t = document.createElement("small"); t.textContent = this.w.touch ? "Pfeil gedrückt halten: Wind in allen Höhen" : "Maus auf einen Pfeil: Wind in allen Höhen"; L.append(s, t);
+  }
+  /** Wind in allen Höhen an einem Pfeil: Maus darauf oder Finger gedrückt halten (Alex, 02.01.2027). p: Eintrag aus Inselwind.liste oder null (weg damit) */
+  zeigeWindinfo(p) {
+    const e = this.q("#windinfo"); if (!p || !this.pfeile?.netz.visible) { e.hidden = true; this.windOrt = null; return; }
+    if (this.windOrt !== p) {
+      this.windOrt = p; const S = this.pfeile.schichten(p.x, p.z, p.k), o = this.insel.ortZuGeo(p.x, p.z), T = e.querySelector("tbody"); e.querySelector("b").textContent = this.w.ort?.(o.lat, o.lon) || "Wind nach Höhe"; T.textContent = "";
+      for (const s of S) {
+        const z = T.insertRow(), c = windfarbe(s.kmh).map(Math.round).join(), still = s.kmh < 2; z.classList.toggle("wahl", s.gewaehlt); z.insertCell().textContent = s.unten ? `${s.unten} ${s.hoehe} m` : `${s.hoehe} m`;
+        z.insertCell().innerHTML = still ? "" : `<svg viewBox="-12 -12 24 24" style="transform:rotate(${(s.grad + 180 + this.ist.g * 180 / Math.PI).toFixed(0)}deg)"><path d="M0 -11 L6 -2 L2.2 -2 L2.2 10 L-2.2 10 L-2.2 -2 L-6 -2 Z" fill="rgb(${c})"/></svg>`;
+        z.insertCell().textContent = still ? "still" : `${Math.round(s.kmh)} km/h`; z.insertCell().textContent = still ? "" : `aus ${["N", "NO", "O", "SO", "S", "SW", "W", "NW"][Math.round(s.grad / 45) % 8]}`;
+      }
+    }
+    e.hidden = false; const k = e.firstElementChild.nextElementSibling, b = k.offsetWidth, h = k.offsetHeight, links = p.sx + 30 + b > innerWidth - 8, x = this.w.touch ? klemme(p.sx - b / 2, 8, innerWidth - b - 8) : links ? p.sx - 30 - b : p.sx + 30, y = this.w.touch ? (p.sy - 44 - h > 50 ? p.sy - 44 - h : p.sy + 44) : klemme(p.sy - h / 2, 8, innerHeight - h - 8);
+    e.style.transform = `translate(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px)`; k.style.transform = `translate(${(Math.max(8, x) - p.sx).toFixed(1)}px, ${(y - p.sy).toFixed(1)}px)`;
+  }
+  /** Finger liegt still auf der Karte: nächster Pfeil, sonst die Stelle selbst */
+  haltePfeil(px, py) { const W = this.pfeile; if (!W?.netz.visible) return false; let p = W.unter(px, py); if (!p) { const o = this.treffer(px, py); if (!o) return false; p = { sx: px, sy: py, x: o.x, z: o.z, k: W.feldBei(o.x, o.z) }; } this.zeigeWindinfo(p); return true; }
+  zeigeWind() {
+    const q = this.q, I = this.insel, w = this.holeWind(), an = this.filterAn, R = [...this.richt].sort(), kurz = R.map((i) => ["N", "NO", "O", "SO", "S", "SW", "W", "NW"][i]).join(", "), name = (g) => ROSE[Math.round((((g % 360) + 360) % 360) / 45) % 8];
+    q("#kWind").setAttribute("aria-pressed", an); q("#kWind").textContent = !an ? "Startbar?" : this.heute ? `Heute startbar${kurz && `: ${kurz}`}` : `Startplätze ${kurz}`; q("#kWindAlle").hidden = !an; q("#kHeute").setAttribute("aria-pressed", this.heute);
+    for (const b of q("#kRose").children) b.setAttribute("aria-pressed", this.richt.has(+b.dataset.nr)); if (!I?.fertig) return;
+    const S = I.plaetze.filter((p) => p.art === "start"), n = S.filter((p) => this.passt(p)).length;
+    const ohne = this.heute && w ? S.filter((p) => !this.windBei(p)?.tafel).length : 0;      // Plätze ohne vorgerechneten Wind (Tafel fehlt oder noch nicht geladen)
+    q("#kWindText").textContent = !this.heute ? (R.length ? `${n} von ${S.length} Startplätzen schauen dorthin, egal wie der Wind steht.` : "Alle Startplätze sind zu sehen.")
+      : !w ? "Das Wetter dieses Tages wird noch geholt …" : `${n} von ${S.length} Startplätzen sind um ${w.uhr} Uhr startbar. ${w.passend ? "Der Höhenwind steht auf „passend zum Start“, er dreht sich also nach jedem Platz. Für einen festen Wind im Menü eine Richtung wählen." : `${ohne === S.length ? "Beurteilt nur nach dem Höhenwind" : "Gerechnet mit dem Wind am Platz selbst: Hang- und Talwind, dazu der Höhenwind"} ${w.echt ? "dieses Tages" : `${w.runde ? "der Runde" : "aus dem Menü"} (${w.kmh < 2 ? "fast still" : `${name(w.grad)}, ${Math.round(w.kmh)} km/h`})`}.${ohne === S.length ? " Hang- und Talwind am Platz fehlen hier noch." : ""}`}`;
+    for (const s of this.schilder) if (s.art === "gebiet") { const P = S.filter((p) => p.gebiet === s.id), m = P.filter((p) => this.passt(p)).length; s.zahl.textContent = an ? `${m} von ${P.length}` : `${P.length}`; s.e.classList.toggle("ohneWind", an && !m); s.b = s.e.offsetWidth; s.h = s.e.offsetHeight; }
+  }
+  /** Wind an einem Startplatz in Worten, für die Platzkarte */
+  windWorte(p) {
+    this.holeWind(); const T = this.startWetter, w = T && this.windBei(p); if (!w) return ""; const aus = (v) => (Math.atan2(-v.x, v.z) * 180 / Math.PI + 360) % 360, name = (g) => ROSE[Math.round((((g % 360) + 360) % 360) / 45) % 8];
+    const U = Math.hypot(w.wind.x, w.wind.z) * 3.6, rel = Math.abs(((aus(w.wind) - p.richtung + 540) % 360) - 180), Z = w.tafel ? T.zeiten(p) : [], hoch = T.passend ? "" : ` · Höhenwind ${w.hoch.kmh < 3 ? "fast null" : `aus ${name(w.hoch.grad)}, ${Math.round(w.hoch.kmh)} km/h`}`;
+    return (w.tafel ? ` · um ${T.uhr} Uhr am Start ${U < 2 ? "fast windstill" : `${Math.round(U)} km/h aus ${name(aus(w.wind))}, ${rel < 35 ? "von vorn" : rel < 80 ? "schräg von vorn" : rel < 125 ? "von der Seite" : "von hinten"}${U > 28 ? ", stark" : ""}`}` : "") + hoch + (w.tafel ? (Z.length ? ` · startbar ${Z.slice(0, 2).map(([a, b]) => `${a}–${b}`).join(" und ")} Uhr` : " · heute nicht gut startbar") : "");
   }
 
   wort(t) { const h = this.q("#kartenwort"); h.textContent = t; h.hidden = !t; h.style.bottom = ""; clearTimeout(this.tWort); if (t) { this.q("#karteHinweis").hidden = true; this.tWort = setTimeout(() => { h.hidden = true; }, 5000); } }
@@ -58,7 +115,7 @@ export class Karte3D {
     }
     if (this.aufsatz !== aufsatz) return;
     if (!this.offen || !this.insel) return;                                     // inzwischen wieder zu
-    this.zeigeGeladen(); const t = this.w.tag(); this.insel.setzeTag(t.sonne, t.schnee, t.gruen);
+    this.zeigeGeladen(); this.q("#kMit").hidden = true; if (!aufsatz) { this.w.begleiter?.beiOeffnen(); this.zeigeWind(); } this.zeigePfeile(); const t = this.w.tag(); this.insel.setzeTag(t.sonne, t.schnee, t.gruen);
     if (aufsatz) { this.zeigePlatz(-1); this.q("#karteLaden").hidden = true; aufsatz.beiOeffnen(); return; }
     this.zeigePlatz(this.insel.plaetze.findIndex((p) => p.art === "start" && p.gebiet === this.w.gebiet && p.nr === this.w.start())); this.q("#platzkarte").hidden = true;
     this.ganz(true); this.q("#karteLaden").hidden = true; this.q("#karteHinweis").hidden = false; setTimeout(() => { this.q("#karteHinweis").hidden = true; }, 9000);
@@ -71,7 +128,7 @@ export class Karte3D {
   }
   schliesse() { if (!this.offen) return; this.offen = false; this.aufsatz?.beiSchliessen?.(); this.aufsatz = null; this.linien?.leere(); for (const id of [...this.marken.keys()]) this.nimmMarke(id); this.feld.hidden = true; document.body.classList.remove("inKarte"); this.finger.clear(); this.tasten.clear(); this.fund = null; this.suche.leere(); }
   /** Speicher freigeben (Flug beginnt) */
-  entferne() { this.schliesse(); this.ladeNr = (this.ladeNr || 0) + 1; this.ladet = null; this.insel?.entferne(); this.insel = null; this.linien = null; this.q("#schilder").textContent = ""; this.schilder = []; }
+  entferne() { this.schliesse(); this.ladeNr = (this.ladeNr || 0) + 1; this.ladet = null; this.pfeile?.entferne(); this.pfeile = null; this.insel?.entferne(); this.insel = null; this.linien = null; this.q("#schilder").textContent = ""; this.schilder = []; }
 
   // ---- Kamera
   /** ganze Insel ins Bild; mitFahrt: von weiter weg heranschweben */
@@ -132,21 +189,22 @@ export class Karte3D {
   bindeEingabe() {
     // start: Auflagepunkt, solange es noch ein Tipp sein kann. Ein Daumen wackelt beim Tippen mehrere Pixel und bleibt gern etwas liegen; bis 29.12.2026 zählte
     // der Weg aller Bewegungen zusammen (8 Pixel), da wurde am Handy fast jeder Tipp zum Drehen. Jetzt zählt der Abstand vom Auflagepunkt
-    const f = this.q("#karteFang"); let start = null, paar = null; const SPIEL = { mouse: 5, pen: 9 };
+    const f = this.q("#karteFang"); let start = null, paar = null, halt = 0, lang = false; const SPIEL = { mouse: 5, pen: 9 };
     const mitte = () => { const [a, b] = [...this.finger.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), w: Math.atan2(b.y - a.y, b.x - a.x) }; };
     f.addEventListener("contextmenu", (e) => e.preventDefault());
     f.addEventListener("pointerdown", (e) => { if (!this.insel) return; f.setPointerCapture(e.pointerId); this.finger.set(e.pointerId, { x: e.clientX, y: e.clientY, knopf: e.button, um: e.shiftKey || e.ctrlKey });
-      if (this.finger.size === 1) { start = { x: e.clientX, y: e.clientY, t: e.timeStamp }; } else { start = null; paar = this.finger.size === 2 ? mitte() : null; } this.q("#karteHinweis").hidden = true; });
+      clearTimeout(halt); lang = false; this.zeigeWindinfo(null);
+      if (this.finger.size === 1) { start = { x: e.clientX, y: e.clientY, t: e.timeStamp }; if (e.pointerType !== "mouse") halt = setTimeout(() => { if (start && this.finger.size === 1 && this.haltePfeil(start.x, start.y)) { lang = true; start = null; } }, 420); } else { start = null; paar = this.finger.size === 2 ? mitte() : null; } this.q("#karteHinweis").hidden = true; });
     f.addEventListener("pointermove", (e) => {
       const p = this.finger.get(e.pointerId); if (!p) { if (this.insel && e.pointerType === "mouse") this.schwebe(e.clientX, e.clientY); return; }
-      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (lang) { if (Math.hypot(dx, dy) > 0) this.haltePfeil(p.x, p.y); return; }      // gedrückt gehalten: der Finger fährt von Pfeil zu Pfeil, die Karte bleibt stehen
       if (this.finger.size === 1) { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > (SPIEL[e.pointerType] ?? 15)) start = null; if (!start) { if (p.knopf > 0 || p.um) this.schiebe(dx, dy); else this.drehe(dx, dy); } }
       else if (this.finger.size === 2 && paar) {
         const m = mitte(); this.schiebe(m.x - paar.x, m.y - paar.y); if (paar.d > 20 && m.d > 20) this.zoome(paar.d / m.d, m.x, m.y);
         const w = Math.atan2(Math.sin(m.w - paar.w), Math.cos(m.w - paar.w)); this.soll.g += w; paar = m;
       }
     });
-    const los = (e) => { if (!this.finger.delete(e.pointerId)) return; if (start && e.type === "pointerup" && e.button <= 0 && e.timeStamp - start.t < 3000) this.tippe(start.x, start.y); start = null; paar = this.finger.size === 2 ? mitte() : null; };
+    const los = (e) => { if (!this.finger.delete(e.pointerId)) return; clearTimeout(halt); lang = false; if (start && e.type === "pointerup" && e.button <= 0 && e.timeStamp - start.t < 3000) this.tippe(start.x, start.y); start = null; paar = this.finger.size === 2 ? mitte() : null; };
     f.addEventListener("pointerup", los); f.addEventListener("pointercancel", los);
     f.addEventListener("wheel", (e) => { e.preventDefault(); if (this.insel) this.zoome(Math.exp(klemme(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * 0.0016), e.clientX, e.clientY); }, { passive: false });
     f.addEventListener("dblclick", (e) => { if (!this.insel) return; const p = this.treffer(e.clientX, e.clientY); if (p) this.fliegeZu(p.x, p.z, Math.max(NAH, this.soll.a * 0.4)); });
@@ -170,9 +228,9 @@ export class Karte3D {
     }
     return best === -1 ? null : best;
   }
-  schwebe(px, py) { const s = this.unter(px, py), n = s?.nr ?? -1; this.q("#karteFang").style.cursor = s ? "pointer" : "grab"; this.ueber = n; }
+  schwebe(px, py) { const s = this.unter(px, py), n = s?.nr ?? -1; this.q("#karteFang").style.cursor = s ? "pointer" : "grab"; this.ueber = n; if (this.pfeile) this.zeigeWindinfo(s ? null : this.pfeile.unter(px, py)); }
   tippe(px, py) {
-    const s = this.unter(px, py); if (this.aufsatz?.tippe?.(px, py, s)) return; if (!s) return;
+    const s = this.unter(px, py); if (this.aufsatz?.tippe?.(px, py, s)) return; if (!this.aufsatz && this.w.begleiter?.tippe(this, px, py)) return; if (!s) return;
     if (s.art === "gebiet") { this.fliegeZu(s.x, s.z, s.weit / this.schmal, 0.62); return; }
     this.geheZu(s.nr);
   }
@@ -201,13 +259,13 @@ export class Karte3D {
     this.q("#platzName").textContent = p.name; this.q("#platzkarte").classList.toggle("lande", p.art === "lande");
     const istWahl = p.art === "start" && p.gebiet === this.w.gebiet && p.nr === this.w.start();
     this.q("#platzText").textContent = p.art === "lande" ? `Landeplatz · ${p.hoehe} m · ${p.gebietName}`
-      : `Startplatz · ${p.hoehe} m · Startrichtung ${ROSE[Math.round(p.richtung / 45) % 8]} · ${p.gebietName}` + (nah && nah.d < 25000 ? ` · nächste Landung ${nah.l.name}, ${z(nah.d / 1000, 1)} km, ${Math.round((p.hoehe - nah.l.hoehe) / 10) * 10} m tiefer` : "");
+      : `Startplatz · ${p.hoehe} m · Startrichtung ${ROSE[Math.round(p.richtung / 45) % 8]}${this.windWorte(p)} · ${p.gebietName}` + (nah && nah.d < 25000 ? ` · nächste Landung ${nah.l.name}, ${z(nah.d / 1000, 1)} km, ${Math.round((p.hoehe - nah.l.hoehe) / 10) * 10} m tiefer` : "");
     this.q("#kStarten").hidden = p.art !== "start"; this.q("#kStarten").textContent = istWahl ? "Ist gewählt" : "Hier starten";
   }
   /** Fund der Suche, der kein Platz ist (Ort, Berg, See …): unten, was es ist und wo der nächste Startplatz liegt */
   zeigeFund(name, text, x, z) {
-    const I = this.insel, nah = I.plaetze.map((p, nr) => ({ p, nr, d: p.art === "start" ? Math.hypot(p.x - x, p.z - z) : 1e9 })).sort((a, b) => a.d - b.d)[0]; this.fund = { start: nah.nr };
-    this.q("#platzkarte").hidden = false; this.q("#platzkarte").classList.add("lande"); this.q("#platzName").textContent = name; this.q("#platzText").textContent = `${text} · nächster Startplatz ${nah.p.name}, ${(nah.d / 1000).toFixed(nah.d < 20000 ? 1 : 0).replace(".", ",")} km`;
+    const I = this.insel, nah = I.plaetze.map((p, nr) => ({ p, nr, d: p.art === "start" && this.passt(p) ? Math.hypot(p.x - x, p.z - z) : 1e9 })).sort((a, b) => a.d - b.d)[0]; this.fund = { start: nah.nr };
+    this.q("#platzkarte").hidden = false; this.q("#platzkarte").classList.add("lande"); this.q("#platzName").textContent = name; this.q("#platzText").textContent = `${text} · nächster ${this.filterAn ? "passender " : ""}Startplatz ${nah.p.name}, ${(nah.d / 1000).toFixed(nah.d < 20000 ? 1 : 0).replace(".", ",")} km`;
     this.q("#kStarten").hidden = false; this.q("#kStarten").textContent = "Zum Startplatz";
   }
   uebernimm() { const p = this.platz; if (p?.art !== "start") return; this.schliesse(); this.w.nimm(p.gebiet, p.nr); }
@@ -221,7 +279,7 @@ export class Karte3D {
       const n = P.filter((p) => p.art === "start").length, weit = klemme(Math.hypot(x1 - x0, z1 - z0) * 1.35 + 22000, 38000, 1.45e5);      // höchstens so weit weg, dass die Startplätze schon stehen (stufeFahnen)
       neu("", "gebiet", x, z, I.hoehe(x, z), { weit, id: g.id, name: g.name }); const s = this.schilder.at(-1), e = document.createElement("small");
       for (const [art, text] of [["lang", g.name], ["kurz", g.kurz ?? g.name]]) s.e.append(Object.assign(document.createElement("b"), { className: art, textContent: text }));      // hochkant am Handy gilt der kurze Name (stil.css)
-      e.textContent = n; e.append(Object.assign(document.createElement("i"), { textContent: n === 1 ? " Startplatz" : " Startplätze" })); s.e.append(e); s.b = s.e.offsetWidth; s.h = s.e.offsetHeight;
+      e.append(s.zahl = document.createTextNode(`${n}`)); e.append(Object.assign(document.createElement("i"), { textContent: n === 1 ? " Startplatz" : " Startplätze" })); s.e.append(e); s.b = s.e.offsetWidth; s.h = s.e.offsetHeight;
       this.zonen.set(g.id, { x, z, k: 0 });
     }
     I.plaetze.forEach((p, nr) => neu(p.name, p.art, p.x, p.z, p.y, { p, nr }));
@@ -232,7 +290,7 @@ export class Karte3D {
   stufeFahnen() {
     const o = this.kam.position, a = this.ist.a, e = a * this.schmal, start = 1 - glatt(1.5e5, 1.75e5, e), lande = this.aufsatz ? 1 - glatt(7.2e4, 9e4, e) : this.landeAn ? start : 0, fern = (x, z) => 1 - glatt(1.35 * a, 1.6 * a, Math.hypot(o.x - x, o.y, o.z - z));
     for (const g of this.zonen.values()) g.k = start * fern(g.x, g.z);
-    this.insel.groessen((p, nr) => p.k = nr === this.gewaehlt ? 1 : (p.art === "start" ? start : lande) * fern(p.x, p.z));
+    this.insel.groessen((p, nr) => p.k = nr === this.gewaehlt ? 1 : (p.art === "start" ? (this.aufsatz || this.passt(p) ? start : 0) : lande) * fern(p.x, p.z));
   }
   sichtbar(s) {                                                                 // steht ein Berg davor?
     const I = this.insel, u = I.u.ueb.value, o = this.kam.position, y = s.y * u + 250; for (let i = 1; i < 40; i++) { const t = i / 40 * 0.985, x = s.x + (o.x - s.x) * t, z = s.z + (o.z - s.z) * t, h = y + (o.y - I.gruppe.position.y - y) * t; if (h > 4200 * u) return true; if (h < I.hoehe(x, z) * u && Math.hypot(x, z) < I.randBei(x, z)) return false; } return true;
@@ -274,10 +332,10 @@ export class Karte3D {
   }
 
   zeichne(dt, jetzt) {
-    if (!this.insel?.fertig || !this.q("#karteLaden").hidden) return; this.uhr += dt; if (jetzt > (this.tGeladen || 0)) { this.tGeladen = jetzt + 3000; this.zeigeGeladen(); } this.tastatur(dt); this.setzeKamera(dt);
+    if (!this.insel?.fertig || !this.q("#karteLaden").hidden) return; this.uhr += dt; if (this.wartetWind && jetzt > (this.tWind || 0)) { this.tWind = jetzt + 500; if (this.q("#windfilter").hidden && !this.heute && this.q("#platzkarte").hidden && !this.q("#kHoehe").value) this.wartetWind = false; else if (this.w.wind?.()) this.windNeu(); } if (jetzt > (this.tGeladen || 0)) { this.tGeladen = jetzt + 3000; this.zeigeGeladen(); } this.tastatur(dt); this.setzeKamera(dt);
     this.gross = (this.w.touch ? 30 : 32) * (1.25 - 0.45 * glatt(60000, 500000, this.ist.a));
-    this.aufsatz?.bild?.(dt, jetzt); const ruhig = Math.abs(this.soll.a / this.ist.a - 1) < 0.5; if (ruhig) this.insel.fein(this.kam, jetzt, this.w.touch ? { hoechstens: 44, nah: 17000, mittel: 58000 } : { hoechstens: 72, nah: 24000, mittel: 78000 });
-    this.stufeFahnen(); this.insel.vorZeichnen(this.kam, innerWidth, innerHeight, this.uhr, this.gross);
+    this.aufsatz?.bild?.(dt, jetzt); if (!this.aufsatz) { const b = this.w.begleiter; if (b) b.bild(this, jetzt); else if (!this.q("#kMit").hidden) { this.q("#kMit").hidden = true; for (const id of [...this.marken.keys()]) if (/^f\d/.test(id)) this.nimmMarke(id); this.linien.leere(); } } const ruhig = Math.abs(this.soll.a / this.ist.a - 1) < 0.5; if (ruhig) this.insel.fein(this.kam, jetzt, this.w.touch ? { hoechstens: 44, nah: 17000, mittel: 58000 } : { hoechstens: 72, nah: 24000, mittel: 78000 });
+    this.pfeile?.zeichne(jetzt); if (this.windOrt) { const o = this.windOrt, w = this.q("#windinfo"), a = `${this.ist.x | 0},${this.ist.z | 0},${(this.ist.a / 200) | 0},${(this.ist.g * 100) | 0},${(this.ist.n * 100) | 0}`; if (o.blick !== undefined && o.blick !== a && !w.hidden) this.zeigeWindinfo(null); else o.blick = a; } this.stufeFahnen(); this.insel.vorZeichnen(this.kam, innerWidth, innerHeight, this.uhr, this.gross);
     this.w.nachbild.zeichne(this.insel.szene, this.kam); this.schreibe(jetzt); this.schreibeMarken();
   }
 }

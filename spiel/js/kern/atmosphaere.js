@@ -129,7 +129,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   async function bereite(p) {
     await schauer?.plane(p.x, p.z);
     if (G0) { await bereiteGemeinsam(p); return api; }
-    jetzt = await neuesFeld(p.x, p.z, 0); if (jetzt.baerte.some((b) => b.wolke)) jetzt = await neuesFeld(p.x, p.z, 0); tag = jetzt.tag;      // zweimal: Beim zweiten liegen die Wolkenschatten schon am Boden
+    jetzt = await neuesFeld(p.x, p.z, 0); if (!gitter.einmal && jetzt.baerte.some((b) => b.wolke)) jetzt = await neuesFeld(p.x, p.z, 0); tag = jetzt.tag;      // zweimal: Beim zweiten liegen die Wolkenschatten schon am Boden
     wechselAb = -BLENDE; feldNr++; return api; }
   function verwalten(p, t) {
     if (werk.wieder()) { laeuft = null; console.warn("Luft: Der Arbeiter war beendet und startet neu"); }

@@ -535,8 +535,9 @@ def main():
             else:
                 hb = summe(hb, by.convert("RGB").histogram(mask=sel))
                 hz = summe(hz, bm.histogram(mask=sel))
-        if not (hb and sum(hb) > 10000) or ANGLEICH.get(q) == "roh":
-            luts[q] = None
+        if not (hb and sum(hb) > 10000):
+            # Region ohne Österreich (Alpenvorland): Tabelle der Nachbarregion, sonst stünde dieselbe Quelle beiderseits der Gebietsgrenze verschieden da
+            luts[q] = json.load(open(f"{DATEN}/kacheln/{gebiet['farbBezug']}/farbangleich.json")).get(q) if gebiet.get("farbBezug") else None
         elif ANGLEICH.get(q, "kanal") == "hell":
             yq, yz = hb[:256], hz[:256]
             luts[q] = {"y": lut_aus(yq * 3, yz * 3)[:256],

@@ -3,12 +3,14 @@
 //         node werkzeug/bayern_dgm.mjs gitter <gebiet>    daraus <gebiet>-10m und <gebiet>-40m bauen (Format wie trentino_dgm.mjs)
 // Das 1-m-Bild (≈ 2,4 MB) bleibt nur im Speicher: Prüfsumme aus der amtlichen Kachelliste, 5 × 5 Mittel, Ablage als Uint16
 // (h + 500)·10, 200 × 200, Zeile 0 = Nord, 0 = keine Daten → quellen/bayern-dgm/5m/<E km>_<N km>.u16 (80 kB je km²).
+// Pakete mit "dgm5" nehmen das fertige 5-m-Modell (Zip mit Textpunkten, 0,2 MB je km²): dieselben Zellen, gegen das eigene 1-m-Mittel geprüft (0,03 m = Rundung).
 // Eine Anfrage nach der anderen; ein abgebrochener Lauf macht dort weiter, wo er war.
 import "./rohdaten.mjs";
 import { fromArrayBuffer } from "geotiff";
+import { dateien } from "./zip.mjs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, readdirSync } from "node:fs";
 import { wgsZuUtm, kachelZuLat, kachelZuLon, latZuKachel, lonZuKachel } from "./geo.mjs";
 
 const ZIEL = `${process.env.HOME}/.local/share/gleitschirm-daten/quellen/bayern-dgm`;
@@ -22,6 +24,9 @@ const PAKETE = {
   koessen: { kreise: ["09187", "09163", "09189", "09172", "09182"], e: [728, 795], n: [5250, 5311] },   // Rosenheim (Land, Stadt), Traunstein, Berchtesgadener Land, Miesbach
   salzburg: { kreise: ["09172", "09189"], e: [784, 814], n: [5250, 5323] },   // Berchtesgadener Land und Traunstein östlich von Kössen, bis zur Salzach
   bodensee: { kreise: ["09776", "09780", "09778", "09764"], e: [540, 579], n: [5264, 5344] },   // Lindau und die Ränder von Oberallgäu, Unterallgäu, Memmingen an der Iller
+  nordwest: { dgm5: true, e: [574, 678], n: [5284, 5344] },    // z13 x 4324–4353, y 2840–2856: Memmingen bis Ammersee
+  nordmitte: { dgm5: true, e: [672, 734], n: [5293, 5346] },   // x 4354–4370, y 2840–2854: Starnberger See, München, Ebersberg
+  nordost: { dgm5: true, e: [728, 802], n: [5301, 5350] },     // x 4371–4387, y 2840–2852 und Burghausen/Simbach bis zum Inn
   vorarlberg: { kreise: ["09776", "09780"], e: [540, 577], n: [5255, 5290] },   // Lindau und Westrand Oberallgäu; östlich davon hilft das Allgäu-Gitter ("bayernNachbar")
 };
 
@@ -36,8 +41,32 @@ async function hole(url, art) {
   }
 }
 
+/** Fertige 5-m-Kachel: Zeilen „Ost Nord Höhe“ (Zellmitten) → 200 × 200 wie beim 1-m-Mittel */
+function aus5m(b, e, n) {
+  const g = new Uint16Array(40000); let m = 0;
+  for (const d of dateien(Buffer.from(b))) { if (!/\.(txt|xyz)$/i.test(d.name)) continue;
+    for (const z of d.lies().toString("latin1").split("\n")) { if (!z) continue; const [x, y, h] = z.split(" ").map(Number), i = (x - e * 1000 - 2.5) / 5, j = ((n + 1) * 1000 - 2.5 - y) / 5;
+      if (h < -400) continue;      // jenseits der Landesgrenze, dort stehen auch Punkte neben dem Raster
+      if (!Number.isInteger(i) || !Number.isInteger(j) || i < 0 || j < 0 || i > 199 || j > 199 || Number.isNaN(h)) throw new Error("unerwarteter Punkt " + z); g[j * 200 + i] = Math.round((h + 500) * 10); m++; } }
+  if (!m) throw new Error("leere Kachel"); return g;
+}
+async function holen5(paket, P) {
+  mkdirSync(ZIEL + "/5m", { recursive: true }); const xml = await hole(LISTE.replace("dgm1", "dgm5xyz") + "09.meta4", "text"), k = [];
+  for (const [, name, summe, url] of xml.matchAll(/<file name="(\d+_\d+)\.zip">[\s\S]*?<hash type="sha-256">([0-9a-f]{64})<\/hash>\s*<url>([^<]+)<\/url>/g)) { const [e, n] = name.split("_").map(Number); if (e >= P.e[0] && e < P.e[1] && n >= P.n[0] && n < P.n[1]) k.push({ name, e, n, summe, url }); }
+  const da = new Set(readdirSync(ZIEL + "/5m")), offen = k.filter((q) => !da.has(q.name + ".u16")), t0 = Date.now(), fehl = []; let fertig = 0; console.log(`${paket}: ${k.length} Kacheln, ${offen.length} offen`);
+  const reihe = async () => { for (let q; (q = offen.shift());) {
+    try { const b = await hole(q.url); if (!b) throw new Error("404"); if (createHash("sha256").update(Buffer.from(b)).digest("hex") !== q.summe) throw new Error("Prüfsumme");
+      const ziel = `${ZIEL}/5m/${q.name}.u16`; writeFileSync(ziel + ".neu", Buffer.from(aus5m(b, q.e, q.n).buffer)); renameSync(ziel + ".neu", ziel);
+    } catch (f) { fehl.push(q.name + ": " + f.message); console.log("FEHLER", fehl.at(-1)); if (fehl.length > 60) throw new Error("zu viele Fehler"); }
+    if (++fertig % 250 === 0) { const s = (Date.now() - t0) / 1000; console.log(`${fertig}, offen ${offen.length}, ${s.toFixed(0)} s, noch etwa ${(s / fertig * offen.length / 60).toFixed(0)} min, Fehler ${fehl.length}`); }
+    await pause(450); } };
+  await Promise.all([reihe(), reihe()]);      // zwei Reihen mit Pause: höchstens vier Anfragen je Sekunde
+  writeFileSync(`${ZIEL}/QUELLE-dgm5.txt`, `DGM5, Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0, https://geodaten.bayern.de/opengeodata/\nabgerufen ${new Date().toISOString()}\n`);
+  console.log(`FERTIG ${paket}: ${fertig - fehl.length} geholt, ${fehl.length} Fehler`, fehl.slice(0, 20).join("; "));
+}
+
 async function holen(paket) {
-  const P = PAKETE[paket]; if (!P) throw new Error("Pakete: " + Object.keys(PAKETE).join(", "));
+  const P = PAKETE[paket]; if (!P) throw new Error("Pakete: " + Object.keys(PAKETE).join(", ")); if (P.dgm5) return holen5(paket, P);
   mkdirSync(ZIEL + "/5m", { recursive: true });
   const k = new Map();
   for (const kreis of P.kreise) {

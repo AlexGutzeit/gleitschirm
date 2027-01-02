@@ -204,6 +204,17 @@ An sonnigen Tagen heizen sich die Alpen stärker als das Flachland, und die Eben
 - **Gegenprobe** an freien Hügeln, Zusatzwind um 16 Uhr, gemessen / Spiel: Sulzberg 5,7 / 5,9 km/h, Loferer Alm 6,5 / 5,6, Frasdorf 4,8 / 5,7, Altenrhein 4,6 / 5,0, Villacher Alpe 4,1 / 3,8.
   Zu schwach bleibt er am Kolomansberg (5,4 / 1,1) und am Feuerkogel (6,1 / 2,6).
 
+### Wind am Startplatz
+
+Hangwind, Talwind und Höhenwind liegen in Schichten übereinander. Welcher am Startplatz anliegt, hängt von seiner Höhe, der Tageszeit und der Form des Geländes ab: Ein Gipfelstart steht im Höhenwind, ein Hang tief im Tal merkt
+oft wenig davon. An der Grenze zweier Schichten schert der Wind, dort ist es unruhig. Kräftiger Wind in der Höhe und eine durchmischte Schicht, die bis hinauf reicht, holen ihn herunter (Zardi und Whiteman 2012). Viele Startplätze der Alpen liegen
+selbst schon im Höhenwind; ab etwa 20 km/h in 1500 m rät der DHV zur Vorsicht (DHV-info 171).
+
+- **Im Menü** wird das Strömungsfeld um den gewählten Startplatz gerechnet; „Wind nach Höhe“ liest es vom Talboden bis 4000 m ab.
+- **„Heute startbar“** auf der 3D-Karte braucht den Wind an allen Startplätzen auf einmal. Dafür ist je Platz eine Tafel mit demselben Modell vorgerechnet: 36 Fälle ohne Höhenwind (Monat, Uhrzeit), 48 mit (Richtung, Stärke, Wetterlage).
+  Dazwischen wird gemittelt. Gegen die direkte Rechnung bei zufälligem Wetter (72 Fälle an 6 Plätzen): in der Mitte 1,0 bis 1,4 km/h und 1 bis 2° daneben, 90 % gleich beurteilt. Nur nach dem Höhenwind beurteilt wären es 71 %.
+- **Startbar** heißt: höchstens 28 km/h und höchstens 60° von der Seite, bei weniger als 6 km/h bis 90° [A]. Böen und Ablösungen zählen nicht mit.
+
 ### Massenerhalt
 
 Höhenwind, Talwind, Lee und Hangwind ergeben zusammen noch kein mögliches Windfeld. Eine Potentialgleichung ändert sie so wenig wie nötig,
@@ -359,7 +370,8 @@ Hangwind, Talwind, Wind über Bergen:
 - Alpenpumpen, Bayerischer Wind: VERTIKATOR (https://www.imk-tro.kit.edu/poster/VERTIKATOR-Pumpen1.pdf); Winkler & Lugauer 2007 (https://www.meetings.copernicus.org/www.cosis.net/abstracts/DACH2007/00192/DACH2007-J-00192-2.pdf);
   Graf u. a. 2016 (https://www.frontiersin.org/articles/10.3389/feart.2016.00005)
 - Ora und Pelér: Garda Trentino (https://www.gardatrentino.it/en/outdoor/water-sports/winds)
-- Mahrt 1982; Zardi & Whiteman 2013: Hangwinde und Talwinde, Messwerte
+- Mahrt 1982; [Zardi & Whiteman 2012](https://www.chem.pmf.hr/_download/repository/Zardi-Whiteman_Chptr2.pdf): Hangwinde und Talwinde, Messwerte, Schichtung gegen den Höhenwind
+- [DHV-info 171](https://www.dhv.de/media/jahre/2024/07_wetter/Wetterwissen/DHVmagazin_Artikel/Grundlagen/08_2011_171_grundlagen_hoehenwind.pdf): Höhenwind am Startplatz, Windgramm
 - Vergeiner & Dreiseitl 1987; Steinacker 1984: Volumeneffekt und Talwind · Weigel & Rotach 2004, Weigel u. a. 2006: Luft im Riviera-Tal
 - Schmidli u. a. 2018; Lehner u. a. 2019; Babić u. a. 2021; Goger & Dipankar (https://arxiv.org/pdf/2311.05528): Tagesgang und Stärke der Talwinde
 - Lubitz & White 2007; Menke u. a. 2019 (https://acp.copernicus.org/articles/19/2713/2019/): Überhöhung am Kamm, Ablösung und Nachlauf im Lee

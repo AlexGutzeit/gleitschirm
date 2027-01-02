@@ -22,21 +22,21 @@ export class Luftdaten {
     if (q.lauf || q.stand === "da" || q.stand === "fehlt" || q.ab > Date.now()) return q.lauf;
     const teil = q.stand === "offen" ? "json" : "bin";
     return q.lauf = q.holen(`luft/talwind.${teil}`).then((d) => {
-      if (!d) q.stand = "fehlt"; else if (teil === "json") { q.kopf = JSON.parse(new TextDecoder().decode(d)); q.stand = "kopf"; } else { this.karten.push({ ...q.kopf, tal: new Uint8Array(d) }); q.stand = "da"; }
+      if (!d) q.stand = "fehlt"; else if (teil === "json") { q.kopf = JSON.parse(new TextDecoder().decode(d)); q.stand = "kopf"; } else { q.karte = { ...q.kopf, tal: new Uint8Array(d) }; q.stand = "da"; this.karten = this.quellen.filter((k) => k.karte).map((k) => k.karte); }      // immer in derselben Reihenfolge, egal welche zuerst ankam: Wo sich zwei überlappen, gilt sonst bei jedem eine andere
     }).catch((e) => { if (e?.gibtEsNicht || e?.code === "ENOENT") q.stand = "fehlt"; else { q.ab = Date.now() + NOCHMAL; console.warn("Talwindkarte", e?.message || e); } }).finally(() => { q.lauf = null; });
   }
   /** Liegt der Punkt in der Karte c, höchstens rand Meter außerhalb? */
   deckt(c, x, z, rand = 0) { const k = this.H.weltZuKachel(x, z, c.z), m = rand / this.H.kachelGroesse(c.z); return k.fx > c.x - m && k.fy > c.y - m && k.fx < c.x + c.nx / c.felder + m && k.fy < c.y + c.ny / c.felder + m; }
-  async talwindUm(x, z) {
+  /** r: Umkreis, den das Feld braucht. Auf jede Karte, die hineinreicht, wird gewartet: Sonst rechnete an einer Gebietsgrenze, wer gerade erst gestartet ist, ohne den Talwind des Nachbarn und damit anders als die übrigen einer Runde */
+  async talwindUm(x, z, r = 0) {
     await Promise.all(this.quellen.map((q) => (q.stand === "offen" ? this.hol(q) : null)));
     for (const q of this.quellen) {
       if (q.stand !== "kopf" || !this.deckt(q.kopf, x, z, NAH)) continue;
-      const da = this.karten.some((c) => this.deckt(c, x, z)); if (da && this.deckt(q.kopf, x, z)) continue;       // hier schon gedeckt
-      const l = this.hol(q); if (!da) await l;                       // worüber man gerade fliegt, darauf wird gewartet; der Rest läuft nebenher
+      const l = this.hol(q); if (this.deckt(q.kopf, x, z, r)) await l;                       // der Rest läuft nebenher
     }
   }
   async ladeUm(x, z, r) {
-    await this.talwindUm(x, z);
+    await this.talwindUm(x, z, r);
     const a = this.H.weltZuKachel(x - r, z - r, 12), b = this.H.weltZuKachel(x + r, z + r, 12), auf = [];
     for (let ky = Math.floor(a.fy); ky <= Math.floor(b.fy); ky++) for (let kx = Math.floor(a.fx); kx <= Math.floor(b.fx); kx++) {
       const key = kx * 4096 + ky; if (this.boden.has(key) || !this.H.gibt(12, kx, ky)) continue;

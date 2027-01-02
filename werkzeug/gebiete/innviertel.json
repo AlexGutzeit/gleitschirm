@@ -1,0 +1,120 @@
+{
+ "name": "Inn- und Hausruckviertel bis Steyr",
+ "untertitel": "Mühldorf · Burghausen · Ried · Vöcklabruck · Wels · Steyr",
+ "ursprung": {
+  "lat": 48.05,
+  "lon": 13.4,
+  "hinweis": "Mitte der Region (Hausruck)"
+ },
+ "wolkenbasisPlus": 0,
+ "wolkenbasisHinweis": "ANNAHME: Flachland vor den Alpen, wie Kössen",
+ "luftbildAusland": [
+  "bayern"
+ ],
+ "hoehenAusland": [
+  "bayern"
+ ],
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    47.4,
+    48.75
+   ],
+   "lon": [
+    11.6,
+    15.2
+   ],
+   "hinweis": "Fernsicht: Chiemgau bis Totes Gebirge, Donau"
+  },
+  {
+   "z": 12,
+   "lat": [
+    47.65,
+    48.5
+   ],
+   "lon": [
+    11.9,
+    14.95
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.8429,
+    48.2245
+   ],
+   "lon": [
+    12.0852,
+    12.8318
+   ],
+   "hinweis": "x 4371–4387, y 2840–2852: Wasserburg, Mühldorf, Traunreut, Burghausen; schließt nördlich an Kössen an"
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.9313,
+    48.2245
+   ],
+   "lon": [
+    12.8322,
+    14.7654
+   ],
+   "hinweis": "x 4388–4431, y 2840–2849: Innviertel, Hausruck, Vöcklabruck, Gmunden-Nord, Wels, Steyr; schließt nördlich an Salzburg und Ennstal an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.8429,
+    48.2245
+   ],
+   "lon": [
+    12.0852,
+    12.8318
+   ],
+   "hinweis": "x 4371–4387, y 2840–2852: Wasserburg, Mühldorf, Traunreut, Burghausen; schließt nördlich an Kössen an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.9313,
+    48.2245
+   ],
+   "lon": [
+    12.8322,
+    14.7654
+   ],
+   "hinweis": "x 4388–4431, y 2840–2849: Innviertel, Hausruck, Vöcklabruck, Gmunden-Nord, Wels, Steyr; schließt nördlich an Salzburg und Ennstal an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.8429,
+    48.2245
+   ],
+   "lon": [
+    12.0852,
+    12.8318
+   ],
+   "hinweis": "x 4371–4387, y 2840–2852: Wasserburg, Mühldorf, Traunreut, Burghausen; schließt nördlich an Kössen an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.9313,
+    48.2245
+   ],
+   "lon": [
+    12.8322,
+    14.7654
+   ],
+   "hinweis": "x 4388–4431, y 2840–2849: Innviertel, Hausruck, Vöcklabruck, Gmunden-Nord, Wels, Steyr; schließt nördlich an Salzburg und Ennstal an"
+  }
+ ],
+ "startplaetze": [],
+ "landeplaetze": [],
+ "bayernNachbar": [
+  "koessen",
+  "salzburg"
+ ]
+}
