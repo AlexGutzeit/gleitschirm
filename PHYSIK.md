@@ -288,7 +288,7 @@ Daraus entstehen (`tagesgang.js`, `echt.js`):
   Der Beginn stimmt gleich gut oder besser, die Menge 5 bis 11 % schlechter.
 
 **Heute und morgen** (`vorhersage.js`): Am Boden tritt die stündliche Vorhersage der GeoSphere (nwp-v2, 1 km) an die Stelle der Messwerte, heute ab der laufenden Stunde, davor gilt INCA. Der Übergang
-klingt über drei Stunden ab. Schichtung und Höhenwind liefert das Wettermodell ICON über Open-Meteo, alle drei Stunden ein Profil an bis zu fünf Orten. Die Rechnung danach ist dieselbe. Wie gut das trifft
+klingt über drei Stunden ab. Schichtung und Höhenwind liefert das Wettermodell ICON über Open-Meteo, alle drei Stunden ein Profil an bis zu fünf Orten. Antwortet GeoSphere nicht, kommen auch die Bodenwerte von dort, an einem Punkt je 13 km, mit dem Höhengang dieser Punkte auf das Gelände umgerechnet; einzelne Täler sind dann gröber. Die Rechnung danach ist dieselbe. Wie gut das trifft
 (`test/vorhersage.mjs`: Vortageslauf ICON-D2 gegen INCA, Juni bis August 2026, 18 Orte, 8 bis 17 Uhr UTC; die Vorhersage der GeoSphere selbst hat kein Archiv, ICON-D2 steht stellvertretend [A]):
 
 | Größe | mittlerer Fehler | 80 % der Stunden unter |

@@ -227,6 +227,7 @@ node test/strecke.mjs        # Der Autopilot fliegt eine Strecke, Stunden in wen
 node test/kurbeln.mjs        # Wie gut nutzt er einen Bart?
 node test/messwetter.mjs 2026-07-18 14   # echtes Wetter dieses Tages in allen Gebieten gegen die Messwerte
 node test/vorhersage.mjs     # Wie gut trifft die Vorhersage für morgen?
+node test/ersatzwetter.mjs   # … und wie gut ist der Ersatz, wenn GeoSphere ausfällt?
 node test/umfeld.mjs         # Bäume und Häuser als Hindernisse, freie Start- und Landeplätze
 node test/leitungen.mjs      # Leitungen und Seilbahnen: Bodenfreiheit, Hineinfliegen wird bemerkt
 node test/gemeinsam.mjs      # Mehrspieler: Fliegen zwei Rechner in derselben Luft?

@@ -35,6 +35,8 @@ export class EchtesWetter {
   vorhergesagt(h) { return this.M.art >= 0 && this.utc(h) > this.M.bis + H0 + 0.5; }
   /** Fehlen die Höhenprofile, weil der Dienst nicht antwortete? Dann ist der Höhenwind nur aus dem Bodenwind geschätzt */
   get ohneHoehe() { return !this.sonden || this.M.art >= 0 && !this.S.L.length; }
+  /** Kommen die Bodenwerte ganz oder teilweise vom Ersatz (Open-Meteo), weil GeoSphere nicht antwortete? */
+  get ersatz() { return this.M.ersatz; }
   /** Beginn der Modellrechnung als Datum, null an gemessenen Tagen */
   get lauf() { return this.M.lauf ? new Date(this.M.lauf) : null; }
   /** Ort, dessen Messwerte hier gelten: meist der Ort selbst; außerhalb der Daten (oder wenn das Netz weg ist) der letzte mit Messwerten; null, wenn es noch keine gab */
@@ -47,7 +49,7 @@ export class EchtesWetter {
   /** Schneehöhen aus SNOWGRID (GeoSphere Austria, CC BY 4.0, 1 km, täglich seit 1961): Welche Höhe trennt verschneite und schneefreie Punkte im Umkreis am besten? */
   async ladeSchnee(x, z) {
     const { H } = this, R = 40000, a = H.weltZuGeo(x - R, z + R), b = H.weltZuGeo(x + R, z - R), s = Math.max(46.17, a.lat), n = Math.min(49.1, b.lat), w = Math.max(9.6, a.lon), o = Math.min(17.2, b.lon); if (n - s < 0.15 || o - w < 0.2) return;
-    const vor = Math.max(0, this.M.art + 1), tag = (d) => new Date(Date.UTC(this.jahr, this.monat, this.tag) + (d - vor) * 864e5).toISOString().slice(0, 10), d = await this.holen(`https://dataset.api.hub.geosphere.at/v1/grid/historical/snowgrid_cl-v2-1d-1km?parameters=snow_depth&start=${tag(-2)}T00:00&end=${tag(0)}T00:00&bbox=${[s, w, n, o].map((q) => q.toFixed(3)).join(",")}&output_format=netcdf`); if (!d) return;      // heute und morgen: die Schneelage von gestern
+    const vor = Math.max(0, this.M.art + 1), tag = (d) => new Date(Date.UTC(this.jahr, this.monat, this.tag) + (d - vor) * 864e5).toISOString().slice(0, 10), d = await this.holen(`https://dataset.api.hub.geosphere.at/v1/grid/historical/snowgrid_cl-v2-1d-1km?parameters=snow_depth&start=${tag(-2)}T00:00&end=${tag(0)}T00:00&bbox=${[s, w, n, o].map((q) => q.toFixed(3)).join(",")}&output_format=netcdf`, { frist: 15000 }); if (!d) return;      // heute und morgen: die Schneelage von gestern
     const h = new Hdf5(d), D = await h.lies("snow_depth"), la = (await h.lies("lat")).werte, lo = (await h.lies("lon")).werte, k0 = D.attribute.scale_factor ?? 1, leer = D.attribute._FillValue, N = la.length, t = D.form[0] - 1, L = []; let neu = 0, m = 0;
     for (let k = 0; k < N; k++) { const r = D.werte[t * N + k]; if (r === leer || r !== r) continue; const p = H.geoZuWelt(la[k], lo[k]), y = H.hoehe(p.x, p.z, 11); if (!(y > -400)) continue; const v = r * k0; L.push([y, v >= 0.05 ? 1 : 0]); if (v >= 0.05) { m++; const alt = D.werte[k]; if (t > 0 && alt !== leer) neu += v - alt * k0; } }
     if (L.length < 200) return; L.sort((p, q) => p[0] - q[0]); let falsch = L.length - m, best = falsch, grenze = L[0][0] - 200; for (let k = 0; k < L.length; k++) { falsch += L[k][1] ? 1 : -1; if (falsch < best) { best = falsch; grenze = k + 1 < L.length ? L[k][0] : L[k][0] + 300; } }

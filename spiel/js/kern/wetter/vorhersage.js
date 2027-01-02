@@ -4,6 +4,8 @@
 //   ganze Alpenbogen. Für heute gelten bis zur laufenden Stunde die Messwerte (INCA, messraster.js); Temperatur und Feuchte der Vorhersage werden an die letzte Messung angeschlossen.
 // Höhe: ICON-D2 und ICON-EU des Deutschen Wetterdiensts (CC BY 4.0), abgefragt über Open-Meteo.com (CC BY 4.0, frei für nicht kommerzielle Zwecke): gerechnete „Ballonaufstiege“ alle drei
 //   Stunden an den Orten der echten (sonden.js) und am Startplatz.
+// Ersatz für den Boden: Antwortet GeoSphere nicht (kommt vor, oft stundenlang), gelten dieselben Größen aus ICON-D2/ICON-EU, ebenfalls über Open-Meteo.com. Die Punkte liegen hier
+//   13 km auseinander und werden mit der Höhe umgerechnet; die großen Züge stimmen, einzelne Täler nicht so genau. An gemessenen Tagen geprüft: test/ersatzwetter.mjs.
 // Eine Vorhersage ist keine Messung: Wo ein Schauer fällt, weiß auch das beste Modell am Vortag nicht. Für echte Flüge gilt der amtliche Flugwetterbericht.
 import { Hdf5 } from "./hdf5.js";
 import { uZuLon, vZuLat } from "../gelaende-daten.js";
@@ -47,6 +49,30 @@ export function verbinde(I, V, { N, NH, LEER }) {
   for (let g = 0; g < 6; g++) for (let s = 0; s < NH; s++) for (let k = 0; k < q; k++) { const o = (g * NH + s) * q + k; if (I[o] !== LEER) { w[o] = I[o]; continue; } if (g > 1 || s <= bis || w[o] === LEER) continue; const a = I[(g * NH + bis) * q + k], b = V[(g * NH + bis) * q + k]; if (a !== LEER && b !== LEER) w[o] += Math.round((a - b) * Math.exp((bis - s) / 3)); }
   for (let o = 0; o < NH * q; o++) if (w[NH * q + o] !== LEER && w[NH * q + o] > w[o]) w[NH * q + o] = w[o];      // der Taupunkt liegt nie über der Temperatur
   return { w, bis };
+}
+
+// ------------------------------------------------------------------ Boden, Ersatz
+const P = 5;      // Punkte je Kachelkante, die äußeren auf dem Rand: So schließen Nachbarkacheln ohne Sprung an. Mehr geht nicht: Open-Meteo zählt jeden Punkt und erlaubt 600 je Minute; zu einem Tag gehören bis zu neun Kacheln
+/** Adresse der Bodenwerte über Open-Meteo.com für eine Kachel */
+export function adresseBoden(jahr, monat, tag, z, kx, ky) {
+  const n = 2 ** z, d = new Date(Date.UTC(jahr, monat, tag)).toISOString().slice(0, 10), la = [], lo = []; for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) { la.push(vZuLat((ky + j / (P - 1)) / n).toFixed(3)); lo.push(uZuLon((kx + i / (P - 1)) / n).toFixed(3)); }
+  return `https://api.open-meteo.com/v1/forecast?latitude=${la.join(",")}&longitude=${lo.join(",")}&models=icon_seamless&hourly=temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,shortwave_radiation_instant,precipitation&wind_speed_unit=ms&timezone=GMT&start_date=${d}&end_date=${d}`;
+}
+/** Antwort → Werte wie in messraster.js. hoehe(k): mittlere Geländehöhe am Rasterpunkt k (m) oder NaN. Temperatur und Taupunkt gelten in der Höhe ihres Punkts: Aus allen Punkten der Kachel
+ *  ergibt sich je Stunde, wie sie sich mit der Höhe ändern (auch eine Inversion); damit werden sie auf die Höhe des Rasterpunkts gebracht */
+export function lesBoden(puffer, { N, H0, NH, FAKTOR, LEER }, hoehe) {
+  const A = JSON.parse(new TextDecoder().decode(puffer)); if (!Array.isArray(A) || A.length !== P * P || !A[0].hourly) throw new Error("Bodenvorhersage unlesbar"); const aus = new Int16Array(6 * NH * N * N).fill(LEER), h = A.map((o) => o.elevation), W = new Float64Array(P * P);
+  for (let s = 0; s < NH; s++) { const u = H0 + s, lies = (q) => A.map((o) => o.hourly[q]?.[u] ?? NaN), U = lies("wind_speed_10m"), r = lies("wind_direction_10m").map((q) => q * Math.PI / 180);
+    const G = [lies("temperature_2m"), lies("dew_point_2m"), U.map((q, k) => -q * Math.sin(r[k])), U.map((q, k) => -q * Math.cos(r[k])), lies("shortwave_radiation_instant"), lies("precipitation")];
+    for (let g = 0; g < 6; g++) { const w = G[g]; let je = 0, mh = 0;
+      if (g < 2) { let m = 0, mw = 0, hh = 0, hw = 0; for (let k = 0; k < P * P; k++) if (w[k] === w[k]) { m++; mh += h[k]; mw += w[k]; } if (!m) continue; mh /= m; mw /= m; for (let k = 0; k < P * P; k++) if (w[k] === w[k]) { hh += (h[k] - mh) ** 2; hw += (h[k] - mh) * (w[k] - mw); }
+        je = Math.max(-0.0098, Math.min(0.004, (hw - 0.006 * 2e5) / (hh + 2e5))); }      // im Flachland zu wenig Höhenunterschied zum Messen: dann zieht der Zuschlag zum üblichen Wert (6 °C je 1000 m)
+      for (let k = 0; k < P * P; k++) W[k] = w[k] - je * (h[k] - mh);
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const X = (i + 0.5) / N * (P - 1), Y = (j + 0.5) / N * (P - 1), p = Math.floor(X), q = Math.floor(Y), a = X - p, b = Y - q, o = q * P + p, misch = (L) => (L[o] * (1 - a) + L[o + 1] * a) * (1 - b) + (L[o + P] * (1 - a) + L[o + P + 1] * a) * b, k = j * N + i; let x = misch(W);
+        if (je) { const y = hoehe(k); x += je * ((y === y ? y : misch(h)) - mh); } if (x === x) aus[(g * NH + s) * N * N + k] = Math.max(-32000, Math.min(32000, Math.round(x * FAKTOR[g]))); } } }
+  for (let o = 0; o < NH * N * N; o++) if (aus[NH * N * N + o] !== LEER && aus[NH * N * N + o] > aus[o]) aus[NH * N * N + o] = aus[o];      // der Taupunkt liegt nie über der Temperatur
+  return aus;
 }
 
 // ------------------------------------------------------------------ Höhe

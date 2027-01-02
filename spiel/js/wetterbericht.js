@@ -14,7 +14,8 @@ export function echtText(tag, echt, ort, h, wort, richtung) {
 /** Woher die Vorhersage kommt und was sie taugt: Sommer 2026, Vorhersage vom Vortag gegen die späteren Messwerte an 18 Orten (test/vorhersage.mjs) */
 export function vorhersageText(echt) {
   const L = echt.lauf, am = L && `${L.toLocaleDateString("de-DE", { weekday: "long" })}, ${L.getHours()} Uhr`, a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
-  return `<span class="leise">Vorhersage: ${a("https://data.hub.geosphere.at/dataset/nwp-v2-1h-1km", "GeoSphere Austria")}${am ? `, gerechnet ${am}` : ""}; Höhenwind und Schichtung${echt.ohneHoehe ? " sind gerade nicht zu bekommen und darum geschätzt" : `: ${a("https://open-meteo.com/", "Open-Meteo.com")}`}. Temperatur meist auf 2 °C genau, Basis im Mittel auf 300 m; wo und wann ein Schauer fällt, bleibt unsicher. Nur fürs Spiel: Für echte Flüge gilt der Flugwetterbericht.</span>`;
+  const geo = a("https://data.hub.geosphere.at/dataset/nwp-v2-1h-1km", "GeoSphere Austria"), boden = echt.ersatz ? `${a("https://open-meteo.com/", "Open-Meteo.com")} (ICON des Deutschen Wetterdiensts), weil ${geo} gerade nicht ${L ? "überall " : ""}antwortet; einzelne Täler sind damit gröber` : `${geo}${am ? `, gerechnet ${am}` : ""}`;
+  return `<span class="leise">Vorhersage: ${boden}; Höhenwind und Schichtung${echt.ohneHoehe ? " sind gerade nicht zu bekommen und darum geschätzt" : `: ${a("https://open-meteo.com/", "Open-Meteo.com")}`}. Temperatur meist auf 2 °C genau, Basis im Mittel auf 300 m; wo und wann ein Schauer fällt, bleibt unsicher. Nur fürs Spiel: Für echte Flüge gilt der Flugwetterbericht.</span>`;
 }
 
 export function zeichneTag(leinwand, { tag, stunde, startHoehe }) {

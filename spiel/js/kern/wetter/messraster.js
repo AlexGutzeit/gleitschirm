@@ -7,7 +7,7 @@
 // Das Spiel holt die Daten selbst dort ab (kein eigener Server nötig): Kacheln der Web-Mercator-Stufe 9 (≈ 53 km), je 48×48 Werte.
 import { Hdf5 } from "./hdf5.js";
 import { lonZuU, latZuV, uZuLon, vZuLat } from "../gelaende-daten.js";
-import { tagesart, adresse, lesVorhersage, verbinde, FRISCH, LAUF_ABSTAND, LAEUFE } from "./vorhersage.js";
+import { tagesart, adresse, lesVorhersage, adresseBoden, lesBoden, verbinde, FRISCH, LAUF_ABSTAND, LAEUFE } from "./vorhersage.js";
 
 export const Z = 9, N = 48, H0 = 2, NH = 19;                       // Kachelstufe, Werte je Kante, erste Stunde (UTC), Zahl der Stunden (2…20 Uhr UTC)
 const WURZEL = "https://dataset.api.hub.geosphere.at/v1/grid/historical/";
@@ -52,7 +52,7 @@ const unten = (w) => Int8Array.from({ length: N }, (_, i) => { let j = N - 1; wh
 
 /** Messwerte eines Tages rund um den Piloten. hoehen: Gelände (Hoehen); holen(url) → ArrayBuffer, null = gibt es nicht; Fehler = Netz weg */
 export class Messraster {
-  constructor({ jahr, monat, tag, hoehen, holen, neben = holen, jetzt = null }) { Object.assign(this, { jahr, monat, tag, H: hoehen, holen, neben, jetzt }); this.kacheln = new Map(); this.fehler = null; this.zahl = 0; this.profile = new Map(); this.art = tagesart(jahr, monat, tag, jetzt ?? undefined); this.bis = this.art < 0 ? NH - 1 : -1; this.lauf = null; }      // zahl: gelesene Kacheln; profile: Höhenprofile je Feld (tagesgang.js); art: −1 gemessener Tag, 0 heute, 1 morgen; bis: letzte Stunde mit Messwerten; lauf: Beginn der Vorhersagerechnung (ms)
+  constructor({ jahr, monat, tag, hoehen, holen, neben = holen, jetzt = null }) { Object.assign(this, { jahr, monat, tag, H: hoehen, holen, neben, jetzt }); this.kacheln = new Map(); this.fehler = null; this.zahl = 0; this.profile = new Map(); this.art = tagesart(jahr, monat, tag, jetzt ?? undefined); this.bis = this.art < 0 ? NH - 1 : -1; this.lauf = null; this.ersatz = false; }      // zahl: gelesene Kacheln; profile: Höhenprofile je Feld (tagesgang.js); art: −1 gemessener Tag, 0 heute, 1 morgen; bis: letzte Stunde mit Messwerten; lauf: Beginn der Vorhersagerechnung (ms); ersatz: Bodenwerte von Open-Meteo, weil GeoSphere nicht antwortete
   /** laufende Stunde (UTC), bis zu der es heute Messwerte gibt */
   stunde() { return new Date(this.jetzt ?? Date.now()).getUTCHours(); }
   static schluessel = (kx, ky) => kx * 1024 + ky;
@@ -64,11 +64,16 @@ export class Messraster {
   /** heute und morgen: Messwerte bis zur laufenden Stunde, dann die Vorhersage */
   async holeVorhersage(K, kx, ky) {
     const { jahr, monat, tag } = this, M = { jahr, monat, tag, z: Z, kx, ky, N, H0, NH, FAKTOR, LEER }, name = `${tagText(jahr, monat, tag)}/${kx},${ky}`, jetzt = this.stunde(); let I = null, V = null;
-    { const d = await this.holen(adresse(jahr, monat, tag, Z, kx, ky, H0, NH), { frisch: FRISCH, name: `vorhersage/${name}` }); if (d) { const q = await lesVorhersage(d, M); V = q.w; this.lauf = Math.max(this.lauf ?? 0, q.lauf); } }
-    if (this.art === 0 && jetzt >= H0) for (const { f, url } of adressen(jahr, monat, tag, kx, ky, Math.min(H0 + NH - 1, jetzt))) { const d = await this.holen(url, { frisch: FRISCH, name: `heute/${name}/${f}` }); if (!d) continue; const w = await lesKachel(d, f, kx, ky); if (w.some((q) => q !== LEER)) { I = w; break; } }
+    // Antwortet GeoSphere nicht, geht es mit dem Ersatz weiter. In Runden (jetzt ist gesetzt) entscheidet das Gerät, das die Runde führt: Hat es die Datei nicht, kommt für alle null zurück;
+    // fehlt sie nur diesem Gerät, kommt der Fehler, und es wartet auf die Datei, statt mit anderem Wetter zu fliegen
+    const probiere = async (url, o) => { try { return await this.neben(url, { frisch: FRISCH, frist: 15000, ...o }); } catch (e) { if (this.jetzt !== null) throw e; console.warn("Wetterdienst:", e?.message || e); return null; } };
+    let B = null; const boden = async () => { if (B) return B; const d = await this.holen(adresseBoden(jahr, monat, tag, Z, kx, ky), { frisch: FRISCH, name: `boden/${name}` }); if (!d) return null; const g = this.H.kachelGroesse(Z), e = this.H.kachelEcke(Z, kx, ky); await this.H.ladeUm(e.x + g / 2, e.z + g / 2, 0.75 * g, Math.max(11, this.H.zMin)); this.setzeHoehen(K); this.ersatz = true; return B = lesBoden(d, M, (k) => K.h[k]); };
+    const vorher = async () => { const d = await probiere(adresse(jahr, monat, tag, Z, kx, ky, H0, NH), { name: `vorhersage/${name}` }); if (d) { const q = await lesVorhersage(d, M); V = q.w; this.lauf = Math.max(this.lauf ?? 0, q.lauf); } else V = await boden(); };
+    const messung = async () => { if (this.art === 0 && jetzt >= H0) for (const { f, url } of adressen(jahr, monat, tag, kx, ky, Math.min(H0 + NH - 1, jetzt))) { const d = await probiere(url, { frisch: FRISCH, name: `heute/${name}/${f}` }); if (!d) continue; const w = await lesKachel(d, f, kx, ky); if (w.some((q) => q !== LEER)) { I = w; break; } } };
+    await Promise.all([vorher(), messung()]);
     // Wo es keine Messwerte gibt (Schweiz im Westen, Süden), fehlen heute die Stunden vor dem jüngsten Lauf: aus einem früheren
     const frueh = 4 * N * N, fehlt = (w) => { for (let k = 0; k < N * N; k++) if (w[frueh + k] === LEER) return true; return false; };
-    if (this.art === 0 && V) { const q = verbinde(I, V, M).w; if (fehlt(q)) { const n = Math.min(LAEUFE - 1, Math.ceil((this.lauf - Date.UTC(jahr, monat, tag, H0)) / 36e5 / LAUF_ABSTAND)), d = n > 0 && await this.holen(adresse(jahr, monat, tag, Z, kx, ky, H0, NH, n), { frisch: FRISCH, name: `vorhersage/${name}/frueher` }); if (d) { const a = (await lesVorhersage(d, M)).w; for (let o = 0; o < V.length; o++) if (V[o] === LEER) V[o] = a[o]; } } }
+    if (this.art === 0 && V) { const q = verbinde(I, V, M).w; if (fehlt(q)) { const n = Math.min(LAEUFE - 1, Math.ceil((this.lauf - Date.UTC(jahr, monat, tag, H0)) / 36e5 / LAUF_ABSTAND)), d = n > 0 && await probiere(adresse(jahr, monat, tag, Z, kx, ky, H0, NH, n), { name: `vorhersage/${name}/frueher` }), a = d ? (await lesVorhersage(d, M)).w : n > 0 ? await boden() : null; if (a) { for (let o = 0; o < V.length; o++) if (V[o] === LEER) V[o] = a[o]; } } }
     if (!V && !I) { K.leer = true; K.ab = Infinity; return; } const { w, bis } = verbinde(I, V, M); K.w = w; K.unten = unten(w); this.bis = Math.max(this.bis, bis); this.zahl++; this.fehler = null;
   }
   /** alle Kacheln im Umkreis r (m) holen, samt Geländehöhe unter jedem Messpunkt; true, wenn am Ort selbst Daten liegen */

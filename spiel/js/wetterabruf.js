@@ -15,25 +15,25 @@ async function lege(k, b) {
   } catch (e) { console.info("Wetter nicht gemerkt:", e?.message || e); }      // privates Fenster, Speicher voll: dann eben jedes Mal neu holen
 }
 
-let schlange = Promise.resolve(), pauseBis = 0; const reihe = () => { const r = schlange; schlange = r.then(() => warte(ABSTAND)); return r; };
+let schlange = Promise.resolve(), pauseBis = new Map(); const reihe = () => { const r = schlange; schlange = r.then(() => warte(ABSTAND)); return r; };
 // Stundengrenze erreicht: eine Minute lang gar nicht mehr fragen
 const genug = () => Object.assign(new Error("Der Wetterdienst bittet um eine Pause"), { pause: true });
 // Datensätze, die eben die ganze Frist geschwiegen haben oder gestört sind: eine Minute lang gleich absagen, sonst wartet man bei jeder weiteren Kachel von vorn
 const stumm = new Map(), gestoert = (was) => Object.assign(new Error(`${was} vom Wetterdienst`), { dienst: true });
 /** Rückgabe: ArrayBuffer, null = gibt es dort nicht; Fehler = Netz oder Dienst gerade nicht erreichbar. Wer die ganze Frist schweigt, wird nicht gleich noch einmal gefragt: Im Menü wartet jemand */
-async function netz(url, eigen) {
-  const satz = url.split("?")[0]; if (Date.now() < (stumm.get(satz) ?? 0)) throw gestoert("keine Antwort");
+async function netz(url, eigen, frist = STILLE) {
+  const satz = url.split("?")[0], dienst = satz.split("/")[2]; if (Date.now() < (stumm.get(satz) ?? 0)) throw gestoert("keine Antwort");
   for (let i = 1; ; i++) {
-    if (!eigen) { await reihe(); if (Date.now() < pauseBis) throw genug(); } const ab = new AbortController(), uhr = setTimeout(() => { stumm.set(satz, Date.now() + 60000); ab.abort(gestoert("keine Antwort")); }, STILLE); let r = null;
+    if (!eigen) { await reihe(); if (Date.now() < (pauseBis.get(dienst) ?? 0)) throw genug(); } const ab = new AbortController(), uhr = setTimeout(() => { stumm.set(satz, Date.now() + 60000); ab.abort(gestoert("keine Antwort")); }, frist); let r = null;
     try { r = await fetch(url, { signal: ab.signal, ...(!eigen && { credentials: "omit", referrerPolicy: "no-referrer" }) }); if (r.ok) return await r.arrayBuffer(); } catch (e) { if (i >= 2 || navigator.onLine === false || ab.signal.aborted) throw e; } finally { clearTimeout(uhr); }
-    if (r && (r.status === 404 || r.status === 400 || r.status === 422)) return null; if (r?.status === 429 && i >= 3) { pauseBis = Date.now() + 60000; throw genug(); } if (r && i >= 3) { stumm.set(satz, Date.now() + 60000); throw gestoert(r.status); }
+    if (r && (r.status === 404 || r.status === 400 || r.status === 422)) return null; if (r?.status === 429 && i >= 3) { pauseBis.set(dienst, Date.now() + 60000); throw genug(); } if (r && i >= 3) { stumm.set(satz, Date.now() + 60000); throw gestoert(r.status); }
     await warte((r?.status === 429 ? 1800 : 1200) * i);
   }
 }
 const laeuft = new Map(), einmal = (k, tu) => { let l = laeuft.get(k); if (!l) { l = tu().finally(() => laeuft.delete(k)); laeuft.set(k, l); } return l; };
-/** Messwerte von außen: erst vom Gerät, sonst aus dem Netz. Was sich noch ändert (heute, Vorhersage), bringt einen Namen und frisch mit: Älteres wird neu geholt, und nur ohne Netz gilt es weiter */
-export const holeWetter = (url, { name = url, frisch = Infinity } = {}) => einmal(name, async () => {
-  const da = await lies(name, frisch); if (da) return da; let b; try { b = await netz(url, false); } catch (e) { const alt = frisch < Infinity && await lies(name); if (alt) return alt; throw e; } if (b) await lege(name, b.slice(0)); return b; });
+/** Messwerte von außen: erst vom Gerät, sonst aus dem Netz (frist: so lange darf der Dienst schweigen, ms). Was sich noch ändert (heute, Vorhersage), bringt einen Namen und frisch mit: Älteres wird neu geholt, und nur ohne Netz gilt es weiter */
+export const holeWetter = (url, { name = url, frisch = Infinity, frist = STILLE } = {}) => einmal(name, async () => {
+  const da = await lies(name, frisch); if (da) return da; let b; try { b = await netz(url, false, frist); } catch (e) { const alt = frisch < Infinity && await lies(name); if (alt) return alt; throw e; } if (b) await lege(name, b.slice(0)); return b; });
 /** Dateien des Spiels (sonden/…): frisch aus dem Netz, ohne Netz vom Gerät */
 export const holeSonden = (pfad) => einmal(pfad, async () => { try { const b = await netz(new URL(`../${pfad}`, import.meta.url).href, true); if (b) await lege(pfad, b.slice(0)); return b; } catch (e) { const da = await lies(pfad); if (da) return da; throw e; } });
 /** { n, bytes } für die Speicheranzeige */
