@@ -219,6 +219,11 @@ Berg zu gehen. Der verbleibende Fehler liegt in der Prüfung bei höchstens 0,00
   Julitag rund 6 m/s im Kern) zählt zusätzliches Steigen nur noch zu 30 %, der Volumenstrom bleibt gleich (Annahme).
 - Aufwind, Zustrom und Abwindring stammen aus einer Stromfunktion und passen deshalb zusammen.
 - Unter mächtigen Wolken zieht es auf den letzten 400 m kräftiger. Wolken werfen Schatten auf ihren eigenen Auslöser.
+- **Abgerissene Wolken** ziehen mit dem Höhenwind davon. Flache (unter etwa 150 m dick) verlieren das Steigen sofort und zerfallen in 3–8 Minuten. Kräftige leben noch von ihrer
+  Kondensationswärme: Sie saugen 3–12 Minuten weiter Luft von unten an, so lange, wie sich die Wolke samt dieser Schicht einmal umwälzt, und der Aufwind wandert unter ihnen mit (bis 550 m unter
+  die Basis, anfangs 70 % des Schubs, dann schwächer [A]). Löst er sich von der Basis, zerfällt die Wolke. In einer feinen Wolkensimulation ist es ebenso: Der Aufwind unter der Wolke zieht mit,
+  dicke Wolken halten ihn weit über die Hälfte ihres Lebens, flache verlieren ihn gleich (Gu, Plant & Holloway 2024). Gemessen im Spiel (Kössen, Juli, 13 Uhr): Wolken werden im Mittel 8, jede zehnte
+  über 12 Minuten alt; wer 150 m unter einer kräftigen mitkreist, steigt noch einige Minuten mit 0,5 bis 1,5 m/s (`test/nachzug.mjs`, `test/wolkenzug.mjs`).
 - Abends fließt Kaltluft von den Hängen und hebt die warme Talluft: breite, ruhige Umkehrthermik. Wer vorsichtig kreist, steigt typisch mit 0,4 m/s, an
   guten Stellen mit 0,8. Die Luft selbst steigt dort mit 1 bis 1,5 m/s, selten mit 2, denn das Eigensinken im Kreis (1,2 m/s) kommt dazu. Wie stark,
   hängt von der Kaltluft der Hänge im Umkreis von 1,5 km ab; über weiten Talböden ist es fast nichts. Sie sammelt sich auf gut 300 m Breite über der
@@ -342,6 +347,7 @@ Boden und Wärme:
 
 - Hammerle u. a. 2008, Neustift: Wärmestrom über Wiesen im Jahreslauf (https://bg.copernicus.org/articles/5/421/2008/bg-5-421-2008.pdf)
 - LITFASS-2003: Wald gegen Gras und Acker (https://ams.confex.com/ams/pdfpapers/77913.pdf) · Riviera-Projekt, Tessin (https://ams.confex.com/ams/pdfpapers/77159.pdf)
+- Gu, Plant & Holloway 2024: Aufwind unter der Wolke und Lebenslauf flacher Quellwolken, J. Adv. Model. Earth Syst. 16, https://doi.org/10.1029/2023MS003986
 - Lohou & Patton 2014; Horn u. a. 2015; Schumann u. a. 2002: Wolkenschatten
 - Whiteman 1980: Ausräumen der Talinversion
 

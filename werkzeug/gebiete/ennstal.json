@@ -72,45 +72,45 @@
  "startplaetze": [
   {
    "name": "Höss West (Hinterstoder)",
-   "lat": 47.66485,
-   "lon": 14.16955,
+   "lat": 47.6655,
+   "lon": 14.1679,
    "richtung": "W",
-   "quelle": "skisport.com/hinterstoder (01.01.2027): Weststart an der Höss, nachmittags starker Talwind. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "skisport.com/hinterstoder (01.01.2027): Weststart an der Höss, nachmittags starker Talwind. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Höss Nord (Hinterstoder)",
    "lat": 47.66844,
    "lon": 14.17655,
    "richtung": "N",
-   "quelle": "skisport.com/hinterstoder (01.01.2027): Nordstart an der Höss, nicht bei Südlagen. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "skisport.com/hinterstoder (01.01.2027): Nordstart an der Höss, nicht bei Südlagen. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Kleinerberg West (Rosenau)",
-   "lat": 47.73467,
-   "lon": 14.36564,
+   "lat": 47.7343,
+   "lon": 14.3658,
    "richtung": "W",
-   "quelle": "tips.at, 16.02.2021: Sender Kleinerberg, Ost-, West- und Südstart. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "tips.at, 16.02.2021: Sender Kleinerberg, Ost-, West- und Südstart. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Kleinerberg Süd (Rosenau)",
    "lat": 47.73355,
    "lon": 14.36631,
    "richtung": "S",
-   "quelle": "tips.at, 16.02.2021: Sender Kleinerberg, Ost-, West- und Südstart. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "tips.at, 16.02.2021: Sender Kleinerberg, Ost-, West- und Südstart. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Kleinerberg Ost (Rosenau)",
    "lat": 47.73489,
    "lon": 14.36931,
    "richtung": "O",
-   "quelle": "tips.at, 16.02.2021: Sender Kleinerberg, Ost-, West- und Südstart. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "tips.at, 16.02.2021: Sender Kleinerberg, Ost-, West- und Südstart. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Hirschwaldstein (Micheldorf)",
    "lat": 47.88472,
    "lon": 14.16938,
    "richtung": "SW",
-   "quelle": "tips.at 16.02.2021 und oberoesterreich.at: Starts „Süd“ und „Hirschwaldstein“ des Vereins in Micheldorf. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "tips.at 16.02.2021 und oberoesterreich.at: Starts „Süd“ und „Hirschwaldstein“ des Vereins in Micheldorf. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Sandkogel (Oberwölz)",
@@ -128,38 +128,31 @@
   },
   {
    "name": "Lahngangkogel (Kaiserau)",
-   "lat": 47.52805,
-   "lon": 14.50717,
-   "richtung": "W",
-   "quelle": "ANNAHME: beliebter Wiesenberg über der Kaiserau bei Admont. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "lat": 47.5275,
+   "lon": 14.5077,
+   "richtung": "SW",
+   "quelle": "ANNAHME: beliebter Wiesenberg über der Kaiserau bei Admont. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Riesneralm (Donnersbachwald)",
    "lat": 47.37032,
    "lon": 14.09349,
    "richtung": "O",
-   "quelle": "ANNAHME: Schiberg, im Tourismusverzeichnis bei den Flugbergen der Region genannt. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "ANNAHME: Schiberg, im Tourismusverzeichnis bei den Flugbergen der Region genannt. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Frauenkar (Wurzeralm)",
-   "lat": 47.65227,
-   "lon": 14.26,
+   "lat": 47.6545,
+   "lon": 14.25933,
    "richtung": "O",
-   "quelle": "ANNAHME: Schihang über der Wurzeralm. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
-  },
-  {
-   "name": "Hinteregg (Liezen)",
-   "lat": 47.60674,
-   "lon": 14.20302,
-   "richtung": "S",
-   "quelle": "ANNAHME: Almwiesen über Weißenbach bei Liezen. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "ANNAHME: Schihang über der Wurzeralm. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Lachtal Süd",
-   "lat": 47.23871,
-   "lon": 14.35471,
+   "lat": 47.24305,
+   "lon": 14.3512,
    "richtung": "S",
-   "quelle": "ANNAHME: freier Südhang unter dem Schigebiet Lachtal. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "ANNAHME: freier Südhang unter dem Schigebiet Lachtal. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   }
  ],
  "landeplaetze": [
@@ -173,13 +166,13 @@
    "name": "Roßleithen (Villa Sonnwend)",
    "lat": 47.73506,
    "lon": 14.3258,
-   "quelle": "tips.at, 16.02.2021: Landung bei der Villa Sonnwend. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "tips.at, 16.02.2021: Landung bei der Villa Sonnwend. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Micheldorf",
-   "lat": 47.88736,
-   "lon": 14.13313,
-   "quelle": "ANNAHME nahe Treffpunkt Weißenhof. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "lat": 47.88844,
+   "lon": 14.13547,
+   "quelle": "ANNAHME nahe Treffpunkt Weißenhof. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Sankt Peter am Kammersberg (Sandkogel)",
@@ -197,37 +190,43 @@
    "name": "Kaiserau",
    "lat": 47.52849,
    "lon": 14.48103,
-   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Admont",
-   "lat": 47.57586,
-   "lon": 14.46112,
-   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "lat": 47.5765,
+   "lon": 14.4549,
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Donnersbachwald",
-   "lat": 47.37445,
+   "lat": 47.37324,
    "lon": 14.1212,
-   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Spital am Pyhrn",
-   "lat": 47.66561,
-   "lon": 14.33868,
-   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "lat": 47.66485,
+   "lon": 14.33668,
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Wurzeralm",
-   "lat": 47.65033,
-   "lon": 14.2884,
-   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "lat": 47.65123,
+   "lon": 14.28947,
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft und verschoben (01.01.2027) (ANNAHME)."
   },
   {
    "name": "Weißenbach bei Liezen",
    "lat": 47.56602,
    "lon": 14.20432,
-   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild noch zu prüfen (ANNAHME)."
+   "quelle": "ANNAHME. Stelle aus Höhen und Waldkarte gesucht, am Luftbild geprüft (01.01.2027) (ANNAHME)."
+  },
+  {
+   "name": "Lachtal",
+   "lat": 47.22894,
+   "lon": 14.35408,
+   "quelle": "ANNAHME: große Wiese am Teich unterhalb des Schigebiets, 97 m ringsum frei, 9 % geneigt; am Luftbild geprüft (02.01.2027)."
   }
  ]
 }

@@ -1,0 +1,136 @@
+{
+ "name": "Bodensee und Oberschwaben",
+ "untertitel": "Konstanz · Überlingen · Friedrichshafen · Lindau · Hegau · Ravensburg · Schaffhausen",
+ "ursprung": {
+  "lat": 47.8,
+  "lon": 9.2,
+  "hinweis": "Mitte der Region (bei Überlingen)"
+ },
+ "wolkenbasisPlus": 0,
+ "wolkenbasisHinweis": "ANNAHME: feuchtes Alpenvorland am See, Basis tiefer als am Alpenrand (+100)",
+ "luftbildAusland": [
+  "bayern",
+  "bw",
+  "schweiz"
+ ],
+ "hoehenAusland": [
+  "bayern",
+  "bw",
+  "schweiz"
+ ],
+ "bayernNachbar": [
+  "allgaeu",
+  "vorarlberg"
+ ],
+ "schweizFein": {
+  "lon": [
+   8.42,
+   9.72
+  ],
+  "hinweis": "östlich davon Österreich und Bayern; ausgewertet nur innerhalb der Schweiz"
+ },
+ "stufen": [
+  {
+   "z": 11,
+   "lat": [
+    46.95,
+    48.75
+   ],
+   "lon": [
+    7.6,
+    11.0
+   ],
+   "hinweis": "Fernsicht: Schwarzwald, Schwäbische Alb, Alpstein, Glarner Alpen, Allgäuer Alpen"
+  },
+  {
+   "z": 12,
+   "lat": [
+    47.3,
+    48.45
+   ],
+   "lon": [
+    8.1,
+    10.4
+   ]
+  },
+  {
+   "z": 13,
+   "lat": [
+    47.5475,
+    48.224
+   ],
+   "lon": [
+    8.4379,
+    10.019
+   ],
+   "hinweis": "x 4288–4323, y 2840–2862: Bodensee, Hegau, Linzgau, Oberschwaben, Thurgau, Schaffhausen; schließt nördlich an Zentralschweiz und Vorarlberg, westlich an Allgäu an"
+  },
+  {
+   "z": 14,
+   "lat": [
+    47.5475,
+    48.224
+   ],
+   "lon": [
+    8.4379,
+    10.019
+   ],
+   "hinweis": "x 4288–4323, y 2840–2862: Bodensee, Hegau, Linzgau, Oberschwaben, Thurgau, Schaffhausen; schließt nördlich an Zentralschweiz und Vorarlberg, westlich an Allgäu an"
+  },
+  {
+   "z": 15,
+   "lat": [
+    47.5475,
+    48.224
+   ],
+   "lon": [
+    8.4379,
+    10.019
+   ],
+   "hinweis": "x 4288–4323, y 2840–2862: Bodensee, Hegau, Linzgau, Oberschwaben, Thurgau, Schaffhausen; schließt nördlich an Zentralschweiz und Vorarlberg, westlich an Allgäu an"
+  }
+ ],
+ "startplaetze": [
+  {
+   "name": "Ob Lucken (Beggingen, Schaffhausen)",
+   "lat": 47.76294,
+   "lon": 8.55573,
+   "richtung": "W",
+   "quelle": "Kartendatei des DGC Schaffhausen (dgcsh.ch, 02.01.2027), OSM „Startplatz Ob Lucken“ SW–NW; 300 m Höhenunterschied, bei Südwind Lee"
+  },
+  {
+   "name": "Stich (Opfertshofen, Schaffhausen)",
+   "lat": 47.77299,
+   "lon": 8.65492,
+   "richtung": "NO",
+   "quelle": "Kartendatei des DGC Schaffhausen (dgcsh.ch, 02.01.2027) und SHV-Infotafel „Opfertshofen Stich“: 650 m, nur bei Bise fliegbar, bei Ostwind Lee"
+  },
+  {
+   "name": "Hamenberg (Rudolfingen, Zürcher Weinland)",
+   "lat": 47.64367,
+   "lon": 8.67112,
+   "richtung": "SW",
+   "quelle": "Kartendatei des DGC Schaffhausen (dgcsh.ch, 02.01.2027): Start von der Straße am Waldrand, etwa 80 m Höhenunterschied"
+  }
+ ],
+ "landeplaetze": [
+  {
+   "name": "Beggingen",
+   "lat": 47.7662,
+   "lon": 8.54417,
+   "quelle": "Kartendatei des DGC Schaffhausen (dgcsh.ch, 02.01.2027)"
+  },
+  {
+   "name": "Opfertshofen",
+   "lat": 47.77422,
+   "lon": 8.65646,
+   "quelle": "Kartendatei des DGC Schaffhausen (dgcsh.ch, 02.01.2027) und SHV-Infotafel: 615 m, inoffiziell"
+  },
+  {
+   "name": "Rudolfingen",
+   "lat": 47.6424,
+   "lon": 8.667,
+   "quelle": "Kartendatei des DGC Schaffhausen (dgcsh.ch, 02.01.2027): LP 1/LP 2, kein offizieller Landeplatz"
+  }
+ ]
+}

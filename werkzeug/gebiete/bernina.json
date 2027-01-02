@@ -251,6 +251,13 @@
    "lon": 9.81477,
    "richtung": "N",
    "quelle": "ANNAHME: geflogener Berg, genauer Startplatz ohne Quelle; am Gelände gesucht: 1706 m, Hang nach Norden (56 %)"
+  },
+  {
+   "name": "Alpe Giumello (Casargo)",
+   "lat": 46.04656,
+   "lon": 9.36197,
+   "richtung": "SW",
+   "quelle": "OSM (Auszug 28.–30.12.2026): Startplatz; am Luftbild 110 m vom Parkplatz auf die Wiese darüber verschoben (Claude, 01.01.2027)"
   }
  ],
  "landeplaetze": [

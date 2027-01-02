@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Rechenkern</title><script type="module">
+// wird von test/rechenkern.mjs in jedem Browser geöffnet: rechnet dieselbe gemeinsame Luft und schickt Prüfsummen zurück
+const q = new URLSearchParams(location.search), melde = (o) => fetch("/ergebnis", { method: "POST", body: JSON.stringify(o) });
+try {
+  const su = (B) => { let h = 2166136261; for (let i = 0; i < B.length; i++) h = Math.imul(h ^ B[i], 16777619); return h >>> 0; }, by = (x) => new Uint8Array(x.buffer, x.byteOffset, x.byteLength), aus = { browser: navigator.userAgent, rechnen: {}, felder: [] };
+  // die Rechenfunktionen selbst: 20.000 Werte je Funktion
+  const W = Float64Array.from({ length: 20000 }, (_, i) => ((i * 0.6180339887498949) % 1) * 20 - 10), f2 = { atan2: 1, pow: 1, hypot: 1 };
+  for (const n of ["sin", "cos", "tan", "exp", "log", "pow", "atan2", "atan", "asin", "acos", "cbrt", "tanh", "hypot", "sqrt"]) { const f = Math[n]; aus.rechnen[n] = su(by(Float64Array.from(W, (x, i) => { const a = n === "log" || n === "pow" ? Math.abs(x) + 1e-3 : n === "asin" || n === "acos" ? x / 10 : x; return f2[n] ? f(a, W[(i + 77) % 20000] / (n === "pow" ? 4 : 1)) : f(a); }))); }
+  const { Hoehen } = await import("/js/kern/gelaende-daten.js"), { Luftdaten } = await import("/js/kern/luft/umgebung.js"), { baueAtmosphaere } = await import("/js/kern/atmosphaere.js"), geb = q.get("gebiet"), G = await (await fetch(`/kacheln/${geb}/gebiet.json`)).json();
+  const holen = async (p) => { const r = await fetch(`/kacheln/${geb}/${p}`); if (!r.ok) throw new Error(`${r.status} ${p}`); return r.arrayBuffer(); }, H = new Hoehen(G, holen), D = new Luftdaten(H, holen), sp = G.startplaetze[0], w = H.geoZuWelt(sp.lat, sp.lon), h0 = sp.hoehe ?? 1500;
+  await H.ladeUm(w.x, w.z, 7000, 11); const post = [], stellen = new Map(), uhr = +q.get("uhr"), A = baueAtmosphaere({ hoehen: H, daten: D, uhr, seed: 4711, wahl: { monat: +q.get("monat"), wind: 3, windRichtung: 315, bezugHoehe: h0, thermik: 1.1, labil: 1 }, gemeinsam: { uhr0: uhr, stellen, melde: (L) => post.push(...L) } });
+  const ort = { x: w.x, y: h0 + 400, z: w.z }; await A.bereite(ort); const t0 = performance.now(); for (let t = 0; t <= +q.get("bis"); t += 10) for (let n = 0; n < 8; n++) { const v = A.verwalten(ort, t); if (!v) break; await v; } aus.ms = Math.round(performance.now() - t0);
+  for (const [k, f] of A.felder()) aus.felder.push({ k: `${k}/${f.stufe}`, U: su(by(f.U)), V: su(by(f.V)), baerte: su(by(new Float64Array(f.baerte.flatMap((b) => [b.id, b.x, b.z, b.takt, b.wMax, b.top])))), zahl: f.baerte.length, liste: f.baerte.map((b) => [b.id, +b.x.toFixed(2), +b.z.toFixed(2), +b.takt.toFixed(3), +b.wMax.toFixed(4)]), stand: f.stand });
+  const t = +q.get("bis"); aus.luft = []; for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) for (const y of [1200, 1700, 2200]) { const s = A.teile({ x: w.x + i * 210, y, z: w.z + j * 210 }, t); aus.luft.push(s.w, s.wind.x, s.wind.z); }
+  aus.wolken = A.wolken(t).map((c) => [c.id, c.x, c.z, c.voll]); await melde(aus);
+} catch (e) { await melde({ fehler: String(e?.stack || e) }); }
+</script>

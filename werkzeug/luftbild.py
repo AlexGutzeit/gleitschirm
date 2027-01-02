@@ -11,6 +11,7 @@ Quellen (Lizenzen in daten/QUELLEN.md):
              (20 cm, laut Datenkatalog CC0, laut Beschreibung CC BY 4.0 → mit Nennung), Trentino Ortofoto PAT 2015 (20 cm, CC BY 4.0;
              außerhalb der Provinz nicht durchsichtig, sondern weißes Rauschen → Maske aus der OSM-Grenze, werkzeug/grenze.py);
              Venetien und Friaul AGEA-Orthofoto 2024 bzw. 2023 (20 cm, CC BY 4.0, Kacheldienst WMTS);
+             Baden-Württemberg LGL DOP20 (20 cm, Datenlizenz Deutschland – Namensnennung 2.0, WMS mit Durchsicht, endet mitten im Bodensee am Ufer);
              Slowenien GURS DOF025 (25 cm, CC BY 4.0, WMS; Maske aus der OSM-Grenze);
              Schweiz und Liechtenstein SWISSIMAGE 10 cm (swisstopo, frei mit Quellenangabe, Download-Dienst, werkzeug/swissimage.py);
              wo keine etwas hat, Sentinel-2
@@ -47,10 +48,12 @@ R = 6378137.0
 # den Farbton: Südtiroler Nordwände wurden kobaltblau, Schattenwald fast schwarzblau; "hell" dunkelt die Schatten bei gleichem
 # Farbanteil ab → violett (beides 27.12.2026 verglichen). Das Südtiroler Rohbild ist farbtreu, die großräumige Helligkeit
 # vereinheitlicht farbe.py ohnehin aus Sentinel-2 → "roh".
-ANGLEICH = {"bayern": "kanal", "suedtirol": "roh", "trentino": "roh", "agea2024": "roh", "agea2023": "roh", "schweiz": "roh", "slowenien": "roh"}
+ANGLEICH = {"bayern": "kanal", "suedtirol": "roh", "trentino": "roh", "agea2024": "roh", "agea2023": "roh", "schweiz": "roh", "slowenien": "roh", "bw": "roh"}
 AUSLAND = {
     "bayern": ("by", "https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
                      "&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=TRUE"),
+    "bw": ("bw", "https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
+                 "&LAYERS=IMAGES_DOP_20_RGB&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512&FORMAT=image/png&TRANSPARENT=TRUE"),
     "suedtirol": ("bz", "https://geoservices.buergernetz.bz.it/mapproxy/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
                         "&LAYERS=p_bz-Orthoimagery:Aerial-2023-RGB&STYLES=&CRS=EPSG:3857&BBOX={bbox}&WIDTH=512&HEIGHT=512"
                         "&FORMAT=image/png&TRANSPARENT=TRUE"),

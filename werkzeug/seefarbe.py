@@ -16,6 +16,7 @@ from PIL import Image, ImageChops, ImageFilter
 DATEN = os.path.expanduser("~/.local/share/gleitschirm-daten"); K = f"{DATEN}/kacheln"; G = 64
 MINDEST = 12          # Bildpunkte à ≈ 50 m, die wenigstens 50 m vom Ufer liegen (≈ 3 ha)
 lin = lambda v: (v / 255.0) ** 2.2
+ROT = 0.74           # ANNAHME: größtes Rot/Grün-Verhältnis blauer Seen (Comer See 0,60, Gardasee 0,52)
 
 
 def stehend(ordner, x, y):
@@ -78,7 +79,10 @@ def main():
         if len(s) < MINDEST:
             break
         o, q = [median([farbe[p][0][c] for p in s]) for c in range(3)], [median([farbe[p][1][c] for p in s]) for c in range(3)]
-        f = [round(255.0 * (0.5 * (lin(o[c]) + lin(q[c]))) ** (1 / 2.2)) for c in range(3)]; f = [round(sum(f) / 3 * k) for k in (0.82, 1.02, 1.16)] if min(f[0], f[2]) > f[1] + 2 else f; hell = sum(lin(v + 1) * a for v, a in zip(q, (0.2126, 0.7152, 0.0722)))
+        f = [round(255.0 * (0.5 * (lin(o[c]) + lin(q[c]))) ** (1 / 2.2)) for c in range(3)]; f = [round(sum(f) / 3 * k) for k in (0.82, 1.02, 1.16)] if min(f[0], f[2]) > f[1] + 2 else f
+        if f[2] > 1.2 * f[1] and f[0] > ROT * f[1]:          # blaues Wasser schluckt Rot am stärksten, sonst wirkt es violett (Garlate-See 61/71/96); Helligkeit bleibt
+            k = sum(f) / ((1 + ROT) * f[1] + f[2]); f = [round(v * k) for v in (ROT * f[1], f[1], f[2])]
+        hell = sum(lin(v + 1) * a for v, a in zip(q, (0.2126, 0.7152, 0.0722)))
         mx, my = s[len(s) // 2]; lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * my / G / 8192))))
         for p in s:
             k = f"{p[0] // G}/{p[1] // G}"; l = proben.setdefault(k, [])

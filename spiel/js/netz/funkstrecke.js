@@ -1,6 +1,6 @@
 // funkstrecke.js – Verbindung zum Rundendienst (server/rundendienst.mjs): Nachrichten, gemeinsame Uhr, Rückkehr nach einem Abriss.
 // Lagen gehen als Bytes hin und her, alles andere als JSON. Ohne DOM; WebSocket und Speicher lassen sich zum Prüfen unterschieben.
-export const VERSION = 1;                                          // muss zum Dienst passen
+export const VERSION = 2;                                          // muss zum Dienst passen
 const SCHLUESSEL = "gleitschirm.runde", PAUSEN = [1, 2, 4, 6, 10, 15, 20, 20, 20, 20];      // s bis zum nächsten Versuch
 
 /** Adresse des Dienstes: neben der Seite unter …/ws; am eigenen Rechner Port 8791 (oder ?server=ws://…) */

@@ -39,9 +39,9 @@ export class Regenzug {
   neu() { this.felder = new Map(); this.grob = new Map(); this.einsaetze = new Map(); this.lenk = null; this.stand = (this.stand || 0) + 1; }
 
   hol(kx, ky) {
-    const key = kx * 256 + ky, da = this.kacheln.get(key); if (da && (da.w || da.lauf || da.ab > Date.now())) return da.lauf; const K = { kx, ky, w: null, lauf: null, ab: 0 }, { jahr, monat, tag, art, holen } = this.M; this.kacheln.set(key, K);
+    const key = kx * 256 + ky, da = this.kacheln.get(key); if (da && (da.w || da.lauf || da.ab > Date.now())) return da.lauf; const K = { kx, ky, w: null, lauf: null, ab: 0 }, { jahr, monat, tag, art, neben: holen } = this.M; this.kacheln.set(key, K);
     return K.lauf = (async () => { try {
-      const jetzt = new Date().getUTCHours(), frisch = art >= 0 ? { frisch: FRISCH } : undefined; let I = null, V = null;
+      const jetzt = this.M.stunde(), frisch = art >= 0 ? { frisch: FRISCH } : undefined; let I = null, V = null;
       if (art < 1 && (art < 0 || jetzt >= H0)) for (const { url, regen } of adressen(jahr, monat, tag, kx, ky, art < 0 ? undefined : Math.min(H0 + NH - 1, jetzt), { z: STUFE, nur: "regen" })) { const d = await holen(url, frisch && { ...frisch, name: `heute/regen/${jahr}-${monat}-${tag}/${kx},${ky}/${regen}` }); if (!d) continue; I = await lesRegen(d, regen, jahr, monat, tag, kx, ky); break; }
       if (art >= 0) { const d = await holen(adresse(jahr, monat, tag, STUFE, kx, ky, H0, NH, 0, ["tp"]), { ...frisch, name: `vorhersage/regen/${jahr}-${monat}-${tag}/${kx},${ky}` }); if (d) V = await lesRegen(d, "tp", jahr, monat, tag, kx, ky); }
       if (I && V) for (let o = 0; o < I.length; o++) if (I[o] === LEER) I[o] = V[o]; K.w = I ?? V; if (!K.w) K.ab = Infinity; else { this.zahl++; this.neu(); }

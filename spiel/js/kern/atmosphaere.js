@@ -69,32 +69,35 @@ function rechenwerk() {
  *    die Felder bekommen – nicht aus dem vorigen Feld, das ein Späteinsteiger nicht hat.
  *  - Damit Bärte über die zehn Minuten hinaus und über Kachelgrenzen dieselben bleiben, meldet jeder neue Ablösestellen allen (stellen: Kennung → { id, x, z, h, umkehr,
  *    stufe, takt }; die Kennung folgt aus dem Ort). Jede trägt die Stufe, nach der sie gilt: erst, wenn sie bei allen angekommen ist, bevor irgendwer die nächste rechnet.
- *  jetzt(): Sekunden seit Rundenbeginn (ohne Angabe: aus der Flugzeit)
+ *  flott: nur für Prüfungen, 0 = rechnen wie ein langsames Gerät; jetzt(): Sekunden seit Rundenbeginn (ohne Angabe: aus der Flugzeit)
  */
+import { packe, lies as liesWolken } from "./wolkenliste.js";
 export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {}, gemeinsam = null, umfeld = null }) {
   const W = { thermik: 1, wind: 3, windRichtung: 315, bezugHoehe: 1500, turbulenz: 1, schneePlus: 0, monat: 6, labil: 0, ...wahl };
   const schauer = baueSchauer({ hoehen, wahl: W, seed: W.schauerSeed ?? seed }), tagesZeit = (t) => uhr * 3600 + t;
   const zz = zufall(seed), werk = rechenwerk(); WUERFEL_DATEN ??= turbulenzWuerfel(5);
   const T = WUERFEL_DATEN, hinder = umfeld ? baueHindernisse(umfeld) : null, kante = baueKanten(hoehen);
   let jetzt = null, alt = null, wechselAb = 0, laeuft = null, tag = null, naechsteId = 1, zeit = 0, feldNr = 0;
-  const uhrBei = (t) => uhr + t / 3600, G0 = gemeinsam, rundenZeit = (t) => (G0 ? (uhr - G0.uhr0) * 3600 + t : t), stufeBei = (t) => Math.max(0, Math.floor(rundenZeit(t) / ALTER));
+  const uhrBei = (t) => uhr + t / 3600, G0 = gemeinsam, rundenZeit = (t) => (G0 ? (uhr - G0.uhr0) * 3600 + t : t), stufeBei = (t) => Math.max(0, Math.floor(rundenZeit(t) / ALTER + 1e-7));      // (1e-7: beim Wechsel der Stufe rundet sonst jedes Gerät anders)
 
   // ------------------------------------------------------------------ Feld holen und einwechseln
   // Zwei Stufen: Ein grobes Fernfeld (48 km) sagt, wie der Wind um die Berge ringsum hierher strömt; es gilt für 6 km und eine halbe Stunde
   let fernDa = null; const fernLager = new Map(), fernfeld = async (x, z, h) => { const o = fernOrt(x, z), s = Math.floor(h * 2) / 2, key = `${o.cx},${o.cz},${s}`; const da = fernLager.get(key); if (da) { fernDa = da; return da.f; } let f = null; try { const E = await fernEingabe({ H: hoehen, x, z, uhr: s + 0.25, wahl: W }); f = E && await werk.rechne(E); } catch (e) { console.warn("Fernfeld:", e.message); } fernDa = { key, f }; fernLager.set(key, fernDa); if (fernLager.size > (G0 ? 9 : 1)) fernLager.delete(fernLager.keys().next().value); return f; };      // in Runden brauchen die Nachbarkacheln mehrere
   /** runde: { stufe, vorher, davor } in gemeinsamen Runden (Zeitstufe, Ablösestellen, Feld mit den Wolken für die Schatten oder null) */
   const durchatmen = typeof window === "undefined" ? () => {} : () => new Promise((r) => setTimeout(r));      // im Browser: zwischen den Blöcken darf das Bild dazwischen
+  let gerechnet = 0;      // Felder bisher: In einem Auftrag stecken bis zu drei (samt Vorläufen), und gemessen wird die Zeit je Feld
   async function neuesFeld(x, z, t, runde = null) {
     const stufe = runde ? runde.stufe : null, h = runde ? G0.uhr0 + stufe * ALTER / 3600 : uhrBei(t), davor = runde ? runde.davor : jetzt; if (runde) t = stufe * ALTER - rundenZeit(0);
     const vorher = runde ? runde.vorher : jetzt && jetzt.baerte.map((b) => ({ x: b.x, z: b.z, h: b.h, id: b.id, umkehr: b.umkehr }));
     const schattenDa = schattenZeit(h * 3600, davor); await durchatmen();
     const E = await eingabe({ H: hoehen, daten, x, z, uhr: h, wahl: W, vorher, wolkenZeit: schattenDa, fern: await fernfeld(x, z, h), ...gitter }), ecken = E.ecken, stand = { ...E.stand };
     delete stand.thetaTab; if (runde) { E.frisch = true; E.knapp = !!runde.knapp; }
-    await durchatmen(); const f = await werk.rechne(E);
+    await durchatmen(); const f = await werk.rechne(E); gerechnet++;
     f.ecken = ecken; f.stand = stand; f.mx = f.x0 + f.n * f.dx / 2; f.mz = f.z0 + f.n * f.dx / 2; f.t = t; f.stufe = stufe; f.heim = runde && { x, z }; f.y1 = f.y0 + f.ny * f.dy;
     f.wStern = Math.cbrt(Math.max(0, G / 288 * f.mittelH * Math.max(200, stand.zi - stand.zb) / (RHO * CP)));
     f.tag = E.tag; f.sprung = sprung(E.tag, stand.zi, stand.stunde);
-    const neu = [], takte = runde && new Map(vorher.map((v) => [v.id, v.takt])); for (const b of f.baerte) schlauchFertig(b, f, neu, takte); if (neu.length) G0.melde?.(neu);
+    const neu = [], takte = runde && new Map(vorher.map((v) => [v.id, v.takt])); for (const b of f.baerte) schlauchFertig(b, f, neu, takte); if (neu.length) G0.melde?.(neu); if (runde) halteFest(f);
+    if (!runde) { const block = Math.floor((h * 3600 - BLOCK0) / BLOCKZEIT), da = new Map(jetzt ? jetzt.baerte.map((b) => [b.id, b.anker]) : []); for (const b of f.baerte) if (b.wolke) { b.anker = (da.get(b.id) || []).filter((a) => a.block >= block - 2); if (b.anker.at(-1)?.block !== block) b.anker.push(ankerVon(b, f, block)); } }
     return f;
   }
   // Windunterschied (m/s) über die Obergrenze der Mischungsschicht hinweg: dort schert und ruckelt es
@@ -107,7 +110,8 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
       b.id ??= Math.floor(streu(Math.round(b.x), Math.round(b.z), seed + (b.umkehr ? 7919 : 0)) * 4294967296);
       // Der Takt steht mit der Ablösestelle fest. Ist sie neu, zählt der aus diesem Feld, auch wenn ihn ein anderer schon anders gemeldet hat: Den kennen noch nicht alle
       b.takt = takte.get(b.id) ?? takt(b, f, streu(b.id, 11)); b.phase = phaseZu(b);
-      if (!G0.stellen.has(b.id)) { const s = { id: b.id, x: +b.x.toFixed(2), z: +b.z.toFixed(2), h: +b.h.toFixed(2), umkehr: !!b.umkehr, stufe: Math.max(f.stufe, giltNach()) + (f.heim && Math.max(Math.abs(b.x - f.heim.x), Math.abs(b.z - f.heim.z)) <= KACHEL / 2 ? 0 : 1), takt: b.takt }; G0.stellen.set(b.id, s); neu.push(s); }
+      // gemeldet wird nur, was in der eigenen Kachel oder knapp daneben steht; der weite Rand des Felds (bis 4 km) bläht sonst die Liste auf und wirkt hier auf niemanden
+      if (!G0.stellen.has(b.id) && !(f.heim && Math.max(Math.abs(b.x - f.heim.x), Math.abs(b.z - f.heim.z)) > KACHEL / 2 + 1000)) { const s = { id: b.id, x: +b.x.toFixed(2), z: +b.z.toFixed(2), h: +b.h.toFixed(2), umkehr: !!b.umkehr, stufe: Math.max(f.stufe, giltNach()) + (f.heim && Math.max(Math.abs(b.x - f.heim.x), Math.abs(b.z - f.heim.z)) <= KACHEL / 2 ? 0 : 1), takt: b.takt }; if (G0.halte) s.bis = s.stufe + LEBEN; G0.stellen.set(b.id, s); neu.push(s); }
       return laufzeit(b);
     }
     // bekannter Schlauch (feld.js reicht seine Kennung durch) oder der nächste in 150 m: gleicher Takt, gleiche Eigenheiten
@@ -140,7 +144,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
 
   // ------------------------------------------------------------------ gemeinsame Runde: feste Kacheln, feste Zeiten
   const KACHEL = 4000, SAUM = 300, VORAUS = 900, lager = new Map();        // m; lager: "i,j" → Felder dieser Kachel, neuestes zuerst
-  const ringsum = [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => [a, b])), VORLAUF = 5, FRUEH = 30, FUNK = 10, vorlaeufe = new Map(), bilder = new Map();         // Stufen je Vorlauf; s, die ein Feld vor seiner Zeit gerechnet wird; s, die eine Meldung höchstens unterwegs ist; "i,j,Block" → Vorlauf; "i,j" → Bärte der Nachbarkacheln je Stufe, neueste zuerst (nur für die Wolken, ohne die großen Gitter)
+  const ringsum = [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => [a, b])), VORLAUF = 5, FRUEH = 60, FUNK = 10, vorlaeufe = new Map(), bilder = new Map(), fremd = new Map(), fremdVor = new Map();         // (fremd: Wolkenlisten von den Geräten der anderen, "i,j" → je Stufe, neueste zuerst; fremdVor: ebenso deren Vorläufe) Stufen je Vorlauf; s, die ein Feld vor seiner Zeit gerechnet wird; s, die eine Meldung höchstens unterwegs ist; "i,j,Block" → Vorlauf; "i,j" → Bärte der Nachbarkacheln je Stufe, neueste zuerst (nur für die Wolken, ohne die großen Gitter)
   /** letzte Stufe, für die eine eben gefundene Ablösestelle noch NICHT gilt: Mit der nächsten fängt jemand frühestens in FUNK Sekunden an, dann kennen sie alle. (Stellen außerhalb der eigenen Kachel eine Stufe später: Fanden zwei Kacheln dieselbe, geht die vor, in der sie liegt) */
   const giltNach = () => Math.floor(((G0.jetzt ? G0.jetzt() : rundenZeit(zeit)) + FRUEH + FUNK) / ALTER);
   /** Kacheln, die am Ort zählen: [Schlüssel, Gewicht, i, j]; an den Grenzen teilen sich zwei (an Ecken vier) die Luft. rand > 0: auch die, denen man nahe kommt */
@@ -148,32 +152,78 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const achse = (x) => { const c = Math.round(x / KACHEL), d = x - c * KACHEL, a = Math.abs(d), s = glatt(KACHEL / 2 - SAUM, KACHEL / 2 + SAUM, a), L = [[c, 1 - s]]; if (a > KACHEL / 2 - Math.max(SAUM, rand)) L.push([c + Math.sign(d), s]); return L; };
     const L = []; for (const [i, a] of achse(p.x)) for (const [j, b] of achse(p.z)) L.push([`${i},${j}`, a * b, i, j]); return L.sort((a, b) => b[1] - a[1]);
   }
+  /** Alte Ablösestellen werden wieder vergessen (Alex, 01.01.2027), sonst wüchse die Liste mit jeder Stunde und jedem Kilometer: Eine Stelle gilt LEBEN Stufen (30 min). Steht ihr Bart dann noch, verlängert
+   *  sie, wer seine Kachel rechnet. Die Verlängerung ordnet der Dienst an und wirkt erst nach dem bisherigen Ende, also lange nachdem alle sie kennen; so vergisst jeder dieselbe Stelle zur selben Sekunde */
+  const LEBEN = 15, RECHTZEITIG = 9;
+  function halteFest(f) {
+    if (!G0.halte) return; const L = []; for (const b of f.baerte) { const s = G0.stellen.get(b.id); if (s && s.stufe < f.stufe && s.bis >= f.stufe && s.bis - f.stufe <= RECHTZEITIG && Math.max(Math.abs(b.x - f.heim.x), Math.abs(b.z - f.heim.z)) <= KACHEL / 2 + 150) L.push(b.id); }
+    if (L.length) G0.halte(L, f.stufe + LEBEN);
+  }
+  let geraeumt = 0; function raeume(st) { if (st === geraeumt) return; geraeumt = st; for (const [id, s] of G0.stellen) if (s.bis < st - 2 * VORLAUF - 2) G0.stellen.delete(id); for (const M of [fremd, fremdVor]) for (const [k, F] of M) if (F[0].stufe < st - 2 * VORLAUF) M.delete(k); }      // Späteinsteiger rechnen noch den Vorlauf des Blocks davor
   /** bekannte Ablösestellen rund um das Feld aus früheren Zeitstufen, älteste zuerst (überall dieselbe Reihenfolge); mit der Sonne wandern sie 30 m je Stufe, höchstens 150 m */
   function bekannte(x, z, stufe) {
-    return [...G0.stellen.values()].filter((s) => s.stufe < stufe && Math.abs(s.x - x) < 6500 && Math.abs(s.z - z) < 6500).sort((a, b) => a.stufe - b.stufe || a.id - b.id).map((s) => ({ x: s.x, z: s.z, h: s.h, id: s.id, umkehr: s.umkehr, takt: s.takt, weit: Math.min(150, 30 * (stufe - s.stufe)) }));
+    return [...G0.stellen.values()].filter((s) => s.stufe < stufe && !(s.bis < stufe) && Math.abs(s.x - x) < 6500 && Math.abs(s.z - z) < 6500).sort((a, b) => a.stufe - b.stufe || a.id - b.id).map((s) => ({ x: s.x, z: s.z, h: s.h, id: s.id, umkehr: s.umkehr, takt: s.takt, weit: Math.min(150, 30 * (stufe - s.stufe)) }));
   }
-  let feldzeit = 1; const FLOTT = 4;      // s, die ein Feld auf diesem Gerät braucht (gemittelt); wer länger braucht, sieht die Wolken der Nachbarkacheln aus dem Vorlauf
+  /** Kacheln zwei weiter im Luv: Von dort treiben Wolken in den zehn Minuten nach dem Abreißen bis über den Piloten */
+  function luvwaerts(ci, cj) {
+    const w = jetzt?.tag.hoehenwind(jetzt.stand.lcl + 150, jetzt.stand.zi, jetzt.stand.stunde), v = w ? Math.hypot(w.x, w.z) : 0, L = []; if (v < 2.5) return L;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (Math.max(Math.abs(a), Math.abs(b)) === 2 && -(a * w.x + b * w.z) / v / Math.hypot(a, b) > 0.75) L.push([ci + a, cj + b]); return L;
+  }
+  let ruheBis = 0, feldzeit = 1; const flott = () => feldzeit < (gemeinsam?.flott ?? 5);      // s, die ein Feld auf diesem Gerät braucht (gemittelt); wer länger braucht, rechnet die Nachbarkacheln seltener
   async function vorlaufFuer(k, x, z, block) {
     const key = `${k},${block}`, da = vorlaeufe.get(key); if (da) return da;
     const stufe = block * VORLAUF, { stand, tag, baerte } = await neuesFeld(x, z, 0, { stufe, vorher: bekannte(x, z, stufe), davor: null, knapp: true }), v = { stufe, stand, tag, baerte };      // ohne die großen Gitter
-    for (const q of vorlaeufe.keys()) if (+q.slice(q.lastIndexOf(",") + 1) < block - 1) vorlaeufe.delete(q); vorlaeufe.set(key, v); return v;
+    for (const q of vorlaeufe.keys()) if (+q.slice(q.lastIndexOf(",") + 1) < block - 1) vorlaeufe.delete(q); vorlaeufe.set(key, v); gibVorlauf(k, block); gibVorlauf(k, block + 1); return v;
   }
-  /** der Vorlauf, wie ihn eine Zeitstufe sieht: Bärte, deren Takt inzwischen alle kennen, mit diesem */
+  /** ein Vorlauf oder ein älteres Bild, wie es eine Zeitstufe sieht: Bärte, deren Takt inzwischen alle kennen, mit diesem. (Sonst ist ein Gerät, das eine Nachbarkachel länger nicht gerechnet hat, bei
+   *  5 s Unterschied im Takt nach 48 Schüben um Minuten verschoben, und seine Wolke steht einen Kilometer daneben.) Abgelaufene Stellen zählen nicht: Die vergisst nicht jeder zur selben Zeit */
   function sicht(v, stufe) {
     let s = v.sicht?.find((q) => q.zu === stufe); if (s) return s;
-    s = { ...v, zu: stufe, sicht: null, baerte: v.baerte.map((b) => { const q = G0.stellen.get(b.id); if (!q || q.stufe >= stufe || q.takt === b.takt) return b; const c = { ...b, takt: q.takt }; c.phase = phaseZu(c); return c; }) }; v.sicht = [s, ...(v.sicht || [])].slice(0, 2); return s;
+    s = { ...v, zu: stufe, sicht: null, neu: null, baerte: v.baerte.map((b) => { const q = G0.stellen.get(b.id); if (!q || q.stufe >= stufe || q.bis < stufe || q.takt === b.takt) return b; const c = { ...b, takt: q.takt }; c.phase = phaseZu(c); return c; }) }; v.sicht = [s, ...(v.sicht || [])].slice(0, 2); return s;
   }
   async function kachelfeld(k, i, j, stufe, t, knapp = false) {
     const x = i * KACHEL, z = j * KACHEL, v = sicht(await vorlaufFuer(k, x, z, Math.floor(stufe / VORLAUF)), stufe), hier = new Set(v.baerte.map((b) => b.id)), weit = 30 * (stufe - v.stufe);
     const vorher = [...v.baerte.map((b) => ({ x: b.x, z: b.z, h: b.h, id: b.id, umkehr: b.umkehr, takt: b.takt, weit })), ...bekannte(x, z, stufe).filter((s) => !hier.has(s.id))];
-    return neuesFeld(x, z, t, { stufe, vorher, davor: v, knapp });
+    const block = Math.floor(stufe / VORLAUF), Q = [[v, block]]; if (block > 0) Q.unshift([sicht(await vorlaufFuer(k, x, z, block - 1), stufe), block - 1]);      // Wolken, die im Block davor abgerissen sind
+    setzeAnker(v, Q); const f = await neuesFeld(x, z, t, { stufe, vorher, davor: v, knapp }); richteAus(f, v); setzeAnker(f, Q); for (const b of f.baerte) if (b.wolke && !b.anker?.length) b.anker = [ankerVon(b, f, block)]; return f;
+  }
+  /** Schräglage und Laufzeit der Schläuche gelten zehn Minuten lang aus dem Vorlauf; nur der Fuß steht, wo ihn dieses Feld sieht. So schwebt eine Wolke auch dort am selben Platz, wo ein langsames Gerät
+   *  bloß den Vorlauf kennt (vorher bis 640 m daneben), und die Säulen rücken alle zehn statt alle zwei Minuten */
+  function richteAus(f, v) {
+    const da = new Map(v.baerte.map((b) => [b.id, b])); for (const b of f.baerte) {
+      const a = da.get(b.id); if (!a || a.n < 2) continue; const m = Math.min(a.n, b.n) - 1, dx = b.cx[0] - a.cx[0], dz = b.cz[0] - a.cz[0], x = b.cx[m], z = b.cz[m], l = b.lauf[m];
+      for (let k = 0; k < b.n; k++) { const q = Math.min(k, m), g = Math.exp(-k * DZB / 200), oben = k > m; b.cx[k] = a.cx[q] + dx * g + (oben ? b.cx[k] - x : 0); b.cz[k] = a.cz[q] + dz * g + (oben ? b.cz[k] - z : 0); b.lauf[k] = a.lauf[q] + (oben ? b.lauf[k] - l : 0); }
+    }
+  }
+  /** ein Feld in acht Zahlen, zum Vergleich mit den anderen Geräten der Runde */
+  function kennzahlen(f) {
+    const mittel = (A, von = (q) => q) => { let m = 0, n = 0; for (let i = 5; i < A.length; i += 97) if (Number.isFinite(A[i])) { m += von(A[i]); n++; } return n ? m / n : 0; };      // U, V und W sitzen auf versetzten Gittern und sind verschieden lang
+    let s = 0, x = 0, z = 0; for (const b of f.baerte) { s += b.wMax; x += Math.abs(b.x); z += Math.abs(b.z); } return [f.baerte.length, s, x, z, mittel(f.U), mittel(f.V, Math.abs), mittel(f.W), f.stand.lcl].map((q) => +q.toPrecision(9));
   }
   async function rechneKachel([k, , i, j], stufe, t) {
     const f = await kachelfeld(k, i, j, stufe, t); f.ab = Math.max(f.t, zeit);        // ab wann es eingeblendet wird
-    const L = [f, ...(lager.get(k) || [])].filter((g, n, A) => A.findIndex((h) => h.stufe === g.stufe) === n).sort((a, b) => b.stufe - a.stufe).slice(0, 3); lager.set(k, L); return f;
+    G0.feld?.(`${k}/${stufe}`, kennzahlen(f));
+    const L = [f, ...(lager.get(k) || [])].filter((g, n, A) => A.findIndex((h) => h.stufe === g.stufe) === n).sort((a, b) => b.stufe - a.stufe).slice(0, 3); lager.set(k, L); gibWeiter(k, i, j, f); return f;
   }
   async function rechneBild(k, i, j, stufe, t) {
-    const { stand, tag, baerte } = await kachelfeld(k, i, j, stufe, t, true); bilder.set(k, [{ stufe, stand, tag, baerte }, ...(bilder.get(k) || [])].sort((a, b) => b.stufe - a.stufe).slice(0, 2));
+    const { stand, tag, baerte } = await kachelfeld(k, i, j, stufe, t, true); gibWeiter(k, i, j, { stufe, stand, baerte }); bilder.set(k, [{ stufe, stand, tag, baerte }, ...(bilder.get(k) || [])].sort((a, b) => b.stufe - a.stufe).slice(0, 2));
+  }
+  /** Wolken einer eben gerechneten Kachel den anderen der Runde schicken, falls sie nicht schon jemand geschickt hat */
+  function gibWeiter(k, i, j, f) {
+    if (!G0.teile || f.stufe < stufeBei(zeit) - 1 || fremd.get(k)?.some((g) => g.stufe >= f.stufe && g.stufe <= stufeBei(zeit) || g.stufe === f.stufe)) return;      // ein langsames Gerät wird manchmal erst nach dem Wechsel fertig: Auch das zeigt es, also müssen es die anderen haben
+    sende(i, j, f);
+  }
+  /** wie weit ein Bart von der Mitte einer Kachel steht (0,5 = am Rand); gerundet wie in der Liste, damit Absender und Empfänger dasselbe herausbekommen */
+  const RANDBREIT = 0.56, mitteAb = (b, i, j) => Math.max(Math.abs(Math.fround(b.x) / KACHEL - i), Math.abs(Math.fround(b.z) / KACHEL - j));
+  function sende(i, j, f, vorlauf) { const L = packe(i, j, f.stufe, f.stand.lcl, f.baerte.filter((b) => b.wolke && !b.umkehr && b.anker?.length && mitteAb(b, i, j) < RANDBREIT), stufeAn, vorlauf); if (L) G0.teile(L); }
+  /** auch die Vorläufe: Wer gerade einsteigt, hätte sonst eine halbe Minute lang leere Nachbarkacheln, bis er sie selbst gerechnet hat. Erst mit den Ankern aus dem Block davor */
+  function gibVorlauf(k, block) {
+    const v = vorlaeufe.get(`${k},${block}`); if (!G0.teile || !v || v.geschickt || block < Math.floor(stufeBei(zeit) / VORLAUF) || (block > 0 && !vorlaeufe.has(`${k},${block - 1}`)) || fremdVor.get(k)?.some((g) => g.stufe === v.stufe)) return;
+    v.geschickt = true; sende(...k.split(",").map(Number), mitAnker(k, block, v, v.stufe), true);
+  }
+  /** Wolkenliste eines anderen Geräts (kern/wolkenliste.js) */
+  function nimmWolken(d) {
+    const f = G0 && liesWolken(d, phaseZu); if (!f) return; const k = `${f.i},${f.j}`, M = f.vorlauf ? fremdVor : fremd, L = M.get(k) || []; if (L.some((g) => g.stufe === f.stufe)) return; M.set(k, [f, ...L].sort((a, b) => b.stufe - a.stufe).slice(0, 2));
   }
   async function bereiteGemeinsam(p) {
     const st = stufeBei(0), L = kacheln(p, VORAUS); lager.clear(); vorlaeufe.clear(); bilder.clear(); jetzt = null;
@@ -183,7 +233,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   function verwalteGemeinsam(p, t) {
     const st = stufeBei(t), L = kacheln(p, VORAUS), f = lager.get(L[0][0])?.find((g) => g.stufe <= st); if (f && f !== jetzt) { jetzt = f; tag = f.tag; feldNr++; }
     for (const [k, F] of lager) { const G = F.filter((g) => g.stufe >= st - 1); if (G.length < F.length) { if (G.length) lager.set(k, G); else if (!F.includes(jetzt)) lager.delete(k); } }
-    if (laeuft) return; const arbeite = (tu) => { const t0 = performance.now(); return laeuft = tu.then(() => { feldzeit += ((performance.now() - t0) / 1000 - feldzeit) * 0.3; }, (e) => { console.warn("Strömungsfeld:", e.message); verwalteGemeinsam.pause = t + 10; }).finally(() => { laeuft = null; }); };
+    raeume(st); if (laeuft) return; const arbeite = (tu) => { const t0 = performance.now(), n0 = gerechnet; return laeuft = tu.then(() => { feldzeit += ((performance.now() - t0) / 1000 / Math.max(1, gerechnet - n0) - feldzeit) * 0.3; }, (e) => { console.warn("Strömungsfeld:", e.message); verwalteGemeinsam.pause = t + 10; }).finally(() => { laeuft = null; }); };
     // Das nächste Feld entsteht FRUEH s vorher: So bleibt Zeit, und alle wechseln zur selben Sekunde
     for (const s of new Set([st, stufeBei(t + FRUEH)])) for (const c of L) {
       if (lager.get(c[0])?.some((g) => g.stufe === s)) continue; if (verwalteGemeinsam.pause > t) return;
@@ -195,11 +245,15 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
       const fehlt = ringsum.map(([a, b]) => [ci + a, cj + b]).filter(([i, j]) => !vorlaeufe.has(`${i},${j},${block}`)).sort((a, b) => fern(a) - fern(b))[0];
       if (fehlt) return arbeite(vorlaufFuer(`${fehlt[0]},${fehlt[1]}`, fehlt[0] * KACHEL, fehlt[1] * KACHEL, block));
     }
+    // wer später einsteigt, kennt den Vorlauf von davor noch nicht; aus ihm ziehen die Wolken, die dort abgerissen sind
+    { const block = Math.floor(st / VORLAUF) - 1, fehlt = block >= 0 && ringsum.map(([a, b]) => [ci + a, cj + b]).filter(([i, j]) => !vorlaeufe.has(`${i},${j},${block}`)).sort((a, b) => fern(a) - fern(b))[0];
+      if (fehlt) return arbeite(vorlaufFuer(`${fehlt[0]},${fehlt[1]}`, fehlt[0] * KACHEL, fehlt[1] * KACHEL, block)); }
     for (const k of bilder.keys()) { const [i, j] = k.split(",").map(Number); if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) > 2) bilder.delete(k); }
-    if (feldzeit < FLOTT) for (const s of new Set([stufeBei(t + FRUEH), st])) {
-      const fehlt = ringsum.map(([a, b]) => [ci + a, cj + b]).filter(([i, j]) => ![lager, bilder].some((M) => M.get(`${i},${j}`)?.some((g) => g.stufe === s))).sort((a, b) => fern(a) - fern(b))[0];
-      if (fehlt) return arbeite(rechneBild(`${fehlt[0]},${fehlt[1]}`, ...fehlt, s, t));
-    }
+    const nah = [...ringsum.map(([a, b]) => [ci + a, cj + b]), ...luvwaerts(ci, cj)].sort((a, b) => fern(a) - fern(b)), neuestes = ([i, j]) => Math.max(-1, ...[lager, bilder, fremd].flatMap((M) => (M.get(`${i},${j}`) || []).map((g) => g.stufe))), b0 = Math.floor(st / VORLAUF) * VORLAUF, bild = (c, s) => arbeite(rechneBild(`${c[0]},${c[1]}`, c[0], c[1], s, t).then(() => { ruheBis = zeit + Math.max(feldzeit, gemeinsam.ruhe ?? 0); }));
+    if (flott()) for (const s of new Set([stufeBei(t + FRUEH), st])) { const fehlt = nah.find(([i, j]) => ![lager, bilder, fremd].some((M) => M.get(`${i},${j}`)?.some((g) => g.stufe === s))); if (fehlt) return bild(fehlt, s); }
+    // Ein langsames Gerät schafft nicht jede Kachel alle zwei Minuten: erst jede einmal in diesem Zehn-Minuten-Block, dann reihum die älteste, und dazwischen so lange Ruhe, wie ein Feld dauert. (Der Vorlauf
+    // allein genügt nicht: Er kennt keine Wolkenschatten und hat fast doppelt so viele Wolken)
+    else { if (t < ruheBis) return; const fehlt = nah.find((c) => neuestes(c) < b0) ?? nah.filter((c) => neuestes(c) < st).sort((a, b) => neuestes(a) - neuestes(b))[0]; if (fehlt) return bild(fehlt, st); }
   }
   /** Felder, aus denen sich die Luft am Ort p zusammensetzt: [[Feld, Gewicht], …] */
   function anteile(p, t) {
@@ -208,11 +262,16 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     for (const [k, w] of kacheln(p)) { const L = lager.get(k); if (!L || w <= 0) continue; let rest = 1; const F = L.filter((f) => f.ab <= t); if (!F.length) continue; summe += w; F.forEach((f, n) => { const r = n === F.length - 1 ? 1 : glatt(0, 1, (t - f.ab) / BLENDE), g = w * rest * r; rest *= 1 - r; if (g > 0) A.push([f, g]); }); }
     if (!summe) return [[jetzt, 1]]; if (summe < 0.9999) for (const a of A) a[1] /= summe; return A;
   }
+  /** Zustand der Luftmasse am Ort, aus denselben Feldern mit denselben Gewichten wie der Wind (T aus anteile). Nicht aus dem Feld, in dem der Pilot dieses Rechners gerade ist: Sonst hätten zwei
+   *  Freunde beiderseits einer Kachelgrenze verschieden starke Böen */
+  function lageAus(T, L) { L.zi = L.lcl = L.wStern = L.sprung = L.ruhig = 0; for (const [f, g] of T) { L.zi += g * f.stand.zi; L.lcl += g * f.stand.lcl; L.wStern += g * f.wStern; L.sprung += g * f.sprung; L.ruhig += g * f.ruhig; } return L; }
   /** Meldungen der anderen: neue Ablösestellen, oder die gültige Fassung einer Stelle, die zwei zugleich gefunden haben */
   function nimmStellen(L) {
     if (!G0) return;      // eigene Luft (Vorschau vor dem Beitritt): kennt keine gemeinsamen Stellen
     for (const s of L) G0.stellen.set(s.id, s);      // wirkt ab der nächsten Zeitstufe, siehe giltNach
   }
+  /** Der Dienst hat Ablösestellen verlängert: gelten jetzt bis zur Stufe bis */
+  function nimmHalten(L, bis) { if (G0) for (const id of L) { const s = G0.stellen.get(id); if (s && s.bis < bis) s.bis = bis; } }
 
   // ------------------------------------------------------------------ Ablesen
   // Puls eines Schlauchs: Stärke e (≈ 1 im Schub, 0,1 in der Pause) und Ableitung nach der Zeit
@@ -239,6 +298,68 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
       oben: b.wolke || b.umkehr ? 0 : glatt(b.top - 260, b.top - 60, y) };
   }
   const am2 = (zr) => glatt(10, 60, zr);
+
+  // Nachzug: Reißt der Nachschub vom Boden ab, zieht die Wolke mit dem Höhenwind davon. Eine flache zerfällt dabei sofort. Eine kräftige lebt noch von ihrer Kondensationswärme und
+  // saugt weiter Luft von unten an, und dieser Aufwind wandert unter ihr mit (Gu, Plant & Holloway 2024: Der Aufwind unter der Wolke zieht mit; dicke Wolken halten ihn bis nach der
+  // Mitte ihres Lebens, flache verlieren ihn gleich; löst er sich von der Basis, zerfällt die Wolke). Dauer: solange die Wolkenluft braucht, um sich samt der angesaugten Schicht einmal
+  // umzuwälzen. Dauer, Stärke (70 % des Schubs) und Tiefe (550 m unter der Basis) sind Annahmen [A]
+  const ZUG_TIEF = 550, ZUG_STARK = 0.7, ZUG_MAX = 720, ZUG_FRIST = 10;
+  const wolkenwind = (b, f) => f.tag.hoehenwind(b.wolke.basis + 150, f.stand.zi, f.stand.stunde), stufeAn = (b) => Math.min(b.n - 1, klemme(Math.round((b.wolke.basis - b.h) / DZB), 1, b.n - 1));
+  // Anker: Ort, Laufzeit und Höhenwind, mit denen eine abgerissene Wolke davonzieht. Jedes neue Strömungsfeld rechnet sie etwas anders; eine Wolke, die schon fliegt, darf davon nicht
+  // springen (sonst verliert der Pilot, der mitzieht, das Steigen). Darum gilt für jeden Schub der Anker des Zehn-Minuten-Blocks, in den sein Abreißen fällt. In Runden stammt er aus dem
+  // Vorlauf dieses Blocks, den alle gleich rechnen; allein aus dem ersten Feld des Blocks
+  const BLOCKZEIT = 600, BLOCK0 = gemeinsam ? gemeinsam.uhr0 * 3600 : 0, ankerlager = new WeakMap();
+  function ankerVon(b, f, block) { let a = ankerlager.get(b); if (!a) { const k = stufeAn(b); ankerlager.set(b, a = { block, teil: b.anteil, lauf: b.lauf[k], x: b.cx[k], z: b.cz[k], R: b.R[k], wo: wolkenwind(b, f), wolke: b.wolke }); } return a; }
+  /** den Bärten eines neuen Felds ihre Anker geben; quellen: [[Feld oder Vorlauf, Block], …], älteste zuerst */
+  function setzeAnker(f, quellen) { const Q = quellen.map(([v, block]) => [v, block, new Map(v.baerte.map((b) => [b.id, b]))]); for (const b of f.baerte) if (b.wolke) b.anker = Q.flatMap(([v, block, M]) => { const q = M.get(b.id); return q?.wolke && !q.umkehr ? [ankerVon(q, v, block)] : []; }); }
+  function ankerFuer(b, nr, f) {
+    const L = b.anker; if (!L?.length) return ankerVon(b, f, 0); const soll = Math.floor(((nr + 0.6) * b.takt - b.phase + 400 - BLOCK0) / BLOCKZEIT);
+    let a = L[0]; for (const q of L) if (q.block <= soll) a = q; return a;
+  }
+  /** ein Vorlauf, aus dem Wolken gezeigt werden (Nachbarkacheln auf langsamen Geräten): mit denselben Ankern wie ein ausgerechnetes Feld, auch für die Wolken aus dem Block davor */
+  function mitAnker(k, block, v, stufe) {
+    const s = sicht(v, stufe), davor = vorlaeufe.get(`${k},${block - 1}`), n = davor ? 2 : 1; if (s.anker !== n) { setzeAnker(s, davor ? [[sicht(davor, stufe), block - 1], [s, block]] : [[s, block]]); s.anker = n; } return s;
+  }
+  /** Ein Bild aus dem Zehn-Minuten-Block davor (Nachbarkachel, die lange keiner gerechnet hat): Welche Bärte stehen, stimmt noch, aber Ort, Laufzeit und Anker ihrer Wolken gelten schon aus dem neuen Vorlauf v.
+   *  Sonst stünden sie Hunderte Meter neben denen der anderen. Dieselbe Regel gilt für eigene Bilder und für Listen von anderen Geräten, damit beide dasselbe zeigen */
+  function nachgefuehrt(f, v) {
+    if (!v || f.stufe >= v.stufe) return f; if (f.neu?.v === v) return f.neu.s; const da = new Map(v.baerte.map((b) => [b.id, b]));
+    const s = { ...f, neu: null, baerte: f.baerte.map((b) => { const a = b.wolke && da.get(b.id); return a && a.wolke && !a.umkehr ? { ...a, x: b.x, z: b.z } : b; }) }; f.neu = { v, s }; return s;
+  }
+  /** Schub nr eines Barts, wie er abreißt: a Anker, st Stärke, dick Dicke der Wolke am Ende des Schubs, zug (s, die sie danach noch saugt), rest (s, in denen sie zerfällt) */
+  function schub(b, nr, f) {
+    const a = ankerFuer(b, nr, f), an = a.teil * b.takt, w = a.wolke, hoch = w.top - w.basis, dick = Math.min(hoch, 40 + 0.45 * w.w * an) * (0.8 + 0.4 * streu(b.id, nr, 6));
+    return { a, ab: nr * b.takt - b.phase + a.lauf + an, st: 0.75 + 0.5 * streu(b.id, nr, 3), dick, zug: glatt(150, 500, dick) * klemme((dick + 400) / Math.max(0.5, 0.5 * w.w), 180, ZUG_MAX), rest: 150 + 220 * streu(b.id, nr, 5) + 0.15 * hoch };      // ab: Tageszeit des Abreißens
+  }
+  /** alle Schübe eines Felds, die zur Tageszeit tt oder in den ZUG_FRIST Sekunden danach nachziehen */
+  const zuglager = new WeakMap();
+  function nachzuege(f, tt) {
+    const block = Math.floor(tt / ZUG_FRIST), da = zuglager.get(f); if (da && da.block === block) return da.L;
+    const L = [], t0 = block * ZUG_FRIST; for (const b of f.baerte) {
+      if (!b.wolke || b.umkehr) continue; const k = stufeAn(b), an = b.anteil * b.takt, ku = Math.max(0, k - Math.ceil(ZUG_TIEF / DZB)), vorher = b.lauf[k] - b.lauf[ku], u = t0 - b.lauf[k] + b.phase;
+      const weit = 6.5 * b.rMax + 400 + Math.max(Math.hypot(b.cx[k] - b.cx[ku], b.cz[k] - b.cz[ku]), Math.hypot(b.cx[k] - b.cx[b.n - 1], b.cz[k] - b.cz[b.n - 1]));      // die Säule stand schräg im Wind
+      for (let nr = Math.floor((u - an + vorher + ZUG_FRIST) / b.takt); u - nr * b.takt <= an + ZUG_MAX + 400; nr--) {
+        const q = schub(b, nr, f), a = q.a, AB = Math.max(0, t0 - q.ab); if (AB > q.zug || q.zug <= 0) continue;
+        q.b = b; q.nr = nr; q.k = k; q.an = an; q.weit = weit + Math.hypot(a.x - b.cx[k], a.z - b.cz[k]); q.ox = (streu(b.id, nr, 1) - 0.5) * 0.9; q.oz = (streu(b.id, nr, 2) - 0.5) * 0.9; q.x = a.x + a.wo.x * AB; q.z = a.z + a.wo.z * AB; L.push(q);
+      }
+    }
+    zuglager.set(f, { block, L }); return L;
+  }
+  /** Zuwachs einer Stufengröße je Meter, von Stufenmitte zu Stufenmitte verbunden: ohne Knick an den Stufen */
+  function zuwachs(a, n, i, u) {
+    const st = (k) => { const j = klemme(k, 1, n - 1); return (a[j] - a[j - 1]) / DZB; }, m = u - 0.5;
+    return m < 0 ? mix(st(i + 1), st(i), -m) : mix(st(i + 1), st(i + 2), m);
+  }
+  /** Querschnitt des mitziehenden Aufwinds in der Höhe y (wie schnitt) */
+  function zugschnitt(q, y, t, ring, gew, hag) {
+    const b = q.b, zr = y - b.h; if (zr < 0) return null; const x = zr / DZB, i = Math.floor(x); if (i >= b.n - 1) return null; const u = x - i, l = (a) => a[i] + (a[i + 1] - a[i]) * u, unten = b.wolke.basis - ZUG_TIEF, tx = (y - unten) / (ZUG_TIEF - 60); if (tx <= 0) return null;
+    const lauf = l(b.lauf), nach = tagesZeit(t) + b.phase - q.nr * b.takt - q.an - lauf, AB = tagesZeit(t) - q.ab; if (nach <= 0 || AB >= q.zug) return null;      // nach: Sekunden, seit der Schub hier durch ist, AB: seit die Wolke abgerissen ist
+    const ramp = Math.min(75, 0.3 * q.an, 0.45 * (b.takt - q.an) + 12), r = Math.min(1, nach / ramp), g = r * r * (3 - 2 * r), dg = 6 * r * (1 - r) / ramp, e = ZUG_STARK * q.st * glatt(150, 500, q.dick) * (1 - glatt(0.35 * q.zug, q.zug, AB));
+    const T = tx < 1 ? tx * tx * (3 - 2 * tx) : 1, dT = tx < 1 ? 6 * tx * (1 - tx) / (ZUG_TIEF - 60) : 0, R = Math.max(18, l(b.R)), V = l(b.V), dV = zuwachs(b.V, b.n, i, u), dLauf = zuwachs(b.lauf, b.n, i, u);
+    // Die Säule richtet sich auf: Ihre letzte Luft zieht mit dem Wind, bis sie unter der Wolke steht, dann wandern beide zusammen
+    const m = Math.min(1, nach / Math.max(1, Math.abs(b.lauf[q.k] - lauf))), ab = Math.max(0, AB), a = q.a, ort = (c, o, x0, w) => mix(l(c) + o * R, x0 + o * a.R + w * ab, m);
+    return { cx: ort(b.cx, q.ox, a.x, a.wo.x), cz: ort(b.cz, q.oz, a.z, a.wo.z), R, V: V * T * e * g * gew, Vz: ((dV * T + V * dT) * e * g - V * T * e * dg * dLauf) * gew, Vm: 0, dR: zuwachs(b.R, b.n, i, u) / R, ring, b, w: l(b.wk) * T * e * g * gew, boden: 1 - Math.exp(-hag / 20), lx: 0, lz: 0, dreh: 0, oben: 0, zug: true };
+  }
   const S = { x: 0, y: 0, z: 0, rand: 0, kern: 0 };
   function schlaeuche(liste, p, aus) {
     aus.x = aus.y = aus.z = aus.rand = aus.kern = 0; let rand2 = 0, oben = 0;
@@ -258,7 +379,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     aus.oben = oben; aus.rand = Math.sqrt(rand2); return aus;      // Ränder dicht benachbarter Bärte: Die Energien der Wirbel addieren sich, nicht ihre Geschwindigkeiten
   }
 
-  const kontextNeu = () => ({ s: { x: 0, y: 0, z: 0, sigma: 0, thermik: 1, regen: 0, kalt: 0, wolke: 0 }, hg: 0, hag: 0, u: { x: 0, y: 0, z: 0 }, hang: { x: 0, y: 0, z: 0 }, lee: 0, sf: 0, sg: 0, sx: 0, nah: [], frei: { x: 0, z: 0 } });
+  const kontextNeu = () => ({ s: { x: 0, y: 0, z: 0, sigma: 0, thermik: 1, regen: 0, kalt: 0, wolke: 0 }, hg: 0, hag: 0, u: { x: 0, y: 0, z: 0 }, hang: { x: 0, y: 0, z: 0 }, lee: 0, sf: 0, sg: 0, sx: 0, nah: [], frei: { x: 0, z: 0 }, lage: {} });
   function gitterLesen(f, x, y, z, gew, c) {
     const { n, dx, dy, ny } = f, e = n + 1, fx = klemme((x - f.x0) / dx, 0, n - 0.001), fz = klemme((z - f.z0) / dx, 0, n - 0.001);
     // Gelände des Gitters an dieser Stelle; das echte Gelände ist feiner → Höhe über Grund übertragen, weiter oben gilt die wahre Höhe
@@ -274,10 +395,10 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   }
   // Schläuche, die um den Piloten infrage kommen: zweimal je Sekunde aus den ≈ 300 des Felds vorgewählt
   function vorwahl(f, p, t, merken) {
-    let m = merken?.get(f); if (m && t - m.t < 0.5 && t >= m.t && Math.abs(p.x - m.x) + Math.abs(p.z - m.z) + Math.abs(p.y - m.y) < 40) return m.L;
+    let m = merken?.get(f); if (m && t - m.t < 0.5 && t >= m.t && Math.abs(p.x - m.x) + Math.abs(p.z - m.z) + Math.abs(p.y - m.y) < 40) return m;
     const L = f.baerte.filter((b) => { if (p.y < b.h - 60) return false; const i = klemme(((p.y - b.h) / DZB) | 0, 0, b.n - 1); return Math.hypot(p.x - b.cx[i], p.z - b.cz[i]) < 6.5 * b.rMax + 220; });
-    if (merken) { if (!m) merken.set(f, m = {}); m.L = L; m.t = t; m.x = p.x; m.y = p.y; m.z = p.z; }
-    return L;
+    const Z = nachzuege(f, tagesZeit(t)).filter((q) => p.y > q.b.wolke.basis - ZUG_TIEF - 60 && Math.hypot(p.x - q.x, p.z - q.z) < q.weit);
+    if (!merken) return { L, Z }; if (!m) merken.set(f, m = {}); m.L = L; m.Z = Z; m.N = null; m.t = t; m.x = p.x; m.y = p.y; m.z = p.z; return m;
   }
   // Bäume und Häuser ringsum: achtmal je Sekunde neu gelesen und weich nachgeführt (ein Pilot), sonst sofort
   function hindernisse(c, p, t, hag, merken) {
@@ -286,21 +407,22 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     if (!merken || !h || t < h.t || t - h.t > 1) { const e = { ...lies(), t, ab: t }; e.ziel = { ...e }; if (merken) c.hi = e; return e; }
     if (t - h.ab > 0.125) { h.ziel = lies(); h.ab = t; } const k = 1 - Math.exp(-(t - h.t) / 0.2); h.t = t; for (const n of ["w", "schutz", "sigma", "hoehe"]) h[n] += (h.ziel[n] - h[n]) * k; return h;
   }
-  const ATEM = { L: null, t: -1e9, x: 0, z: 0, y: 0, f: null };
-  function atem(p, t, merken) {
-    const m = merken ? merken.get(ATEM) ?? (merken.set(ATEM, { ...ATEM }), merken.get(ATEM)) : { ...ATEM };
-    if (!m.L || m.f !== jetzt || t < m.t || t - m.t > 2 || Math.abs(p.x - m.x) + Math.abs(p.z - m.z) + Math.abs(p.y - m.y) > 60) { m.L = jetzt.baerte.filter((b) => !b.umkehr && Math.hypot(b.x - p.x, b.z - p.z) < 450 && Math.abs(b.h - p.y) < 350); m.t = t; m.x = p.x; m.y = p.y; m.z = p.z; m.f = jetzt; }
-    let s = 0, g = 0; for (const b of m.L) { puls(b, uhr * 3600 + t); const w = Math.exp(-((b.x - p.x) ** 2 + (b.z - p.z) ** 2) / 90000); s += w * (P.e - (0.1 + 0.9 * b.anteil)); g += w; }
+  function atem(T, p, t, merken) {
+    let s = 0, g = 0; for (const [f, gew] of T) {
+      const m = merken?.get(f), N = m?.N ?? f.baerte.filter((b) => !b.umkehr && Math.hypot(b.x - p.x, b.z - p.z) < 520 && Math.abs(b.h - p.y) < 420); if (m) m.N = N;      // die Auswahl reicht etwas weiter als das Gewicht, damit es nicht darauf ankommt, wann sie getroffen wurde
+      for (const b of N) { const d = Math.hypot(b.x - p.x, b.z - p.z), w = gew * Math.exp(-d * d / 90000) * (1 - glatt(350, 450, d)) * (1 - glatt(250, 350, Math.abs(b.h - p.y))); if (w <= 0) continue; puls(b, uhr * 3600 + t); s += w * (P.e - (0.1 + 0.9 * b.anteil)); g += w; }
+    }
     return g ? klemme(1 + 0.75 * s / Math.max(0.6, g), 0.5, 1.35) : 1;
   }
   function kontext(c, p, t, merken = null) {
     const hg = hoehen.hoehe(p.x, p.z); c.hg = hg > -400 ? hg : p.y - 500; c.hag = Math.max(0.5, p.y - c.hg);
     c.u.x = c.u.y = c.u.z = c.lee = c.leeU = c.leeN = c.sh = c.hx = c.hz = c.hd = 0; c.nah.length = 0;
     if (!jetzt) { const o = { x: 0, z: 0 }; c.sf = c.sg = c.sx = c.schief = 0; c.amBoden = c.randF = 1; c.frei = o; return c; }
-    const hag = c.hag, s = c.s; if (schauer) schauer.wirkung(p, tagesZeit(t), c.hg, jetzt.stand.lcl, s);
-    for (const [f, g] of anteile(p, t)) {
+    const hag = c.hag, s = c.s, T = anteile(p, t), hier = lageAus(T, c.lage); if (schauer) schauer.wirkung(p, tagesZeit(t), c.hg, hier.lcl, s);
+    for (const [f, g] of T) {
       if (g <= 0) continue; gitterLesen(f, p.x, p.y, p.z, g, c);
-      for (const b of vorwahl(f, p, t, merken)) { if (p.y < b.h) continue; const i = Math.min(b.n - 1, ((p.y - b.h) / DZB) | 0); if (Math.hypot(p.x - b.cx[i], p.z - b.cz[i]) > 6.5 * b.R[i] + 60) continue; const q = schnitt(b, p.y, t, 0.65, g * s.thermik, hag); if (q) c.nah.push(q); }
+      const nah = vorwahl(f, p, t, merken); for (const b of nah.L) { if (p.y < b.h) continue; const i = Math.min(b.n - 1, ((p.y - b.h) / DZB) | 0); if (Math.hypot(p.x - b.cx[i], p.z - b.cz[i]) > 6.5 * b.R[i] + 60) continue; const q = schnitt(b, p.y, t, 0.65, g * s.thermik, hag); if (q) c.nah.push(q); }
+      for (const z of nah.Z) { const q = zugschnitt(z, p.y, t, 0.65, g * s.thermik, hag); if (q && Math.hypot(p.x - q.cx, p.z - q.cz) < 6.5 * q.R + 60) c.nah.push(q); }
     }
     { const U = Math.hypot(c.u.x, c.u.z), v = U > 0.5 ? 0.4 * glatt(1, 5, U) / U : 0; for (const q of c.nah) { q.lx = v * c.u.x; q.lz = v * c.u.z; } }      // Luv und Lee am Bart
     c.u.x += s.x; c.u.y += s.y; c.u.z += s.z;
@@ -313,16 +435,16 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const d0 = 0.7 * (hi === LEER ? kronenhoehe(bo, c.hg) : hi.hoehe), prof = Math.min(1, Math.log((Math.max(0.5, hag - d0) + z0) / z0) / Math.log((90 - d0 + z0) / z0)), wd = prof * (1 - hi.schutz);
     c.u.x *= wd; c.u.z *= wd; c.u.y = c.u.y * mix(wd, 1, glatt(5, 60, hag)) + hi.w * Math.min(1, hag / 12);
     // Der Hangwind atmet mit den Bärten, die er speist: Flaute, solange die Warmluft darüber noch hängt, Auffrischen, wenn sie abgeht und Luft nachströmt (DHV-info 188). Im Mittel bleibt er gleich
-    if (c.hx || c.hz) { const f = atem(p, t, merken); c.hx *= f; c.hz *= f; }
+    if (c.hx || c.hz) { const f = atem(T, p, t, merken); c.hx *= f; c.hz *= f; }
     // Hangwindschicht: Profil mit Spitze bei 0,3 der Dicke, hangparallel
     const Sg = Math.hypot(c.hx, c.hz); c.hang.x = c.hang.y = c.hang.z = 0;
     if (Sg > 0.02) { const ge = klemme((g.x * c.hx + g.z * c.hz) / Sg, -1.8, 1.8), nn = Math.hypot(1, ge), zeta = hag / nn / (0.3 * Math.max(20, c.hd)), pr = zeta * Math.exp(1 - zeta) / nn; c.hang.x = c.hx * pr; c.hang.z = c.hz * pr; c.hang.y = Sg * ge * pr; }
     // Turbulenz: Bodenreibung (u* aus dem Wind), Konvektion (w*), Lee. fein ≤ 200 m, grob bis 1 km
-    const U = Math.hypot(c.frei.x, c.frei.z), ust = 0.4 * U / Math.log((90 + z0) / z0), inKonv = 1 - glatt(jetzt.stand.zi - 200, jetzt.stand.zi + 250, p.y), ws = jetzt.wStern * inKonv;
+    const U = Math.hypot(c.frei.x, c.frei.z), ust = 0.4 * U / Math.log((90 + z0) / z0), inKonv = 1 - glatt(hier.zi - 200, hier.zi + 250, p.y), ws = hier.wStern * inKonv;
     // Lee: am schlimmsten ist die Scherschicht zwischen abgelöster Zone und Wind (lee ≈ 0,5), der Kern dahinter ist ruhiger; je Komponente bis ≈ 0,26·U [A]
-    const zi = jetzt.stand.zi, Uo = Math.max(U, c.leeU), l = c.lee, leeS = Uo * (0.10 * l + 0.16 * Math.sqrt(4 * l * (1 - l))) * 0.95;
+    const zi = hier.zi, Uo = Math.max(U, c.leeU), l = c.lee, leeS = Uo * (0.10 * l + 0.16 * Math.sqrt(4 * l * (1 - l))) * 0.95;
     // Windsprung an der Obergrenze der Mischungsschicht: Scherung macht es dort ruppig
-    const sprungS = 0.25 * jetzt.sprung * Math.exp(-(((p.y - zi) / 90) ** 2));
+    const sprungS = 0.25 * hier.sprung * Math.exp(-(((p.y - zi) / 90) ** 2));
     const reib = 1.25 * ust * Math.exp(-hag / 260);
     // Konvektion: Zwischen den Bärten schwankt die Luft mit rund 0,45·w*, zusammen mit ihnen sind es die gemessenen 0,6 (Lenschow u. a. 2009, Siebesma u. a. 2007): am meisten im unteren
     // Drittel der Mischungsschicht, am Boden und unter der Obergrenze weniger
@@ -330,7 +452,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     // In Bodennähe schwankt der Wind waagrecht fast doppelt so stark wie senkrecht (σ_u 2,4, σ_v 1,9, σ_w 1,25·u*; Panofsky & Dutton 1984), in langen Böen
     c.sh = W.turbulenz * Math.sqrt((1.75 * ust * Math.exp(-hag / 260)) ** 2 + (0.35 * ws * Math.exp(-hag / 120)) ** 2);
     c.sf = W.turbulenz * Math.sqrt(0.05 ** 2 + reib ** 2 + (0.18 * wc) ** 2 + leeS ** 2 + (0.8 * c.leeN) ** 2 + sprungS ** 2 + (0.25 * Sg * Math.exp(-hag / Math.max(20, c.hd))) ** 2);
-    c.sg = W.turbulenz * Math.sqrt(0.04 ** 2 + (0.35 * reib) ** 2 + (0.40 * wc) ** 2 + (0.7 * leeS) ** 2 + (0.6 * c.leeN) ** 2 + (0.7 * sprungS) ** 2); c.randF = 1 + 0.6 * (1 - jetzt.ruhig);
+    c.sg = W.turbulenz * Math.sqrt(0.04 ** 2 + (0.35 * reib) ** 2 + (0.40 * wc) ** 2 + (0.7 * leeS) ** 2 + (0.6 * c.leeN) ** 2 + (0.7 * sprungS) ** 2); c.randF = 1 + 0.6 * (1 - hier.ruhig);
     if (hi.sigma > 0.02) { c.sf = Math.hypot(c.sf, W.turbulenz * hi.sigma); c.sg = Math.hypot(c.sg, W.turbulenz * 0.3 * hi.sigma); }      // Wirbel hinter Bäumen und Häusern
     if (s.sigma > 0) { c.sf = Math.hypot(c.sf, W.turbulenz * 0.8 * s.sigma); c.sg = Math.hypot(c.sg, W.turbulenz * 0.7 * s.sigma); }
     // Rotoren: In der Scherschicht zwischen Wind und abgelöster Zone rollen sich kräftige Wirbel von 20–60 m auf (Kelvin-Helmholtz). Ihr Tempo wächst mit dem
@@ -389,7 +511,7 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
   const luft = fuehler();
 
   // ------------------------------------------------------------------ zur Anzeige und Prüfung (stört luft() nicht)
-  const SB = { x: 0, y: 0, z: 0, rand: 0, kern: 0 }, WB = {};
+  const SB = { x: 0, y: 0, z: 0, rand: 0, kern: 0 }, WB = {}, LB = {};
   function teile(p, t) {
     const c = kontext(ctxB, p, t); schlaeuche(c.nah, p, SB);
     return { boden: c.hg, wind: { x: c.u.x + c.hang.x + SB.x, z: c.u.z + c.hang.z + SB.z }, hang: c.hang.y, umgebung: c.u.y, thermik: SB.y, rand: SB.rand, kern: SB.kern, sigma: Math.hypot(c.sf, c.sg, c.sx, 0.6 * c.sh) + W.turbulenz * 0.13 * SB.rand, lee: c.lee, regen: c.s.regen, kaltluft: c.s.kalt, inWolke: c.s.wolke, schauer: c.s.y, w: c.u.y + c.hang.y + SB.y };
@@ -397,13 +519,24 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
 
   // ------------------------------------------------------------------ Quellwolken: je Schub eine, solange er über das Kondensationsniveau reicht
   const breite = (dick) => 110 + 1.2 * dick;          // flache Anfangswolken sind klein: nur der Kern des Schubs kommt über die Basis
+  let gezeigt = null;
   function wolken(t) {
     if (!G0 || !jetzt) return quellwolken(tagesZeit(t), jetzt);
     // Runde: Jede Wolke gehört der Kachel, in der ihr Bart steht (aus deren Feld, sonst aus dem Vorlauf). So sehen Freunde an verschiedenen Orten dieselbe; weiter weg gilt das eigene Feld
-    const da = new Map(), st = stufeBei(t), block = Math.floor(st / VORLAUF); for (const b of [block - 1, block]) for (const [q, v] of vorlaeufe) { const n = q.lastIndexOf(","); if (+q.slice(n + 1) === b) da.set(q.slice(0, n), sicht(v, st)); }      // der Vorlauf von vor zehn Minuten nur, bis der neue da ist
-    const von = new Map(); for (const M of [bilder, lager]) for (const [k, F] of M) { const f = F.find((g) => g.stufe <= st); if (f && f.stufe >= (von.get(k) ?? st - 2)) { da.set(k, f); von.set(k, f.stufe); } }      // genauer als der Vorlauf, solange es nicht zu alt ist
-    const liste = schauer ? schauer.frontwolken(tagesZeit(t), jetzt.stand.lcl) : [], schon = new Set();
-    for (const f of new Set([jetzt, ...da.values()])) for (const w of quellwolken(tagesZeit(t), f, (b) => (da.get(`${Math.round(b.x / KACHEL)},${Math.round(b.z / KACHEL)}`) ?? jetzt) === f, false)) if (!schon.has(w.id)) { schon.add(w.id); liste.push(w); }
+    const da = new Map(), st = stufeBei(t), block = Math.floor(st / VORLAUF), nahe = (f) => Math.hypot(f.i * KACHEL - jetzt.mx, f.j * KACHEL - jetzt.mz) < 36000;      // gezeichnet wird bis 30 km
+    // Vorläufe: eigene oder von anderen, der von vor zehn Minuten nur, bis der neue da ist. Ein eigener, dem noch der Block davor fehlt, kennt dessen abgerissene Wolken nicht: dann lieber der von anderen
+    for (const b of [block - 1, block]) {
+      for (const [k, F] of fremdVor) { const f = F.find((g) => g.stufe === b * VORLAUF); if (f && nahe(f)) da.set(k, sicht(f, st)); }
+      for (const [q, v] of vorlaeufe) { const n = q.lastIndexOf(","), k = q.slice(0, n); if (+q.slice(n + 1) === b && !(b > 0 && da.get(k)?.stufe === v.stufe && !vorlaeufe.has(`${k},${b - 1}`))) da.set(k, mitAnker(k, b, v, st)); }
+    }
+    // Genauer als der Vorlauf (der kennt keine Wolkenschatten) ist das neueste ausgerechnete Bild, gleich von wem, auch wenn es ein paar Minuten alt ist. Eine Regel für alle, sonst zeigt jedes Gerät etwas anderes
+    const von = new Map(), ab = (block - 1) * VORLAUF; for (const M of [fremd, bilder, lager]) for (const [k, F] of M) { const f = F.find((g) => g.stufe <= st); if (f && f.stufe >= (von.get(k)?.stufe ?? ab) && (M !== fremd || nahe(f))) von.set(k, f); }
+    for (const [k, f] of von) { const v = da.get(k); da.set(k, nachgefuehrt(f.stufe < st ? sicht(f, st) : f, v?.stufe === block * VORLAUF ? v : null)); }
+    gezeigt = da;
+    const liste = schauer ? schauer.frontwolken(tagesZeit(t), (x, z) => (da.get(`${Math.round(x / KACHEL)},${Math.round(z / KACHEL)}`) ?? jetzt).stand.lcl) : [], schon = new Set();
+    // Steht ein Bart an der Kachelgrenze, sehen ihn die Felder beiderseits ein paar Meter verschieden: Es gilt das, dessen Mitte er am nächsten steht, und nicht das, welches dieses Gerät zuerst gerechnet hat (war 173 m)
+    const zu = new Map(); for (const [k, f] of da) { const [i, j] = k.split(",").map(Number); for (const b of f.baerte) { if (!b.wolke) continue; const d = mitteAb(b, i, j), q = zu.get(b.id); if (d < RANDBREIT && (!q || d < q.d || d === q.d && k < q.k)) zu.set(b.id, { d, k, f }); } }
+    for (const f of new Set([jetzt, ...da.values()])) for (const w of quellwolken(tagesZeit(t), f, (b) => (zu.get(b.id)?.f ?? (da.has(`${Math.round(b.x / KACHEL)},${Math.round(b.z / KACHEL)}`) ? null : jetzt)) === f, false)) if (!schon.has(w.id)) { schon.add(w.id); liste.push(w); }
     return liste;
   }
   /** Quellwolken eines Felds zur Tageszeit tt (s); nimm: welche Bärte, front: mit den Wolken über den Böenfronten */
@@ -411,15 +544,14 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     const liste = front && schauer && f ? schauer.frontwolken(tt, f.stand.lcl) : []; if (!f) return liste;
     for (const b of f.baerte) {
       if (!b.wolke || nimm && !nimm(b)) continue;
-      const k = klemme(Math.round((b.wolke.basis - b.h) / DZB), 1, b.n - 1), an = b.anteil * b.takt, nr0 = Math.floor((tt - b.lauf[k] + b.phase) / b.takt), wo = f.tag.hoehenwind(b.wolke.basis + 150, f.stand.zi, f.stand.stunde);
-      for (let nr = nr0; nr >= nr0 - 3; nr--) {
-        const alter = tt - b.lauf[k] + b.phase - nr * b.takt, rest = 150 + 220 * streu(b.id, nr, 5) + 0.15 * (b.wolke.top - b.wolke.basis);      // zerfällt in 3–8 Minuten
-        if (alter < 0 || alter > an + rest) continue;
-        const st = 0.75 + 0.5 * streu(b.id, nr, 3); let voll = glatt(0, Math.min(420, 0.8 * an + 60), alter) * (1 - glatt(an, an + rest, alter));
-        const weg = Math.max(0, alter - an);
-        const kalt = schauer ? schauer.kaltBei(b.cx[Math.min(b.n - 1, k)], b.cz[Math.min(b.n - 1, k)], tt) : 0; if (kalt > 0.95) continue; voll *= 1 - kalt;      // über der Kaltluft fallen die Quellwolken zusammen
-        const i = Math.min(b.n - 1, k), dick = Math.min(b.wolke.top - b.wolke.basis, 40 + 0.45 * b.wolke.w * Math.min(alter, an)) * (0.8 + 0.4 * streu(b.id, nr, 6));
-        liste.push({ id: b.id * 16 + (nr & 15), x: b.cx[i] + (streu(b.id, nr, 1) - 0.5) * 0.9 * b.R[i] + wo.x * weg, z: b.cz[i] + (streu(b.id, nr, 2) - 0.5) * 0.9 * b.R[i] + wo.z * weg, basis: b.wolke.basis, dick, R: Math.max(Math.min(b.wolke.R * 1.5 * Math.sqrt(st), breite(dick)), 0.55 * dick) * (0.6 + 0.4 * voll), voll, zieht: alter < an });
+      const k = stufeAn(b), an = b.anteil * b.takt, u = tt - b.lauf[k] + b.phase, lang = an + ZUG_MAX + 770 + 0.15 * (b.wolke.top - b.wolke.basis);
+      for (let nr = Math.floor(u / b.takt); u - nr * b.takt <= lang; nr--) {
+        const alter = u - nr * b.takt, q = schub(b, nr, f), a = q.a, AB = tt - q.ab; if (AB > q.zug + q.rest) continue;      // zerfällt in 3–8 Minuten, sobald sie nicht mehr saugt
+        let voll = glatt(0, Math.min(420, 0.8 * an + 60), alter) * (1 - glatt(0.7 * q.zug, q.zug + q.rest, AB));
+        const ox = (streu(b.id, nr, 1) - 0.5) * 0.9, oz = (streu(b.id, nr, 2) - 0.5) * 0.9, m = glatt(0, 60, AB), x = mix(b.cx[k] + ox * b.R[k], a.x + ox * a.R + a.wo.x * AB, m), z = mix(b.cz[k] + oz * b.R[k], a.z + oz * a.R + a.wo.z * AB, m);
+        const kalt = schauer ? schauer.kaltBei(x, z, tt) : 0; if (kalt > 0.95) continue; voll *= 1 - kalt;      // über der Kaltluft fallen die Quellwolken zusammen
+        const dick = AB > 0 ? q.dick : Math.min(b.wolke.top - b.wolke.basis, 40 + 0.45 * b.wolke.w * Math.min(alter, an)) * (0.8 + 0.4 * streu(b.id, nr, 6));
+        liste.push({ id: b.id * 16 + (nr & 15), x, z, basis: b.wolke.basis, dick, R: Math.max(Math.min(b.wolke.R * 1.5 * Math.sqrt(q.st), breite(dick)), 0.55 * dick) * (0.6 + 0.4 * voll), voll, zieht: AB < 0, saugt: AB < q.zug });
       }
     }
     return liste;
@@ -436,14 +568,16 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     return { basis: st.lcl, anteil: Math.min(1, mit.length / 60) * glatt(-150, 350, st.zi - st.lcl), dick: d[d.length >> 1], R: Math.max(Math.min(r[r.length >> 1] * 1.5, breite(d[d.length >> 1])), 0.5 * d[d.length >> 1]) };
   }
 
+  G0?.wolken?.(nimmWolken);      // was vor dem Start schon ankam, und ab jetzt alles Weitere: Es kommt auch an, während das erste Feld noch rechnet
   const api = {
     luft, fuehler, verwalten, teile, wolken, schauer, zellen: (t) => (schauer ? schauer.zellen(tagesZeit(t)) : []), gefahr: (p, t) => schauer?.gefahr(p, tagesZeit(t)) ?? null,
     /** Schauer an einem Ort: { regen, kalt, wolke, … } ohne den Rest der Luft (für Bild und Ton) */
-    wetterBei: (p, t) => { const h = hoehen.hoehe(p.x, p.z); return schauer ? schauer.wirkung(p, tagesZeit(t), h > -400 ? h : 0, jetzt?.stand.lcl ?? 2500, WB) : null; },
+    wetterBei: (p, t) => { const h = hoehen.hoehe(p.x, p.z); return schauer ? schauer.wirkung(p, tagesZeit(t), h > -400 ? h : 0, jetzt ? lageAus(anteile(p, t), LB).lcl : 2500, WB) : null; },
     /** Himmel über einem Ort (fürs Bild): licht = Anteil der Sonnenstrahlung am Boden (1 = wolkenlos; Quellwolken zeichnet und schattet das Spiel selbst), ueber = Schichtwolken über dem
      *  Punkt (m), zug = ihre Bewegung (m/s), grad = Lufttemperatur dort (°C) */
     himmelBei: (p, t) => {
-      const h = uhrBei(t), st = tag?.stand(h); if (!st) return null; const aus = { licht: 1, ueber: 3000, zug: null, grad: st.temperatur(p.y) }, E = W.echt; if (!tag.echt) return aus;
+      if (!jetzt) return null; const h = uhrBei(t), st = { zi: 0, lcl: 0 }; let grad = 0; for (const [f, g] of anteile(p, t)) { const q = f.tag.stand(h); st.zi += g * q.zi; st.lcl += g * q.lcl; grad += g * q.temperatur(p.y); }
+      const aus = { licht: 1, ueber: 3000, zug: null, grad }, E = W.echt; if (!tag.echt) return aus;
       const l = E.sonnig(p.x, p.z, h), nass = E.flaechenregen(p.x, p.z, h), quell = glatt(-150, 250, st.zi - st.lcl); aus.licht = Math.min(1, mix(l, Math.max(l, 1), 0.6 * quell * glatt(0.35, 0.7, l)), 1 - 0.85 * glatt(0, 0.25, nass));
       aus.ueber = mix(Math.max(st.lcl + 2200, 4800), st.lcl + 500, glatt(0, 0.3, nass)) - p.y; aus.zug = E.zugwind(); return aus;
     },
@@ -451,8 +585,9 @@ export function baueAtmosphaere({ hoehen, daten, wahl, uhr, seed = 7, gitter = {
     get feld() { return jetzt; }, get fernfeld() { return fernDa?.f ?? null; }, get stand() { return jetzt?.stand; }, get tag() { return tag; }, get baerte() { return jetzt ? jetzt.baerte : []; }, get arbeitet() { return laeuft; }, bodenBei: (x, z) => daten?.bodenBei(x, z),
     /** nur für Prüfungen: gerechnete Felder der Runde als [Kachel, Feld], und ob die Luft am Ort p schon ganz da ist */
     felder: () => [...lager].flatMap(([k, F]) => F.map((f) => [k, f])), geladen: (p, t) => !G0 || kacheln(p).every(([k, w]) => w <= 0 || lager.get(k)?.some((f) => f.stufe === stufeBei(t))),
+    /** nur für Prüfungen: der Anteil, der unter ziehenden Wolken mitwandert */ nachzug: (p, t) => { const c = kontext(ctxB, p, t); schlaeuche(c.nah.filter((q) => q.zug), p, SB); return { x: SB.x, y: SB.y, z: SB.z }; },
     puls: (b, t, k = 0) => { puls(b, uhr * 3600 + t - b.lauf[k]); return P.e; }, ende: () => werk.ende(),
-    nimmStellen, /** Uhr nachstellen (Ortszeit bei Flugzeit 0), wenn dieser Rechner hinter der Rundenzeit zurückbleibt */ stelleUhr: (h) => { uhr = h; }, get uhr0() { return uhr; },
+    nimmStellen, nimmHalten, nimmWolken, /** nur für Prüfungen: woher die Wolken jeder Kachel stammen */ wolkenquellen: (id) => [...(gezeigt ?? [])].filter(([, f]) => id === undefined || f.baerte.some((b) => b.id === id)).map(([k, f]) => [k, f.i !== undefined ? (f.vorlauf ? "vorlauf eines anderen" : "anderer") : f.U ? "Feld" : f.anker ? "Vorlauf" : "Bild", f.stufe]), /** kennt die Runde an dieser Stelle die echten Wolken? (sonst malt wolken.js dort passende) */ echteWolken: (x, z) => !!gezeigt?.has(`${Math.round(x / KACHEL)},${Math.round(z / KACHEL)}`), /** Uhr nachstellen (Ortszeit bei Flugzeit 0), wenn dieser Rechner hinter der Rundenzeit zurückbleibt */ stelleUhr: (h) => { uhr = h; }, get uhr0() { return uhr; },
   };
   return api;
 }

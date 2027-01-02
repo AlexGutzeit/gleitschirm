@@ -18,12 +18,15 @@ async function lege(k, b) {
 let schlange = Promise.resolve(), pauseBis = 0; const reihe = () => { const r = schlange; schlange = r.then(() => warte(ABSTAND)); return r; };
 // Stundengrenze erreicht: eine Minute lang gar nicht mehr fragen
 const genug = () => Object.assign(new Error("Der Wetterdienst bittet um eine Pause"), { pause: true });
-/** Rückgabe: ArrayBuffer, null = gibt es dort nicht; Fehler = Netz oder Dienst gerade nicht erreichbar */
+// Datensätze, die eben die ganze Frist geschwiegen haben oder gestört sind: eine Minute lang gleich absagen, sonst wartet man bei jeder weiteren Kachel von vorn
+const stumm = new Map(), gestoert = (was) => Object.assign(new Error(`${was} vom Wetterdienst`), { dienst: true });
+/** Rückgabe: ArrayBuffer, null = gibt es dort nicht; Fehler = Netz oder Dienst gerade nicht erreichbar. Wer die ganze Frist schweigt, wird nicht gleich noch einmal gefragt: Im Menü wartet jemand */
 async function netz(url, eigen) {
+  const satz = url.split("?")[0]; if (Date.now() < (stumm.get(satz) ?? 0)) throw gestoert("keine Antwort");
   for (let i = 1; ; i++) {
-    if (!eigen) { await reihe(); if (Date.now() < pauseBis) throw genug(); } const ab = new AbortController(), uhr = setTimeout(() => ab.abort(new Error("keine Antwort vom Wetterdienst")), STILLE); let r = null;
-    try { r = await fetch(url, { signal: ab.signal, ...(!eigen && { credentials: "omit", referrerPolicy: "no-referrer" }) }); if (r.ok) return await r.arrayBuffer(); } catch (e) { if (i >= 2 || navigator.onLine === false) throw e; } finally { clearTimeout(uhr); }
-    if (r && (r.status === 404 || r.status === 400 || r.status === 422)) return null; if (r?.status === 429 && i >= 3) { pauseBis = Date.now() + 60000; throw genug(); } if (r && i >= 3) throw new Error(`${r.status} vom Wetterdienst`);
+    if (!eigen) { await reihe(); if (Date.now() < pauseBis) throw genug(); } const ab = new AbortController(), uhr = setTimeout(() => { stumm.set(satz, Date.now() + 60000); ab.abort(gestoert("keine Antwort")); }, STILLE); let r = null;
+    try { r = await fetch(url, { signal: ab.signal, ...(!eigen && { credentials: "omit", referrerPolicy: "no-referrer" }) }); if (r.ok) return await r.arrayBuffer(); } catch (e) { if (i >= 2 || navigator.onLine === false || ab.signal.aborted) throw e; } finally { clearTimeout(uhr); }
+    if (r && (r.status === 404 || r.status === 400 || r.status === 422)) return null; if (r?.status === 429 && i >= 3) { pauseBis = Date.now() + 60000; throw genug(); } if (r && i >= 3) { stumm.set(satz, Date.now() + 60000); throw gestoert(r.status); }
     await warte((r?.status === 429 ? 1800 : 1200) * i);
   }
 }

@@ -132,17 +132,17 @@
     },
     {
       "name": "Monte Farno (Gandino)",
-      "lat": 45.83508,
-      "lon": 9.91929,
+      "lat": 45.83435,
+      "lon": 9.92064,
       "richtung": "S",
-      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; Fluggebiet laut yumping.com (Flugverein in Gandino)"
+      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; Fluggebiet laut yumping.com (Flugverein in Gandino); am Luftbild geprüft und verschoben (01.01.2027)"
     },
     {
       "name": "Colli di San Fermo (Lago di Endine)",
-      "lat": 45.74875,
-      "lon": 9.94238,
-      "richtung": "NW",
-      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; Start auf rund 1200 m über dem Lago di Endine laut freedome.it"
+      "lat": 45.74588,
+      "lon": 9.94693,
+      "richtung": "NO",
+      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; Start auf rund 1200 m über dem Lago di Endine laut freedome.it; am Luftbild geprüft und verschoben (01.01.2027); Tandemflüge laut visitbergamo.net"
     },
     {
       "name": "Monte Pora (Presolana)",
@@ -153,17 +153,17 @@
     },
     {
       "name": "Monte Visolo (Presolana)",
-      "lat": 45.9462,
-      "lon": 10.055,
+      "lat": 45.94658,
+      "lon": 10.05665,
       "richtung": "SW",
-      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; 1170 m Höhenunterschied nach Castione, Südwest, laut gulliver.it"
+      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; 1170 m Höhenunterschied nach Castione, Südwest, laut gulliver.it; am Luftbild geprüft und verschoben (01.01.2027)"
     },
     {
       "name": "Monte Altissimo (Borno)",
-      "lat": 45.96567,
-      "lon": 10.19085,
+      "lat": 45.96672,
+      "lon": 10.19476,
       "richtung": "SO",
-      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; Val Camonica"
+      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; Val Camonica; am Luftbild geprüft und verschoben (01.01.2027)"
     },
     {
       "name": "Montecampione",
@@ -174,10 +174,10 @@
     },
     {
       "name": "Piani di Bobbio (Barzio)",
-      "lat": 45.9491,
-      "lon": 9.49838,
+      "lat": 45.95198,
+      "lon": 9.49388,
       "richtung": "W",
-      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; Valsassina"
+      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; Valsassina; am Luftbild geprüft und verschoben (01.01.2027)"
     },
     {
       "name": "Monte Guglielmo (Iseosee)",
@@ -188,17 +188,17 @@
     },
     {
       "name": "Alpe Arera (Zambla)",
-      "lat": 45.91927,
-      "lon": 9.8042,
+      "lat": 45.9252,
+      "lon": 9.8018,
       "richtung": "S",
-      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; oberes Val Serina"
+      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; oberes Val Serina; am Luftbild geprüft und verschoben (01.01.2027)"
     },
     {
-      "name": "Piani d'Erna (Lecco)",
-      "lat": 45.86222,
-      "lon": 9.445,
-      "richtung": "W",
-      "quelle": "ANNAHME (Claude, 01.01.2027): freier Hang aus Höhenmodell und Bewuchs; über Lecco"
+      "name": "Monte Bronzone (Iseosee)",
+      "lat": 45.70804,
+      "lon": 9.99047,
+      "richtung": "S",
+      "quelle": "ANNAHME (Claude, 01.01.2027): Lage auf der freien Gipfelwiese aus Höhenmodell und Luftbild; dass dort geflogen wird, laut visitbergamo.net (Tandemflüge)"
     }
   ],
   "landeplaetze": [
@@ -221,10 +221,10 @@
       "quelle": "OSM (Auszug 28.–30.12.2026)"
     },
     {
-      "name": "Tavernola (Iseosee)",
+      "name": "Sant'Antonio (Colli di San Fermo)",
       "lat": 45.72821,
       "lon": 9.93796,
-      "quelle": "OSM (Auszug 28.–30.12.2026); Name am Kartenbild zu prüfen"
+      "quelle": "OSM (Auszug 28.–30.12.2026); Ortsname aus OSM"
     },
     {
       "name": "Brescia Sant'Eufemia",
@@ -234,15 +234,15 @@
     },
     {
       "name": "Gandino",
-      "lat": 45.8173,
-      "lon": 9.91188,
-      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese, OSM (Auszug 28.–30.12.2026), 6° geneigt, 109 m Innenkreis"
+      "lat": 45.8163,
+      "lon": 9.9188,
+      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese, OSM (Auszug 28.–30.12.2026), 6° geneigt, 109 m Innenkreis; am Luftbild geprüft und verschoben (01.01.2027)"
     },
     {
       "name": "Monasterolo (Lago di Endine)",
-      "lat": 45.76645,
-      "lon": 9.93175,
-      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese am See, OSM, 2° geneigt"
+      "lat": 45.76595,
+      "lon": 9.93165,
+      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese am See, OSM, 2° geneigt; am Luftbild geprüft und verschoben (01.01.2027)"
     },
     {
       "name": "Castione della Presolana",
@@ -252,15 +252,15 @@
     },
     {
       "name": "Borno",
-      "lat": 45.93903,
-      "lon": 10.21128,
-      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese, OSM, 10° geneigt, 129 m Innenkreis"
+      "lat": 45.94892,
+      "lon": 10.19335,
+      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese, OSM, 10° geneigt, 129 m Innenkreis; am Luftbild geprüft und verschoben (01.01.2027)"
     },
     {
       "name": "Pian Camuno (Val Camonica)",
-      "lat": 45.83781,
-      "lon": 10.14331,
-      "quelle": "ANNAHME (Claude, 01.01.2027): ebenes Feld, OSM, 129 m Innenkreis"
+      "lat": 45.83795,
+      "lon": 10.14273,
+      "quelle": "ANNAHME (Claude, 01.01.2027): ebenes Feld, OSM, 129 m Innenkreis; am Luftbild geprüft und verschoben (01.01.2027)"
     },
     {
       "name": "Barzio (Valsassina)",
@@ -269,22 +269,28 @@
       "quelle": "ANNAHME (Claude, 01.01.2027): Wiese, OSM, 6° geneigt"
     },
     {
-      "name": "Sale Marasino (Iseosee)",
-      "lat": 45.71138,
-      "lon": 10.09125,
-      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese, OSM, 7° geneigt"
+      "name": "Zone (Monte Guglielmo)",
+      "lat": 45.75912,
+      "lon": 10.11321,
+      "quelle": "ANNAHME (Claude, 01.01.2027): große Wiese unter dem Dorf, 77 m ringsum frei; am Luftbild geprüft"
     },
     {
-      "name": "Oltre il Colle",
-      "lat": 45.89961,
-      "lon": 9.76702,
-      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese, OSM, 1° geneigt"
+      "name": "Zambla (unter der Alpe Arera)",
+      "lat": 45.89545,
+      "lon": 9.808,
+      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese, OSM; am Luftbild geprüft"
     },
     {
-      "name": "Lecco, Wiese unter den Piani d'Erna",
-      "lat": 45.84833,
-      "lon": 9.42236,
-      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese, OSM, 9° geneigt"
+      "name": "Adrara San Martino (Monte Bronzone)",
+      "lat": 45.6884,
+      "lon": 9.9531,
+      "quelle": "ANNAHME (Claude, 01.01.2027): Wiese im Tal; am Luftbild geprüft"
+    },
+    {
+      "name": "Taceno (Valsassina, Alpe Giumello)",
+      "lat": 46.01373,
+      "lon": 9.36585,
+      "quelle": "ANNAHME (Claude, 01.01.2027): größte freie Wiese im Talboden südlich von Taceno, 180 m ringsum frei; am Luftbild geprüft"
     }
   ]
 }

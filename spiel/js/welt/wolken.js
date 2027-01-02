@@ -213,7 +213,7 @@ export class Wolken {
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
       const z = zufall(((i * 73856093) ^ (j * 19349663)) >>> 0), x0 = (i + z()) * FERNZELLE, z0 = (j + z()) * FERNZELLE, d = Math.hypot(x0 - kamPos.x, z0 - kamPos.z);
       const los = z(), takt = 1300 + 1100 * z(), phase = z() * takt, st = z(); if (d > this.fern) continue;
-      const rand = Math.max(Math.abs(x0 - F.mx), Math.abs(z0 - F.mz)) / (F.n * F.dx / 2); if (rand < 0.93) continue;       // dort stehen echte
+      const rand = Math.max(Math.abs(x0 - F.mx), Math.abs(z0 - F.mz)) / (F.n * F.dx / 2); if (rand < 0.93 || atmo.echteWolken?.(x0, z0)) continue;       // dort stehen echte
       const h = this.H ? this.H.hoehe(x0, z0, 11) : 1000; if (!(h < lage.basis - 150)) continue;
       const hoch = Math.min(1, Math.max(0, (h - atmo.stand.zb) / 1100)); if (los > lage.anteil * (0.28 + 0.62 * hoch)) continue;
       const nr = Math.floor((tt + phase) / takt), a = (tt + phase) / takt - nr, voll = Math.min(1, a / 0.22) * Math.min(1, (1 - a) / 0.3); if (voll < 0.03) continue;
@@ -243,8 +243,9 @@ export class Wolken {
     this.basis = erst ? lage.basis : this.basis + (lage.basis - this.basis) * zu(30);
     const basis = this.basis;
     // Bestand: Das Strömungsfeld entsteht alle zwei Minuten neu, dabei springen Ort, Größe und Alter der Wolken im Modell. Eine echte Wolke springt
-    // nicht: Sie folgt mit höchstens 4 m/s, wächst und vergeht über eine gute halbe Minute; hat sie sich vom Bart gelöst, treibt sie nur noch mit dem Wind.
-    const S = this.stand, da = new Set(), soll = atmo.wolken(t).slice(), kv = zu(2), kg = zu(15); this.fernliste(atmo, t, kamPos, lage, soll);
+    // nicht: Sie folgt mit höchstens 4 m/s, wächst und vergeht über eine gute halbe Minute; hat sie sich vom Bart gelöst, treibt sie mit dem Wind
+    // und rückt nur noch unmerklich (höchstens 1,5 m/s) nach, damit sie dort steht, wo der mitziehende Aufwind ist.
+    const S = this.stand, da = new Set(), soll = atmo.wolken(t).filter((w) => Math.hypot(w.x - kamPos.x, w.z - kamPos.z) < this.fern), kv = zu(2), kg = zu(15); this.fernliste(atmo, t, kamPos, lage, soll);
     for (const s of S.values()) { s.x += s.vx * dt; s.z += s.vz * dt; }
     for (const w of soll) {
       da.add(w.id); let s = S.get(w.id);
@@ -253,7 +254,7 @@ export class Wolken {
         if (!s.frei && weg > 300) { S.delete(w.id); S.set(`alt${this.geister++}`, s); s = null; }      // der Bart steht jetzt woanders: Die alte Wolke löst sich auf, dort wächst eine neue
         else {
           if (Math.hypot(ux, uz) < 30) { s.ux = ux; s.uz = uz; }
-          const c = s.frei ? 0 : Math.min(4, weg / 20) / (weg + 1e-6), dv = w.voll - s.v; s.vx += (s.ux + ex * c - s.vx) * kv; s.vz += (s.uz + ez * c - s.vz) * kv;
+          const c = (s.frei ? Math.min(1.5, weg / 40) : Math.min(4, weg / 20)) / (weg + 1e-6), dv = w.voll - s.v; s.vx += (s.ux + ex * c - s.vx) * kv; s.vz += (s.uz + ez * c - s.vz) * kv;
           s.R += (w.R - s.R) * kg; s.dick += (w.dick - s.dick) * kg; s.v += Math.sign(dv) * Math.min(dt / 35, Math.abs(dv) * zu(4));
         }
       }

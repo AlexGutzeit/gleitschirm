@@ -3,7 +3,7 @@
 import { Funkstrecke, dienstAdresse } from "./funkstrecke.js";
 import { Mitpiloten, schreibe, EINTRAG } from "./mitpiloten.js";
 import { MitZeiger } from "./mitzeiger.js";
-import { dreh } from "../kern/mathe.js";
+import { Wetterteiler } from "./wetterteiler.js"; import { dreh } from "../kern/mathe.js";
 
 const SPRUECHE = ["Hier steigt’s!", "Ich warte auf dich", "Flieg weiter, ich komme nach", "Hier geht nichts", "Ich lande", "Schöner Flug!"], NAME = "gleitschirm.name", BEITRITT = "gleitschirm.beitritt";
 const el = (art, klasse, text) => { const e = document.createElement(art); if (klasse) e.className = klasse; if (text != null) e.textContent = text; return e; };
@@ -14,8 +14,9 @@ export class Runde {
   /** w: { gebiet, gebiete, H, touch, test, wetter(): eigene Menü-Einstellungen, ort(): Name des Startplatzes, wechsle(): Runde betreten oder verlassen (Menü anpassen),
    *       stellen(L): neue Ablösestellen, notiz(text, s), waehleGebiet(g) } */
   constructor(w) {
-    this.w = w; this.mit = new Mitpiloten(); this.stellen = new Map(); this.liste = []; this.piloten = []; this.leiter = null; this.anfragen = []; this.bots = new Map(); this.unterwegs = []; this.flug = null; this.anteil = 0; this.akku = 0; this.nr = 0; this.tHud = 0; this.zeiger = new MitZeiger(this.q("#mitNamen"), (x, zz) => { const h = w.H.hoehe(x, zz); return h > -400 ? h : -1e9; }, w.klar); this.fassung = null;
-    this.funk = new Funkstrecke({ adresse: dienstAdresse(), hoere: { nachricht: (n) => this.nimm(n), lagen: (d) => this.mit.nimm(d, this.ms()), stand: () => this.zeige() } }); this.funk.kraft = w.touch ? 1 : 2;
+    this.w = w; this.mit = new Mitpiloten(); this.stellen = new Map(); this.wolken = new Map(); this.liste = []; this.piloten = []; this.leiter = null; this.anfragen = []; this.bots = new Map(); this.unterwegs = []; this.flug = null; this.anteil = 0; this.akku = 0; this.nr = 0; this.tHud = 0; this.zeiger = new MitZeiger(this.q("#mitNamen"), (x, zz) => { const h = w.H.hoehe(x, zz); return h > -400 ? h : -1e9; }, w.klar); this.fassung = null;
+    this.wetterdateien = new Wetterteiler({ sende: (o) => this.funk.stand === "drin" && this.funk.sende(o), hole: w.holeWetter, leitet: () => this.leiter === this.du }); this.felder = { gleich: 0, anders: 0, offen: new Map() };      // gleich, anders: verglichene Strömungsfelder
+    this.funk = new Funkstrecke({ adresse: dienstAdresse(), hoere: { nachricht: (n) => this.nimm(n), lagen: (d) => (d.getUint8(0) === 3 ? this.nimmWolken(d) : d.byteLength > 12 && d.getUint8(0) === 2 ? this.wetterdateien.stueck(d) : this.mit.nimm(d, this.ms())), stand: () => this.zeige() } }); this.funk.kraft = w.touch ? 1 : 2;
     this.baue(); const g = this.funk.gemerkt(), b = this.beitritt(); if (g && g.gebiet !== w.gebiet) this.funk.vergiss(); if (b || (g && g.gebiet === w.gebiet)) { if (b) this.oeffne(); this.funk.oeffne(); }
   }
   get drin() { return !!this.fassung; }                 // bleibt über einen kurzen Verbindungsabriss hinweg wahr
@@ -23,29 +24,42 @@ export class Runde {
   ms() { return this.funk.rundenMs(); }
   /** Ortszeit der Runde in Stunden */
   zeit() { return this.wetter.zeit + this.ms() / 3.6e6; }
+  /** Zeitpunkt (ms), zu dem die Runde eröffnet wurde: Danach richtet sich, was in ihr Messung und was Vorhersage ist */
+  get ab() { return this.fassung ? this.fassung.ab ?? Date.now() - this.ms() : null; }
+  /** kann der Dienst Wetterdateien weiterreichen? Nur dann fliegen alle in derselben Vorhersage */
+  get teiltWetter() { return !!this.kann?.includes("wetter"); }
+  /** Kennzahlen eines fertigen Strömungsfelds melden; kommt zurück, was der Erste gerechnet hat, wird verglichen */
+  meldeFeld(k, w) { if (!this.teiltWetter || this.funk.stand !== "drin") return; this.felder.offen.set(k, w); if (this.felder.offen.size > 60) this.felder.offen.delete(this.felder.offen.keys().next().value); this.funk.sende({ t: "feld", k, w }); }
+  vergleicheFeld({ k, w }) {
+    const F = this.felder, m = F.offen.get(k); if (!m || !Array.isArray(w)) return; F.offen.delete(k); const gleich = m.length === w.length && m.every((x, i) => Math.abs(x - w[i]) <= 1e-4 * Math.max(1, Math.abs(x))); if (gleich) { F.gleich++; F.reihe = 0; return; }
+    F.anders++; F.reihe = (F.reihe || 0) + 1; console.warn("Strömungsfeld anders als beim Ersten in der Runde:", k, m, w); if (F.reihe === 3) this.zeile(null, "Dein Gerät rechnet die Luft gerade etwas anders als die übrigen");
+  }
   /** für baueAtmosphaere: gemeinsame Zeitstufen und Ablösestellen */
-  luft() { return { uhr0: this.wetter.zeit, stellen: this.stellen, jetzt: () => this.ms() / 1000, melde: (L) => { this.unterwegs.push(...L); this.meldeStellen(); } }; }
+  luft() { return { uhr0: this.wetter.zeit, feld: (k, w) => this.meldeFeld(k, w), stellen: this.stellen, jetzt: () => this.ms() / 1000, melde: (L) => { this.unterwegs.push(...L); this.meldeStellen(); }, wolken: (nimm) => { this.wolkenZiel = nimm; for (const L of this.wolken.values()) for (const d of L) nimm(d); }, ...(this.kann?.includes("wolken") && { teile: (b) => { if (this.funk.stand === "drin") this.funk.sende(b); } }), halte: (ids, bis) => { if (this.funk.stand === "drin" && this.funk.offen) for (let i = 0; i < ids.length; i += 400) this.funk.sende({ t: "halten", ids: ids.slice(i, i + 400), bis }); } }; }
+  /** Wolken einer Kachel vom Gerät eines anderen: für den laufenden Flug (auch schon, während er noch lädt), und gemerkt für den nächsten Start (je Kachel die zwei neuesten: Eine davon gilt oft erst ab der nächsten Stufe) */
+  nimmWolken(d) { if (d.byteLength < 16) return; const k = `${d.getUint8(1)}/${d.getUint32(4, true)}`, L = this.wolken.get(k) || [], st = (q) => q.getUint16(2, true); if (L.some((q) => st(q) === st(d))) return; this.wolken.set(k, [d, ...L].sort((a, b) => st(b) - st(a)).slice(0, 2)); if (this.wolken.size > 600) this.wolken.delete(this.wolken.keys().next().value); this.wolkenZiel?.(d); }
   meldeStellen() { while (this.unterwegs.length && this.funk.stand === "drin" && this.funk.offen) this.funk.sende({ t: "baerte", neu: this.unterwegs.splice(0, 150).map((s) => [s.id, s.x, s.z, s.h, s.umkehr ? 1 : 0, s.stufe, s.takt]) }); }
 
   // ---------------------------------------------------------------- Nachrichten
   nimm(n) {
+    if (this.wetterdateien.nimm(n)) return; if (n.t === "feld") return this.vergleicheFeld(n); if (n.kann || n.t === "runden") this.kann = n.kann;
     const T = {
       runden: () => { this.liste = n.liste; this.trittBei(); }, drin: () => this.betritt(n), piloten: () => { this.piloten = n.liste; this.leiter = n.leiter; },
       flieger: () => { for (const f of n.neu) this.mit.melde(f); }, fort: () => this.mit.fort(n.nr), anteil: () => { this.anteil = n.bots; this.stelleBots(); },
-      baerte: () => this.nimmStellen(n.neu), anfrage: () => { if (!this.anfragen.some((a) => a.id === n.id)) this.anfragen.push(n); }, anfrageWeg: () => { this.anfragen = this.anfragen.filter((a) => a.id !== n.id); },
+      baerte: () => this.nimmStellen(n.neu), halten: () => { for (const id of n.ids) { const s = this.stellen.get(id); if (s && s.bis < n.bis) s.bis = n.bis; } }, anfrage: () => { if (!this.anfragen.some((a) => a.id === n.id)) this.anfragen.push(n); }, anfrageWeg: () => { this.anfragen = this.anfragen.filter((a) => a.id !== n.id); },
       warte: () => { this.wartet = n.runde; }, absage: () => { this.wartet = null; this.sage(n.text); this.funk.oeffne(); }, fehler: () => { this.wartet = null; this.sage(n.text); },
       melde: () => this.zeile(null, n.text), funk: () => this.zeile(n.von, n.text), vorbei: () => this.verlassen("Die Runde ist zu Ende."), ersetzt: () => this.verlassen("Die Runde läuft jetzt in einem anderen Fenster."),
     }; T[n.t]?.(); this.zeige();
   }
-  nimmStellen(L) { const S = L.map(([id, x, z, h, um, stufe, takt]) => ({ id, x, z, h, umkehr: !!um, stufe, takt })); for (const s of S) this.stellen.set(s.id, s); this.w.stellen(S); }
+  nimmStellen(L) { const S = L.map(([id, x, z, h, um, stufe, takt, bis]) => ({ id, x, z, h, umkehr: !!um, stufe, takt, bis })); for (const s of S) this.stellen.set(s.id, s); this.w.stellen(S); }
   betritt(n) {
     const neu = this.fassung?.id !== n.runde.id; this.fassung = n.runde; this.du = n.du; this.name = n.name; this.piloten = n.liste; this.leiter = n.leiter; this.wartet = null; this.anfragen = []; sessionStorage.removeItem(BEITRITT);
-    if (neu) { this.stellen.clear(); this.unterwegs = []; } this.mit.leeren(); for (const f of n.flieger) this.mit.melde(f); this.nimmStellen(n.baerte); this.meldeStellen(); this.bots.clear();
+    if (neu) { this.stellen.clear(); this.wolken.clear(); this.wolkenZiel = null; this.unterwegs = []; this.wetterdateien.leeren(); Object.assign(this.felder, { gleich: 0, anders: 0, reihe: 0 }); this.felder.offen.clear(); } this.wetterdateien.kann = this.teiltWetter; this.mit.leeren(); for (const f of n.flieger) this.mit.melde(f); this.nimmStellen(n.baerte); this.meldeStellen(); this.bots.clear();
     if (this.flug) this.meldeFlug(); if (neu) { this.w.wechsle(true); this.sage(""); } else this.zeile(null, "Verbindung wieder da");
   }
   /** selbst gehen: beim Dienst abmelden (die anderen sehen den eigenen Schirm sofort nicht mehr), dann hier aufräumen */
   trenne() { if (!this.fassung) return; this.funk.verlasse(); this.verlassen("Runde verlassen."); if (!this.offenTafel) this.funk.schliesse(); }
-  verlassen(text) { if (!this.fassung) return; this.fassung = null; this.mit.leeren(); this.anfragen = []; this.piloten = []; this.bots.clear(); this.anteil = 0; this.sage(text); if (this.flug) this.w.notiz(`${text} Du fliegst allein weiter.`, 8); this.w.wechsle(false); }
+  verlassen(text) { if (!this.fassung) return; this.fassung = null; this.wetterdateien.leeren(); this.mit.leeren(); this.anfragen = []; this.piloten = []; this.bots.clear(); this.anteil = 0; this.sage(text); if (this.flug) this.w.notiz(`${text} Du fliegst allein weiter.`, 8); this.w.wechsle(false); }
 
   // ---------------------------------------------------------------- Eigener Flug
   /** Flug beginnt: f wie in haupt.js, S Schirm, art: Kennung des Schirms */
@@ -97,7 +111,7 @@ export class Runde {
   baue() {
     const q = this.q; q("#rName").value = localStorage.getItem(NAME) || ""; q("#rName").addEventListener("input", () => { localStorage.setItem(NAME, q("#rName").value.trim()); this.zeige(); }); q("#rName").addEventListener("change", () => this.trittBei());
     q("#rundeAuf").onclick = q("#rbAuf").onclick = () => this.oeffne(); q("#rZu").onclick = () => this.schliesse(); q("#rundentafel").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.code === "Escape") this.schliesse(); });
-    q("#rNeu").onclick = () => { if (this.brauchtName()) return; const w = this.w.wetter(); if (!w) return this.sage("Mit Freunden geht das Wetter von heute und morgen noch nicht: Die Vorhersage ändert sich alle drei Stunden, dann flögen nicht alle in derselben Luft. Nimm einen vergangenen Tag oder stell das Wetter selbst ein."); this.funk.sende({ t: "erstelle", name: this.eigen(), gebiet: this.w.gebiet, ort: this.w.ort(), wetter: w, bots: +q("#rBots").value, offen: q("#rOffen").checked, kraft: this.funk.kraft }); };
+    q("#rNeu").onclick = () => { if (this.brauchtName()) return; const w = this.w.wetter(); if (w.vorhersage && !this.teiltWetter) return this.sage("Dieser Rundendienst kann das Wetter von heute und morgen noch nicht weiterreichen. Nimm einen vergangenen Tag oder stell das Wetter selbst ein."); this.funk.sende({ t: "erstelle", name: this.eigen(), gebiet: this.w.gebiet, ort: this.w.ort(), wetter: w, bots: +q("#rBots").value, offen: q("#rOffen").checked, kraft: this.funk.kraft }); };
     q("#rVerlassen").onclick = q("#rbVerlassen").onclick = () => this.trenne(); q("#rLink").onclick = () => this.teile(); q("#rFertig").onclick = () => this.schliesse(); q("#rZurueck").onclick = () => { this.funk.sende({ t: "zuruecknehmen" }); this.wartet = null; this.zeige(); };
     for (const id of ["#rJederDarf", "#pJederDarf"]) q(id).addEventListener("change", (e) => { this.funk.sende({ t: "offen", an: e.target.checked }); this.fassung.offen = e.target.checked; this.zeige(); });
     const S = q("#pSprueche"); SPRUECHE.forEach((t, i) => { const b = el("button", null, t); b.title = `Taste ${i + 1}`; b.onclick = () => this.sprich(t); S.append(b); }); const F = q("#pFunkText"); F.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); if (this.sprich(F.value)) F.value = ""; } }); q("#pFunkAb").onclick = () => { if (this.sprich(F.value)) F.value = ""; };

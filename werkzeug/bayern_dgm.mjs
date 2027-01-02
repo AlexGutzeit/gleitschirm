@@ -7,6 +7,7 @@
 import "./rohdaten.mjs";
 import { fromArrayBuffer } from "geotiff";
 import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from "node:fs";
 import { wgsZuUtm, kachelZuLat, kachelZuLon, latZuKachel, lonZuKachel } from "./geo.mjs";
 
@@ -20,6 +21,7 @@ const PAKETE = {
   tegernsee: { kreise: ["09182", "09173", "09187", "09180", "09190"], e: [674, 736], n: [5240, 5300] },   // Miesbach, Tölz, Rosenheim, Garmisch, Weilheim: zwischen Allgäu und Kössen
   koessen: { kreise: ["09187", "09163", "09189", "09172", "09182"], e: [728, 795], n: [5250, 5311] },   // Rosenheim (Land, Stadt), Traunstein, Berchtesgadener Land, Miesbach
   salzburg: { kreise: ["09172", "09189"], e: [784, 814], n: [5250, 5323] },   // Berchtesgadener Land und Traunstein östlich von Kössen, bis zur Salzach
+  bodensee: { kreise: ["09776", "09780", "09778", "09764"], e: [540, 579], n: [5264, 5344] },   // Lindau und die Ränder von Oberallgäu, Unterallgäu, Memmingen an der Iller
   vorarlberg: { kreise: ["09776", "09780"], e: [540, 577], n: [5255, 5290] },   // Lindau und Westrand Oberallgäu; östlich davon hilft das Allgäu-Gitter ("bayernNachbar")
 };
 
@@ -84,14 +86,15 @@ function fenster(G, z) {
   }
   return { e0: Math.floor((e0 - 500) / 1000), e1: Math.ceil((e1 + 500) / 1000), n0: Math.floor((n0 - 500) / 1000), n1: Math.ceil((n1 + 500) / 1000) };   // km
 }
-function gitter(gebiet) {
+/** Gitter eines Gebiets aus 5-m-Kacheln; auch für andere Länder mit derselben Ablage (bw_dgm.mjs) */
+export function gitterBauen(gebiet, { ziel: ZIEL, nachbarn, quelle, lizenz }) {
   const G = JSON.parse(readFileSync(new URL(`./gebiete/${gebiet}.json`, import.meta.url)));
   for (const [z, res] of [[13, 10], [Math.min(...G.stufen.map((s) => s.z)), 40]]) {
     let f = fenster(G, z), da = [];
     for (let n = f.n0; n < f.n1; n++) for (let e = f.e0; e < f.e1; e++) if (existsSync(`${ZIEL}/5m/${e}_${n}.u16`)) da.push([e, n]);
     // fertige Gitter der Nachbargebiete ("bayernNachbar": [Namen]) füllen, was an Kacheln fehlt
-    const nachbar = (G.bayernNachbar || []).map((q) => { const k = JSON.parse(readFileSync(`${ZIEL}/${q}-${res}m.json`)), b = readFileSync(`${ZIEL}/${q}-${res}m.bin`); return { k, g: new Float32Array(b.buffer, b.byteOffset, b.length / 4), e0: k.e0 / 1000, e1: k.e0 / 1000 + k.breite * res / 1000, n0: k.n1 / 1000 - k.hoehe * res / 1000, n1: k.n1 / 1000 }; });
-    if (!da.length && !nachbar.length) { console.log(gebiet, res + " m: keine bayerischen Kacheln"); continue; }
+    const nachbar = (G[nachbarn] || []).map((q) => { const k = JSON.parse(readFileSync(`${ZIEL}/${q}-${res}m.json`)), b = readFileSync(`${ZIEL}/${q}-${res}m.bin`); return { k, g: new Float32Array(b.buffer, b.byteOffset, b.length / 4), e0: k.e0 / 1000, e1: k.e0 / 1000 + k.breite * res / 1000, n0: k.n1 / 1000 - k.hoehe * res / 1000, n1: k.n1 / 1000 }; });
+    if (!da.length && !nachbar.length) { console.log(gebiet, res + " m: keine Kacheln von", quelle); continue; }
     const teile = [...da.map(([e, n]) => ({ e0: e, e1: e + 1, n0: n, n1: n + 1 })), ...nachbar.map((q) => ({ e0: Math.max(f.e0, q.e0), e1: Math.min(f.e1, q.e1), n0: Math.max(f.n0, q.n0), n1: Math.min(f.n1, q.n1) })).filter((q) => q.e1 > q.e0 && q.n1 > q.n0)];
     f = { e0: Math.min(...teile.map((d) => d.e0)), e1: Math.max(...teile.map((d) => d.e1)), n0: Math.min(...teile.map((d) => d.n0)), n1: Math.max(...teile.map((d) => d.n1)) };
     const K = 1000 / res, k = res / 5, B = (f.e1 - f.e0) * K, H = (f.n1 - f.n0) * K, g = new Float32Array(B * H).fill(NaN);
@@ -106,9 +109,13 @@ function gitter(gebiet) {
       }
     }
     writeFileSync(`${ZIEL}/${gebiet}-${res}m.bin`, Buffer.from(g.buffer));
-    writeFileSync(`${ZIEL}/${gebiet}-${res}m.json`, JSON.stringify({ e0: f.e0 * 1000, n1: f.n1 * 1000, res, breite: B, hoehe: H, crs: "EPSG:25832", quelle: "DGM1 Bayern", lizenz: "CC BY 4.0, Bayerische Vermessungsverwaltung" }, null, 1));
+    writeFileSync(`${ZIEL}/${gebiet}-${res}m.json`, JSON.stringify({ e0: f.e0 * 1000, n1: f.n1 * 1000, res, breite: B, hoehe: H, crs: "EPSG:25832", quelle, lizenz }, null, 1));
     console.log(gebiet, res + " m:", `${B}×${H}, ${da.length} Kacheln`);
   }
 }
-const [was, name] = process.argv.slice(2);
-if (was === "holen") await holen(name); else if (was === "gitter") gitter(name); else console.log("Aufruf: holen <paket> | gitter <gebiet>");
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [was, name] = process.argv.slice(2);
+  if (was === "holen") await holen(name);
+  else if (was === "gitter") gitterBauen(name, { ziel: ZIEL, nachbarn: "bayernNachbar", quelle: "DGM1 Bayern", lizenz: "CC BY 4.0, Bayerische Vermessungsverwaltung" });
+  else console.log("Aufruf: holen <paket> | gitter <gebiet>");
+}

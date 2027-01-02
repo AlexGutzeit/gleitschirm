@@ -216,13 +216,13 @@ export function baueSchauer({ hoehen, wahl, seed = 7 }) {
   }
 
   /** neue Quellwolken über der Front: [{ x, z, basis, dick, R, voll, zieht }] im Format von atmosphaere.wolken */
-  function frontwolken(t, basis) {
+  function frontwolken(t, basis) {      // basis: Höhe (m), oder (x, z) → Höhe, wo die Wolke entstand
     const L = [], TAKT = 300, DAUER = 780;
     for (const Z of zellen(t)) { if (Z.tau < 200 || Z.kalt <= 0 || Z.nass < 0.3) continue;
       for (let n = Math.max(0, Math.floor((Z.tau - DAUER) / TAKT)); n * TAKT <= Z.tau; n++) for (let k = 0; k < 14; k++) {
         const s = Z.id * 31 + n * 14 + k; if (zufallswert(s, 31) > 0.30 + 0.16 * labil) continue; const w = (k + zufallswert(s, 32)) * 2 * Math.PI / 14, tau = n * TAKT, a = Z.tau - tau, f = frontBei(Z.c, w, tau); if (a > DAUER || f.c < 2.5) continue;
         const X = Z.px + Math.cos(w) * (f.r + 350), Y = Z.pz + Math.sin(w) * (f.r + 350), voll = glatt(0, 240, a) * (1 - glatt(DAUER - 330, DAUER, a)), dick = mix(250, 1300, zufallswert(s, 33) ** 1.5) * glatt(0, 420, a) + 80;
-        L.push({ id: 5e9 + s % 1e9, x: X + Z.zug.x * a, z: Y + Z.zug.z * a, basis, dick, R: (170 + 0.42 * dick) * (0.6 + 0.4 * voll), voll, zieht: a < 400 }); } }
+        L.push({ id: 5e9 + s % 1e9, x: X + Z.zug.x * a, z: Y + Z.zug.z * a, basis: typeof basis === "function" ? basis(X, Y) : basis, dick, R: (170 + 0.42 * dick) * (0.6 + 0.4 * voll), voll, zieht: a < 400 }); } }
     return L;
   }
   /** Schatten der Schauerwolken für die Bodenheizung, im Format der Quellwolken */

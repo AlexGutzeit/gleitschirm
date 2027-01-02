@@ -52,7 +52,9 @@ const unten = (w) => Int8Array.from({ length: N }, (_, i) => { let j = N - 1; wh
 
 /** Messwerte eines Tages rund um den Piloten. hoehen: Gelände (Hoehen); holen(url) → ArrayBuffer, null = gibt es nicht; Fehler = Netz weg */
 export class Messraster {
-  constructor({ jahr, monat, tag, hoehen, holen }) { Object.assign(this, { jahr, monat, tag, H: hoehen, holen }); this.kacheln = new Map(); this.fehler = null; this.zahl = 0; this.profile = new Map(); this.art = tagesart(jahr, monat, tag); this.bis = this.art < 0 ? NH - 1 : -1; this.lauf = null; }      // zahl: gelesene Kacheln; profile: Höhenprofile je Feld (tagesgang.js); art: −1 gemessener Tag, 0 heute, 1 morgen; bis: letzte Stunde mit Messwerten; lauf: Beginn der Vorhersagerechnung (ms)
+  constructor({ jahr, monat, tag, hoehen, holen, neben = holen, jetzt = null }) { Object.assign(this, { jahr, monat, tag, H: hoehen, holen, neben, jetzt }); this.kacheln = new Map(); this.fehler = null; this.zahl = 0; this.profile = new Map(); this.art = tagesart(jahr, monat, tag, jetzt ?? undefined); this.bis = this.art < 0 ? NH - 1 : -1; this.lauf = null; }      // zahl: gelesene Kacheln; profile: Höhenprofile je Feld (tagesgang.js); art: −1 gemessener Tag, 0 heute, 1 morgen; bis: letzte Stunde mit Messwerten; lauf: Beginn der Vorhersagerechnung (ms)
+  /** laufende Stunde (UTC), bis zu der es heute Messwerte gibt */
+  stunde() { return new Date(this.jetzt ?? Date.now()).getUTCHours(); }
   static schluessel = (kx, ky) => kx * 1024 + ky;
   hol(kx, ky) {
     const key = Messraster.schluessel(kx, ky), da = this.kacheln.get(key); if (da && (da.w || da.lauf || da.ab > Date.now())) return da.lauf;
@@ -61,7 +63,7 @@ export class Messraster {
   }
   /** heute und morgen: Messwerte bis zur laufenden Stunde, dann die Vorhersage */
   async holeVorhersage(K, kx, ky) {
-    const { jahr, monat, tag } = this, M = { jahr, monat, tag, z: Z, kx, ky, N, H0, NH, FAKTOR, LEER }, name = `${tagText(jahr, monat, tag)}/${kx},${ky}`, jetzt = new Date().getUTCHours(); let I = null, V = null;
+    const { jahr, monat, tag } = this, M = { jahr, monat, tag, z: Z, kx, ky, N, H0, NH, FAKTOR, LEER }, name = `${tagText(jahr, monat, tag)}/${kx},${ky}`, jetzt = this.stunde(); let I = null, V = null;
     { const d = await this.holen(adresse(jahr, monat, tag, Z, kx, ky, H0, NH), { frisch: FRISCH, name: `vorhersage/${name}` }); if (d) { const q = await lesVorhersage(d, M); V = q.w; this.lauf = Math.max(this.lauf ?? 0, q.lauf); } }
     if (this.art === 0 && jetzt >= H0) for (const { f, url } of adressen(jahr, monat, tag, kx, ky, Math.min(H0 + NH - 1, jetzt))) { const d = await this.holen(url, { frisch: FRISCH, name: `heute/${name}/${f}` }); if (!d) continue; const w = await lesKachel(d, f, kx, ky); if (w.some((q) => q !== LEER)) { I = w; break; } }
     // Wo es keine Messwerte gibt (Schweiz im Westen, Süden), fehlen heute die Stunden vor dem jüngsten Lauf: aus einem früheren

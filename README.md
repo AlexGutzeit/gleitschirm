@@ -4,7 +4,7 @@ Fliegen über echtem Gelände, im Browser, am Handy wie am Laptop. Kein Arcade-S
 Flügelstücken gerechnet, jedes mit eigener Anströmung. Klapper, Strömungsabriss und Kurvenlage ergeben sich daraus und sind
 nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
 
-- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, das Allgäu von Oberstdorf bis Garmisch, Vorarlberg mit Rheintal, Liechtenstein und Alpstein, die Zentralschweiz und das Glarnerland von Zürich über Schwyz, Uri und Glarus bis Andermatt, Disentis und Flims, das Oberengadin mit Bernina, Bergell und Puschlav samt Veltlin, Livigno und dem Norden des Comer Sees, das Tessin mit Misox, Lago Maggiore, Luganer und Comer See bis Varese und Como, Isarwinkel, Tegernsee und Achensee, Tirol von Imst über Innsbruck und das Zillertal bis Gastein und in den Lungau, Davos, das Unterengadin, den Reschen, den Vinschgau und Meran, das Salzburger Land mit Berchtesgaden, Salzkammergut und Dachstein, die Dolomiten bis ins Drautal, Kärnten mit den Karawanken, die Julischen Alpen mit Triglav und Sočatal bis Ljubljana und an den Golf von Triest, der Gardasee mit dem westlichen Trentino (Monte Baldo, Etschtal, Brenta, Val di Sole) und der Alpensüdrand
+- **Echte Berge.** Amtliche Höhendaten und Luftbilder: Kössen, das Allgäu von Oberstdorf bis Garmisch, Vorarlberg mit Rheintal, Liechtenstein und Alpstein, die Zentralschweiz und das Glarnerland von Zürich über Schwyz, Uri und Glarus bis Andermatt, Disentis und Flims, das Oberengadin mit Bernina, Bergell und Puschlav samt Veltlin, Livigno und dem Norden des Comer Sees, das Tessin mit Misox, Lago Maggiore, Luganer und Comer See bis Varese und Como, die Bergamasker Alpen mit Valsassina, Presolana und Iseosee bis Brescia, Isarwinkel, Tegernsee und Achensee, Tirol von Imst über Innsbruck und das Zillertal bis Gastein und in den Lungau, Davos, das Unterengadin, den Reschen, den Vinschgau und Meran, das Salzburger Land mit Berchtesgaden, Salzkammergut und Dachstein, die Dolomiten bis ins Drautal, Kärnten mit den Karawanken, die Julischen Alpen mit Triglav und Sočatal bis Ljubljana und an den Golf von Triest, der Gardasee mit dem westlichen Trentino (Monte Baldo, Etschtal, Brenta, Val di Sole) und der Alpensüdrand
   von Bassano (Semonzo, Monte Grappa) über Feltre und Belluno bis Meduno und Gemona
 - **Neuschwanstein.** Das Schloss steht Bauteil für Bauteil unter dem Tegelberg, dazu Hohenschwangau und die Marienbrücke. Durchfliegen geht nicht
 - **Von Fluggebiet zu Fluggebiet.** Alle Gebiete liegen in derselben Welt. Das Gelände wird im Flug nachgeladen, der Rest wieder vergessen
@@ -13,7 +13,8 @@ nicht vorgegeben. Eine Schwierigkeitsstufe gibt es nicht.
   anderen Schirmen sind möglich. Im Notfall bleibt der Rettungsschirm
 - **Mit Freunden.** Bis zu 16 Leute in einer Runde, dazu auf Wunsch andere Schirme. Alle fliegen in derselben Luft: Kreist jemand und steigt, dann steigt es
   dort auch für dich. Einladen geht per Link, einsteigen auch mitten im Flug. Namensschilder und
-  Pfeile am Bildrand zeigen, wo die anderen gerade sind
+  Pfeile am Bildrand zeigen, wo die anderen gerade sind. Die Wolken über einem Freund stehen auch aus der Ferne dort, wo er sie sieht, und wer sich
+  nach Stunden getrennten Flugs trifft, kreist im selben Bart
 - **21 Schirme von EN A bis CCC.** Je heißer, desto schneller, und desto mehr passiert, wenn es klappt
 - **Luft, die sich selbst erklärt.** Sonne und Boden heizen, Hangwind und Bärte saugen Luft an, der Talwind strömt nach. Dazu Lee,
   Turbulenz und Wolken mit der passenden Basis
@@ -109,7 +110,7 @@ Tasten 1 bis 6 sind fertige Funksprüche, auf der Karte kann man selbst etwas sc
 
 **Als Drache** (in der Schirmauswahl ganz unten): Maus oder W/S und A/D steuern Nase und Kurve, Q/E Rolle, R oder rechte Maustaste Salto, Leertaste oder linke Maustaste Feuer bzw. Wasser,
 Umschalt/Strg oder Mausrad der Schubhebel (ganz vorn Boost, ganz hinten Schweben, beides kostet Ausdauer), V die Sicht. Am Handy liegen links der Knüppel,
-rechts Hebel und Knöpfe. Wind und Thermik spürt er nicht, der Flug kommt nicht ins Flugbuch.
+rechts Hebel und Knöpfe. Wind, Aufwind und Abwind tragen auch ihn, in der Thermik kann er kreisen. Der Flug kommt nicht ins Flugbuch.
 
 Das **Flugbuch** (im Menü und nach der Landung) hebt Flüge ab einer Minute im Browser auf. Dort kann man auch eigene IGC-Dateien öffnen; sie bleiben auf
 dem Gerät und werden nirgendwohin geschickt. Wird die Seite mitten im Flug geschlossen, liegt der Flug beim nächsten Öffnen im Flugbuch.
@@ -229,6 +230,8 @@ node test/vorhersage.mjs     # Wie gut trifft die Vorhersage für morgen?
 node test/umfeld.mjs         # Bäume und Häuser als Hindernisse, freie Start- und Landeplätze
 node test/leitungen.mjs      # Leitungen und Seilbahnen: Bodenfreiheit, Hineinfliegen wird bemerkt
 node test/gemeinsam.mjs      # Mehrspieler: Fliegen zwei Rechner in derselben Luft?
+node test/dreistunden.mjs    # drei Piloten starten getrennt und treffen sich nach drei Stunden im selben Bart (rechnet über eine Stunde)
+node test/wolkenteilen.mjs   # sieht man die echten Wolken über dem Freund 17 km weiter?
 node test/gleicheluft.mjs    # … Zahl für Zahl, auf verschiedenen Wegen und mit Späteinsteiger (knapp 10 Minuten)
 node test/netz.mjs           # … und wie ruhig sieht man die anderen über eine schlechte Leitung?
 node server/probe.mjs        # der Vermittlungsdienst (vorher npm install in server/)

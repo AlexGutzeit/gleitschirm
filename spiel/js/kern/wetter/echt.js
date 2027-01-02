@@ -15,8 +15,9 @@ import { schneeGrenze, schneeVersatz } from "../jahreszeit.js";
 const mitFrist = (p) => Promise.race([p.catch(() => false), new Promise((r) => setTimeout(r, 8000, false))]);
 
 export class EchtesWetter {
-  /** jahr, monat (0…11), tag, uhr (Ortszeit beim Start); hoehen; holen(url) fremde Adresse, holenEigen(pfad) Datei des Spiels: ArrayBuffer oder null */
-  constructor({ jahr, monat, tag, uhr = 12, hoehen, holen, holenEigen }) { Object.assign(this, { jahr, monat, tag, uhr, H: hoehen, holen, holenEigen }); this.M = new Messraster({ jahr, monat, tag, hoehen, holen }); this.S = new Sonden(); this.sg = null; this.R = new Regenzug(this.M, () => this.zugwind()); }
+  /** jahr, monat (0…11), tag, uhr (Ortszeit beim Start); hoehen; holen(url) fremde Adresse, holenEigen(pfad) Datei des Spiels: ArrayBuffer oder null;
+   *  neben(url): wie holen, für das, was fehlen darf (Ballone, Schneelage, Regenkarte); jetzt (ms): in Runden der Beginn der Runde, damit für alle dieselben Stunden gemessen und dieselben vorhergesagt sind */
+  constructor({ jahr, monat, tag, uhr = 12, hoehen, holen, holenEigen, neben = holen, jetzt = null }) { Object.assign(this, { jahr, monat, tag, uhr, H: hoehen, holen: neben, holenEigen }); this.M = new Messraster({ jahr, monat, tag, hoehen, holen, neben, jetzt }); this.S = new Sonden(); this.sg = null; this.R = new Regenzug(this.M, () => this.zugwind()); }
   /** Daten um den Ort holen; true, wenn es dort Messwerte gibt */
   async bereite(x, z, gemeinsam = false) {
     // Ballone und (in Runden) Schneelage gelten für das ganze Gebiet, damit alle in derselben Luft fliegen, wo immer sie starten

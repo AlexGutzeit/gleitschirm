@@ -29,6 +29,7 @@ lb, K = farbe.lb, farbe.K
 JE_STUFE = 28                                    # Grauwerte je Blendenstufe
 AB, STEIGUNG, HOECHST = 0.38, 0.95, 4.2          # Schatten ab 0,38 Stufen Abstand; davon bis zu 95 % ausgleichen, höchstens 4,2 Stufen
 UNTEN = 0.8
+ORT_HOECHST = 1.4                                # Orte im Schattenkern: nur so weit, wie im Bild noch Zeichnung steckt (farbe.VERSTAERKT); auf Sonnenhelligkeit gehoben standen sie als Nebelflecken im Hang (Val Trompia, 01.01.2027)
 SONNE = (0.260, 0.558, 0.788)                    # Richtung zur Sonne beim Überflug von Sentinel-2 im Sommermittel (Ost, Süd, oben): Azimut 155°, Höhe 52°
 RAND = 24                                        # Pixel Überlappung mit den Nachbarkacheln für alle Filter (Median 7 + 5, Maximum 3, Weichzeichner 3); teilbar durch 4
 Q = 512 + 2 * RAND
@@ -91,6 +92,18 @@ def gruppen_rand(x, y):
             if (x + i, y + j) in alle:
                 b.paste(gruppen(x + i, y + j, 512), (RAND + 512 * i, RAND + 512 * j))
     return b
+
+
+def ort_rand(x, y):
+    """bebaute Flächen (WorldCover 50) samt RAND, weich und etwas verbreitert; None, wenn es keine gibt"""
+    b, da = Image.new("L", (Q, Q)), False
+    for j in (-1, 0, 1):
+        for i in (-1, 0, 1):
+            if (x + i, y + j) in alle:
+                q = BED.crop(((x + i - x0) * 256, (y + j - y0) * 256, (x + i - x0 + 1) * 256, (y + j - y0 + 1) * 256)).point([255 if v == 50 else 0 for v in range(256)])
+                if q.getbbox():
+                    b.paste(q.resize((512, 512), Image.NEAREST), (RAND + 512 * i, RAND + 512 * j)); da = True
+    return b.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(4)) if da else None
 
 
 def medianbilder(x, y):
@@ -187,6 +200,9 @@ def felder(kachel):
     w = seen_rand(x, y)
     if w:
         a = ImageChops.multiply(a, w)
+    ort = ort_rand(x, y)
+    if ort:
+        a = ImageChops.darker(a, ImageChops.invert(ort).point([min(255, round(60 * ORT_HOECHST + v)) for v in range(256)]))
     a = a.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.0)).crop(KERN)
     ziel = f"{K}/schatten-neu/13/{x}/{y}.png"; anteil = sum(a.histogram()[18:]) / 512 / 512
     if anteil > 0.0005:
